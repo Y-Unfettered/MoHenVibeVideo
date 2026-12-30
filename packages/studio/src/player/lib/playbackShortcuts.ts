@@ -6,7 +6,8 @@
  * is active and the user is navigating caption segments).
  */
 
-import { shouldIgnorePlaybackShortcutTarget } from "@hyperframes/core/typing-target";
+import { ownsDockPlainKeys } from "../../components/dock/dockAccessibility";
+import { shouldIgnorePlaybackShortcutTarget as coreIgnoresPlaybackTarget } from "@hyperframes/core/typing-target";
 import type { ComboEvent } from "@hyperframes/core/key-combo";
 import { matchesKey } from "../components/studioShortcuts";
 import { usePlayerStore } from "../store/playerStore";
@@ -18,7 +19,9 @@ const FRAME_STEP_ACTIONS = [
   "frameForwardTen",
 ] as const;
 
-export { shouldIgnorePlaybackShortcutTarget };
+export function shouldIgnorePlaybackShortcutTarget(target: EventTarget | null): boolean {
+  return coreIgnoresPlaybackTarget(target) || ownsDockPlainKeys(target);
+}
 
 const MODAL_DIALOG_SELECTOR = "[role=dialog][aria-modal=true]";
 
