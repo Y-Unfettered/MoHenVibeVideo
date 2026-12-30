@@ -25,10 +25,15 @@ let state: RecordingState = {
   started: null,
   error: null,
 };
-let recorder: MediaRecorder | null = null,
-  stream: MediaStream | null = null,
-  chunks: Blob[] = [],
-  bytes = 0;
+type RecordingSession = {
+  project: string;
+  stream: MediaStream | null;
+  recorder: MediaRecorder | null;
+  chunks: Blob[];
+  bytes: number;
+  closed: boolean;
+};
+let session: RecordingSession | null = null;
 const listeners = new Set<() => void>();
 function patch(value: Partial<RecordingState>) {
   state = { ...state, ...value };
@@ -50,18 +55,60 @@ export function setAutoRecording(auto: boolean) {
   }
   patch({ auto });
 }
-function stopTracks() {
+function stopTracks(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
-  stream = null;
 }
-export function stopScreenRecording() {
-  if (recorder && recorder.state !== "inactive") {
-    patch({ status: "stopping" });
-    recorder.stop();
-  } else if (state.status === "recording") {
-    stopTracks();
-    patch({ status: "idle", project: null, started: null });
+
+function finishSession(active: RecordingSession, save: boolean) {
+  if (active.closed) return;
+  active.closed = true;
+  try {
+    if (save && active.recorder) {
+      const blob = new Blob(active.chunks, { type: active.recorder.mimeType });
+      if (blob.size) downloadRecording(active.project, blob);
+    }
+  } catch {
+    if (session === active) patch({ error: "录屏文件下载失败。" });
+  } finally {
+    stopTracks(active.stream);
+    active.stream = null;
+    active.recorder = null;
+    active.chunks = [];
+    active.bytes = 0;
+    if (session === active) {
+      session = null;
+      patch({ status: "idle", project: null, started: null });
+    }
   }
+}
+
+export function stopScreenRecording() {
+  const active = session;
+  if (!active || active.closed) return;
+  if (!active.recorder) {
+    // A native picker is outside our UI. Do not start recording if its result
+    // arrives after the user left this project or cancelled this request.
+    finishSession(active, false);
+    return;
+  }
+  if (active.recorder.state === "inactive") {
+    // A normal stop is already waiting for its final data/onstop event.
+    if (state.status !== "stopping") finishSession(active, true);
+    return;
+  }
+  if (state.status === "stopping") return;
+  patch({ status: "stopping" });
+  try {
+    active.recorder.stop();
+  } catch {
+    patch({ error: "停止录屏失败，尝试保存已录制片段。" });
+    finishSession(active, true);
+  }
+}
+
+/** Route changes outside the normal nav path (including browser Back) still end the old session. */
+export function stopRecordingForProjectChange(project?: string) {
+  if (session && session.project !== project) stopScreenRecording();
 }
 function downloadRecording(project: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -75,63 +122,68 @@ function downloadRecording(project: string, blob: Blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 export async function startScreenRecording(project: string): Promise<boolean> {
-  if (state.status !== "idle") return false;
+  if (state.status !== "idle" || session) return false;
   if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === "undefined") {
     patch({ error: "此浏览器暂不支持录屏。" });
     return false;
   }
+  const active: RecordingSession = {
+    project,
+    stream: null,
+    recorder: null,
+    chunks: [],
+    bytes: 0,
+    closed: false,
+  };
+  session = active;
   patch({ status: "requesting", project, error: null });
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({
+    const captured = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: 30, max: 30 } },
       audio: false,
     });
+    if (session !== active || active.closed) {
+      stopTracks(captured);
+      return false;
+    }
+    active.stream = captured;
     const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((t) =>
       MediaRecorder.isTypeSupported(t),
     );
     if (!type) throw new Error("当前浏览器不支持 WebM 录制。");
-    recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4_000_000 });
-    const active = recorder;
-    chunks = [];
-    bytes = 0;
-    active.ondataavailable = (e) => {
-      if (!e.data.size) return;
-      chunks.push(e.data);
-      bytes += e.data.size;
-      if (bytes >= 768 * 1024 * 1024 && active.state === "recording") {
+    const recorder = new MediaRecorder(captured, { mimeType: type, videoBitsPerSecond: 4_000_000 });
+    active.recorder = recorder;
+    recorder.ondataavailable = (e) => {
+      if (active.closed || session !== active || !e.data.size) return;
+      active.chunks.push(e.data);
+      active.bytes += e.data.size;
+      if (active.bytes >= 768 * 1024 * 1024 && recorder.state === "recording") {
         patch({ error: "录屏已达到单次大小上限，自动保存。" });
         stopScreenRecording();
       }
     };
-    active.onstop = () => {
-      try {
-        const blob = new Blob(chunks, { type: active.mimeType });
-        if (blob.size) downloadRecording(project, blob);
-      } catch {
-        patch({ error: "录屏文件下载失败。" });
-      } finally {
-        stopTracks();
-        chunks = [];
-        bytes = 0;
-        recorder = null;
-        patch({ status: "idle", project: null, started: null });
-      }
+    recorder.onstop = () => {
+      if (session === active) finishSession(active, true);
     };
-    active.onerror = () => {
+    recorder.onerror = () => {
+      if (active.closed || session !== active) return;
       patch({ error: "录屏过程中发生错误，尝试保存已录制片段。" });
-      stopScreenRecording();
+      if (recorder.state === "inactive") finishSession(active, true);
+      else stopScreenRecording();
     };
-    stream.getVideoTracks()[0]?.addEventListener("ended", stopScreenRecording, { once: true });
-    active.start(1000);
+    captured.getVideoTracks()[0]?.addEventListener(
+      "ended",
+      () => {
+        if (session === active && !active.closed) stopScreenRecording();
+      },
+      { once: true },
+    );
+    recorder.start(1000);
     patch({ status: "recording", started: Date.now() });
     return true;
   } catch (e) {
-    stopTracks();
-    recorder = null;
+    if (session !== active || active.closed) return false;
     patch({
-      status: "idle",
-      project: null,
-      started: null,
       error:
         e instanceof Error && e.name === "NotAllowedError"
           ? "已取消或拒绝录屏授权。"
@@ -139,6 +191,7 @@ export async function startScreenRecording(project: string): Promise<boolean> {
             ? e.message
             : "录屏启动失败。",
     });
+    finishSession(active, false);
     return false;
   }
 }
