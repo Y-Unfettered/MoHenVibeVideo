@@ -251,6 +251,19 @@ describe("Dock on React 19", () => {
 });
 
 describe("Dock recovery and compatibility", () => {
+  it("activates Design and reveals its hidden group through the real controller", async () => {
+    const host = mount("p1");
+    const store = useDockLayoutStore.getState();
+    await act(async () => store.setZoneVisible("right", false));
+    expect(useDockLayoutStore.getState().visiblePanels.has("design")).toBe(false);
+    expect(useDockLayoutStore.getState().openPanels.has("design")).toBe(true);
+    await act(async () => store.activatePanel("design"));
+    expect(useDockLayoutStore.getState().visiblePanels.has("design")).toBe(true);
+    expect(host.querySelector('[data-testid="content-design"]')).not.toBeNull();
+    expect(useDockLayoutStore.getState().visiblePanels.has("assets")).toBe(false);
+    expect(useDockLayoutStore.getState().visiblePanels.has("preview")).toBe(true);
+  });
+
   it("reveals a hidden tab rather than closing it when selected in Window", async () => {
     const host = mount("p1");
     await act(async () => useDockLayoutStore.getState().activatePanel("design"));
