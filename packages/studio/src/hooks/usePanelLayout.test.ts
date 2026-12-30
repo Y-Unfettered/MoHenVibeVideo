@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDockLayoutStore, type DockController } from "../components/dock/dockLayoutStore";
 import { PANEL_IDS, type PanelId } from "../components/dock/panelRegistry";
@@ -34,10 +34,13 @@ function showDock(visible: PanelId[], controller = fakeController()) {
   return controller;
 }
 
+const mountedRoots = new Set<Root>();
+
 function renderLayout(initial?: InitialPanelLayoutState) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
+  mountedRoots.add(root);
   let current: ReturnType<typeof usePanelLayout> | null = null;
   function Harness() {
     current = usePanelLayout(initial);
@@ -49,12 +52,18 @@ function renderLayout(initial?: InitialPanelLayoutState) {
       if (!current) throw new Error("layout not rendered");
       return current;
     },
-    unmount: () => act(() => root.unmount()),
+    unmount: () => {
+      act(() => root.unmount());
+      mountedRoots.delete(root);
+      host.remove();
+    },
   };
 }
 
 beforeEach(() => vi.mocked(trackStudioEvent).mockClear());
 afterEach(() => {
+  for (const root of mountedRoots) act(() => root.unmount());
+  mountedRoots.clear();
   document.body.innerHTML = "";
   useDockLayoutStore.setState({ controller: null });
 });
@@ -78,8 +87,10 @@ describe("usePanelLayout over the dock", () => {
     const controller = showDock(["preview"]);
     const view = renderLayout();
     act(() => view.layout.setRightPanelTab("block-params"));
-    expect(controller.setGroupVisible).toHaveBeenCalledWith("design", true);
-    expect(controller.activate).toHaveBeenCalledWith("design");
+    // The controller activation contract includes making its group visible.
+    // Dock.test.tsx checks that behavior against the actual Dockview controller.
+    expect(controller.activate).toHaveBeenCalledExactlyOnceWith("design");
+    expect(controller.setGroupVisible).not.toHaveBeenCalled();
     expect(trackStudioEvent).toHaveBeenCalledWith("tab_switch", {
       panel: "right_panel",
       tab: "block-params",
@@ -105,7 +116,7 @@ describe("usePanelLayout over the dock", () => {
     act(() => view.layout.setRightCollapsed(true));
     const hidden = vi.mocked(controller.setGroupVisible).mock.calls;
     expect(hidden.map(([id]) => id).sort()).toEqual(
-      ["design", "layers", "motionBlur", "renders", "slideshow", "variables"].sort(),
+      ["assets", "design", "layers", "mohenCaptions", "motionBlur", "renders", "slideshow", "variables"].sort(),
     );
     expect(hidden.every(([, visible]) => visible === false)).toBe(true);
   });
