@@ -251,6 +251,10 @@ export function AudioRow({
               ? "bg-panel-accent/15 text-accent-ink"
               : "text-panel-text-5 group-hover:text-panel-text-3"
           }`}
+          // The row uses pointerup (rather than click) for its separate
+          // reveal/overlay action. Inline playback must not activate that row.
+          onPointerDown={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             togglePlay();

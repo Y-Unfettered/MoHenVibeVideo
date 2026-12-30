@@ -8,7 +8,9 @@ import { usePlayerStore } from "../store/playerStore";
 import type { TimelineElement } from "../store/timelineElement";
 
 const onNotice = vi.fn();
-const setQuiet = vi.fn(async () => {});
+const setQuiet = vi.fn(
+  async (_element: TimelineElement, _attr: string, _value: string | null, _label: string) => {},
+);
 const setMany = vi.fn(
   async (_edits: ReadonlyArray<{ value: string | null }>, _attr: string, _label: string) => {},
 );
@@ -99,6 +101,49 @@ describe("AudioGainDialog", () => {
       expect.closeTo(-6, 3),
     ]);
     expect(setQuiet).not.toHaveBeenCalled();
+  });
+
+  it("preserves an empty numeric draft and refuses to commit it", async () => {
+    stubPeaks({});
+    open([clip("draft")]);
+    const input = row("Adjust Gain by")?.querySelector<HTMLInputElement>("input[type=number]");
+    typeDb("Adjust Gain by", "");
+    expect(input?.value).toBe("");
+    expect(ok()?.disabled).toBe(true);
+    await act(async () => ok()?.click());
+    expect(setMany).not.toHaveBeenCalled();
+    expect(setQuiet).not.toHaveBeenCalled();
+    typeDb("Adjust Gain by", "-6.5");
+    expect(input?.value).toBe("-6.5");
+    expect(ok()?.disabled).toBe(false);
+    await act(async () => ok()?.click());
+    expect(setQuiet).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "draft" }),
+      "data-volume",
+      expect.any(String),
+      "Audio Gain",
+    );
+    expect(setMany).not.toHaveBeenCalled();
+    expect(audioGainToDb(Number(setQuiet.mock.calls[0]?.[2]))).toBeCloseTo(-6.5, 3);
+  });
+
+  it("keeps separate numeric drafts when switching gain modes", () => {
+    stubPeaks({});
+    open([clip("switch")]);
+    typeDb("Adjust Gain by", "");
+    choose("Set Gain to");
+    expect(ok()?.disabled).toBe(false);
+    typeDb("Set Gain to", "-3.5");
+    choose("Adjust Gain by");
+    expect(
+      row("Adjust Gain by")?.querySelector<HTMLInputElement>("input[type=number]")?.value,
+    ).toBe("");
+    expect(ok()?.disabled).toBe(true);
+    choose("Set Gain to");
+    expect(row("Set Gain to")?.querySelector<HTMLInputElement>("input[type=number]")?.value).toBe(
+      "-3.5",
+    );
+    expect(ok()?.disabled).toBe(false);
   });
 
   it("Normalize All Peaks brings each clip's own peak to the target", async () => {

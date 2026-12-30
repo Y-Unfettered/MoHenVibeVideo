@@ -95,11 +95,13 @@ export function AudioGainDialog({
   const showToast = shell?.showToast ?? edit.onNotice;
   const peaks = useSourcePeaks(elements, projectId);
   const [mode, setMode] = useState<DialogMode>("adjust");
-  const [values, setValues] = useState<Record<AudioGainMode, number>>(() => ({
-    set: currentGainDb(elements[0]),
-    adjust: 0,
-    "normalize-max": 0,
-    "normalize-all": 0,
+  // Keep the editable number draft as text. Coercing each keystroke to
+  // a number rewrites the empty/sign-only intermediate value to zero.
+  const [values, setValues] = useState<Record<AudioGainMode, string>>(() => ({
+    set: String(currentGainDb(elements[0])),
+    adjust: "0",
+    "normalize-max": "0",
+    "normalize-all": "0",
   }));
   const clips: AudioGainClip[] = elements.map((el) => ({
     key: keyOf(el),
@@ -107,11 +109,14 @@ export function AudioGainDialog({
     sourcePeak: peaks?.get(keyOf(el)) ?? null,
   }));
   const peakDb = peakAmplitudeDb(clips);
-  const outOfRange = PEAK_MODES.has(mode) && mode !== "loudness" && values[mode] > 0;
-  const canApply = !outOfRange && !(PEAK_MODES.has(mode) && peakDb === null);
+  const activeDraft = mode === "loudness" ? "0" : values[mode];
+  const parsedDb = activeDraft.trim() === "" ? NaN : Number(activeDraft);
+  const activeDb = Number.isFinite(parsedDb) ? parsedDb : null;
+  const outOfRange = activeDb !== null && PEAK_MODES.has(mode) && activeDb > 0;
+  const canApply = activeDb !== null && !outOfRange && !(PEAK_MODES.has(mode) && peakDb === null);
 
   const apply = async () => {
-    if (!canApply) return;
+    if (!canApply || activeDb === null) return;
     onClose();
     try {
       if (mode === "loudness") {
@@ -120,7 +125,7 @@ export function AudioGainDialog({
         return;
       }
       const byKey = new Map(elements.map((el) => [keyOf(el), el]));
-      const plan = planAudioGain(clips, { mode, db: values[mode] });
+      const plan = planAudioGain(clips, { mode, db: activeDb });
       const edits = plan.flatMap(({ key, gain }) => {
         const element = byKey.get(key);
         return element ? [{ element, gain }] : [];
@@ -141,9 +146,10 @@ export function AudioGainDialog({
         value={values[rowMode]}
         disabled={mode !== rowMode}
         className="w-16 rounded border border-neutral-700 bg-neutral-950 px-1 text-right disabled:opacity-50"
-        onChange={(event) =>
-          setValues((prev) => ({ ...prev, [rowMode]: Number(event.target.value) || 0 }))
-        }
+        onChange={(event) => {
+          const draft = event.currentTarget.value;
+          setValues((prev) => ({ ...prev, [rowMode]: draft }));
+        }}
       />
       dB
     </span>
