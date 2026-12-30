@@ -14,6 +14,7 @@ import { PropertyPanelFlatHeader } from "./PropertyPanelFlatHeader";
 import { PropertyPanelFlatFooter } from "./PropertyPanelFlatFooter";
 import { closedGroupHeader, isSelectionHidden } from "./propertyPanelFlatClosedGroup";
 import { FlatGroupHeader } from "./propertyPanelFlatPrimitives";
+import { revealFlatInspectorGroup } from "./propertyPanelFlatScroll";
 import { FlatTextSection } from "./propertyPanelFlatTextSection";
 import { FlatStyleSection } from "./propertyPanelFlatStyleSections";
 import { FlatLayoutSection } from "./propertyPanelFlatLayoutSection";
@@ -252,11 +253,7 @@ export function PropertyPanelFlat({
     if (justToggledTimeoutRef.current) clearTimeout(justToggledTimeoutRef.current);
     justToggledTimeoutRef.current = setTimeout(() => setJustToggledIds([]), 200);
     if (isOpening) {
-      requestAnimationFrame(() =>
-        panelBodyRef.current
-          ?.querySelector<HTMLElement>('[data-flat-group-open="true"]')
-          ?.scrollIntoView?.({ block: "start" }),
-      );
+      requestAnimationFrame(() => revealFlatInspectorGroup(panelBodyRef.current));
     }
   };
   const { start: elStart, duration: elDuration } = deriveElementTiming(element, gsapAnimations);
