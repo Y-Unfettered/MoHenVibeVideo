@@ -1171,3 +1171,85 @@
     display: none;
   }
 }
+
+/* V10 home: align the actual project workspace with the approved centered
+ * composition. Keep dynamic project cards, tools and recording controls. */
+.mohen-home .mohen-home-nav-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 26px;
+  padding: 0 7px;
+  color: #89939c;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-align: left;
+}
+.mohen-home .mohen-home-nav-toggle span {
+  font-weight: 650;
+}
+.mohen-home .mohen-home-brand {
+  padding: 0 3px;
+}
+.mohen-home .mohen-home-search-trigger,
+.mohen-home.collapsed .mohen-home-nav-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  width: 100%;
+  padding: 4px;
+}
+.mohen-home .mohen-home-nav-create {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 39px;
+  width: 100%;
+  padding: 7px 8px;
+  flex-shrink: 0;
+}
+.mohen-home.collapsed .mohen-home-nav-create {
+  padding: 5px;
+}
+.mohen-home .mohen-home-nav {
+  gap: 12px;
+}
+.mohen-home .mohen-nav-heading {
+  padding-top: 10px;
+  border-top: 1px solid #30363d;
+}
+.mohen-home .mohen-home-main > :is(.mh-page-heading, .mohen-home-hero, .mohen-home-project-section, .mh-home-tools) {
+  width: calc(100% - 68px);
+  max-width: 1312px;
+  margin-inline: auto;
+}
+.mohen-home .mohen-home-main > .mh-page-heading {
+  padding-inline: 0;
+}
+.mohen-home .mohen-home-project-section {
+  scroll-margin-top: 74px;
+}
+.mohen-home .mohen-home-hero {
+  min-height: 306px;
+}
+.mohen-home .mohen-art-window {
+  max-width: 550px;
+}
+.mohen-home .mohen-art-preview {
+  height: clamp(138px, 11vw, 184px);
+}
+@media (min-width: 1650px) {
+  .mohen-home:not(.collapsed) {
+    grid-template-columns: 257px minmax(0, 1fr);
+  }
+  .mohen-home .mohen-home-hero {
+    min-height: 337px;
+  }
+}
+@media (max-width: 1100px) {
+  .mohen-home .mohen-home-main > :is(.mh-page-heading, .mohen-home-hero, .mohen-home-project-section, .mh-home-tools) {
+    width: calc(100% - 44px);
+  }
+}
