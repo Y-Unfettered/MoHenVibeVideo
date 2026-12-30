@@ -38,13 +38,17 @@ function clip(input: Partial<TimelineElement> & { id: string; src: string }): Ti
 }
 
 /** Simulate a drag-free click: pointerdown + pointerup at the same point. */
-function clickCard(host: HTMLElement): void {
+function clickCard(host: HTMLElement, button = 0): void {
   const card = host.querySelector('[draggable="true"]');
   if (!card) throw new Error("Expected a draggable card root");
   const PointerCtor = (window as { PointerEvent?: typeof MouseEvent }).PointerEvent ?? MouseEvent;
   act(() => {
-    card.dispatchEvent(new PointerCtor("pointerdown", { bubbles: true, clientX: 5, clientY: 5 }));
-    card.dispatchEvent(new PointerCtor("pointerup", { bubbles: true, clientX: 5, clientY: 5 }));
+    card.dispatchEvent(
+      new PointerCtor("pointerdown", { bubbles: true, clientX: 5, clientY: 5, button }),
+    );
+    card.dispatchEvent(
+      new PointerCtor("pointerup", { bubbles: true, clientX: 5, clientY: 5, button }),
+    );
   });
 }
 
@@ -102,5 +106,66 @@ describe("AudioRow click behavior", () => {
     clickCard(host);
 
     expect(useAssetPreviewStore.getState().previewAsset).toBe("assets/bgm.mp3");
+  });
+});
+
+describe("Asset context actions", () => {
+  const props = { projectId: "p1", onCopy: vi.fn(), copyFeedback: null };
+  function contextClick(host: HTMLElement) {
+    const card = host.querySelector('[draggable="true"]')!;
+    clickCard(host, 2);
+    act(() =>
+      card.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          button: 2,
+          clientX: 50,
+          clientY: 50,
+        }),
+      ),
+    );
+  }
+
+  it.each([
+    { name: "image", Card: AssetCard, asset: "assets/logo.png" },
+    { name: "audio", Card: AudioRow, asset: "assets/demo.mp3" },
+  ])("does not open an unused $name preview on a secondary click", ({ Card, asset }) => {
+    const host = mount(<Card {...props} asset={asset} used={false} />);
+    contextClick(host);
+    expect(useAssetPreviewStore.getState().previewAsset).toBeNull();
+    expect(document.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it("does not select a used asset when opening its actions", () => {
+    usePlayerStore.getState().setElements([clip({ id: "img1", src: "assets/logo.png" })]);
+    usePlayerStore.getState().setSelectedElementId("other");
+    const host = mount(<AssetCard {...props} asset="assets/logo.png" used />);
+    contextClick(host);
+    expect(usePlayerStore.getState().selectedElementId).toBe("other");
+  });
+
+  it("escapes the transformed dock container and keeps Add at playhead and Escape", () => {
+    const add = vi.fn();
+    const host = mount(
+      <div style={{ transform: "translateX(80px)", contain: "layout paint" }}>
+        <AssetCard {...props} asset="assets/logo.png" used={false} onAddAssetToTimeline={add} />
+      </div>,
+    );
+    contextClick(host);
+    const menu = document.querySelector('[role="menu"]')!;
+    expect(menu.parentElement?.parentElement).toBe(document.body);
+    expect(host.contains(menu)).toBe(false);
+    const addButton = Array.from(menu.querySelectorAll("button")).find(
+      (b) => b.textContent === "Add at playhead",
+    )!;
+    act(() => addButton.click());
+    expect(add).toHaveBeenCalledExactlyOnceWith("assets/logo.png");
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    contextClick(host);
+    act(() =>
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    );
+    expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 });

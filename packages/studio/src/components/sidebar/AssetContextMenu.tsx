@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { filename } from "./assetHelpers";
 import { menuClasses } from "../ui/menuStyle";
 
@@ -12,6 +13,7 @@ export function ContextMenu({
   x,
   y,
   asset,
+  ownerDocument,
   onClose,
   onCopy,
   onDelete,
@@ -21,6 +23,7 @@ export function ContextMenu({
   x: number;
   y: number;
   asset: string;
+  ownerDocument: Document;
   onClose: () => void;
   onCopy: (path: string) => void;
   onDelete?: (path: string) => void;
@@ -39,11 +42,13 @@ export function ContextMenu({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const margin = 8;
+    const viewport = ownerDocument.defaultView;
+    if (!viewport) return;
     setPos({
-      x: Math.min(x, window.innerWidth - rect.width - margin),
-      y: Math.min(y, window.innerHeight - rect.height - margin),
+      x: Math.max(margin, Math.min(x, viewport.innerWidth - rect.width - margin)),
+      y: Math.max(margin, Math.min(y, viewport.innerHeight - rect.height - margin)),
     });
-  }, [x, y, mode]);
+  }, [x, y, mode, ownerDocument]);
 
   // Keyboard contract: Escape backs out one level (rename/delete-confirm →
   // menu → closed), arrows move between menu items.
@@ -64,14 +69,14 @@ export function ContextMenu({
       );
       if (items.length === 0) return;
       e.preventDefault();
-      const idx = items.findIndex((el) => el === document.activeElement);
+      const idx = items.findIndex((el) => el === ownerDocument.activeElement);
       const delta = e.key === "ArrowDown" ? 1 : -1;
       const next = items[(idx + delta + items.length) % items.length];
       next.focus();
     };
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [mode, onClose]);
+    ownerDocument.addEventListener("keydown", onKeyDown, true);
+    return () => ownerDocument.removeEventListener("keydown", onKeyDown, true);
+  }, [mode, onClose, ownerDocument]);
 
   // Move focus into the menu on open so arrow keys work immediately.
   useEffect(() => {
@@ -97,7 +102,9 @@ export function ContextMenu({
 
   const itemCls = `${menuClasses.row} ${menuClasses.rowEnabled} active:bg-neutral-700/70 transition-colors`;
 
-  return (
+  // Dock panels can be transformed and paint-contained. Portal the viewport
+  // overlay outside those containing blocks so clientX/clientY stay valid.
+  return createPortal(
     <div
       className="fixed inset-0 z-200"
       onClick={onClose}
@@ -201,7 +208,8 @@ export function ContextMenu({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    ownerDocument.body,
   );
 }
 

@@ -33,7 +33,11 @@ export function AudioRow({
   onRename?: (oldPath: string, newPath: string) => void;
   onAddAssetToTimeline?: (path: string) => void;
 }) {
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    ownerDocument: Document;
+  } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [bars, setBars] = useState<number[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -92,14 +96,14 @@ export function AudioRow({
   ]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    pointerDownRef.current = { x: e.clientX, y: e.clientY };
+    pointerDownRef.current = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
   }, []);
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent) => {
       const origin = pointerDownRef.current;
       pointerDownRef.current = null;
-      if (!origin) return;
+      if (e.button !== 0 || !origin) return;
       if (!isPointerClick(e.clientX - origin.x, e.clientY - origin.y)) return;
       activateRow();
     },
@@ -225,7 +229,11 @@ export function AudioRow({
         }}
         onContextMenu={(e) => {
           e.preventDefault();
-          setContextMenu({ x: e.clientX, y: e.clientY });
+          setContextMenu({
+            x: e.clientX,
+            y: e.clientY,
+            ownerDocument: e.currentTarget.ownerDocument,
+          });
         }}
         className={`group w-full text-left px-4 py-1.5 flex items-center gap-2.5 transition-colors cursor-pointer outline-hidden focus-visible:bg-neutral-800/60 ${
           playing
@@ -312,6 +320,7 @@ export function AudioRow({
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
+          ownerDocument={contextMenu.ownerDocument}
           asset={asset}
           onClose={() => setContextMenu(null)}
           onCopy={onCopy}
