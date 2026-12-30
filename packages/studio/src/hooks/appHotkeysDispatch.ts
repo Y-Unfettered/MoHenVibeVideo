@@ -2,6 +2,7 @@ import { automationOwnsKey } from "./useAutomationSelectionKeyboard";
 import { usePlayerStore } from "../player";
 import type { TimelineElement } from "../player";
 import type { DomEditSelection } from "../components/editor/domEditing";
+import { ownsDockPlainKeys } from "../components/dock/dockAccessibility";
 import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
 import { isTypingTarget, ownsPlainKeys } from "@hyperframes/core/typing-target";
 import { isEditableTarget } from "../utils/timelineDiscovery";
@@ -154,7 +155,7 @@ export function dispatchModifierKey(
  *  Delete arbitration between keyframes, an automation range and the clip can
  *  be asserted without standing up the whole hook. */
 export function dispatchPlainKey(event: KeyboardEvent, _key: string, cb: HotkeyCallbacks): void {
-  if (ownsPlainKeys(event.target)) return;
+  if (ownsPlainKeys(event.target) || ownsDockPlainKeys(event.target)) return;
   const keys = getStudioKeys();
   if (matchesKey(event, "zoomSelection")) {
     if (!zoomTimelineToSelectedClips()) return;
