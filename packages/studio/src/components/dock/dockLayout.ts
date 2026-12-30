@@ -30,6 +30,27 @@ export function defaultSideWidths(viewportWidth: number) {
   return { left: Math.max(floor, left - (excess - (right - shrunkRight))), right: shrunkRight };
 }
 
+/** The measured V10 prototype's MoHen drawer dimensions, not native host defaults.
+ * Row width excludes the collapsed navigation but includes the 42px tool rail.
+ * Only a fresh layout or explicit Reset layout consumes these preferences.
+ */
+export function defaultMohenLayout(rowWidth: number) {
+  const available = Math.max(0, rowWidth - 42);
+  const floor = sideMinimumWidth(available);
+  const wide = rowWidth >= 1543;
+  const compact = rowWidth <= 1193;
+  const left = Math.max(floor, wide ? 370 : compact ? 270 : 320);
+  // The right dock group excludes the separately rendered right tool rail.
+  const right = Math.max(floor, wide ? 298 : compact ? 236 : 268);
+  const excess = Math.max(0, left + right - Math.max(0, available - MIN_PREVIEW_W));
+  const shrunkRight = Math.max(floor, right - excess);
+  return {
+    left: Math.max(floor, left - (excess - (right - shrunkRight))),
+    right: shrunkRight,
+    timelineHeight: wide ? 295 : 270,
+  };
+}
+
 /**
  * Side groups keep MIN_SIDE_W while both fit beside the preview's floor, then shrink down to
  * MIN_SIDE_W_FLOOR; below that the dock overflows and clips rather than squeezing the preview.
@@ -136,7 +157,9 @@ export function buildEditLayout(
 ) {
   registerDockPanels(api, panels);
   api.clear();
-  const widths = defaultSideWidths(viewportWidth);
+  const mohen = panels.includes("mohenChat") || panels.includes("mohenCaptions");
+  const mohenDefaults = mohen ? defaultMohenLayout(viewportWidth) : null;
+  const widths = mohenDefaults ?? defaultSideWidths(viewportWidth);
   if (panels.includes("preview")) addRegisteredPanel(api, "preview");
   if (panels.includes("timeline"))
     addRegisteredPanel(
@@ -160,5 +183,7 @@ export function buildEditLayout(
   applySideMinimums(api, viewportWidth);
   if (left) api.getPanel(left)?.group.api.setSize({ width: widths.left });
   if (right) api.getPanel(right)?.group.api.setSize({ width: widths.right });
-  api.getPanel("timeline")?.group.api.setSize({ height: DEFAULT_TIMELINE_H });
+  api.getPanel("timeline")?.group.api.setSize({
+    height: mohenDefaults?.timelineHeight ?? DEFAULT_TIMELINE_H,
+  });
 }
