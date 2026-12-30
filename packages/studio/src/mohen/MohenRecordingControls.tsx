@@ -3,12 +3,16 @@ import {
   useMohenRecording,
   startScreenRecording,
   stopScreenRecording,
+  stopRecordingForProjectChange,
   setAutoRecording,
 } from "./mohenRecording";
 import "./mohen.css";
 export function MohenRecordingControls({ project }: { project?: string }) {
   const record = useMohenRecording(),
     [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    stopRecordingForProjectChange(project);
+  }, [project]);
   useEffect(() => {
     if (record.status !== "recording" || record.started === null) {
       setSeconds(0);
