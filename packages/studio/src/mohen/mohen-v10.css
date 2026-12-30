@@ -104,3 +104,151 @@
 .mohen-chat-header>span.mohen-sync-warn{background:#422f26;color:#ffc49c}
 
 .mohen-sync-backup{margin:6px 12px 0;padding:5px 8px;background:#342a24;border:1px solid #6b4b33;border-radius:6px;color:#edac7c;font-size:11px;cursor:pointer}
+
+/* ============================================================
+   V12 visual restoration (feat/v12-muse-ui)
+   Source of truth: MoHen-Studio-HTML-prototype-v10 (user supplied).
+   Tokens: --bg #111316 / --panel #191c20 / --surface #202429 /
+   --line #2d3239 / --text #eff1f4 / --muted #969ca8 /
+   --accent #edac7c / --accent2 #c47c51 / radius 9.
+   Scoped to the editor shell so the paper (light) theme no longer
+   splits the workbench into half-dark / half-light; home untouched.
+   Presentation only: no layout state, dock, timeline or chat logic.
+   ============================================================ */
+.mohen-edit-shell{
+  color-scheme:dark;
+  --color-bg-0:#111316;--color-bg-1:#111316;--color-bg-2:#202429;--color-surface:#191c20;--color-surface-alt:#202429;--color-input:#13171b;--color-raised:#262a30;
+  --color-text-0:#eff1f4;--color-text-1:#eff1f4;--color-text-body:#eff1f4;--color-text-2:#cbd0d8;--color-text-3:#aeb6c0;--color-text-muted:#969ca8;--color-text-4:#969ca8;--color-text-5:#818a98;--color-text-off:#6c7480;
+  --color-border:#2d3239;--color-hairline:#2d3239;--color-border-strong:#363d45;--color-border-input:#353b43;--color-hover:#2a2f36;--color-press:#31363d;
+  --color-accent:#edac7c;--color-accent-ink:#f0b68c;--color-accent-hover:#f8bc91;--color-on-accent:#2b211c;--color-on:#3b3028;--color-on-hover:#45372b;--color-ring:#edac7c;--color-selection:#edac7c;--color-playhead:#f3b381;
+  --color-neutral-950:#111316;--color-neutral-900:#191c20;--color-neutral-800:#2d3239;--color-neutral-700:#3c424a;--color-neutral-600:#707a87;--color-neutral-500:#909aa7;--color-neutral-400:#a9b2be;--color-neutral-300:#c2c9d1;--color-neutral-200:#dce1e8;--color-neutral-100:#e8ecf1;--color-neutral-50:#f4f6f8;
+  --panel-shell-bg:#111316;--panel-card-bg:#191c20;--panel-card-border:#2d3239;--panel-strip-bg:#191c20;--panel-tab-bg-hover:#282d32;
+  --timeline-shell-bg:#171a1e;--timeline-shell-border:#2d3239;--timeline-row-bg:#181c20;--timeline-row-border:#282e34;--timeline-gutter-bg:#1c2025;--timeline-gutter-border:#30363d;--timeline-tick-text:#929ca9;--timeline-tick-major:#3d434c;--timeline-tick-minor:#2b3037;
+  --timeline-clip-radius:5px;--timeline-clip-audio-radius:5px;--timeline-clip-band-height:17px;--timeline-clip-band-bg:#364556;--timeline-clip-bg:#354455;--timeline-clip-border:#516b83;--timeline-clip-border-active:#edac7c;--timeline-clip-selection:#edac7c;--timeline-clip-shadow:0 1px 3px #0003;
+  --timeline-clip-audio-bg:#2d4b41;--timeline-clip-audio-border:#3d6b5a;--timeline-clip-audio-bg-hover:#3a6053;--timeline-waveform-bar-rgb:156,221,189;--timeline-waveform-muted-rgb:118,151,144;
+  --studio-preview-bg:#101215;
+  --bg-1:#191c20;--bg-2:#202429;--text-1:#eff1f4;--text-2:#cbd0d8;--text-3:#aeb6c0;--text-4:#969ca8;--border:#2d3239;--border-strong:#363d45;--hover:#2a2f36;
+  background:#111316;color:#eff1f4;font-size:13px;
+}
+/* ---- generic controls (prototype .btn/.iconbtn/fields) ---- */
+.mohen-edit-shell button{transition:background-color .12s ease,color .12s ease,border-color .12s ease}
+.mohen-edit-shell button:focus-visible,.mohen-edit-shell input:focus-visible,.mohen-edit-shell textarea:focus-visible,.mohen-edit-shell select:focus-visible{outline:2px solid #edac7c;outline-offset:1px}
+.mohen-edit-shell button:disabled{opacity:.45;cursor:not-allowed}
+.mohen-edit-shell input[type="text"],.mohen-edit-shell input[type="search"],.mohen-edit-shell input[type="number"],.mohen-edit-shell select,.mohen-edit-shell textarea{background:#111519;border:1px solid #343a43;border-radius:6px;color:#e7e9ec}
+.mohen-edit-shell input::placeholder,.mohen-edit-shell textarea::placeholder{color:#848b95}
+.mohen-edit-shell input[type="range"]{accent-color:#edac7c}
+.mohen-edit-shell input[type="checkbox"],.mohen-edit-shell input[type="radio"]{accent-color:#edac7c}
+.mohen-edit-shell kbd{background:#272b31;border:1px solid #3b4047;border-radius:4px;color:#9eaab6}
+.mohen-edit-shell ::-webkit-scrollbar{width:10px;height:10px}
+.mohen-edit-shell ::-webkit-scrollbar-thumb{background:#343b43;border-radius:6px;border:2px solid #171a1e}
+.mohen-edit-shell ::-webkit-scrollbar-thumb:hover{background:#454e58}
+.mohen-edit-shell ::-webkit-scrollbar-track{background:transparent}
+.mohen-edit-shell ::selection{background:#edac7c55}
+/* ---- top toolbar (prototype .header 58 / shell 12px padding) ---- */
+.mohen-edit-shell .mh-studio-header{height:56px;background:#181b1f;border-bottom:1px solid #2d3239;padding:0 14px}
+.mohen-edit-shell .mh-header-actions button{border-radius:7px;white-space:nowrap}
+.mohen-edit-shell .mh-export{background:#edac7c!important;color:#2b211c!important;border:1px solid #edac7c!important;padding:7px 13px;font-size:13px}
+.mohen-edit-shell .mh-export:hover{background:#f8bc91!important}
+.mohen-edit-shell .mh-icon-btn{width:30px;height:30px;border-radius:6px;color:#969ca8}
+.mohen-edit-shell .mh-icon-btn:hover{background:#2b3036;color:#f8f8fa}
+.mohen-edit-shell .mh-engine-status{color:#969ca8;font-size:11px}
+/* ---- stage steps (prototype .steps 44 in shell) ---- */
+.mohen-edit-shell .mh-stage-bar{height:44px;background:#15181b;border-bottom:1px solid #2d3239;padding:0 12px}
+.mohen-edit-shell .mh-step{height:32px;border-radius:7px;font-size:12.5px;color:#969ca8}
+.mohen-edit-shell .mh-step:hover{background:#202429;color:#eff1f4}
+.mohen-edit-shell .mh-step.active{background:#302923;color:#f2b78b}
+.mohen-edit-shell .mh-step.active>span{background:#edac7c;color:#211b18;border-color:#edac7c}
+/* ---- dock panels & tabs (prototype .panel/.tabbar 40) ---- */
+.mohen-edit-shell .hf-dock{
+  --dv-group-view-background-color:#191c20;
+  --dv-tabs-and-actions-container-background-color:#191c20;
+  --dv-activegroup-visiblepanel-tab-background-color:#191c20;
+  --dv-activegroup-visiblepanel-tab-color:#eff1f4;
+  --dv-activegroup-hiddenpanel-tab-background-color:#191c20;
+  --dv-activegroup-hiddenpanel-tab-color:#969ca8;
+  --dv-inactivegroup-visiblepanel-tab-background-color:#191c20;
+  --dv-inactivegroup-visiblepanel-tab-color:#cbd0d8;
+  --dv-inactivegroup-hiddenpanel-tab-background-color:#191c20;
+  --dv-inactivegroup-hiddenpanel-tab-color:#969ca8;
+  --dv-tab-divider-color:#2d3239;--dv-separator-border:#2d3239;
+  --dv-sash-color:#2d3239;--dv-active-sash-color:#edac7c;
+  --dv-icon-hover-background-color:#2a2f36;
+  --dv-drag-over-background-color:#edac7c22;--dv-drag-over-border-color:#edac7c;
+  background:#111316;color:#eff1f4;
+}
+.mohen-edit-shell .hf-dock .dv-groupview{background:#191c20}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container{background:#191c20;border-bottom:1px solid #2d3239}
+.mohen-edit-shell .hf-dock .dv-tab{color:#969ca8;font-size:12.5px}
+.mohen-edit-shell .hf-dock .dv-tab:hover{color:#eff1f4;background:#202429}
+.mohen-edit-shell .hf-dock .dv-tab.dv-active-tab{color:#eff1f4}
+.mohen-edit-shell .hf-dock-tab-fill{background:#edac7c;border-radius:2px}
+/* ---- left AI chat (prototype .chat-*) ---- */
+.mohen-edit-shell .mohen-native-chat{background:#191d21}
+.mohen-edit-shell .mohen-chat-header{border-bottom:1px solid #2d3239;padding:12px 13px}
+.mohen-edit-shell .mohen-history article{background:#252a30;border:1px solid #373d45;border-radius:8px}
+.mohen-edit-shell .mohen-welcome{background:#20252a;border:1px solid #343b42;border-radius:9px}
+.mohen-edit-shell .mohen-compose{background:#191d21;border-top:1px solid #2d3239;padding:11px}
+.mohen-edit-shell .mohen-compose textarea{background:#20252a;border:1px solid #3a4149;border-radius:10px;padding:10px;font-size:13px;line-height:1.55}
+.mohen-edit-shell .mohen-compose textarea:focus{border-color:#c47c51}
+.mohen-edit-shell .mohen-ref-card{background:#2a3835;border:1px solid #44534e;color:#bad3c9;border-radius:6px}
+.mohen-edit-shell .mohen-native-chat button{border:1px solid #353b43;background:#23272d;border-radius:7px;color:#dbe1e8}
+.mohen-edit-shell .mohen-native-chat button:hover{background:#30363d}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary{background:#edac7c;border-color:#edac7c;color:#2b211c;font-weight:720;border-radius:7px}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover{background:#f8bc91}
+/* ---- center preview & player (prototype .stage/.player 48) ---- */
+.mohen-edit-shell .mh-native-preview{background:#101215!important}
+.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background:#101215;background-image:radial-gradient(#2a2c32 .7px,transparent .7px);background-size:17px 17px}
+.mohen-edit-shell .mh-native-preview iframe{box-shadow:0 14px 38px #0007;border-radius:2px}
+.mohen-edit-shell .mh-preview-meta{background:#15181c;border-bottom:1px solid #272c32;color:#929aa6}
+.mohen-edit-shell .mh-player-controls{background:#181b1f;border-top:1px solid #252a30;padding:4px 10px 7px}
+.mohen-edit-shell .mh-player-controls button{border-radius:6px;color:#aeb6c0}
+.mohen-edit-shell .mh-player-controls button:hover{background:#2b3036;color:#f8f8fa}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"],.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]{width:35px!important;height:35px!important;border-radius:50%!important;background:#eaae81!important;color:#2b231d!important;box-shadow:0 2px 10px #0006}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"]:hover,.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]:hover{background:#f5bd96!important}
+.mohen-edit-shell .mh-player-controls button.font-mono{color:#edac7c;font-weight:650}
+/* ---- right panels: assets / inspector / captions ---- */
+.mohen-edit-shell .mh-assets-panel{background:#191c20;color:#eff1f4}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card{background:#20242a;border:1px solid #323841;border-radius:8px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card:hover{border-color:#b98866;background:#282a2d}
+.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"]{background:#111417;border:1px solid #343940;border-radius:6px;color:#e4e7ec;font-size:12.5px}
+.mohen-edit-shell .mohen-caption-panel{background:#191c20;color:#eff1f4}
+.mohen-edit-shell .mohen-cue.selected{background:#282724;border-color:#775941}
+.mohen-edit-shell .mohen-cue.playing .mohen-cue-number{background:#edac7c;color:#27211c}
+.mohen-edit-shell [data-panel-section]{border-bottom:1px solid #2e333a}
+.mohen-edit-shell .mh-right-rail{background:#171b1f;border-left:1px solid #2d3239;width:43px}
+.mohen-edit-shell .mh-right-rail button{color:#939eaa;border-radius:6px}
+.mohen-edit-shell .mh-right-rail button:hover{background:#262b31;color:#eff1f4}
+.mohen-edit-shell .mh-right-rail button.active{background:#33302b;color:#efb38e}
+/* ---- timeline (prototype .timeline/.track 40/.clip r5/.playhead) ---- */
+.mohen-edit-shell [data-studio-timeline]{background:#171a1e;color:#d9e1e8;border-top:1px solid #3a3f45}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip{border-radius:5px}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip:hover{filter:brightness(1.13)}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-selected{border-color:#ffd3a3!important;box-shadow:0 0 0 1px #e5a775 inset!important}
+.mohen-edit-shell [data-studio-timeline] button{border-radius:6px;color:#aeb6c0}
+.mohen-edit-shell [data-studio-timeline] button:hover{background:#2b3036;color:#f8f8fa}
+/* ---- left nav rail (prototype .side-nav) ---- */
+.mohen-edit-shell .mh-editor-nav{background:#15181b;border-right:1px solid #2b3035}
+.mohen-edit-shell .mh-editor-nav button{border-radius:7px;color:#aeb6c0}
+.mohen-edit-shell .mh-editor-nav button:hover{background:#262b31;color:#f0f1f3}
+.mohen-edit-shell .mh-editor-nav button.on{background:#302a25;color:#f0b68d}
+.mohen-edit-shell .mh-brand-mark{background:#edac7c;border-radius:8px;color:#202021}
+/* ---- small widths: keep entries reachable, no wrap/overflow ---- */
+@media(max-width:1400px){
+  .mohen-edit-shell .mh-engine-status{display:none}
+  .mohen-edit-shell .mh-header-project strong{max-width:150px}
+  .mohen-edit-shell .mh-stage-state{display:none}
+}
+@media(max-width:1100px){
+  .mohen-edit-shell .mh-studio-header{padding:0 8px;gap:6px}
+  .mohen-edit-shell .mh-header-actions{gap:4px}
+  .mohen-edit-shell .mh-step{padding:0 5px;font-size:11.5px}
+  .mohen-edit-shell .mh-stage-label{display:none}
+}
+/* ---- V12 editor-view comparison pass (prototype workspace) ---- */
+.mohen-edit-shell{--timeline-playhead-glow:#edac7c33;--timeline-playhead-shadow:#0009}
+.mohen-edit-shell .mh-header-actions button{height:32px;padding:0 11px;font-size:12.5px}
+.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background-image:radial-gradient(#34373e .8px,transparent .8px)}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-gutter],.mohen-edit-shell [data-studio-timeline] .timeline-track-header{background:#1c2025;border-right:1px solid #30363d;color:#cbd0d8}
+.mohen-edit-shell [data-studio-timeline] .timeline-ruler{color:#929ca9;font-size:10.5px}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip__label{color:#e8eef4;font-size:11px}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-audio{background:#2d4b41;border-color:#3d6b5a}
