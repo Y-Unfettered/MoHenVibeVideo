@@ -2,8 +2,8 @@ import { useCallback, useSyncExternalStore } from "react";
 import { CornersIn, CornersOut, DotsThree, X } from "@phosphor-icons/react";
 import type { IDockviewHeaderActionsProps } from "dockview-react";
 import { IconButton, Menu, MenuCheckboxItem, MenuItem, MenuSeparator } from "../ui";
-import { useDockLayoutStore } from "./dockLayoutStore";
-import { PANEL_DEFINITIONS, isPanelId, panelsInZone } from "./panelRegistry";
+import { useDockLayoutStore, toggleVisiblePanel } from "./dockLayoutStore";
+import { isPanelId, panelTitle, panelZone } from "./panelRegistry";
 
 /** Panel menu, maximise and close group, drawn on the active group's strip only. */
 export function DockStripActions({
@@ -20,27 +20,30 @@ export function DockStripActions({
     [containerApi],
   );
   const maximized = useSyncExternalStore(subscribe, () => api.isMaximized());
-  const openPanels = useDockLayoutStore((state) => state.openPanels);
-  const togglePanel = useDockLayoutStore((state) => state.togglePanel);
+  const visiblePanels = useDockLayoutStore((state) => state.visiblePanels);
+  const available = useDockLayoutStore((state) => state.panels);
   const resetLayout = useDockLayoutStore((state) => state.resetLayout);
   if (!isGroupActive) return null;
 
-  const first = panels.find((panel) => isPanelId(panel.id))?.id;
-  const menuPanels = isPanelId(first) ? panelsInZone(PANEL_DEFINITIONS[first].zone) : [];
+  const zones = new Set(
+    panels.flatMap((p) => (isPanelId(p.id) ? [panelZone(p.id, available)] : [])),
+  );
+  const menuPanels = available.filter((id) => zones.has(panelZone(id, available)));
   return (
     <div className="hf-dock-strip-actions">
       <Menu
         align="end"
         aria-label="Panel menu"
+        className="hf-dock-panel-menu"
         trigger={<IconButton size="sm" aria-label="Panel menu" icon={<DotsThree size={16} />} />}
       >
         {menuPanels.map((id) => (
           <MenuCheckboxItem
             key={id}
-            checked={openPanels.has(id)}
-            onCheckedChange={() => togglePanel(id)}
+            checked={visiblePanels.has(id)}
+            onCheckedChange={() => toggleVisiblePanel(id)}
           >
-            {PANEL_DEFINITIONS[id].title}
+            {panelTitle(id, available)}
           </MenuCheckboxItem>
         ))}
         <MenuSeparator />

@@ -19,19 +19,31 @@ import { installDockAccessibility } from "./dockAccessibility";
 import { DockStripActions } from "./DockStripActions";
 import { DockTab } from "./DockTab";
 import { installTabFill } from "./dockTabFill";
-import { addRegisteredPanel, applySideMinimums, buildEditLayout } from "./dockLayout";
+import {
+  addRegisteredPanel,
+  applySideMinimums,
+  buildEditLayout,
+  registerDockPanels,
+} from "./dockLayout";
 import { DOCK_PANEL_COMPONENT, parseDockLayout } from "./dockLayoutSchema";
-import { useDockLayoutStore, type DockController, type DockSnapshot } from "./dockLayoutStore";
+import {
+  useDockLayoutStore,
+  toggleVisiblePanel,
+  type DockController,
+  type DockSnapshot,
+} from "./dockLayoutStore";
 import {
   PANEL_DEFINITIONS,
   PANEL_IDS,
   isPanelId,
   panelsInZone,
+  panelZone,
+  panelTitle,
   type PanelDefinition,
   type PanelId,
 } from "./panelRegistry";
 import "./dock.css";
-import { menuClasses } from "../ui/menuStyle";
+import { Menu, MenuCheckboxItem, MenuItem, MenuSeparator } from "../ui";
 
 const PERSIST_DEBOUNCE_MS = 250;
 
@@ -99,40 +111,99 @@ interface DockOptions {
   dockWidth: () => number;
 }
 
-function createController(api: DockviewApi, options: DockOptions): DockController {
+function createController(
+  api: DockviewApi,
+  options: DockOptions,
+  changed: () => void,
+): DockController {
   const open = (id: PanelId) => {
-    if (api.getPanel(id)) return;
-    const { zone, reopen: preferred } = PANEL_DEFINITIONS[id];
-    const reopen: PanelDefinition["reopen"] =
-      zone === "center" || options.panels.includes(preferred.near)
-        ? preferred
-        : { near: "preview", direction: zone };
+    if (!options.panels.includes(id) || api.getPanel(id)) return;
+    const zone = panelZone(id, options.panels);
+    const reopen = PANEL_DEFINITIONS[id].reopen;
     // Side columns are tab groups; preview and timeline are separate groups in the centre.
     const sibling =
       zone === "center"
         ? undefined
-        : panelsInZone(zone).find((other) => other !== id && api.getPanel(other));
+        : panelsInZone(zone, options.panels).find((other) => {
+            const panel = api.getPanel(other);
+            return (
+              other !== id &&
+              panel &&
+              panel.group.panels.every(
+                (p) => isPanelId(p.id) && panelZone(p.id, options.panels) === zone,
+              )
+            );
+          });
     if (sibling) {
       addRegisteredPanel(api, id, { referencePanel: sibling, direction: "within" });
       return;
     }
-    const hasAnchor = api.getPanel(reopen.near) !== undefined;
-    const position = { referencePanel: reopen.near, direction: reopen.direction };
-    addRegisteredPanel(api, id, hasAnchor ? position : undefined);
+    if (zone !== "center") {
+      const anchor = api.getPanel("preview");
+      addRegisteredPanel(
+        api,
+        id,
+        anchor ? { referencePanel: "preview", direction: zone } : { direction: zone },
+      );
+    } else {
+      addRegisteredPanel(
+        api,
+        id,
+        api.getPanel(reopen.near)
+          ? { referencePanel: reopen.near, direction: reopen.direction }
+          : { direction: id === "preview" ? "above" : "below" },
+      );
+    }
   };
   return {
-    open,
-    activate: (id) => {
+    open: (id) => {
       open(id);
-      api.getPanel(id)?.api.setActive();
+      changed();
+    },
+    activate: (id) => {
+      if (!options.panels.includes(id)) return;
+      const existing = api.getPanel(id);
+      if (api.hasMaximizedGroup() && !existing?.group.api.isMaximized()) api.exitMaximizedGroup();
+      open(id);
+      const panel = api.getPanel(id);
+      panel?.group.api.setVisible(true);
+      panel?.api.setActive();
+      changed();
     },
     close: (id) => {
       const panel = api.getPanel(id);
-      if (panel) api.removePanel(panel);
+      if (panel) {
+        api.removePanel(panel);
+        changed();
+      }
     },
     setTitle: (id, title) => api.getPanel(id)?.api.setTitle(title),
-    setGroupVisible: (id, visible) => api.getPanel(id)?.group.api.setVisible(visible),
-    reset: () => buildEditLayout(api, options.dockWidth(), options.panels),
+    setGroupVisible: (id, visible) => {
+      const group = api.getPanel(id)?.group;
+      if (!group) return;
+      if (!visible) {
+        const zone = panelZone(id, options.panels);
+        const other = group.panels.find(
+          (p) => isPanelId(p.id) && panelZone(p.id, options.panels) !== zone,
+        );
+        if (other) {
+          if (
+            group.activePanel &&
+            isPanelId(group.activePanel.id) &&
+            panelZone(group.activePanel.id, options.panels) === zone
+          )
+            other.api.setActive();
+          changed();
+          return;
+        }
+      }
+      group.api.setVisible(visible);
+      changed();
+    },
+    reset: () => {
+      buildEditLayout(api, options.dockWidth(), options.panels);
+      changed();
+    },
   };
 }
 
@@ -183,6 +254,7 @@ function Root({
     ({ api }: DockviewReadyEvent) => {
       disposeRef.current();
       const options = { panels, storageKey, dockWidth };
+      registerDockPanels(api, panels);
       restoreOrBuild(api, projectId, options);
       applySideMinimums(api, dockWidth());
       const root = api.groups[0]?.element.closest<HTMLElement>(".hf-dock");
@@ -191,18 +263,17 @@ function Root({
       // Sides size against dockWidth, the window by default; the dock's own box lags a resize.
       const resizeObserver = new ResizeObserver(() => applySideMinimums(api, dockWidth()));
       if (root) resizeObserver.observe(root);
-      const store = useDockLayoutStore.getState();
-      store.attach(createController(api, options), panels);
-      store.sync(snapshot(api));
-      const pending = store.takePendingActivation();
-      if (pending) api.getPanel(pending)?.api.setActive();
-
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let pendingLayout: ReturnType<DockviewApi["toJSON"]> | undefined;
+      const flush = () => {
+        if (pendingLayout)
+          writeStudioUiPreferences({ dockLayout: pendingLayout }, undefined, projectId, storageKey);
+        pendingLayout = undefined;
+      };
       const persist = () => {
+        pendingLayout = api.toJSON();
         clearTimeout(timer);
-        timer = setTimeout(() => {
-          writeStudioUiPreferences({ dockLayout: api.toJSON() }, undefined, projectId, storageKey);
-        }, PERSIST_DEBOUNCE_MS);
+        timer = setTimeout(flush, PERSIST_DEBOUNCE_MS);
       };
       // dockview does not fire onDidLayoutChange for add/remove/activate,
       // so every event class is wired to the same sync+persist pair.
@@ -210,6 +281,10 @@ function Root({
         useDockLayoutStore.getState().sync(snapshot(api));
         persist();
       };
+      const store = useDockLayoutStore.getState();
+      const controller = createController(api, options, onDockChange);
+      store.attach(controller, panels);
+      store.sync(snapshot(api));
       const subscriptions = [
         api.onDidAddPanel(() => {
           applySideMinimums(api, dockWidth());
@@ -222,9 +297,13 @@ function Root({
         api.onDidRemovePanel(onDockChange),
         api.onDidActivePanelChange(onDockChange),
         api.onDidLayoutChange(onDockChange),
+        api.onDidMaximizedGroupChange(onDockChange),
       ];
+      const pending = store.takePendingActivation();
+      if (pending) controller.activate(pending);
       disposeRef.current = () => {
         clearTimeout(timer);
+        flush();
         for (const subscription of subscriptions) subscription.dispose();
         disposeAccessibility();
         disposeTabFill();
@@ -258,7 +337,8 @@ function Panel({ id, title, children }: { id: PanelId; title?: string; children:
   const visible = useDockLayoutStore((state) => state.visiblePanels.has(id));
   const controller = useDockLayoutStore((state) => state.controller);
   const open = useDockLayoutStore((state) => state.openPanels.has(id));
-  const label = title ?? PANEL_DEFINITIONS[id].title;
+  const panels = useDockLayoutStore((state) => state.panels);
+  const label = title ?? panelTitle(id, panels);
   useEffect(() => {
     if (open) controller?.setTitle(id, label);
   }, [controller, id, label, open]);
@@ -268,63 +348,36 @@ function Panel({ id, title, children }: { id: PanelId; title?: string; children:
 }
 
 function WindowMenu() {
-  const openPanels = useDockLayoutStore((state) => state.openPanels);
+  const visiblePanels = useDockLayoutStore((state) => state.visiblePanels);
   const panels = useDockLayoutStore((state) => state.panels);
-  const togglePanel = useDockLayoutStore((state) => state.togglePanel);
   const resetLayout = useDockLayoutStore((state) => state.resetLayout);
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [open]);
-
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="h-7 px-2.5 rounded-md text-[11px] font-medium text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
-      >
-        Window
-      </button>
-      {open && (
-        <div role="menu" className={`${menuClasses.panel} absolute right-0 top-8 z-50 w-44`}>
-          {panels.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={openPanels.has(id)}
-              onClick={() => togglePanel(id)}
-              className={`${menuClasses.row} ${menuClasses.rowEnabled} flex items-center gap-2`}
-            >
-              <span className="w-3 text-accent-ink">{openPanels.has(id) ? "✓" : ""}</span>
-              {PANEL_DEFINITIONS[id].title}
-            </button>
-          ))}
-          <div className={menuClasses.divider} />
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              resetLayout();
-              setOpen(false);
-            }}
-            className={`${menuClasses.row} ${menuClasses.rowEnabled}`}
-          >
-            Reset layout
-          </button>
-        </div>
-      )}
-    </div>
+    <Menu
+      align="end"
+      aria-label="Window"
+      className="hf-dock-panel-menu"
+      trigger={
+        <button
+          type="button"
+          data-mohen-dock-control
+          className="h-7 px-2.5 rounded-md text-[11px] font-medium text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
+        >
+          Window
+        </button>
+      }
+    >
+      {panels.map((id) => (
+        <MenuCheckboxItem
+          key={id}
+          checked={visiblePanels.has(id)}
+          onCheckedChange={() => toggleVisiblePanel(id)}
+        >
+          {panelTitle(id, panels)}
+        </MenuCheckboxItem>
+      ))}
+      <MenuSeparator />
+      <MenuItem onClick={resetLayout}>Reset layout</MenuItem>
+    </Menu>
   );
 }
 

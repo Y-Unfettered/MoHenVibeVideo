@@ -1,6 +1,6 @@
 import type { Direction, DockviewApi } from "dockview-react";
 import { DOCK_PANEL_COMPONENT } from "./dockLayoutSchema";
-import { PANEL_DEFINITIONS, PANEL_IDS, isPanelId, type PanelId } from "./panelRegistry";
+import { PANEL_IDS, isPanelId, panelTitle, panelZone, type PanelId } from "./panelRegistry";
 
 const MIN_PREVIEW_W = 360;
 const MIN_PREVIEW_H = 200;
@@ -44,16 +44,24 @@ function holdsPreview(group: DockviewApi["groups"][number]) {
 }
 
 /** The zone of a group whose every tab is a side panel, else null. */
-function sideZone(group: DockviewApi["groups"][number]): "left" | "right" | null {
+function sideZone(
+  group: DockviewApi["groups"][number],
+  panels: readonly PanelId[],
+): "left" | "right" | null {
   const zones = group.panels.map((panel) =>
-    isPanelId(panel.id) ? PANEL_DEFINITIONS[panel.id].zone : "center",
+    isPanelId(panel.id) ? panelZone(panel.id, panels) : "center",
   );
   const first = zones[0];
-  const allSide = zones.every((zone) => zone !== "center");
+  const allSide = zones.every((zone) => zone === first && zone !== "center");
   return allSide && first && first !== "center" ? first : null;
 }
 
 /** Idempotent; rewrites every group's minimum, since dockview keeps a constraint once set. */
+const availablePanels = new WeakMap<DockviewApi, readonly PanelId[]>();
+export function registerDockPanels(api: DockviewApi, panels: readonly PanelId[]) {
+  availablePanels.set(api, panels);
+}
+
 export function applySideMinimums(api: DockviewApi, dockWidth = window.innerWidth) {
   const minimumWidth = sideMinimumWidth(dockWidth);
   const cap = defaultSideWidths(dockWidth);
@@ -70,7 +78,8 @@ export function applySideMinimums(api: DockviewApi, dockWidth = window.innerWidt
     for (const zone of ["left", "right"] as const)
       for (const group of api.groups) {
         const limit = zone === "right" ? cap.right : cap.left;
-        if (sideZone(group) === zone && group.width > limit) group.api.setSize({ width: limit });
+        if (sideZone(group, availablePanels.get(api) ?? PANEL_IDS) === zone && group.width > limit)
+          group.api.setSize({ width: limit });
       }
   }
 }
@@ -91,7 +100,7 @@ export function addRegisteredPanel(
   return api.addPanel({
     id,
     component: DOCK_PANEL_COMPONENT,
-    title: PANEL_DEFINITIONS[id].title,
+    title: panelTitle(id, availablePanels.get(api)),
     renderer: "always",
     ...minimumSize(id),
     ...(position ? { position } : {}),
@@ -109,7 +118,9 @@ function addSideColumn(
   addRegisteredPanel(
     api,
     first,
-    direction === "left" ? { direction: "left" } : { referencePanel: "preview", direction },
+    direction === "right" && api.getPanel("preview")
+      ? { referencePanel: "preview", direction }
+      : { direction },
   );
   for (const id of rest)
     addRegisteredPanel(api, id, { referencePanel: first, direction: "within" });
@@ -123,12 +134,29 @@ export function buildEditLayout(
   viewportWidth: number,
   panels: readonly PanelId[] = PANEL_IDS,
 ) {
+  registerDockPanels(api, panels);
   api.clear();
   const widths = defaultSideWidths(viewportWidth);
-  addRegisteredPanel(api, "preview");
-  addRegisteredPanel(api, "timeline", { referencePanel: "preview", direction: "below" });
-  const right = addSideColumn(api, DEFAULT_RIGHT, panels, "right");
-  const left = addSideColumn(api, DEFAULT_LEFT, panels, "left");
+  if (panels.includes("preview")) addRegisteredPanel(api, "preview");
+  if (panels.includes("timeline"))
+    addRegisteredPanel(
+      api,
+      "timeline",
+      api.getPanel("preview") ? { referencePanel: "preview", direction: "below" } : undefined,
+    );
+  const nativeAssets = panelZone("assets", panels) === "left";
+  const right = addSideColumn(
+    api,
+    DEFAULT_RIGHT.filter((id) => !nativeAssets || id !== "assets"),
+    panels,
+    "right",
+  );
+  const left = addSideColumn(
+    api,
+    nativeAssets ? ["compositions", "assets", "code", "catalog"] : DEFAULT_LEFT,
+    panels,
+    "left",
+  );
   applySideMinimums(api, viewportWidth);
   if (left) api.getPanel(left)?.group.api.setSize({ width: widths.left });
   if (right) api.getPanel(right)?.group.api.setSize({ width: widths.right });
