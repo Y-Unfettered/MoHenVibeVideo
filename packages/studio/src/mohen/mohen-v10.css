@@ -427,3 +427,82 @@
 .mohen-edit-shell .mh-assets-panel .grid.grid-cols-2{gap:7px;padding:0 10px 8px}
 .mohen-edit-shell .mh-assets-panel .mh-asset-thumb{min-height:62px}
 .mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:6px 7px 7px;min-height:30px}
+
+/* ============================================================
+   V12-NIGHT-003: AI chat + right captions/property vs prototype.
+   Prototype chat: user message is a right-aligned bubble, scope
+   anchors are pills, compose is one inset rounded card holding
+   attachment chips, a borderless textarea and a ghost action row
+   with a pill send. Caption rows are a plain ordered list (no
+   boxed textareas); property sections get tighter, even padding.
+   Presentation only; no JSX/Dock/logic changes.
+   ============================================================ */
+/* ---- chat: scope pills + conversation selector ---- */
+.mohen-edit-shell .mohen-chat-row select{height:34px;border-radius:8px;padding:0 10px}
+.mohen-edit-shell .mohen-chat-row button{width:34px;height:34px;border-radius:8px}
+.mohen-edit-shell .mohen-scope strong{font-size:13.5px}
+.mohen-edit-shell .mohen-anchor-buttons button{height:28px;border-radius:999px}
+/* ---- chat: user bubble (prototype right-aligned message) ---- */
+.mohen-edit-shell .mohen-history article{align-self:flex-end;max-width:88%;background:#2c3138;border:1px solid #3a4048;border-radius:12px 12px 4px 12px;padding:9px 12px 10px}
+.mohen-edit-shell .mohen-history article>small{display:block;text-align:right;color:#93a0ad;font-size:10.5px;margin-bottom:4px}
+.mohen-edit-shell .mohen-history article p{font-size:13px;line-height:1.6;color:#e7ebef}
+.mohen-edit-shell .mohen-history article .mohen-ref-card{border-radius:8px;margin:4px 0}
+.mohen-edit-shell .mohen-welcome{border-radius:12px}
+.mohen-edit-shell .mh-chat-quick button{border-radius:8px}
+/* ---- chat: compose as one inset card (chips / text / actions) ---- */
+.mohen-edit-shell .mohen-compose{margin:0 12px 12px;padding:10px 10px 8px;background:#20252a;border:1px solid #3a4149;border-radius:12px;gap:6px}
+.mohen-edit-shell .mohen-compose:focus-within{border-color:#c47c51;box-shadow:0 0 0 1px #c47c5155}
+.mohen-edit-shell .mohen-compose textarea{min-height:52px;background:transparent;border:0;border-radius:0;padding:4px 2px;outline:none}
+.mohen-edit-shell .mohen-compose textarea:focus{border:0;outline:none}
+.mohen-edit-shell .mohen-pending{max-height:96px}
+.mohen-edit-shell .mohen-pending .mohen-ref-card{border-radius:8px;padding:6px 9px;margin:0}
+.mohen-edit-shell .mohen-compose-actions{border-top:1px solid #2d333b;padding-top:8px;margin-top:2px}
+.mohen-edit-shell .mohen-compose-actions button{background:transparent;border-color:transparent;color:#aeb6c0;border-radius:8px}
+.mohen-edit-shell .mohen-compose-actions button:hover{background:#2b3036;color:#eff1f4}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary{background:#edac7c;border-color:#edac7c;color:#2b211c;border-radius:999px;padding:0 14px}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover{background:#f8bc91;color:#2b211c}
+/* ---- captions: search + filter pills, plain ordered cue list ---- */
+.mohen-edit-shell .mohen-caption-header{padding:12px}
+.mohen-edit-shell .mohen-caption-tools{padding:10px 12px 6px;gap:6px}
+.mohen-edit-shell .mohen-caption-tools>input{height:32px;border-radius:8px;padding:0 10px}
+.mohen-edit-shell .mohen-caption-tools button{height:30px;border-radius:999px;padding:0 10px;font-size:11.5px}
+.mohen-edit-shell .mohen-caption-meta{margin:2px 12px 6px}
+.mohen-edit-shell .mohen-caption-list{padding:0 10px 10px}
+.mohen-edit-shell .mohen-cue{grid-template-columns:30px minmax(0,1fr);gap:6px;padding:7px;margin:3px 0;border:1px solid transparent;border-bottom-color:#262b31;border-radius:8px}
+.mohen-edit-shell .mohen-cue:hover{background:#20242a}
+.mohen-edit-shell .mohen-cue.selected{background:#2a2622;border:1px solid #775941}
+.mohen-edit-shell .mohen-cue .mohen-cue-number{border-radius:6px;min-height:26px;padding:4px 1px;font-variant-numeric:tabular-nums}
+.mohen-edit-shell .mohen-caption-panel .mohen-cue textarea{background:transparent;border:0;border-radius:6px;padding:4px 6px;min-height:28px;font-size:13px;line-height:1.55}
+.mohen-edit-shell .mohen-caption-panel .mohen-cue textarea:focus{background:#1d2126;box-shadow:inset 0 0 0 1px #775941;outline:none}
+.mohen-edit-shell .mohen-caption-footer{padding:9px 12px;gap:6px}
+.mohen-edit-shell .mohen-caption-footer small{line-height:1.45}
+.mohen-edit-shell .mohen-caption-footer button{border-radius:999px;padding:5px 10px}
+.mohen-edit-shell .mohen-caption-style{padding:10px 12px;gap:8px}
+.mohen-edit-shell .mohen-caption-style input,.mohen-edit-shell .mohen-caption-style select{min-height:28px;border-radius:6px}
+.mohen-edit-shell .mohen-preset-row button{border-radius:6px}
+/* ---- property: tighter, even section rhythm ---- */
+.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]{border-bottom:1px solid #2a2f36}
+.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]>div:first-child{padding:9px 12px}
+.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]>div:nth-child(2){padding:0 12px 12px}
+.mohen-edit-shell [data-mohen-panel="design"] textarea{background:#13171b;border:1px solid #30363d;border-radius:6px;font-size:12px}
+.mohen-edit-shell [data-mohen-panel="design"] select{font-size:12px}
+@media(max-width:1400px){
+  .mohen-edit-shell .mohen-compose{margin:0 10px 10px}
+  .mohen-edit-shell .mohen-history article{max-width:92%}
+  .mohen-edit-shell .mohen-caption-tools{padding:9px 10px 5px}
+  .mohen-edit-shell .mohen-caption-list{padding:0 8px 8px}
+}
+/* ---- V12-NIGHT-003B: long attachment names must not clip the remove × ----
+   .mohen-pending is a grid; its implicit auto column sized to the nowrap
+   filename's max-content, pushing the card (and ×) past the compose box.
+   Pin the track to minmax(0,1fr) and let the card/name shrink + ellipsize. */
+.mohen-edit-shell .mohen-pending{grid-template-columns:minmax(0,1fr);min-width:0}
+.mohen-edit-shell .mohen-pending .mohen-ref-card{min-width:0;max-width:100%}
+.mohen-edit-shell .mohen-pending .mohen-ref-head strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mohen-edit-shell .mohen-pending .mohen-ref-head button{flex:none;width:22px;height:22px}
+/* Narrow caption panel: search shrinks, filter/footer buttons never hide. */
+.mohen-edit-shell .mohen-caption-tools>input{flex:1 1 auto;min-width:0}
+.mohen-edit-shell .mohen-caption-tools button{flex:none;white-space:nowrap}
+.mohen-edit-shell .mohen-caption-footer{flex-wrap:wrap}
+.mohen-edit-shell .mohen-caption-footer small{min-width:0}
+.mohen-edit-shell .mohen-caption-footer button{flex:none;white-space:nowrap}
