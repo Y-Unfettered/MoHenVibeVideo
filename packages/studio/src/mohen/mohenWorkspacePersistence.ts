@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { createElement, useEffect, useSyncExternalStore } from "react";
+import { useFileManagerContextOptional } from "../contexts/FileManagerContext";
 import { useProjectFileWriter } from "../hooks/useProjectFileWriter";
 import { StudioFileConflictError } from "../utils/studioSaveDiagnostics";
 import {
@@ -59,6 +60,13 @@ export function chooseMohenWorkspace(
 
 const activeWrites = new Map<string, Promise<void>>();
 export function MohenWorkspacePersistence({ projectId }: { projectId: string }) {
+  // The native EditorShell can be embedded without a project file manager.
+  // In that host, the MoHen chat is unavailable and must not start file I/O.
+  const fileManager = useFileManagerContextOptional();
+  return fileManager ? createElement(MohenWorkspacePersistenceActive, { projectId }) : null;
+}
+
+function MohenWorkspacePersistenceActive({ projectId }: { projectId: string }) {
   const { readOptionalProjectFile, writeProjectFile, fileVersions } = useProjectFileWriter({
     projectId,
   });
