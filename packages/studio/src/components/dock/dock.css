@@ -203,3 +203,30 @@
     animation: none;
   }
 }
+
+/* Reclaim vertical track space in MoHen's single timeline group. Keep the
+ * actual Dockview tab, drag target, focus and panel actions; a group with
+ * any other tab retains the standard strip to preserve mixed docking. */
+.mohen-edit-shell .hf-dock
+  .dv-groupview:has([data-tab-panel-id="timeline"]):not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"]))) {
+  --dv-tabs-and-actions-container-height: 31px;
+}
+
+.mohen-edit-shell .hf-dock
+  .dv-groupview:has([data-tab-panel-id="timeline"]):not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"])))
+  .dv-tabs-and-actions-container {
+  height: 31px;
+  align-items: center;
+}
+
+.mohen-edit-shell .hf-dock
+  .dv-groupview:has([data-tab-panel-id="timeline"]):not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"])))
+  :is(.dv-scrollable, .dv-tab) {
+  height: 30px;
+}
+
+.mohen-edit-shell .hf-dock
+  .dv-groupview:has([data-tab-panel-id="timeline"]):not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"])))
+  .dv-right-actions-container {
+  align-self: center;
+}

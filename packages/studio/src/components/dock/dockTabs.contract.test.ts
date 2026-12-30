@@ -74,6 +74,19 @@ describe("dock panel strip contract", () => {
     expect(tab).toContain("align-items: center");
   });
 
+  it("only compacts a standalone timeline in the MoHen shell, never hiding controls", () => {
+    const compact = rules(dockCss).filter((rule) => rule.selector.includes('data-tab-panel-id="timeline"'));
+    expect(compact).toHaveLength(4);
+    for (const rule of compact) {
+      expect(rule.selector).toContain(".mohen-edit-shell .hf-dock");
+      expect(rule.selector).toContain(':not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"])))');
+      expect(rule.body).not.toMatch(/display\s*:\s*none|visibility\s*:\s*hidden/);
+    }
+    expect(compact[0]?.body).toContain("--dv-tabs-and-actions-container-height: 31px");
+    expect(compact[1]?.body).toContain("height: 31px");
+    expect(compact[2]?.body).toContain("height: 30px");
+  });
+
   it("takes every colour from a token", () => {
     expect(dockCss).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(/i);
   });
