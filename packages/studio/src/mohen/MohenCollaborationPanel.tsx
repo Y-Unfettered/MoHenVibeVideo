@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useFileManagerContext } from "../contexts/FileManagerContext";
+import {
+  useFileManagerContext,
+  useFileManagerContextOptional,
+} from "../contexts/FileManagerContext";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { useDomEditActionsContext, useDomEditSelectionContext } from "../contexts/DomEditContext";
 import { usePlayerStore } from "../player";
@@ -80,6 +83,17 @@ function RefCard({ reference, onRemove }: { reference: MohenReference; onRemove?
 
 export function MohenCollaborationPanel() {
   const { projectId } = useStudioShellContext();
+  const fileManager = useFileManagerContextOptional();
+  // An embedded native EditorShell can be hosted without project-file access.
+  // Do not mount the MoHen file-backed workspace in that host; its other panels
+  // and native editing controls must remain usable.
+  if (!fileManager) {
+    return (
+      <div role="status" className="px-4 py-3 text-xs text-text-4">
+        AI chat requires project file access in this host.
+      </div>
+    );
+  }
   return <MohenPanel key={projectId} />;
 }
 function MohenPanel() {
