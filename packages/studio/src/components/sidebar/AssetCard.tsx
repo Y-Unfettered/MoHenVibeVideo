@@ -42,10 +42,10 @@ function CopyChip({ feedback, asset }: { feedback: CopyFeedback; asset: string }
 /** Open the row/tile context menu at the pointer, shared by asset tile + font row. */
 function openAssetContextMenu(
   e: React.MouseEvent,
-  setContextMenu: (menu: { x: number; y: number }) => void,
+  setContextMenu: (menu: { x: number; y: number; ownerDocument: Document }) => void,
 ): void {
   e.preventDefault();
-  setContextMenu({ x: e.clientX, y: e.clientY });
+  setContextMenu({ x: e.clientX, y: e.clientY, ownerDocument: e.currentTarget.ownerDocument });
 }
 
 /**
@@ -134,7 +134,11 @@ export function AssetCard({
   onRename,
   onAddAssetToTimeline,
 }: AssetCardProps) {
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    ownerDocument: Document;
+  } | null>(null);
   const [hovered, setHovered] = useState(false);
   const [imgError, setImgError] = useState(false);
   const isCopied = copyFeedback?.path === asset && copyFeedback.ok;
@@ -159,7 +163,7 @@ export function AssetCard({
   const clearPreviewAsset = useAssetPreviewStore((s) => s.clearPreviewAsset);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    pointerDownRef.current = { x: e.clientX, y: e.clientY };
+    pointerDownRef.current = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
   }, []);
 
   // Reveal the clip when the asset is already on the timeline, otherwise open
@@ -196,7 +200,7 @@ export function AssetCard({
     (e: React.PointerEvent) => {
       const origin = pointerDownRef.current;
       pointerDownRef.current = null;
-      if (!origin) return;
+      if (e.button !== 0 || !origin) return;
       if (!isPointerClick(e.clientX - origin.x, e.clientY - origin.y)) return;
       activateCard();
     },
@@ -292,6 +296,7 @@ export function AssetCard({
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
+          ownerDocument={contextMenu.ownerDocument}
           asset={asset}
           onClose={() => setContextMenu(null)}
           onCopy={onCopy}
@@ -326,7 +331,11 @@ export function FontRow({
   onRename,
   onAddAssetToTimeline,
 }: FontRowProps) {
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    ownerDocument: Document;
+  } | null>(null);
   const name = basename(asset);
   const extension = ext(asset);
   const isCopied = copyFeedback?.path === asset && copyFeedback.ok;
@@ -379,6 +388,7 @@ export function FontRow({
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
+          ownerDocument={contextMenu.ownerDocument}
           asset={asset}
           onClose={() => setContextMenu(null)}
           onCopy={onCopy}
