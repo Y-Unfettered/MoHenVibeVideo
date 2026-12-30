@@ -538,7 +538,10 @@
 .mohen-edit-shell .mh-assets-panel .mh-asset-card{border-radius:8px}
 .mohen-edit-shell .mh-assets-panel .mh-asset-card:focus-visible{border-color:#edac7c;outline:2px solid #edac7c66;outline-offset:1px}
 .mohen-edit-shell .mh-assets-panel .mh-asset-thumb{height:59px;min-height:0;aspect-ratio:auto;background:#15181c}
-.mohen-edit-shell .mh-assets-panel .mh-asset-thumb img{width:100%;height:100%;object-fit:cover}
+/* 006B2: image thumbs contain (full subject, no crop); video frame
+   (img alt="") and hover <video> stay cover. Height/title unchanged. */
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb img{width:100%;height:100%;object-fit:contain}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb img[alt=""],.mohen-edit-shell .mh-assets-panel .mh-asset-thumb video{object-fit:cover}
 .mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:5px 7px 6px;min-height:0}
 .mohen-edit-shell .mh-assets-panel .mh-asset-caption span{font-size:12px;font-weight:650;color:#eff1f4}
 @media(max-height:830px){
