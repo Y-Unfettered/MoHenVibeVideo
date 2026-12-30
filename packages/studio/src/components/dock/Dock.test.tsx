@@ -6,6 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as dockLayout from "./dockLayout";
 import { Dock } from "./Dock";
+import { ownsDockPlainKeys } from "./dockAccessibility";
+import { shouldIgnorePlaybackShortcutTarget } from "../../player/lib/playbackShortcuts";
 import { parseDockLayout } from "./dockLayoutSchema";
 import { useDockLayoutStore } from "./dockLayoutStore";
 import { PANEL_IDS } from "./panelRegistry";
@@ -109,18 +111,22 @@ afterEach(() => {
 // only the active tab's content per group. `slideshow` is never part of the
 // default build — StudioRightPanels opens it itself when the file is one.
 const DEFAULT_OPEN = PANEL_IDS.filter((id) => id !== "slideshow");
-const DEFAULT_VISIBLE = ["preview", "timeline", "compositions", "design"];
+const DEFAULT_VISIBLE = ["preview", "timeline", "mohenChat", "design"];
 
 describe("Dock on React 19", () => {
-  it("mounts the default layout's ten panels, showing only each group's active tab", () => {
+  it("mounts every default panel, with active tabs and intentionally retained captions", () => {
     const host = mount("p1");
     for (const id of DEFAULT_VISIBLE) {
       expect(host.querySelector(`[data-testid="content-${id}"]`)).not.toBeNull();
     }
-    for (const id of DEFAULT_OPEN.filter((id) => !DEFAULT_VISIBLE.includes(id))) {
+    for (const id of DEFAULT_OPEN.filter(
+      (id) => !DEFAULT_VISIBLE.includes(id) && id !== "mohenCaptions",
+    )) {
       expect(host.querySelector(`[data-testid="content-${id}"]`)).toBeNull();
     }
     expect(host.querySelector('[data-testid="content-slideshow"]')).toBeNull();
+    expect(host.querySelector('[data-testid="content-mohenCaptions"]')).not.toBeNull();
+    expect(useDockLayoutStore.getState().visiblePanels).toEqual(new Set(DEFAULT_VISIBLE));
     expect(useDockLayoutStore.getState().openPanels).toEqual(new Set(DEFAULT_OPEN));
   });
 
@@ -167,27 +173,38 @@ describe("Dock on React 19", () => {
     mount("p1");
     act(() => useDockLayoutStore.getState().closePanel("compositions"));
     act(() => useDockLayoutStore.getState().togglePanel("compositions"));
-    expect(persistedGroupOf("compositions")).toContain('"assets"');
+    expect(persistedGroupOf("compositions")).toContain('"mohenChat"');
   });
 
   it("reopens a side panel next to the preview when its whole column was closed", () => {
     mount("p1");
     const { closePanel, togglePanel } = useDockLayoutStore.getState();
-    for (const id of ["compositions", "assets", "code", "catalog"] as const)
+    for (const id of ["mohenChat", "compositions", "code", "catalog"] as const)
       act(() => closePanel(id));
     act(() => togglePanel("compositions"));
     expect(useDockLayoutStore.getState().openPanels.has("compositions")).toBe(true);
     expect(useDockLayoutStore.getState().visiblePanels.has("compositions")).toBe(true);
   });
 
-  it("reopens a panel whose usual neighbour is only closed exactly as before: no new position", () => {
+  it("reopens a panel in its usual side even when the entire side is closed", () => {
     mount("p1");
     const { closePanel, togglePanel } = useDockLayoutStore.getState();
-    for (const id of ["compositions", "assets", "code", "catalog"] as const)
+    for (const id of [
+      "design",
+      "mohenCaptions",
+      "assets",
+      "layers",
+      "renders",
+      "variables",
+      "motionBlur",
+    ] as const)
       act(() => closePanel(id));
     addRegisteredPanel.mockClear();
     act(() => togglePanel("assets"));
-    expect(addRegisteredPanel).toHaveBeenCalledWith(expect.anything(), "assets", undefined);
+    expect(addRegisteredPanel).toHaveBeenCalledWith(expect.anything(), "assets", {
+      referencePanel: "preview",
+      direction: "right",
+    });
   });
 
   it("reopens the timeline as its own group, never as a tab of the preview", () => {
@@ -218,6 +235,78 @@ describe("Dock on React 19", () => {
     );
     const host = mount("p1");
     expect(host.querySelector('[data-testid="content-preview"]')).not.toBeNull();
+  });
+});
+
+describe("Dock recovery and compatibility", () => {
+  it("reveals a hidden tab rather than closing it when selected in Window", async () => {
+    const host = mount("p1");
+    await act(async () => useDockLayoutStore.getState().setZoneVisible("right", false));
+    expect(useDockLayoutStore.getState().openPanels.has("assets")).toBe(true);
+    expect(useDockLayoutStore.getState().visiblePanels.has("assets")).toBe(false);
+    const menu = [...host.querySelectorAll("button")].find((b) => b.textContent === "Window");
+    await act(async () => menu?.click());
+    const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((el) =>
+      el.textContent?.includes("素材"),
+    ) as HTMLElement;
+    expect(item.getAttribute("aria-checked")).toBe("false");
+    await act(async () => item.click());
+    expect(useDockLayoutStore.getState().visiblePanels.has("assets")).toBe(true);
+    expect(host.querySelector('[data-testid="content-assets"]')).not.toBeNull();
+  });
+  it("keeps keyboard editing and playback away from focused dock chrome", () => {
+    const host = mount("p1");
+    for (const control of host.querySelectorAll(
+      '.dv-sash, [role="tab"], [data-mohen-dock-control]',
+    )) {
+      expect(ownsDockPlainKeys(control)).toBe(true);
+      expect(shouldIgnorePlaybackShortcutTarget(control)).toBe(true);
+    }
+    expect(ownsDockPlainKeys(host.querySelector('[data-testid="content-preview"]'))).toBe(false);
+  });
+  it("exits maximized mode when activating a different group", async () => {
+    mount("p1");
+    await act(async () => {
+      dockApi!.getPanel("preview")!.group.api.maximize();
+      useDockLayoutStore.getState().activatePanel("assets");
+    });
+    expect(dockApi!.hasMaximizedGroup()).toBe(false);
+    expect(useDockLayoutStore.getState().visiblePanels.has("assets")).toBe(true);
+  });
+  it("activates a closed panel in a hidden group", async () => {
+    mount("p1");
+    await act(async () => {
+      useDockLayoutStore.getState().closePanel("assets");
+      useDockLayoutStore.getState().setZoneVisible("right", false);
+      useDockLayoutStore.getState().activatePanel("assets");
+    });
+    expect(useDockLayoutStore.getState().visiblePanels.has("assets")).toBe(true);
+  });
+  it("does not collapse the preview when a side tab has been docked into it", async () => {
+    mount("p1");
+    const preview = dockApi!.getPanel("preview")!;
+    const assets = dockApi!.getPanel("assets")!;
+    await act(async () => {
+      assets.api.moveTo({ group: preview.group });
+      assets.api.setActive();
+      useDockLayoutStore.getState().setZoneVisible("right", false);
+    });
+    expect(preview.group.api.isVisible).toBe(true);
+    expect(preview.group.activePanel?.id).toBe("preview");
+  });
+  it("preserves a just-changed layout on immediate unmount", () => {
+    mount("p1");
+    act(() => useDockLayoutStore.getState().closePanel("renders"));
+    act(() => root?.unmount());
+    root = null;
+    const stored = readStudioUiPreferences(undefined, "p1").dockLayout;
+    expect(stored?.panels.renders).toBeUndefined();
+    expect(stored?.panels.preview).toBeDefined();
+  });
+  it("does not add unavailable panels to a restricted host", async () => {
+    mount("p1", {}, { panels: ["assets", "renders"] });
+    await act(async () => useDockLayoutStore.getState().activatePanel("mohenChat"));
+    expect(useDockLayoutStore.getState().openPanels).toEqual(new Set(["assets", "renders"]));
   });
 });
 
@@ -268,8 +357,14 @@ describe("a host's dock", () => {
     expect(dockApi?.getPanel("assets")?.group.id).not.toBe(dockApi?.getPanel("renders")?.group.id);
     const menu = [...host.querySelectorAll("button")].find((b) => b.textContent === "Window");
     act(() => menu?.click());
-    const items = [...host.querySelectorAll('[role="menuitemcheckbox"]')].map((i) => i.textContent);
-    expect(items).toEqual(["✓Preview", "✓Timeline", "✓Assets", "✓Renders"]);
+    const items = [...document.querySelectorAll('[role="menuitemcheckbox"]')];
+    expect(items.map((i) => i.textContent?.replace("✓", "").trim())).toEqual([
+      "Preview",
+      "Timeline",
+      "Assets",
+      "Renders",
+    ]);
+    expect(items.every((i) => i.getAttribute("aria-checked") === "true")).toBe(true);
   });
 
   it("keeps its layout alone under its own key, never in Studio's preferences", () => {

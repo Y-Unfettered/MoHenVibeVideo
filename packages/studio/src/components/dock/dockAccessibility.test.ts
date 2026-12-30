@@ -68,10 +68,13 @@ describe("dock sashes", () => {
   it("resize the neighbouring groups by 16px per arrow press, 64px with Shift", () => {
     const left = widthOf("compositions") as number;
     const preview = widthOf("preview") as number;
+    const right = widthOf("design") as number;
     const sash = columnSash(0);
     press(sash, "ArrowRight");
     expect(widthOf("compositions")).toBe(left + 16);
-    expect(widthOf("preview")).toBe(preview - 16);
+    expect((widthOf("preview") as number) + (widthOf("design") as number)).toBe(
+      preview + right - 16,
+    );
     press(sash, "ArrowRight", { shiftKey: true });
     expect(widthOf("compositions")).toBe(left + 80);
     press(sash, "ArrowLeft");
@@ -135,7 +138,7 @@ describe("dock tab strips", () => {
       sash.dispatchEvent(onSash);
       press(tab, "ArrowRight", init);
       expect(onSash.defaultPrevented).toBe(false);
-      expect(active()).toBe("compositions");
+      expect(active()).toBe("mohenChat");
     }
     expect(widthOf("compositions")).toBe(left);
   });
@@ -145,22 +148,22 @@ describe("dock tab strips", () => {
     const active = () => api.getPanel("compositions")?.group.activePanel?.id;
     (tabs[0] as HTMLElement).focus();
     press(tabs[0] as HTMLElement, "ArrowRight");
-    expect(active()).toBe("assets");
+    expect(active()).toBe("compositions");
     expect(document.activeElement).toBe(tabs[1]);
     press(tabs[1] as HTMLElement, "ArrowLeft");
     press(tabs[0] as HTMLElement, "ArrowLeft");
     expect(active()).toBe("catalog");
     expect(document.activeElement).toBe(tabs[3]);
     press(tabs[3] as HTMLElement, "ArrowRight");
-    expect(active()).toBe("compositions");
+    expect(active()).toBe("mohenChat");
   });
 
   it("jump to the first and last tab with Home and End", () => {
     const tabs = tabsOf("design");
     press(tabs[0] as HTMLElement, "End");
     expect(api.getPanel("design")?.group.activePanel?.id).toBe("motionBlur");
-    expect(document.activeElement).toBe(tabs[4]);
-    press(tabs[4] as HTMLElement, "Home");
+    expect(document.activeElement).toBe(tabs[6]);
+    press(tabs[6] as HTMLElement, "Home");
     expect(api.getPanel("design")?.group.activePanel?.id).toBe("design");
   });
 });

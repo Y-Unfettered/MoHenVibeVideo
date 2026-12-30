@@ -1,11 +1,5 @@
 import { create } from "zustand";
-import {
-  PANEL_DEFINITIONS,
-  PANEL_IDS,
-  panelsInZone,
-  type PanelId,
-  type PanelZone,
-} from "./panelRegistry";
+import { panelZone, PANEL_IDS, panelsInZone, type PanelId, type PanelZone } from "./panelRegistry";
 
 /** The narrow surface Dock.Root exposes; dockview types never leave the dock folder. */
 export interface DockController {
@@ -62,11 +56,11 @@ export const useDockLayoutStore = create<DockLayoutState>((set, get) => ({
     set((state) => {
       const lastActive = { ...state.lastActive };
       for (const id of snapshot.groupActivePanels ?? []) {
-        const zone = PANEL_DEFINITIONS[id].zone;
+        const zone = panelZone(id, state.panels);
         if (zone !== "center") lastActive[zone] = id;
       }
       const { activePanel } = snapshot;
-      if (activePanel) lastActive[PANEL_DEFINITIONS[activePanel].zone] = activePanel;
+      if (activePanel) lastActive[panelZone(activePanel, state.panels)] = activePanel;
       return { ...snapshot, lastActive };
     }),
   takePendingActivation: () => {
@@ -75,13 +69,12 @@ export const useDockLayoutStore = create<DockLayoutState>((set, get) => ({
     return pendingActivation;
   },
   activatePanel: (id) => {
-    const { controller } = get();
+    const { controller, panels } = get();
     if (!controller) {
       set({ pendingActivation: id });
       return;
     }
-    controller.setGroupVisible(id, true);
-    controller.activate(id);
+    if (panels.includes(id)) controller.activate(id);
   },
   closePanel: (id) => get().controller?.close(id),
   togglePanel: (id) => {
@@ -90,8 +83,8 @@ export const useDockLayoutStore = create<DockLayoutState>((set, get) => ({
     else activatePanel(id);
   },
   setZoneVisible: (zone, visible) => {
-    const { controller, openPanels } = get();
-    for (const id of panelsInZone(zone)) {
+    const { controller, openPanels, panels } = get();
+    for (const id of panelsInZone(zone, panels)) {
       if (openPanels.has(id)) controller?.setGroupVisible(id, visible);
     }
   },
@@ -107,4 +100,12 @@ export function visiblePanelInZone(
   const last = lastActive[zone];
   if (last && visiblePanels.has(last)) return last;
   return panelsInZone(zone).find((id) => visiblePanels.has(id)) ?? null;
+}
+
+/** Menus reveal an existing hidden tab before treating it as a close action. */
+export function toggleVisiblePanel(id: PanelId) {
+  const state = useDockLayoutStore.getState();
+  if (!state.panels.includes(id)) return;
+  if (state.visiblePanels.has(id)) state.closePanel(id);
+  else state.activatePanel(id);
 }

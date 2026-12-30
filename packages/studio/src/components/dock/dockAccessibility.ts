@@ -96,3 +96,14 @@ export function installDockAccessibility(api: DockviewApi, root: HTMLElement): (
     for (const subscription of subscriptions) subscription.dispose();
   };
 }
+
+/** Focus inside dock chrome belongs to its controls, not global editing/playback shortcuts. */
+export function ownsDockPlainKeys(target: EventTarget | null): boolean {
+  return (
+    typeof Element !== "undefined" &&
+    target instanceof Element &&
+    target.closest(
+      '[data-mohen-dock-control], .hf-dock [role="tab"], .hf-dock .dv-sash, .hf-dock-strip-actions, .hf-dock-panel-menu',
+    ) !== null
+  );
+}

@@ -77,6 +77,37 @@ export function isPanelId(value: unknown): value is PanelId {
   return typeof value === "string" && (PANEL_IDS as readonly string[]).includes(value);
 }
 
-export function panelsInZone(zone: PanelZone): PanelId[] {
-  return PANEL_IDS.filter((id) => PANEL_DEFINITIONS[id].zone === zone);
+const NATIVE_TITLES: Partial<Record<PanelId, string>> = {
+  preview: "Preview",
+  timeline: "Timeline",
+  compositions: "Compositions",
+  assets: "Assets",
+  code: "Code",
+  catalog: "Catalog",
+  design: "Design",
+  layers: "Layers",
+  renders: "Renders",
+  variables: "Variables",
+  slideshow: "Slideshow",
+  motionBlur: "Blur",
+};
+
+function nativeHost(available: readonly PanelId[]) {
+  return !available.includes("mohenChat") && !available.includes("mohenCaptions");
+}
+
+/** Embedded native hosts retain their original panel zones and names. */
+export function panelZone(id: PanelId, available: readonly PanelId[] = PANEL_IDS): PanelZone {
+  return id === "assets" && nativeHost(available) ? "left" : PANEL_DEFINITIONS[id].zone;
+}
+
+export function panelTitle(id: PanelId, available: readonly PanelId[] = PANEL_IDS): string {
+  return (nativeHost(available) && NATIVE_TITLES[id]) || PANEL_DEFINITIONS[id].title;
+}
+
+export function panelsInZone(
+  zone: PanelZone,
+  available: readonly PanelId[] = PANEL_IDS,
+): PanelId[] {
+  return available.filter((id) => panelZone(id, available) === zone);
 }
