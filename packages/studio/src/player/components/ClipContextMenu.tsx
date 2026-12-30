@@ -8,6 +8,7 @@ import type { TimelineClipMenuItem } from "./TimelineTypes";
 import { ClipMenuToolItems } from "./clipMenuToolItems";
 import { ClipMenuAudioItems } from "./clipMenuAudioItems";
 import { ClipMenuLinkItems } from "./clipMenuLinkItems";
+import { ClipMenuMohenReference } from "./clipMenuMohenReference";
 import { menuClasses } from "../../components/ui/menuStyle";
 import { useTimelineEditContextOptional } from "../../contexts/TimelineEditContext";
 import { keyHint, useStudioKeys } from "./studioShortcuts";
@@ -139,6 +140,7 @@ export const ClipContextMenu = memo(function ClipContextMenu({
           <HostItems items={hostItems} onClose={onClose} />
         </div>
       )}
+      <ClipMenuMohenReference element={element} currentTime={currentTime} onClose={onClose} />
       <div role="group" aria-label="Time" className={menuClasses.group}>
         {splitLabel && (
           <button
