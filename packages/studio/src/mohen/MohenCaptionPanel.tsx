@@ -14,10 +14,10 @@ import {
   importSrt,
   newCue,
   normalizeStyle,
-  MOHEN_FONTS,
   type MohenCue,
   type MohenTextStyle,
 } from "./mohenCaptions";
+import { MohenCaptionStylePanel, type MohenTextPreset } from "./MohenCaptionStylePanel";
 import "./mohen.css";
 
 type Props = {
@@ -28,9 +28,8 @@ type Props = {
     files: Record<string, { before: string; after: string }>;
   }) => Promise<void>;
 };
-type Preset = { name: string; style: MohenTextStyle };
 const PRESET_KEY = "mohen.text.presets.v1";
-function loadPresets(): Preset[] {
+function loadPresets(): MohenTextPreset[] {
   try {
     const raw = JSON.parse(localStorage.getItem(PRESET_KEY) ?? "[]");
     return Array.isArray(raw)
@@ -387,189 +386,18 @@ function CaptionEditor({
             </div>
           )}
           {mode === "style" && style && (
-            <section className="mohen-caption-style">
-              <label className="mohen-switch">
-                <input
-                  type="checkbox"
-                  checked={applyAll}
-                  onChange={(e) => setApplyAll(e.target.checked)}
-                />{" "}
-                应用于全部字幕
-              </label>
-              <label>
-                字体
-                <select
-                  aria-label="字幕字体"
-                  value={style.font}
-                  onChange={(e) => updateStyle({ font: e.target.value })}
-                >
-                  {MOHEN_FONTS.map((f) => (
-                    <option key={f}>{f}</option>
-                  ))}
-                </select>
-              </label>
-              <div className="mohen-style-grid">
-                <label>
-                  字号
-                  <input
-                    aria-label="字幕字号"
-                    type="number"
-                    min="12"
-                    max="240"
-                    value={style.size}
-                    onChange={(e) => updateStyle({ size: Number(e.target.value) })}
-                  />
-                </label>
-                <label>
-                  字距
-                  <input
-                    aria-label="字幕字距"
-                    type="number"
-                    min="-10"
-                    max="40"
-                    value={style.letter}
-                    onChange={(e) => updateStyle({ letter: Number(e.target.value) })}
-                  />
-                </label>
-                <label>
-                  行距
-                  <input
-                    aria-label="字幕行距"
-                    type="number"
-                    min=".7"
-                    max="3"
-                    step=".05"
-                    value={style.line}
-                    onChange={(e) => updateStyle({ line: Number(e.target.value) })}
-                  />
-                </label>
-              </div>
-              <div className="mohen-styles-actions">
-                {(
-                  [
-                    ["bold", "B"],
-                    ["italic", "I"],
-                    ["underline", "U"],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    aria-label={k === "bold" ? "加粗" : k === "italic" ? "斜体" : "下划线"}
-                    aria-pressed={style[k]}
-                    onClick={() => updateStyle({ [k]: !style[k] })}
-                  >
-                    {label}
-                  </button>
-                ))}
-                {(["left", "center", "right"] as const).map((align, i) => (
-                  <button
-                    key={align}
-                    aria-pressed={style.align === align}
-                    onClick={() => updateStyle({ align })}
-                  >
-                    {["左", "中", "右"][i]}
-                  </button>
-                ))}
-              </div>
-              <div className="mohen-style-grid">
-                <label>
-                  文字
-                  <input
-                    aria-label="字幕颜色"
-                    type="color"
-                    value={style.color}
-                    onChange={(e) => updateStyle({ color: e.target.value })}
-                  />
-                </label>
-                <label>
-                  重点
-                  <input
-                    aria-label="重点颜色"
-                    type="color"
-                    value={style.emphasis}
-                    onChange={(e) => updateStyle({ emphasis: e.target.value })}
-                  />
-                </label>
-                <label>
-                  描边
-                  <input
-                    aria-label="描边颜色"
-                    type="color"
-                    value={style.strokeColor}
-                    onChange={(e) => updateStyle({ strokeColor: e.target.value })}
-                  />
-                </label>
-              </div>
-              <div className="mohen-style-grid">
-                <label>
-                  描边
-                  <input
-                    type="number"
-                    min="0"
-                    max="12"
-                    value={style.stroke}
-                    onChange={(e) => updateStyle({ stroke: Number(e.target.value) })}
-                  />
-                </label>
-                <label className="mohen-switch">
-                  <input
-                    type="checkbox"
-                    checked={style.shadow}
-                    onChange={(e) => updateStyle({ shadow: e.target.checked })}
-                  />{" "}
-                  阴影
-                </label>
-                <label className="mohen-switch">
-                  <input
-                    type="checkbox"
-                    checked={style.background}
-                    onChange={(e) => updateStyle({ background: e.target.checked })}
-                  />{" "}
-                  背景
-                </label>
-              </div>
-              <div className="mohen-caption-presets">
-                <b>我的文字预设</b>
-                <div className="mohen-caption-tools">
-                  <input
-                    aria-label="预设名称"
-                    placeholder="命名当前样式"
-                    value={presetName}
-                    onChange={(e) => setPresetName(e.target.value)}
-                  />
-                  <button disabled={!presetName.trim()} onClick={savePreset}>
-                    保存预设
-                  </button>
-                </div>
-                {!presets.length ? (
-                  <small>调整满意后保存自己的样式。</small>
-                ) : (
-                  presets.map((p) => (
-                    <div className="mohen-preset-row" key={p.name}>
-                      <button onClick={() => updateStyle(p.style)}>
-                        <span
-                          style={{
-                            fontFamily: p.style.font,
-                            color: p.style.color,
-                            background: "#3a3d41",
-                            fontWeight: p.style.bold ? 700 : 400,
-                          }}
-                        >
-                          Aa
-                        </span>{" "}
-                        {p.name}
-                      </button>
-                      <button
-                        aria-label={"删除预设 " + p.name}
-                        onClick={() => deletePreset(p.name)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </section>
+            <MohenCaptionStylePanel
+              key={chosen?.id}
+              style={style}
+              applyAll={applyAll}
+              setApplyAll={setApplyAll}
+              updateStyle={updateStyle}
+              presets={presets}
+              presetName={presetName}
+              setPresetName={setPresetName}
+              savePreset={savePreset}
+              deletePreset={deletePreset}
+            />
           )}
           <div className="mohen-caption-list">
             {cues.map((cue, index) => {
