@@ -332,3 +332,51 @@
   .mohen-edit-shell .mohen-compose-actions .mohen-primary{padding:0 10px}
   .mohen-edit-shell .mohen-compose-actions>span{font-size:10px}
 }
+
+/* ============================================================
+   V12-NIGHT-002A round 3: measured prototype parity.
+   Prototype editor @1920: header 58, steps 44, chat 370 wide /
+   head 48 / scope flush 96, stage pad 20/25/15, player 48,
+   timeline 295 (top 40, labels 132, track 40, clip 32 r5),
+   panel-head 43, base font 14. Current: header 56, chat 319 /
+   head 54 / scope inset card 131, player 65, timeline 243 with
+   toolbar+ruler squeezed at the panel boundary. CSS-only fixes
+   below; dock widths/heights remain layout state (JSX list).
+   ============================================================ */
+.mohen-edit-shell{font-size:14px}
+.mohen-edit-shell .mh-studio-header{height:58px;padding:0 18px;gap:17px}
+.mohen-edit-shell .mh-stage-bar{height:44px;padding:0 19px;gap:8px}
+.mohen-edit-shell .mh-step{font-size:12.5px}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container{height:43px}
+.mohen-edit-shell .hf-dock .dv-tab{height:42px}
+.mohen-edit-shell .hf-dock .dv-scrollable{height:42px}
+/* chat: prototype flush scope + 48 head + roomier body */
+.mohen-edit-shell .mohen-chat-header{min-height:48px;height:48px;padding:0 12px}
+.mohen-edit-shell .mohen-chat-row{padding:10px 12px 0}
+.mohen-edit-shell .mohen-scope{margin:10px 0 0;padding:11px 12px;border-left:0;border-right:0;border-radius:0}
+.mohen-edit-shell .mohen-history{padding:17px 12px;gap:15px}
+.mohen-edit-shell .mohen-history article p{font-size:13px}
+.mohen-edit-shell .mohen-compose{margin:0;border:0;border-top:1px solid #2d3239;border-radius:0;padding:10px 12px 12px}
+.mohen-edit-shell .mohen-compose textarea{min-height:68px}
+/* preview/player: prototype player 48, stage breathing room */
+.mohen-edit-shell .mh-preview-meta{height:36px;padding:0 15px}
+.mohen-edit-shell .mh-player-controls{padding:2px 15px 5px}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2){height:34px}
+.mohen-edit-shell .mh-player-controls button.font-mono{font-size:14px}
+/* timeline: un-press toolbar from panel boundary, prototype rhythm */
+.mohen-edit-shell [data-studio-timeline]{padding-top:2px}
+.mohen-edit-shell [data-studio-timeline] button{min-height:28px;min-width:28px;padding:3px 6px}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip{margin-top:1px}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip__label{font-size:11px;font-weight:600;padding:4px 7px}
+.mohen-edit-shell [data-timeline-scroll-viewport]{scrollbar-width:thin}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-grid-cell] span{font-size:10.5px;color:#929ca9}
+/* right panel empty state hierarchy (prototype panel-content) */
+.mohen-edit-shell [data-panel-section]{padding:2px 0}
+.mohen-edit-shell .mh-right-rail button{height:46px}
+@media(max-width:1400px){
+  .mohen-edit-shell .mh-studio-header{padding:0 12px;gap:9px}
+  .mohen-edit-shell .mh-stage-bar{padding:0 12px}
+  .mohen-edit-shell .mh-player-controls{padding:2px 9px 5px}
+  .mohen-edit-shell [data-studio-timeline] button{min-width:26px;padding:3px 4px}
+  .mohen-edit-shell .mohen-history{padding:13px 10px}
+}
