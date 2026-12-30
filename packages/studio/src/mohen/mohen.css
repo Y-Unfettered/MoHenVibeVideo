@@ -1,0 +1,1173 @@
+.mohen-native-chat {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bg-1, #1b2024);
+  color: var(--text-1, #dce3e7);
+  font:
+    12px/1.5 system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+.mohen-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 3px;
+}
+.mohen-chat-header b {
+  font-size: 15px;
+  font-weight: 700;
+}
+.mohen-chat-header small {
+  display: block;
+  color: #8795a0;
+  font-size: 10px;
+}
+.mohen-chat-header > span {
+  border: 1px solid #53625b;
+  color: #a5ccb8;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.mohen-chat-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.mohen-chat-row select,
+.mohen-chat-row input {
+  background: #21272d;
+  color: #dce2e7;
+  border: 1px solid #414a52;
+  border-radius: 6px;
+  padding: 5px 7px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+.mohen-native-chat button {
+  color: #c6d2dc;
+  background: #2a3036;
+  border: 1px solid #3f4850;
+  border-radius: 5px;
+  padding: 5px 7px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.mohen-native-chat button:hover {
+  background: #3c3934;
+  color: #edb68f;
+}
+.mohen-native-chat button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mohen-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px;
+  background: #22292e;
+  border: 1px solid #3b444b;
+  border-radius: 7px;
+}
+.mohen-scope strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.mohen-scope small {
+  color: #9ba9b5;
+  font-size: 10px;
+}
+.mohen-anchor-buttons {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.mohen-anchor-buttons button {
+  flex: 1;
+  white-space: nowrap;
+}
+.mohen-history {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+}
+.mohen-welcome {
+  padding: 14px 12px;
+  color: #9facb6;
+  border-radius: 7px;
+  border: 1px dashed #444e56;
+  line-height: 1.65;
+}
+.mohen-welcome b {
+  color: #e4c6af;
+  font-size: 13px;
+}
+.mohen-welcome p {
+  margin-top: 8px;
+}
+.mohen-history article {
+  padding: 9px;
+  border-radius: 7px;
+  background: #272e34;
+  border: 1px solid #39434a;
+}
+.mohen-history article > small {
+  display: block;
+  color: #c5aa98;
+  margin-bottom: 6px;
+}
+.mohen-history article p {
+  white-space: pre-wrap;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.mohen-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.mohen-compose textarea {
+  resize: vertical;
+  min-height: 76px;
+  max-height: 150px;
+  padding: 9px;
+  border: 1px solid #46515a;
+  border-radius: 7px;
+  background: #151b20;
+  color: #e0e5eb;
+  font: 12px/1.6 inherit;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.mohen-compose textarea:focus {
+  border-color: #d99e78;
+}
+.mohen-compose-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mohen-compose-actions > span {
+  font-size: 10px;
+  color: #86939e;
+  flex: 1;
+}
+.mohen-compose-actions .mohen-primary {
+  background: #d99f7d;
+  color: #24211d;
+  border-color: #d99f7d;
+  font-weight: 700;
+}
+.mohen-pending {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 132px;
+  overflow: auto;
+}
+.mohen-ref-card {
+  padding: 6px 7px;
+  border-radius: 6px;
+  border: 1px solid #77614c;
+  background: #353027;
+  color: #e7c7ad;
+  font-size: 10px;
+  margin: 3px 0;
+}
+.mohen-ref-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.mohen-ref-head strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.mohen-ref-head button {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #d3b4a0;
+}
+.mohen-ref-card .mohen-ref-line {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  background: transparent;
+  border: 0;
+  color: #dbc6af;
+  font:
+    10px ui-monospace,
+    monospace;
+  padding: 4px 0;
+  text-align: left;
+}
+.mohen-ref-card small {
+  color: #d3a783;
+  font-size: 10px;
+}
+
+/* Native subtitle workspace: aligned index column, clean rows, compact text controls. */
+.mohen-caption-panel {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-1);
+  color: var(--text-1);
+  font:
+    12px/1.5 system-ui,
+    sans-serif;
+  overflow: auto;
+}
+.mohen-caption-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 13px 12px 10px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.mohen-caption-header b {
+  font-size: 15px;
+}
+.mohen-caption-header small {
+  display: block;
+  color: var(--text-4);
+  font-size: 10px;
+  margin-top: 2px;
+}
+.mohen-caption-panel button,
+.mohen-caption-panel select,
+.mohen-caption-panel input:not([type="checkbox"]):not([type="color"]) {
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--bg-2);
+  color: var(--text-1);
+  font: inherit;
+  min-width: 0;
+  padding: 5px 7px;
+}
+.mohen-caption-panel button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mohen-caption-panel button:hover {
+  background: var(--hover);
+}
+.mohen-caption-panel button[aria-pressed="true"] {
+  background: #b98463;
+  color: #151a1f;
+  border-color: #cb9a79;
+}
+.mohen-caption-panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mohen-caption-tools {
+  display: flex;
+  gap: 5px;
+  padding: 8px 11px;
+  align-items: center;
+}
+.mohen-caption-tools > input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+.mohen-caption-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 12px 5px;
+  color: var(--text-4);
+  font-size: 10px;
+}
+.mohen-caption-list {
+  flex: 1;
+  overflow: auto;
+  min-height: 100px;
+  padding: 0 9px 10px;
+  scrollbar-width: thin;
+}
+.mohen-cue {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 7px;
+  border: 1px solid transparent;
+  align-items: start;
+  padding: 5px 5px 7px;
+  border-bottom-color: var(--border);
+  margin: 2px 0;
+  border-radius: 6px;
+}
+.mohen-cue.selected {
+  border-color: #b88c72;
+  background: var(--bg-2);
+}
+.mohen-cue.playing .mohen-cue-number {
+  background: #d8a486;
+  color: #26211d;
+  font-weight: 700;
+}
+.mohen-cue .mohen-cue-number {
+  font:
+    11px ui-monospace,
+    monospace;
+  padding: 5px 1px;
+  text-align: center;
+  min-height: 30px;
+  color: var(--text-4);
+}
+.mohen-cue-body {
+  min-width: 0;
+}
+.mohen-cue textarea {
+  font:
+    13px/1.6 system-ui,
+    sans-serif;
+  width: 100%;
+  min-height: 31px;
+  max-height: 105px;
+  resize: vertical;
+  background: transparent;
+  color: var(--text-1);
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 5px;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.mohen-cue textarea:focus {
+  box-shadow: inset 0 0 0 1px #b88c72;
+  background: var(--bg-1);
+}
+.mohen-cue textarea + textarea {
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  border-top: 1px dashed var(--border-strong);
+}
+.mohen-cue-chars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 32px;
+  padding: 3px 0;
+}
+.mohen-cue-chars button {
+  background: transparent;
+  padding: 2px 3px;
+  border-color: transparent;
+}
+.mohen-cue-chars button[aria-pressed="true"] {
+  background: #f1be73;
+  color: #302318;
+}
+.mohen-caption-notice {
+  margin: 4px 11px 8px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-2);
+  border-radius: 6px;
+}
+.mohen-caption-notice small {
+  color: var(--text-4);
+  font-size: 10px;
+}
+.mohen-caption-footer {
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border-top: 1px solid var(--border-strong);
+}
+.mohen-caption-footer small {
+  font-size: 10px;
+  color: var(--text-4);
+}
+.mohen-caption-empty {
+  padding: 16px;
+  color: var(--text-3);
+}
+.mohen-caption-alert {
+  margin: 5px 12px;
+  padding: 8px;
+  color: #f3b6a5;
+  background: #583c33;
+  border-radius: 6px;
+  display: grid;
+  gap: 5px;
+}
+.mohen-caption-style {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-strong);
+  max-height: 55%;
+  overflow: auto;
+}
+.mohen-caption-style label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-3);
+}
+.mohen-caption-style input,
+.mohen-caption-style select {
+  width: 100%;
+  font-size: 11px;
+}
+.mohen-style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.mohen-caption-style input[type="color"] {
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  padding: 2px;
+  background: var(--bg-2);
+}
+.mohen-caption-style .mohen-switch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  white-space: nowrap;
+}
+.mohen-switch input {
+  width: auto !important;
+  accent-color: #d6a27e;
+}
+.mohen-styles-actions {
+  display: flex;
+  gap: 4px;
+}
+.mohen-styles-actions button {
+  flex: 1;
+}
+.mohen-caption-presets {
+  border-top: 1px solid var(--border-strong);
+  padding-top: 8px;
+}
+.mohen-caption-presets > small {
+  color: var(--text-4);
+}
+.mohen-caption-presets .mohen-caption-tools {
+  padding: 5px 0;
+}
+.mohen-preset-row {
+  display: flex;
+  gap: 5px;
+  margin: 4px 0;
+}
+.mohen-preset-row button:first-child {
+  flex: 1;
+  text-align: left;
+}
+.mohen-preset-row span {
+  display: inline-block;
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+
+/* Home is the real project gateway: no simulated project cards or parallel editor. */
+.mohen-home {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  background: #151719;
+  color: #edece7;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+.mohen-home.collapsed {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+.mohen-home button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  border-radius: 7px;
+}
+.mohen-home button:hover {
+  background: #303336;
+}
+.mohen-home button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mohen-home-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  padding: 17px 13px;
+  border-right: 1px solid #303131;
+  background: #1c1f21;
+}
+.mohen-home-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.mohen-home-logo {
+  width: 34px;
+  height: 34px;
+  background: #e5ad88;
+  border-radius: 9px;
+  display: grid;
+  place-content: center;
+  font-size: 21px;
+  font-weight: 800;
+  color: #29221c;
+  flex-shrink: 0;
+}
+.mohen-home-brand > div {
+  min-width: 0;
+  flex: 1;
+}
+.mohen-home-brand b {
+  font-size: 15px;
+  letter-spacing: -0.3px;
+  display: block;
+}
+.mohen-home-brand small {
+  font-size: 10px;
+  color: #91999e;
+  display: block;
+}
+.mohen-home-brand button {
+  padding: 5px;
+}
+.mohen-home.collapsed .mohen-home-brand {
+  flex-direction: column;
+}
+.mohen-home-navlinks {
+  display: grid;
+  gap: 5px;
+}
+.mohen-home-navlinks button,
+.mohen-nav-projects button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  padding: 10px 12px;
+  color: #aeb5b8;
+}
+.mohen-home-navlinks button.current {
+  background: #35312e;
+  color: #f1c5a6;
+  font-weight: 700;
+}
+.mohen-home.collapsed .mohen-home-navlinks button {
+  justify-content: center;
+  padding: 11px;
+}
+.mohen-nav-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #89939c;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.mohen-nav-heading button {
+  padding: 4px;
+}
+.mohen-nav-projects {
+  display: grid;
+  gap: 3px;
+  overflow: auto;
+  margin-top: -18px;
+}
+.mohen-nav-projects button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mohen-home-foot {
+  margin-top: auto;
+  font-size: 11px;
+  color: #aeb5b8;
+  padding: 10px 0;
+  border-top: 1px solid #34383a;
+}
+.mohen-home-foot small {
+  color: #7c858b;
+}
+.mohen-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #7ab49b;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.mohen-home-main {
+  min-width: 0;
+  overflow: auto;
+  padding: 28px clamp(18px, 4vw, 56px) 48px;
+  scrollbar-width: thin;
+}
+.mohen-home-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.mohen-home-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #202427;
+  border: 1px solid #3a3e40;
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: #89949a;
+  width: min(440px, 72%);
+}
+.mohen-home-search input {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  background: none;
+  color: #edede8;
+  border: 0;
+  outline: 0;
+  font: 13px system-ui;
+}
+.mohen-home-search kbd {
+  font:
+    10px ui-monospace,
+    monospace;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 3px 5px;
+  background: #2a2d30;
+  border: 1px solid #42464a;
+  border-radius: 4px;
+  color: #9da6ab;
+}
+.mohen-home .mohen-create-primary {
+  background: #e6b08d;
+  color: #27211c;
+  font-weight: 750;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.mohen-home .mohen-create-primary:hover {
+  background: #f1c5a6;
+}
+.mohen-home-hero {
+  min-height: 265px;
+  background: #eee7da;
+  color: #2e2d29;
+  border-radius: 18px;
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(230px, 0.85fr);
+  gap: 10px;
+  overflow: hidden;
+  padding: 32px 34px;
+  position: relative;
+}
+.mohen-hero-copy {
+  position: relative;
+  z-index: 2;
+}
+.mohen-hero-copy > span,
+.mohen-home-section-title > div > span,
+.mohen-home-dialog header span {
+  font-size: 10px;
+  letter-spacing: 2px;
+  font-weight: 700;
+  color: #ad805f;
+}
+.mohen-hero-copy h1 {
+  font-size: clamp(32px, 4vw, 54px);
+  font-weight: 800;
+  letter-spacing: -2px;
+  margin: 8px 0;
+  line-height: 1.15;
+}
+.mohen-hero-copy p {
+  max-width: 350px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #6d706b;
+  margin: 14px 0 18px;
+}
+.mohen-hero-copy button {
+  display: inline-flex;
+  gap: 25px;
+  align-items: center;
+  background: #292d2e;
+  color: #f7ede1;
+  padding: 9px 14px;
+  font-weight: 700;
+}
+.mohen-hero-copy button:hover {
+  background: #465051;
+}
+.mohen-hero-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 190px;
+}
+.mohen-art-window {
+  width: 95%;
+  max-width: 400px;
+  transform: rotate(-5deg);
+  background: #273138;
+  border-radius: 11px;
+  box-shadow: 0 24px 55px #61585057;
+  padding: 8px;
+  position: relative;
+  top: 8px;
+}
+.mohen-art-chrome {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #aaaeb2;
+  font: 9px system-ui;
+  padding: 5px 3px 9px;
+}
+.mohen-art-chrome i {
+  width: 6px;
+  height: 6px;
+  background: #c88b68;
+  border-radius: 50%;
+}
+.mohen-art-chrome i:nth-child(2) {
+  background: #ddbf82;
+}
+.mohen-art-chrome i:nth-child(3) {
+  background: #83af9c;
+}
+.mohen-art-chrome span {
+  margin-left: 5px;
+}
+.mohen-art-preview {
+  background: #fbf0dd;
+  border-radius: 7px;
+  height: 120px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px;
+  color: #4b555a;
+  font-size: 25px;
+  line-height: 1.12;
+  overflow: hidden;
+}
+.mohen-art-preview div {
+  width: 45%;
+  height: 80px;
+  background: #a8b8ab;
+  border-radius: 12px;
+  transform: rotate(12deg);
+  box-shadow: -15px 14px 0 #d3ac90;
+}
+.mohen-art-track {
+  display: flex;
+  gap: 5px;
+  padding-top: 7px;
+}
+.mohen-art-track i {
+  height: 10px;
+  border-radius: 3px;
+  flex: 1;
+  background: #6f8a89;
+}
+.mohen-art-track i:nth-child(2n) {
+  background: #c99c7e;
+}
+.mohen-art-track.two i {
+  height: 6px;
+  background: #8799aa;
+}
+.mohen-art-tag {
+  font:
+    10px ui-monospace,
+    monospace;
+  letter-spacing: 2px;
+  color: #806553;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+}
+.mohen-home-project-section {
+  margin-top: 34px;
+}
+.mohen-home-section-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+.mohen-home-section-title h2 {
+  font-size: 25px;
+  letter-spacing: -0.5px;
+  margin: 2px 0;
+}
+.mohen-home-section-title p {
+  margin: 3px 0 0;
+  color: #8d999f;
+  font-size: 12px;
+}
+.mohen-home-section-title > span {
+  color: #8d999f;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mohen-project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+.mohen-home .mohen-new-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 190px;
+  gap: 6px;
+  text-align: center;
+  padding: 15px;
+  border: 1px dashed #4b4f52;
+  border-radius: 11px;
+  color: #e3e1dc;
+  background: #1e2224;
+}
+.mohen-new-card > span {
+  background: #34322f;
+  color: #e8b28e;
+  border-radius: 9px;
+  padding: 12px;
+  margin-bottom: 3px;
+}
+.mohen-new-card small {
+  color: #8d999f;
+  font-size: 11px;
+}
+.mohen-project-card {
+  overflow: hidden;
+  border: 1px solid #35393b;
+  border-radius: 11px;
+  background: #202427;
+}
+.mohen-home .mohen-project-thumb {
+  width: 100%;
+  height: 142px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #525d62;
+  color: #b9c7ce;
+  border-radius: 0;
+  overflow: hidden;
+}
+.mohen-project-thumb img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  inset: 0;
+}
+.mohen-project-thumb span {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+  background: #172024cb;
+  color: #efece5;
+  font-size: 10px;
+}
+.mohen-project-card-info {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+}
+.mohen-project-card-info button:first-child {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  padding: 0;
+}
+.mohen-project-card-info b,
+.mohen-project-card-info small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.mohen-project-card-info small {
+  color: #818e96;
+  font-size: 10px;
+}
+.mohen-project-card-info button:last-child {
+  color: #deaf8b;
+  padding: 5px;
+}
+.mohen-home-empty {
+  padding: 20px;
+  border: 1px dashed #393f42;
+  border-radius: 8px;
+  color: #aab4b9;
+}
+.mohen-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.mohen-tools-grid article {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid #393e40;
+  background: #222629;
+  border-radius: 12px;
+}
+.mohen-tools-grid article svg {
+  color: #e6b08d;
+}
+.mohen-tools-grid article b {
+  font-size: 17px;
+}
+.mohen-tools-grid article p {
+  color: #8d999f;
+  margin: 0;
+}
+.mohen-tools-grid article span {
+  font-size: 10px;
+  color: #d5b699;
+  background: #3b3630;
+  align-self: flex-start;
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+.mohen-home-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: #0b1116bb;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.mohen-home-dialog {
+  width: min(420px, 100%);
+  padding: 23px;
+  background: #222629;
+  border: 1px solid #424649;
+  border-radius: 14px;
+  box-shadow: 0 20px 100px #000a;
+}
+.mohen-home-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+}
+.mohen-home-dialog h2 {
+  font-size: 22px;
+  margin: 4px 0 18px;
+}
+.mohen-home-dialog label {
+  display: grid;
+  gap: 6px;
+  color: #afb5b6;
+  font-size: 12px;
+}
+.mohen-home-dialog input {
+  background: #191c1d;
+  border: 1px solid #454a4c;
+  border-radius: 7px;
+  color: #eee;
+  font: 14px system-ui;
+  padding: 10px;
+  outline: none;
+}
+.mohen-home-dialog p {
+  color: #a5afb2;
+  font-size: 12px;
+  margin: 15px 0 6px;
+}
+.mohen-format-select {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.mohen-home .mohen-format-select button {
+  padding: 12px 8px;
+  background: #191c1e;
+  border: 1px solid #414547;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.mohen-home .mohen-format-select button[aria-pressed="true"] {
+  border-color: #e6b08d;
+  color: #f1c3a5;
+  background: #39312e;
+}
+.mohen-format-select i {
+  display: block;
+  width: 30px;
+  height: 17px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  margin: 5px;
+}
+.mohen-format-select i.portrait {
+  width: 17px;
+  height: 30px;
+  margin: 0;
+}
+.mohen-format-select small {
+  font-size: 10px;
+  color: #8e99a0;
+}
+.mohen-home-dialog .mohen-create-primary {
+  width: 100%;
+}
+.mohen-dialog-error {
+  color: #f3b6a5 !important;
+}
+@media (max-width: 900px) {
+  .mohen-home {
+    grid-template-columns: 182px minmax(0, 1fr);
+  }
+  .mohen-home-main {
+    padding: 20px;
+  }
+  .mohen-home-hero {
+    padding: 24px;
+    grid-template-columns: 1fr;
+  }
+  .mohen-hero-art {
+    display: none;
+  }
+  .mohen-home-nav {
+    padding: 15px 9px;
+  }
+  .mohen-home-brand b {
+    font-size: 13px;
+  }
+  .mohen-home-brand small {
+    display: none;
+  }
+}
+.mohen-record-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font:
+    11px system-ui,
+    sans-serif;
+  color: var(--text-2, #aab5bc);
+}
+.mohen-record-controls button {
+  border: 1px solid var(--border-strong, #484b4f);
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: var(--bg-2, #25282a);
+  color: #db9a8e;
+  cursor: pointer;
+}
+.mohen-record-controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mohen-record-controls button.mohen-record-active {
+  color: white;
+  background: #ae4a3d;
+  border-color: #c16b60;
+}
+.mohen-record-controls label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+}
+.mohen-record-controls label input {
+  accent-color: #dba680;
+  margin: 0;
+}
+.mohen-record-error {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  max-width: 240px;
+  white-space: normal;
+  border: 1px solid #865c54;
+  background: #3a2926;
+  color: #f1c0b5;
+  border-radius: 5px;
+  padding: 6px;
+  z-index: 300;
+}
+@media (max-width: 1150px) {
+  .mohen-record-controls label {
+    font-size: 10px;
+  }
+  .mohen-record-controls button {
+    padding: 4px 5px;
+  }
+  .mohen-home-top .mohen-record-controls {
+    display: none;
+  }
+}
