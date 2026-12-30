@@ -204,11 +204,12 @@ it("shows the theme toggle in Studio's own app", () => {
   expect(mount({ themeToggle: true }).querySelector('[aria-label^="Switch to"]')).not.toBeNull();
 });
 
-it("renders Desktop's HyperFrames mark with a slash divider and project name", () => {
+it("renders the MoHen Studio project button with a slash divider and workbench label", () => {
   const host = mount();
-  const logo = query(host, '[aria-label="HyperFrames"]');
-  expect(logo.textContent).toBe("HyperFrames");
+  const logo = query(host, 'button[aria-label="MoHen Studio"]');
   expect(logo.querySelector("svg")).not.toBeNull();
-  const left = logo.parentElement!;
-  expect(left.textContent).toBe("HyperFrames/demo");
+  expect(logo.querySelector("strong")?.textContent).toBe("demo");
+  expect(logo.querySelector("span")?.textContent).toBe("/");
+  expect(logo.querySelector("small")?.textContent).toBe("工作台");
+  expect(logo.textContent).toBe("demo/工作台");
 });
