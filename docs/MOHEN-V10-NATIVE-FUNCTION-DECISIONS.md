@@ -1,11 +1,64 @@
 # MoHen Studio · V10 视觉还原的原生功能取舍及入口台账
 
-**状态：夜间评审建议，未经产品负责人确认不删除功能。** 这是功能/入口契约，不是把静态 HTML 直接替换真实编辑器的方案。
+**状态：V12 夜间更新（北京时间 2026-12-31 03:30，主线 `d1d5f145`）。未批准删除任何原生功能。** 这是功能/入口契约，不是把静态 HTML 直接替换真实编辑器的方案。
 
 - 原型：用户确认的静态 `MoHen-Studio-HTML-prototype-v10-运动锚点引用.html`（本轮直接运行原文件实测，而非复刻截图）。
 - 原生基准：仓库 tag `v0.10.15` 的 HyperFrames Studio。正式主线：`68be465`（V11）。待合并 V12：Muse [#3](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/3) `0659f7c`；Dot [#4](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/4) `c72c2381`。
 - 独立文档分支：`feat/v12-dot-native-function-audit`，从远端 main 建立。原生状态参考两 PR 的源代码与此前实际证据；不把尚未合并的功能写成 main 已发布。本次不改生产代码、不合并主分支。
 - 总原则：**V10 视觉 + 真实 HyperFrames 能力**。编辑、时间线、画布、资产、导出继续调用原生组件和状态；AI、字幕、运动引用、项目对话等 MoHen V11 能力不得退化。布局默认化不等于强制固定，保留拖拽、停靠、缩放、持久化及重置。
+
+## 0. 最新复核：保留、收纳与尚未恢复的功能（主线 d1d5f145）
+
+本节为当前发布状态；第 1–6 节为 V11 至 V12 初始审查的历史原始台账（其中“待合并”等为当时状态）。不以复原静态原型为理由删掉原生能力，不将独立 PR、单元测试或静态截图误写为主线真实功能。
+
+### 已登记的入口异常与处理情况
+
+| ID | 主线状态 | 实际复核及保留理由 |
+|---|---|---|
+| N-01 | 已修复 [#4](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/4)、[#9](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/9) | 全部 14 面板可从 Window 找回，勾选反映实际显示、激活/重开/恢复布局及快捷键；109/109 指定测试通过，后扩展门禁至217/217。原生嵌入宿主子集不强制使用 MoHen 布局。 |
+| N-02 | 已修复 [#3 联合实机](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/3#issuecomment-8228223806)、[#11](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/11) | 只有纯右栏组且右 rail 有等价入口才收纳非活动 tab；混合组真实恢复后全部 tab 可见、项目可点击。混合时间线组亦保持完整43px标题。并非宣称全部组合人工拖放已验证。 |
+| N-03 | 条件保留，入口已验证 [#3](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/3#issuecomment-8228223806) | 幻灯片不是日常 AI 代码视频主入口，不必常驻右 rail；Window 打开、切属性后非活动标签仍显示72px，与混合组兼容。专用媒体实际编辑尚待验。 |
+| N-04 | 已修复 [#3](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/3#issuecomment-8228223806) | 真实 Window Portal 在 paper 根主题仍呈深色，14个选择项、Esc关，回首页恢复浅色；组菜单及时间线右键保留。独立宿主不应被 MoHen CSS 全局改主题。 |
+| N-05 | 已改善 [#3](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/3)、[#11](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/11) | 两档实际尺寸时间线纯组标题43→31px、工具菜单/最大化/关闭仍24px并可点；Esc、实际布局恢复/标签切换通过。仍保留原生 toolbar 和组操作，不把标题/工具栏强合并导致入口消失。 |
+| N-06 | 风险保留 | 当前英文语义标签/功能键仍可用；待协调稳定 data 属性与可访问性，禁止为翻译改行为标识、禁止把旧测试全部删掉。 |
+| N-07 | 部分完成 [#6](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/6)、[#7](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/7)、[#11](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/11) | 校准默认 Dock 左栏、右内容、时间线尺寸；仅新建/Reset生效；真实初始素材、点击标题切属性。右 rail/时间线跨幅仍非静态 V10 完全同构，保留用户自由停靠，不硬锁宽高，不盖已有布局。 |
+| N-08 | 未解决、公共模块待统筹 | V11 的无 FileManagerProvider 宿主 5 项失败，既有，不是 #4/#17 新增；需要单独批准公共 EditorShell.tsx 条件挂载并测原生宿主。不能以删掉 MoHen 或跳过测试解决。 |
+| N-09 | 部分改善，仍待复核 | #3 左侧标签横向滚动可操作；#14 控件恢复后两档播放条按钮均可点。顶栏/阶段条/左窄导航及重要状态的小屏表现仍属后续任务；仅重复装饰文字可收纳，录屏/渲染/错误状态不能隐藏。 |
+| N-10（新增） | 已修复 [#16](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/16) | 真实滚轮后点击 Layout 曾让整个工作台上移88px。现在仅属性内部滚动（40px），外层0、顶/底边界稳定，两档实测、68/68、tsc通过。继续复用原生字段编辑。 |
+| N-11（新增） | 已修复 [#17](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/17) | 原真实镜头右键缺 MoHen 引用。新增“引用当前画面与位置”，以实际右击片段和当前暂停游标解析DOM，在有真实范围/可见目标时写当前会话；超时界/播放中/音频或隐藏等不给假引用。原生分割/复制/删除等不变。50/50 指定测试和两档真实侧车文件验收通过。 |
+
+### 主线实际能力的进一步复核
+
+| 用户习惯/功能 | 状态、取舍与验收证据 |
+|---|---|
+| 首页、项目搜索与独立对话 | A，已接入 [#12](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/12) / [#13](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/13)。原型宽屏1312px居中/左导航257px；实际工程内对话按需读真实 sidecar，选择第二段进入真实编辑器并恢复草稿，新建第三条才写盘，其他草稿/历史不变。227/227。暂不实现跨工程对话全文搜索。 |
+| 对话附件、字幕列表、属性视觉间距 | A，已改善 [#10](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/10)，[联合实机](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/10#issuecomment-8230812287) 1920 字幕 Enter 5→6、Backspace 6→5，文字逐字恢复并同步；1366 长文件名完整移除按钮22px、真实取消引用而原文件仍存在、重新上传成功，字幕搜索和属性联动正常，218/218。双语翻译实际模型调用与自动重点语义质量另行验证。 |
+| 预览播放 | A，已改善 [#14](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/14)。两档真实播放/暂停、拖至约8.4s、时间码↔帧、倍速/循环和7个控件；24px可点击 seek、橙色已播放填充，61/61。显示美化不能降低拖动命中范围。 |
+| 素材库 | A，默认资产已上主线 #7；右 rail/缩略图进一步视觉优化 [#15](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/15) 仍独立待合并，不能称已发布。该分支初验资产过滤/搜索/右键、全局/本期切换、属性或收起右栏后 Ctrl+K 可达；静态原型角色应完整显示，图片缩略图应 contain 而不是裁掉全身。 |
+| 精确属性与直接操作 | A，真实两窗口均设700×400；真实拖拽、恢复宽672的Undo、点击标题呈现Text属性通过 [#16](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/16)。原生X/Y为相对位移，引用bounds与中心为构图绝对坐标。保留原生精确字段，不重复造编辑器。 |
+| 当前帧上下文、A→B锚点 | A，#16真实两时点横向移动75px、约3.54s落盘；#17真实代码片段在3.417/3.444s引用bounds(130,564,672,365)、中心(466,746.5)，仅当前review会话新增，其他草稿不变。入口记录的是时码与真实对象/位置，不额外储存PNG；PNG取帧为另一原生功能，AI自动生成运动尚未连接。 |
+| 复杂音频/关键帧、渲染与导出 | A/B，保留原生菜单和调用；本轮未完整重测各种实际媒体/关键帧或最终渲染，不把界面可点等同成片导出通过。自动录屏需真实用户选择捕获范围，剪映工程导出、ACE/IndexTTS/AE MCP及实际AI执行不在本次完成范围。 |
+
+### 当前主线新增的交叉回归：原生时间线与历史
+
+在 `d1d5f145` 独立工作树运行 18 份选择性原生时间线、关键帧启用、音频和节拍、分割、波纹、链接、删除、历史、原生/新增右键等测试文件。16 份成功加载，共199/199用例通过；另两份 `useTimelineGroupEditing.test.tsx`、`useEditHistoryActions.paint.test.tsx` 没有运行到测试：隔离工作树复用的 node_modules 解析到原始 checkout 外的 share Unicode license URL，Vite 报 Denied ID。属于测试环境加载阻碍，未算作通过，不能据此宣称分组/绘制历史已全面验收。建议在独立安装的标准工作树原样复跑，不改生产代码或安全限制。
+
+### 尚未通过的扩展回归：原生属性输入覆盖
+
+独立运行、无同时启动实际 Chromium：`propertyPanelInputCoverage.test.tsx --maxWorkers=1`，未修改任何测试或超时配置。
+
+- #16 前的真实基线 `530e893`：17/18；classic 全输入事件测试 15s 超时。
+- 当前主线 `d1d5f145`：16/18；同一 classic 15s 超时，随后 flat 全输入事件测试收到 classic payload（ui 不匹配）。不能把这一项假报为通过，也不能直接断言为产品功能回归：超时测试可能仍在执行动态导入/事件，且日志有 context 重复注册。
+- 两个版本单独选择 flat 全输入用例再次运行，均在固定 5s 超时；尚未取得排除测试污染的可比断言结果。#16 本身只改变 Layout 展开的滚动方法，实机与其指定68项门禁通过；上述扩展问题保留待定位，不能通过扩大超时或降低断言掩盖。
+- 优先分离 classic/flat 动态模块加载、mock 清理及 context 状态，复查正常输入与上报，不改架构或隐去生产功能。
+
+### 不需要常驻的入口（保留原生能力，不删除）
+
+- 幻灯片、云分享、桌面打开、主题切换：前者适用特定媒体，后几项属于条件工具/宿主能力，不是用户当前 AI 视频制作的频繁步骤；应通过 Window/更多菜单/条件显示找回。未做正式废弃。
+- 纯右栏重复标签、冗余装饰文字、无内容的高级面板：已有明确右 rail 或 Window 入口才收纳。混合组/幻灯片以及错误、录屏、渲染状态属于例外。用户自定义布局和预设绝不因还原而覆盖。
+- 内置装饰文字预设不作为主展示；本人制作的预设、字体及基础原生属性仍必须保存与可编辑。尚未接入的模型/翻译只允许明确的未连接状态，不出现假执行成功。
+
+证据：所有引用 PR 为真实任务的独立提交；动态验收以 PR 评论的截图和录屏为准。原型时长/元素与同一真实前后演示工程可能不同，视觉比较不等同像素逐项完全相等。不同 PR 的重叠测试数字**不可相加**。本节后保留初始台账及当时风险，以便追踪为何收纳和如何恢复。
 
 ## 1. 决策和状态图例
 
