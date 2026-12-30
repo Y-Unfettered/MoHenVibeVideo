@@ -1,13 +1,13 @@
 # MoHen Studio · V10 视觉还原的原生功能取舍及入口台账
 
-**状态：V12 夜间更新（北京时间 2026-12-31 03:30，主线 `d1d5f145`）。未批准删除任何原生功能。** 这是功能/入口契约，不是把静态 HTML 直接替换真实编辑器的方案。
+**状态：V12 夜间更新（北京时间 2026-12-31 05:37，功能主线 `d9b4f1d`）。未批准删除任何原生功能。** 这是功能/入口契约，不是把静态 HTML 直接替换真实编辑器的方案。
 
 - 原型：用户确认的静态 `MoHen-Studio-HTML-prototype-v10-运动锚点引用.html`（本轮直接运行原文件实测，而非复刻截图）。
-- 原生基准：仓库 tag `v0.10.15` 的 HyperFrames Studio。正式主线：`68be465`（V11）。待合并 V12：Muse [#3](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/3) `0659f7c`；Dot [#4](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/4) `c72c2381`。
-- 独立文档分支：`feat/v12-dot-native-function-audit`，从远端 main 建立。原生状态参考两 PR 的源代码与此前实际证据；不把尚未合并的功能写成 main 已发布。本次不改生产代码、不合并主分支。
+- 原生基准：仓库 tag `v0.10.15` 的 HyperFrames Studio。最初共同基线：`68be465`（V11）。V12 初始审查的历史分支：Muse [#3](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/3) `0659f7c`；Dot [#4](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/4) `c72c2381`。
+- 初始独立文档分支：`feat/v12-dot-native-function-audit`。当前更新为独立文档 PR，从远端最新 main 建立，仅汇总已验证证据，不改生产代码。未通过、未合并或待审功能不标为正式完成。
 - 总原则：**V10 视觉 + 真实 HyperFrames 能力**。编辑、时间线、画布、资产、导出继续调用原生组件和状态；AI、字幕、运动引用、项目对话等 MoHen V11 能力不得退化。布局默认化不等于强制固定，保留拖拽、停靠、缩放、持久化及重置。
 
-## 0. 最新复核：保留、收纳与尚未恢复的功能（主线 d1d5f145）
+## 0. 最新复核：保留、收纳与尚未恢复的功能（功能主线 d9b4f1d）
 
 本节为当前发布状态；第 1–6 节为 V11 至 V12 初始审查的历史原始台账（其中“待合并”等为当时状态）。不以复原静态原型为理由删掉原生能力，不将独立 PR、单元测试或静态截图误写为主线真实功能。
 
@@ -23,9 +23,12 @@
 | N-06 | 风险保留 | 当前英文语义标签/功能键仍可用；待协调稳定 data 属性与可访问性，禁止为翻译改行为标识、禁止把旧测试全部删掉。 |
 | N-07 | 部分完成 [#6](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/6)、[#7](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/7)、[#11](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/11) | 校准默认 Dock 左栏、右内容、时间线尺寸；仅新建/Reset生效；真实初始素材、点击标题切属性。右 rail/时间线跨幅仍非静态 V10 完全同构，保留用户自由停靠，不硬锁宽高，不盖已有布局。 |
 | N-08 | 未解决、公共模块待统筹 | V11 的无 FileManagerProvider 宿主 5 项失败，既有，不是 #4/#17 新增；需要单独批准公共 EditorShell.tsx 条件挂载并测原生宿主。不能以删掉 MoHen 或跳过测试解决。 |
-| N-09 | 部分改善，仍待复核 | #3 左侧标签横向滚动可操作；#14 控件恢复后两档播放条按钮均可点。顶栏/阶段条/左窄导航及重要状态的小屏表现仍属后续任务；仅重复装饰文字可收纳，录屏/渲染/错误状态不能隐藏。 |
+| N-09 | 已改善 [#21](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/21) | V10 最终阶段条44px、头栏58/53px、窄导航56px（原型57）；展开238px下6项按钮221×40，标签完整，真实末端点击、项目搜索1→0→1、阶段持久化、录屏偏好与Window14均通过，182/182、独立生产构建。仅重复装饰文字可收纳，录屏/渲染/错误状态不能隐藏。 |
 | N-10（新增） | 已修复 [#16](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/16) | 真实滚轮后点击 Layout 曾让整个工作台上移88px。现在仅属性内部滚动（40px），外层0、顶/底边界稳定，两档实测、68/68、tsc通过。继续复用原生字段编辑。 |
 | N-11（新增） | 已修复 [#17](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/17) | 原真实镜头右键缺 MoHen 引用。新增“引用当前画面与位置”，以实际右击片段和当前暂停游标解析DOM，在有真实范围/可见目标时写当前会话；超时界/播放中/音频或隐藏等不给假引用。原生分割/复制/删除等不变。50/50 指定测试和两档真实侧车文件验收通过。 |
+| N-12（新增） | 已修复 [#19](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/19) | 原字幕数值直接逐字符 clamp 导致输入58变128；真实修复字号58、字距-2、行距1.25，Enter/失焦提交、Escape/空值不覆盖，1366文本区高度从34到193px，预设保存/应用/更新隔离正常，47/47。 |
+| N-13（新增） | 已修复 [#20](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/20) | 取消授权过程中离开项目后迟到媒体流、旧录制事件污染新项目、错误后部分录制未保存，均有回归；真实Chromium模拟捕获源验证资源释放和有效WebM，63/63。真实用户屏幕仍须显式选择授权。 |
+| N-14（新增） | 已修复 [#22](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/22) | 素材菜单受Dock transform/contain限制，在1366出屏到x2180；Portal至ownerDocument.body，保持深色与原生操作，右击不误开预览/选片。两档实际菜单、插入/撤销重做、1920真实HTML5拖放及源文件逐字恢复，146/146、tsc。 |
 
 ### 主线实际能力的进一步复核
 
@@ -34,10 +37,13 @@
 | 首页、项目搜索与独立对话 | A，已接入 [#12](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/12) / [#13](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/13)。原型宽屏1312px居中/左导航257px；实际工程内对话按需读真实 sidecar，选择第二段进入真实编辑器并恢复草稿，新建第三条才写盘，其他草稿/历史不变。227/227。暂不实现跨工程对话全文搜索。 |
 | 对话附件、字幕列表、属性视觉间距 | A，已改善 [#10](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/10)，[联合实机](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/10#issuecomment-8230812287) 1920 字幕 Enter 5→6、Backspace 6→5，文字逐字恢复并同步；1366 长文件名完整移除按钮22px、真实取消引用而原文件仍存在、重新上传成功，字幕搜索和属性联动正常，218/218。双语翻译实际模型调用与自动重点语义质量另行验证。 |
 | 预览播放 | A，已改善 [#14](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/14)。两档真实播放/暂停、拖至约8.4s、时间码↔帧、倍速/循环和7个控件；24px可点击 seek、橙色已播放填充，61/61。显示美化不能降低拖动命中范围。 |
-| 素材库 | A，默认资产已上主线 #7；右 rail/缩略图进一步视觉优化 [#15](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/15) 仍独立待合并，不能称已发布。该分支初验资产过滤/搜索/右键、全局/本期切换、属性或收起右栏后 Ctrl+K 可达；静态原型角色应完整显示，图片缩略图应 contain 而不是裁掉全身。 |
+| 素材库 | A，[#7](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/7)、[#15](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/15)、[#22](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/22) 均已合并。右rail 42px、8按钮实机命中，缩略图59/55px、图片contain完整角色，Ctrl+K真实打开/聚焦、筛选和全局/本期切换。独立素材右键已验证插入/撤销/拖放。原生 Add at playhead 遇同轨占用按最近空位（实际3.2→12s）；若要严格游标时刻且自动新建轨道，需要单独明确产品规则，不更改原生碰撞策略。 |
 | 精确属性与直接操作 | A，真实两窗口均设700×400；真实拖拽、恢复宽672的Undo、点击标题呈现Text属性通过 [#16](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/16)。原生X/Y为相对位移，引用bounds与中心为构图绝对坐标。保留原生精确字段，不重复造编辑器。 |
 | 当前帧上下文、A→B锚点 | A，#16真实两时点横向移动75px、约3.54s落盘；#17真实代码片段在3.417/3.444s引用bounds(130,564,672,365)、中心(466,746.5)，仅当前review会话新增，其他草稿不变。入口记录的是时码与真实对象/位置，不额外储存PNG；PNG取帧为另一原生功能，AI自动生成运动尚未连接。 |
-| 复杂音频/关键帧、渲染与导出 | A/B，保留原生菜单和调用；本轮未完整重测各种实际媒体/关键帧或最终渲染，不把界面可点等同成片导出通过。自动录屏需真实用户选择捕获范围，剪映工程导出、ACE/IndexTTS/AE MCP及实际AI执行不在本次完成范围。 |
+| 原生关键帧与自动记录 | A/B，用户可直接使用原生时间线工具栏、K、属性X/Y和自动记录。功能主线d9b4f1d实机两档：首点1.82/1.86s、K第二点5.16s、启用Auto-record在7.84/7.83s输入X60，源GSAP写入3个时点并扩展tween，真实画布X130→约190，回放一致，连续Undo三次恢复原HTML逐字且无pageerror；9个相关单测135/135。K在焦点属于原生输入框（包括预览Seek滑块）时故意不抢按键，选中时间线片段后可用。复杂运动路径及高级曲线仍条件性，保留，不造独立动画引擎。 |
+| 字幕与个性化文本 | A，[#19](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/19) 新增真实数值输入、字幕文本区域可读高度，以及在已有字幕样式上保存/应用用户预设。演示AI建议词已真实应用、单字切换、手动中英文本持久化；真实翻译模型尚未接入。原生标题/普通图层已有基础文本属性；通用“本人文字预设”需原生多子文本字段的原子写入，不能用整层批量覆盖，暂未实现。 |
+| 制作过程录屏 | A，[#20](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/20) 保护项目切换、授权取消、迟到事件和部分WebM保存。真实浏览器用自制合成画布模拟授权源产生可解码WebM（非用户真实桌面）；浏览器隐私要求每次合法授权选择，自动偏好也不能静默录屏。 |
+| 渲染与导出 | A，功能主线d9b4f1d的真实演示工程：1366右rail打开原生导出，MP4/1080p/24fps/Draft/GPU关闭，实际POST200，进度从5%/25%经过288帧（实际2 workers）到完成，1m18s；点击原生Download后本地文件与服务端SHA-256逐字一致，ffprobe确认H.264、1920×1080、24fps、12s、288帧、183662字节，无pageerror。9份原生导出面板及Vite adapter单测55/55（测试中系统Chromium探测有缺失二进制警告，未影响mock测试；实际导出使用显式可运行浏览器）。抽取1/6/11秒可见原图及不同字幕。初次云QA因原生构建的tsx临时Unix socket EPERM而失败，未改产品：同源生成runtime/producer构建产物后重试成功。不能据此承诺所有音视频/高质量/4K/Windows配置；用户之前本地25%失败需按本地环境复验。剪映工程导出、ACE/IndexTTS/AE MCP及实际AI执行不在本次完成范围。 |
 
 ### 当前主线新增的交叉回归：原生时间线与历史
 
