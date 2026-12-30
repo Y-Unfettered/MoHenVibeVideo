@@ -248,7 +248,87 @@
 .mohen-edit-shell{--timeline-playhead-glow:#edac7c33;--timeline-playhead-shadow:#0009}
 .mohen-edit-shell .mh-header-actions button{height:32px;padding:0 11px;font-size:12.5px}
 .mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background-image:radial-gradient(#34373e .8px,transparent .8px)}
-.mohen-edit-shell [data-studio-timeline] [data-timeline-gutter],.mohen-edit-shell [data-studio-timeline] .timeline-track-header{background:#1c2025;border-right:1px solid #30363d;color:#cbd0d8}
-.mohen-edit-shell [data-studio-timeline] .timeline-ruler{color:#929ca9;font-size:10.5px}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip__label{color:#e8eef4;font-size:11px}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip.is-audio{background:#2d4b41;border-color:#3d6b5a}
+
+/* ============================================================
+   V12 round 2 (Codex review): clip kind colours, chat hierarchy,
+   header/timeline polish. Presentation only.
+   Inline style on .timeline-clip sets --clip-* from the theme
+   (var(--timeline-clip-*)), so per-kind overrides of those custom
+   properties must be !important to beat the inline declaration.
+   ============================================================ */
+/* ---- 1. timeline clip kind colours (low saturation) ---- */
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="scene"]{
+  --clip-bg:#2f4356!important;--clip-bg-hover:#38506a!important;--clip-bg-active:#3d5875!important;--clip-bg-dragging:#3d5875!important;
+  --clip-border:#4d6a86!important;--clip-border-hover:#5d7f9e!important;--timeline-clip-band-bg:#3a5068}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="visual"]{
+  --clip-bg:#413850!important;--clip-bg-hover:#4c4260!important;--clip-bg-active:#544a6a!important;--clip-bg-dragging:#544a6a!important;
+  --clip-border:#605473!important;--clip-border-hover:#72648a!important;--timeline-clip-band-bg:#4a4060}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="subtitle"]{
+  --clip-bg:#52402e!important;--clip-bg-hover:#5f4a35!important;--clip-bg-active:#6b5238!important;--clip-bg-dragging:#6b5238!important;
+  --clip-border:#7a5f42!important;--clip-border-hover:#8f7050!important;--timeline-clip-band-bg:#5d4832}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="audio"]{
+  --clip-bg:#2c4a3e!important;--clip-bg-hover:#35594a!important;--clip-bg-active:#3c6552!important;--clip-bg-dragging:#3c6552!important;
+  --clip-border:#406b58!important;--clip-border-hover:#4f8269!important;
+  --timeline-clip-audio-bg:#2c4a3e;--timeline-clip-audio-border:#406b58;--timeline-clip-audio-bg-hover:#35594a}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="text"]{
+  --clip-bg:#3d4148!important;--clip-bg-hover:#484d55!important;--clip-bg-active:#51565f!important;--clip-bg-dragging:#51565f!important;
+  --clip-border:#5a6069!important;--clip-border-hover:#6b717b!important;--timeline-clip-band-bg:#464b53}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="media"]{
+  --clip-bg:#2e4a4c!important;--clip-bg-hover:#37595b!important;--clip-bg-active:#3f6567!important;--clip-bg-dragging:#3f6567!important;
+  --clip-border:#456a6c!important;--clip-border-hover:#548082!important;--timeline-clip-band-bg:#37585a}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="scene"] .timeline-clip__label{color:#cfe0ef}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="visual"] .timeline-clip__label{color:#ddd3ec}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="media"] .timeline-clip__label{color:#c9e4e2}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="audio"] .timeline-clip__label{color:#cfe8d8}
+/* ---- 2. left AI chat hierarchy (prototype .chat-*) ---- */
+.mohen-edit-shell .mohen-chat-header{min-height:48px;padding:8px 12px;gap:8px}
+.mohen-edit-shell .mohen-chat-header b{font-size:13.5px;color:#edd1b7}
+.mohen-edit-shell .mohen-chat-row{padding:9px 12px 0;gap:6px}
+.mohen-edit-shell .mohen-chat-row select{flex:1;min-width:0;height:32px}
+.mohen-edit-shell .mohen-chat-row button{flex:none;white-space:nowrap;height:32px;min-width:32px}
+.mohen-edit-shell .mohen-scope{margin:10px 12px 0;padding:11px 12px;background:#1c2024;border:1px solid #2c3238;border-radius:9px}
+.mohen-edit-shell .mohen-scope strong{font-size:13px;color:#eff1f4}
+.mohen-edit-shell .mohen-scope small{font-size:11px;color:#8e9aa7;line-height:1.55}
+.mohen-edit-shell .mohen-anchor-buttons{display:flex;gap:6px;margin-top:8px}
+.mohen-edit-shell .mohen-anchor-buttons button{flex:1;min-width:0;white-space:nowrap;height:30px;padding:0 6px;font-size:11.5px}
+.mohen-edit-shell .mohen-history{padding:14px 12px;gap:12px}
+.mohen-edit-shell .mohen-history article{border-left:2px solid #edac7c;border-radius:0 7px 7px 0;background:#24292f;padding:9px 11px}
+.mohen-edit-shell .mohen-history article small{color:#93a0ad;font-size:10.5px;letter-spacing:.02em}
+.mohen-edit-shell .mohen-history article p{margin:5px 0 0;font-size:12.5px;line-height:1.65;color:#d7dde4;overflow-wrap:anywhere}
+.mohen-edit-shell .mohen-welcome{padding:13px;border-radius:9px}
+.mohen-edit-shell .mohen-welcome b{font-size:13px}
+.mohen-edit-shell .mohen-welcome p{font-size:12px;line-height:1.65;color:#9aa6b2}
+.mohen-edit-shell .mh-chat-quick button{white-space:nowrap;min-height:34px;padding:8px 10px}
+.mohen-edit-shell .mh-chat-quick button span{flex:none;margin-left:8px}
+.mohen-edit-shell .mohen-compose{margin:0 10px 12px;border:1px solid #3a4149;background:#20252a;border-radius:10px;padding:9px}
+.mohen-edit-shell .mohen-compose textarea{min-height:84px;background:#13171b;border:1px solid #3c424a}
+.mohen-edit-shell .mohen-compose-actions{display:flex;align-items:center;gap:6px;margin-top:8px}
+.mohen-edit-shell .mohen-compose-actions button{flex:none;white-space:nowrap;height:32px;padding:0 11px;font-size:12px}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary{margin-left:auto;padding:0 15px}
+.mohen-edit-shell .mohen-pending{display:grid;gap:6px}
+.mohen-edit-shell .mohen-pending:empty{display:none}
+/* ---- 3. header + timeline polish, verified selectors only ---- */
+.mohen-edit-shell .mh-studio-header{gap:10px}
+.mohen-edit-shell .mh-header-actions{display:flex;align-items:center;gap:6px}
+.mohen-edit-shell .mh-header-actions button{white-space:nowrap}
+.mohen-edit-shell .mh-header-actions svg{width:15px;height:15px;flex:none}
+.mohen-edit-shell .mh-icon-btn svg{width:16px;height:16px}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-playhead-layer]>div{filter:drop-shadow(0 0 4px #edac7c66)}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-ruler-label-mask]{background:#171a1e}
+@media(max-width:1400px){
+  .mohen-edit-shell .mohen-anchor-buttons button{font-size:11px;padding:0 4px}
+  .mohen-edit-shell .mohen-compose-actions button{padding:0 8px;font-size:11.5px}
+  .mohen-edit-shell .mohen-compose-actions .mohen-primary{padding:0 12px}
+  .mohen-edit-shell .mh-header-actions button{padding:0 8px}
+}
+.mohen-edit-shell .mohen-compose-actions>span{white-space:nowrap;font-size:10.5px;color:#7d8794;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mohen-edit-shell .mohen-chat-header small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1400px){
+  .mohen-edit-shell .mohen-compose{margin:0 8px 10px;padding:8px}
+  .mohen-edit-shell .mohen-compose-actions{gap:4px}
+  .mohen-edit-shell .mohen-compose-actions button{padding:0 7px;font-size:11px}
+  .mohen-edit-shell .mohen-compose-actions .mohen-primary{padding:0 10px}
+  .mohen-edit-shell .mohen-compose-actions>span{font-size:10px}
+}
