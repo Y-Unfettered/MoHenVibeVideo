@@ -24,6 +24,7 @@ import type { TimelineProps } from "../player/components/TimelineTypes";
 import { Dock } from "./dock/Dock";
 import { MohenRightRail } from "../mohen/MohenEditorFrame";
 import { MohenCollaborationPanel } from "../mohen/MohenCollaborationPanel";
+import { MohenWorkspacePersistence } from "../mohen/mohenWorkspacePersistence";
 
 type RenderClipContent = (
   element: TimelineElement,
@@ -308,6 +309,7 @@ function EditorShellBody({
       {/* Renders nothing; exposes Studio's state to an agentic browser. Mounted
           here rather than in App because it needs the DomEdit contexts. */}
       <StudioAgentTools />
+      <MohenWorkspacePersistence projectId={projectId} />
       <div className="mh-dock-row">
         <Dock.Root
           projectId={projectId}
