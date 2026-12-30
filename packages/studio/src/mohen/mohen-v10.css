@@ -1,7 +1,10 @@
 /* The visual contract of the user-approved V10 prototype, applied to the real
    editor. Only layout and presentation are supplied here; native actions,
    player iframe, inspector, dock lifecycle and timeline remain HyperFrames. */
-:root:has(.mohen-edit-shell):not([data-theme="paper"]) {
+/* Editor mounted => editor tokens at root too, paper or not: Base UI
+   portals mount on <body> outside the shell and must match its dark theme.
+   Home/native pages have no .mohen-edit-shell, so they are unaffected. */
+:root:has(.mohen-edit-shell) {
   --color-bg-0:#111316;--color-bg-1:#111316;--color-bg-2:#202429;--color-surface:#191c20;--color-surface-alt:#202429;--color-input:#13171b;--color-raised:#262a30;
   --color-text-0:#eff1f4;--color-text-1:#eff1f4;--color-text-body:#eff1f4;--color-text-2:#cbd0d8;--color-text-3:#aeb6c0;--color-text-muted:#969eaa;--color-text-4:#969eaa;--color-text-5:#818a98;--color-text-off:#6c7480;
   --color-border:#2d3239;--color-hairline:#2d3239;--color-border-strong:#363d45;--color-border-input:#353b43;--color-hover:#2a2f36;--color-press:#31363d;
@@ -43,7 +46,9 @@
 .mohen-edit-shell .hf-dock .dv-tab.dv-active-tab .hf-dock-tab{color:#f0bd9c;font-weight:650}
 .mohen-edit-shell .hf-dock .dv-tab .hf-dock-tab-icon{display:flex;color:#8893a0}
 .mohen-edit-shell .hf-dock .dv-tab.dv-active-tab .hf-dock-tab-icon{color:#edac7c}
-.mohen-edit-shell .hf-dock .dv-groupview:has([data-mohen-zone="right"]) .dv-inactive-tab{display:none}
+/* Only a pure right-rail group (every panel recoverable from the rail) tucks
+   inactive tabs away; mixed groups and slideshow (no rail entry) keep theirs. */
+.mohen-edit-shell .hf-dock .dv-groupview:has([data-mohen-zone="right"]):not(:has([data-mohen-panel="mohenChat"],[data-mohen-panel="preview"],[data-mohen-panel="timeline"],[data-mohen-panel="compositions"],[data-mohen-panel="code"],[data-mohen-panel="catalog"],[data-mohen-panel="slideshow"])) .dv-inactive-tab{display:none}
 .mohen-edit-shell .hf-dock .dv-groupview:has([data-mohen-zone="right"]) .dv-active-tab .hf-dock-tab-label{font-size:14px;font-weight:700}
 .mohen-edit-shell .hf-dock .dv-groupview:has([data-mohen-panel="preview"]) .hf-dock-tab-label,.mohen-edit-shell .hf-dock .dv-groupview:has([data-mohen-panel="timeline"]) .hf-dock-tab-label{font-weight:700}
 .mh-native-preview{background:#101215!important}.mh-preview-inset{margin:0!important;border:0!important;border-radius:0!important}
@@ -91,10 +96,10 @@
 @media(max-width:800px){.mh-stage-bar{gap:2px}.mh-stage-label{display:none}.mh-step{font-size:11px;padding:0 5px}.mohen-home-hero{grid-template-columns:1fr}.mohen-home .mohen-hero-art{display:none}.mohen-home{grid-template-columns:190px minmax(0,1fr)}.mohen-project-grid{grid-template-columns:1fr}.mh-home-crumb{font-size:11px}}
 /* Final V10 details. A permanent rail is the right-side navigation; the
    dock's tab strip presents just the current panel rather than repeating it. */
-.mohen-edit-shell .hf-dock .dv-groupview:has([data-tab-panel-id="design"],[data-tab-panel-id="mohenCaptions"],[data-tab-panel-id="assets"],[data-tab-panel-id="layers"],[data-tab-panel-id="renders"],[data-tab-panel-id="variables"],[data-tab-panel-id="motionBlur"],[data-tab-panel-id="slideshow"]) .dv-inactive-tab{display:none}
-.mohen-edit-shell .hf-dock .dv-groupview:has([data-tab-panel-id="design"],[data-tab-panel-id="assets"],[data-tab-panel-id="mohenCaptions"]) .dv-tabs-container{mask-image:none}
-.mohen-edit-shell .hf-dock .dv-groupview:has([data-tab-panel-id="design"],[data-tab-panel-id="assets"],[data-tab-panel-id="mohenCaptions"]) .dv-tab.dv-active-tab .hf-dock-tab-label{font-size:13px;font-weight:700}
-.mohen-edit-shell .hf-dock .dv-groupview:has([data-tab-panel-id="design"],[data-tab-panel-id="assets"],[data-tab-panel-id="mohenCaptions"]) .hf-dock-tab-fill{display:none}
+.mohen-edit-shell .hf-dock .dv-groupview:has([data-tab-panel-id="design"],[data-tab-panel-id="mohenCaptions"],[data-tab-panel-id="assets"],[data-tab-panel-id="layers"],[data-tab-panel-id="renders"],[data-tab-panel-id="variables"],[data-tab-panel-id="motionBlur"]):not(:has([data-mohen-panel="mohenChat"],[data-mohen-panel="preview"],[data-mohen-panel="timeline"],[data-mohen-panel="compositions"],[data-mohen-panel="code"],[data-mohen-panel="catalog"],[data-mohen-panel="slideshow"])) .dv-inactive-tab{display:none}
+.mohen-edit-shell .hf-dock .dv-groupview:has([data-tab-panel-id="design"],[data-tab-panel-id="assets"],[data-tab-panel-id="mohenCaptions"]):not(:has([data-mohen-panel="mohenChat"],[data-mohen-panel="preview"],[data-mohen-panel="timeline"],[data-mohen-panel="compositions"],[data-mohen-panel="code"],[data-mohen-panel="catalog"],[data-mohen-panel="slideshow"])) .dv-tabs-container{mask-image:none}
+.mohen-edit-shell .hf-dock .dv-groupview:has([data-tab-panel-id="design"],[data-tab-panel-id="assets"],[data-tab-panel-id="mohenCaptions"]):not(:has([data-mohen-panel="mohenChat"],[data-mohen-panel="preview"],[data-mohen-panel="timeline"],[data-mohen-panel="compositions"],[data-mohen-panel="code"],[data-mohen-panel="catalog"],[data-mohen-panel="slideshow"])) .dv-tab.dv-active-tab .hf-dock-tab-label{font-size:13px;font-weight:700}
+.mohen-edit-shell .hf-dock .dv-groupview:has([data-tab-panel-id="design"],[data-tab-panel-id="assets"],[data-tab-panel-id="mohenCaptions"]):not(:has([data-mohen-panel="mohenChat"],[data-mohen-panel="preview"],[data-mohen-panel="timeline"],[data-mohen-panel="compositions"],[data-mohen-panel="code"],[data-mohen-panel="catalog"],[data-mohen-panel="slideshow"])) .hf-dock-tab-fill{display:none}
 .mh-preview-meta{height:29px;display:flex;align-items:center;gap:7px;padding:0 12px;flex:none;background:#15181c;border-bottom:1px solid #272c32;color:#84909d;font-size:11px;white-space:nowrap}.mh-preview-meta b{color:#c0c8d2;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}.mh-preview-meta-right{margin-left:auto;font-size:10px;overflow:hidden;text-overflow:ellipsis}
 .mh-assets-panel .mh-asset-card{background:#202429;border:1px solid #333943;border-radius:8px;padding:0;overflow:hidden;gap:0;text-align:left}.mh-assets-panel .mh-asset-card:hover{border-color:#b98866;background:#282a2d}.mh-assets-panel .mh-asset-thumb{border-radius:0;aspect-ratio:16/10;min-height:70px;background:#171b1f}.mh-assets-panel .mh-asset-caption{justify-content:flex-start;padding:7px 7px 8px;min-height:32px}.mh-assets-panel .mh-asset-caption span{color:#d1d7df;font-size:11.5px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mh-assets-panel .grid.grid-cols-2{gap:8px;padding:0 11px 9px}
 .mh-assets-panel .px-4.pt-2\.5{padding-left:11px;padding-right:11px}.mh-assets-panel .px-4.pt-2\.5 button{font-size:12px}.mh-assets-panel .px-4.pt-2\.5 .bg-panel-input{border:1px solid #30363d}.mh-assets-panel input[aria-label="Search assets"]{font-size:12px}.mh-assets-panel [aria-label="Search assets"]+kbd{white-space:nowrap;color:#9eaab6;background:#272b31;border:1px solid #3b4047;font-size:9.5px}
@@ -380,3 +385,10 @@
   .mohen-edit-shell [data-studio-timeline] button{min-width:26px;padding:3px 4px}
   .mohen-edit-shell .mohen-history{padding:13px 10px}
 }
+
+/* Base UI portals (menus/popovers/tooltips) mount on <body>, outside the
+   editor shell. The token overrides above already live on :root while the
+   editor is mounted; pinning color-scheme there too makes the remaining
+   light-dark() tokens resolve dark inside portals. Editor-only scope:
+   :has(.mohen-edit-shell) is false on home/native host pages. */
+:root:has(.mohen-edit-shell){color-scheme:dark}
