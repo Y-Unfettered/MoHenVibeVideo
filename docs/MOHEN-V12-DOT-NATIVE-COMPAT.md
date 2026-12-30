@@ -82,14 +82,9 @@
 - TypeScript：`tsc -p packages/studio/tsconfig.json --noEmit` 退出码 0；`git diff --check` 通过。
 - 扩展 160 项（含原 102 项、7 个新用例、播放快捷键、快捷键配置与右侧面板测试）：158 通过、品牌断言 1 项失败、Window 隐藏恢复用例并发测试中 1 项超时。单独重跑完整 `Dock.test.tsx` 27/27 通过，未放宽超时阈值，也未删除或跳过用例。真实浏览器的 Window 操作亦通过。品牌问题仍由统筹方处理。
 
-**Window：全部注册面板与当前显示状态**
+最终复测（原 102 项测试 + 7 项新增回归测试，限制并发）：109 项中 108 通过、1 项品牌断言失败。本轮不变更测试标准。
 
-![V12 Window menu](mohen-v12-window.png)
+按 V12 交付规范，验收截图及操作记录直接上传到 GitHub PR 评论，不进入工作台源码或仓库验收图片文件。
 
-**素材：原生素材面板和 Ctrl+K 搜索入口**
-
-![V12 Asset panel and search](mohen-v12-assets.png)
-
-**恢复默认布局**
-
-![V12 Reset layout](mohen-v12-default.png)
+- [V11 修改前、V12 修改后、素材搜索与恢复布局的四张真实截图](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/4#issuecomment-8225055693)
+- 动态操作证明请见 [PR #4 验收评论](https://github.com/Y-Unfettered/MoHenVibeVideo/pull/4)。
