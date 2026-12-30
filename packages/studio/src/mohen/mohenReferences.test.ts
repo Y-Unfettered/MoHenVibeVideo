@@ -2,6 +2,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   activeMohenChat,
+  buildMohenRequest,
+  setMohenChatDraft,
+  parseMohenWorkspace,
+  serializeMohenWorkspace,
+  writeMohenWorkspace,
   addMohenReference,
   newMohenChat,
   readMohenWorkspace,
@@ -51,6 +56,49 @@ describe("MoHen references", () => {
     expect(addMohenReference("demo", anchor("B", 1, 800)).ok).toBe(false);
     expect(addMohenReference("demo", anchor("B", 3, 800, "other")).ok).toBe(false);
     expect(activeMohenChat(readMohenWorkspace("demo")).pending).toHaveLength(1);
+  });
+  it("retains unsent drafts when changing project conversations", () => {
+    setMohenChatDraft("demo", "main", "第一段需要调整");
+    newMohenChat("demo", "第二段");
+    const second = activeMohenChat(readMohenWorkspace("demo"));
+    setMohenChatDraft("demo", second.id, "保留第二段草稿");
+    const saved = readMohenWorkspace("demo");
+    saved.active = "main";
+    writeMohenWorkspace("demo", saved);
+    expect(activeMohenChat(readMohenWorkspace("demo")).draft).toBe("第一段需要调整");
+    recordMohenMessage("demo", "第一段需要调整", { composition: "s01.html", time: 1.25 });
+    const workspace = readMohenWorkspace("demo");
+    expect(workspace.chats[0].draft).toBe("");
+    expect(workspace.chats[1].draft).toBe("保留第二段草稿");
+    expect(workspace.chats[0].messages[0].scope).toEqual({ composition: "s01.html", time: 1.25 });
+    expect(parseMohenWorkspace(serializeMohenWorkspace(workspace))).toEqual(workspace);
+  });
+  it("exports a real current request and only bounded active conversation context", () => {
+    for (let i = 0; i < 8; i++) recordMohenMessage("demo", "指令 " + i);
+    recordMohenMessage("demo", "最后一轮", { composition: "s02.html", time: 3 });
+    const latest = buildMohenRequest(
+      "demo",
+      "index.html",
+      0,
+      activeMohenChat(readMohenWorkspace("demo")),
+    )!;
+    expect(latest.instruction).toBe("最后一轮");
+    expect(latest.composition).toBe("s02.html");
+    expect(latest.time).toBe(3);
+    expect(latest.messages).toHaveLength(5);
+    expect(latest.omittedMessages).toBe(3);
+    newMohenChat("demo", "未提交对话");
+    const second = activeMohenChat(readMohenWorkspace("demo"));
+    expect(buildMohenRequest("demo", "index.html", 0, second)).toBeNull();
+    setMohenChatDraft("demo", second.id, "新镜头");
+    const current = buildMohenRequest(
+      "demo",
+      "s03.html",
+      1,
+      activeMohenChat(readMohenWorkspace("demo")),
+    )!;
+    expect(current.instruction).toBe("新镜头");
+    expect(current.messages).toEqual([]);
   });
   it("keeps separate projects and separate conversations", () => {
     addMohenReference("demo", anchor("A", 1, 400));

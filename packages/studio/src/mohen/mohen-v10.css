@@ -100,3 +100,7 @@
 .mh-assets-panel .px-4.pt-2\.5{padding-left:11px;padding-right:11px}.mh-assets-panel .px-4.pt-2\.5 button{font-size:12px}.mh-assets-panel .px-4.pt-2\.5 .bg-panel-input{border:1px solid #30363d}.mh-assets-panel input[aria-label="Search assets"]{font-size:12px}.mh-assets-panel [aria-label="Search assets"]+kbd{white-space:nowrap;color:#9eaab6;background:#272b31;border:1px solid #3b4047;font-size:9.5px}
 .mh-chat-quick{display:grid;gap:6px;margin:10px 0}.mh-chat-quick button{display:flex;justify-content:space-between;align-items:center;text-align:left;font-size:11px;padding:8px;background:#252a30;color:#c4cbd3;border-color:#41474e}.mh-chat-quick button span{color:#cea784}.mohen-welcome small{display:block;color:#81909e;font-size:10px}
 .mh-native-preview [data-preview-pan-surface]{padding:10px}
+
+.mohen-chat-header>span.mohen-sync-warn{background:#422f26;color:#ffc49c}
+
+.mohen-sync-backup{margin:6px 12px 0;padding:5px 8px;background:#342a24;border:1px solid #6b4b33;border-radius:6px;color:#edac7c;font-size:11px;cursor:pointer}
