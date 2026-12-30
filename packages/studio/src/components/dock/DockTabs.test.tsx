@@ -116,11 +116,11 @@ async function activate(id: PanelId) {
 
 describe("dock tabs", () => {
   it("draw the type icon and close glyph on the shown tab only", () => {
-    for (const id of ["design", "mohenChat"] as const) {
+    for (const id of ["assets", "mohenChat"] as const) {
       expect(shows(id, "icon")).toBe(true);
       expect(shows(id, "close")).toBe(true);
     }
-    for (const id of ["layers", "renders", "variables", "assets", "code", "catalog"] as const) {
+    for (const id of ["layers", "renders", "variables", "design", "code", "catalog"] as const) {
       expect(shows(id, "icon")).toBe(false);
       expect(shows(id, "close")).toBe(false);
     }
@@ -129,11 +129,12 @@ describe("dock tabs", () => {
   it("move the icon to the newly shown tab and drop it from the old one", async () => {
     await activate("layers");
     expect(shows("layers", "icon")).toBe(true);
-    expect(shows("design", "icon")).toBe(false);
-    expect(shows("design", "close")).toBe(false);
+    expect(shows("assets", "icon")).toBe(false);
+    expect(shows("assets", "close")).toBe(false);
   });
 
   it("name the close control after the panel, and close only that panel", async () => {
+    await activate("design");
     const close = tab("design")?.querySelector<HTMLElement>(".hf-dock-tab-close");
     expect(close?.getAttribute("aria-label")).toBe("Close 属性");
     await act(async () => close?.click());
@@ -166,7 +167,7 @@ describe("dock tab fill", () => {
       expect(strip.querySelectorAll(".hf-dock-tab-fill")).toHaveLength(1);
     }
     const fill = () => stripOf("design")?.querySelector<HTMLElement>(".hf-dock-tab-fill");
-    expect(fill()?.style.transform).toBe("translateX(0px)");
+    expect(fill()?.style.transform).toBe(`translateX(${2 * TAB_STEP}px)`);
     expect(fill()?.style.width).toBe(`${TAB_WIDTH}px`);
     await activate("renders");
     expect(stripOf("design")?.querySelectorAll(".hf-dock-tab-fill")).toHaveLength(1);
@@ -248,7 +249,7 @@ describe("dock tab fill", () => {
     Object.defineProperty(strip, "clientWidth", { value: 150, configurable: true });
     act(() => resizeAll());
     strip.scrollLeft = 0;
-    await act(async () => useDockLayoutStore.getState().togglePanel("design"));
+    await act(async () => useDockLayoutStore.getState().closePanel("design"));
     // Variables moved from the sixth place to the fifth.
     expect(strip.scrollLeft).toBe(4 * TAB_STEP + TAB_WIDTH + 1 - 150);
   });

@@ -86,10 +86,14 @@ describe("defaultMohenLayout", () => {
       expect(api.getPanel("mohenChat")?.group.width).toBe(370);
       expect(api.getPanel("design")?.group.width).toBe(298);
       expect(api.getPanel("timeline")?.group.height).toBe(295);
+      expect(api.getPanel("assets")?.group.activePanel?.id).toBe("assets");
+      expect(api.getPanel("design")?.group.id).toBe(api.getPanel("assets")?.group.id);
       buildEditLayout(api, 1821, ["preview", "timeline", "compositions", "assets", "design"]);
       expect(api.getPanel("compositions")?.group.width).toBe(320);
       expect(api.getPanel("design")?.group.width).toBe(310);
       expect(api.getPanel("timeline")?.group.height).toBe(286);
+      expect(api.getPanel("design")?.group.activePanel?.id).toBe("design");
+      expect(api.getPanel("assets")?.group.id).not.toBe(api.getPanel("design")?.group.id);
     } finally {
       api.dispose();
       document.body.innerHTML = "";

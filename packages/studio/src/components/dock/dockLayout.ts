@@ -174,6 +174,9 @@ export function buildEditLayout(
     panels,
     "right",
   );
+  // V10 starts with the library rather than an empty inspector. Existing
+  // selection-driven Design activation and restored layouts are unaffected.
+  if (mohen && !nativeAssets) api.getPanel("assets")?.api.setActive();
   const left = addSideColumn(
     api,
     nativeAssets ? ["compositions", "assets", "code", "catalog"] : DEFAULT_LEFT,
