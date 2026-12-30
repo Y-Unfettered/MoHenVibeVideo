@@ -518,19 +518,15 @@
    60x31, 12px #b8bec7 on #23272d, border #363d45, r6;
    .stage padding 15/14/22. No seek bar in the prototype:
    the native seek row is kept (entry + drag behaviour) and
-   folded into the 48px bar (seek 12 + control row 35 +
-   1px border) instead of stacking above a 54px bar.
+   kept native (006A2: seek 24 + control row 35).
    Presentation only; every native entry stays.
    ============================================================ */
 .mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{padding:15px 14px 22px}
 .mohen-edit-shell .mh-player-controls{padding:0 10px}
-/* seek row: thin accent track inside the bar, no poke above it */
-.mohen-edit-shell .mh-player-controls>div:first-child{height:12px;padding:0}
-.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]{height:12px;accent-color:#edac7c;background:transparent;-webkit-appearance:none;appearance:none}
-.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:#343a43}
-.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:11px;height:11px;margin-top:-4px;border-radius:50%;background:#edac7c;border:2px solid #181b1f;box-shadow:0 1px 4px #0008}
-.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]::-moz-range-track{height:3px;border-radius:2px;background:#343a43}
-.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]::-moz-range-thumb{width:7px;height:7px;border-radius:50%;background:#edac7c;border:2px solid #181b1f}
+/* seek row (006A2): native control, real 24px click/drag target,
+   native accent-color played fill kept (no appearance:none) */
+.mohen-edit-shell .mh-player-controls>div:first-child{height:24px;padding:0}
+.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]{height:24px;accent-color:#edac7c}
 .mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]:disabled{opacity:.3}
 /* control row */
 .mohen-edit-shell .mh-player-controls>div:nth-child(2){height:35px;padding:0}
