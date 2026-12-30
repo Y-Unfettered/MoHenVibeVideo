@@ -229,8 +229,8 @@
 .mohen-edit-shell [data-studio-timeline] .timeline-clip{border-radius:5px}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip:hover{filter:brightness(1.13)}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip.is-selected{border-color:#ffd3a3!important;box-shadow:0 0 0 1px #e5a775 inset!important}
-.mohen-edit-shell [data-studio-timeline] button{border-radius:6px;color:#aeb6c0}
-.mohen-edit-shell [data-studio-timeline] button:hover{background:#2b3036;color:#f8f8fa}
+.mohen-edit-shell [data-studio-timeline]>div:first-child>div:first-child button{border-radius:6px;color:#aeb6c0}
+.mohen-edit-shell [data-studio-timeline]>div:first-child>div:first-child button:hover{background:#2b3036;color:#f8f8fa}
 /* ---- left nav rail (prototype .side-nav) ---- */
 .mohen-edit-shell .mh-editor-nav{background:#15181b;border-right:1px solid #2b3035}
 .mohen-edit-shell .mh-editor-nav button{border-radius:7px;color:#aeb6c0}
@@ -370,7 +370,7 @@
 .mohen-edit-shell .mh-player-controls button.font-mono{font-size:14px}
 /* timeline: un-press toolbar from panel boundary, prototype rhythm */
 .mohen-edit-shell [data-studio-timeline]{padding-top:2px}
-.mohen-edit-shell [data-studio-timeline] button{min-height:28px;min-width:28px;padding:3px 6px}
+.mohen-edit-shell [data-studio-timeline]>div:first-child>div:first-child button{min-height:28px;min-width:28px;padding:3px 6px}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip{margin-top:1px}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip__label{font-size:11px;font-weight:600;padding:4px 7px}
 .mohen-edit-shell [data-timeline-scroll-viewport]{scrollbar-width:thin}
@@ -382,7 +382,7 @@
   .mohen-edit-shell .mh-studio-header{padding:0 12px;gap:9px}
   .mohen-edit-shell .mh-stage-bar{padding:0 12px}
   .mohen-edit-shell .mh-player-controls{padding:2px 9px 5px}
-  .mohen-edit-shell [data-studio-timeline] button{min-width:26px;padding:3px 4px}
+  .mohen-edit-shell [data-studio-timeline]>div:first-child>div:first-child button{min-width:26px;padding:3px 4px}
   .mohen-edit-shell .mohen-history{padding:13px 10px}
 }
 
@@ -392,3 +392,36 @@
    light-dark() tokens resolve dark inside portals. Editor-only scope:
    :has(.mohen-edit-shell) is false on home/native host pages. */
 :root:has(.mohen-edit-shell){color-scheme:dark}
+
+
+/* ============================================================
+   V12-NIGHT-002B: portal dark proofing, crowded tab strip,
+   timeline toolbar scoping, assets density.
+   ============================================================ */
+/* Belt-and-braces for Base UI portals on <body>: token overrides above
+   should already resolve dark, but pin the popup surface itself while
+   the editor is mounted so no light paper surface can leak through.
+   Home/native host have no .mohen-edit-shell and stay untouched. */
+:root:has(.mohen-edit-shell) [role="menu"],
+:root:has(.mohen-edit-shell) [role="listbox"]{
+  background-color:#202429;color:#eff1f4;border-color:#363d45;color-scheme:dark;
+}
+:root:has(.mohen-edit-shell) [role="menu"] [role="menuitem"],
+:root:has(.mohen-edit-shell) [role="menu"] [role="menuitemcheckbox"],
+:root:has(.mohen-edit-shell) [role="menu"] [role="menuitemradio"]{color:#eff1f4}
+:root:has(.mohen-edit-shell) [role="menu"] [data-highlighted]{background-color:#2a2f36;color:#f8f8fa}
+/* Crowded dock tab strip (1366 left group): tabs keep their full label
+   instead of half-clipping, and the strip scrolls horizontally. */
+.mohen-edit-shell .hf-dock .dv-tabs-container{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3c424a transparent}
+.mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar{height:4px}
+.mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar-thumb{background:#3c424a;border-radius:2px}
+.mohen-edit-shell .hf-dock .dv-tab{flex:0 0 auto}
+@media(max-width:1400px){
+  .mohen-edit-shell .hf-dock .dv-tab{padding:0 5px}
+  .mohen-edit-shell .hf-dock .hf-dock-tab-label{font-size:12px}
+  .mohen-edit-shell .hf-dock .dv-tabs-and-actions-container{padding:0 4px}
+}
+/* Assets panel density vs prototype right rail. */
+.mohen-edit-shell .mh-assets-panel .grid.grid-cols-2{gap:7px;padding:0 10px 8px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb{min-height:62px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:6px 7px 7px;min-height:30px}
