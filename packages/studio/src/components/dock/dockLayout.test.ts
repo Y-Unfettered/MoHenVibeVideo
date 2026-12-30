@@ -6,6 +6,7 @@ import {
   applySideMinimums,
   buildEditLayout,
   defaultSideWidths,
+  defaultMohenLayout,
   sideMinimumWidth,
 } from "./dockLayout";
 import { mountBareDockview } from "./dockTestHarness";
@@ -53,6 +54,47 @@ describe("defaultSideWidths", () => {
       expect(overflow <= 0 || (left === floor && right === floor)).toBe(true);
     },
   );
+});
+
+describe("defaultMohenLayout", () => {
+  it.each([
+    [1863, 370, 298, 295],
+    [1383, 320, 268, 270],
+    [1309, 320, 268, 270],
+    [1193, 270, 236, 270],
+  ])("matches the measured V10 row %ipx", (row, left, right, timelineHeight) => {
+    expect(defaultMohenLayout(row)).toEqual({ left, right, timelineHeight });
+  });
+
+  it.each([1383, 1309, 1193, 1000, 860, 760, 700, 600, 560, 480])(
+    "preserves preview minimum and flexible sides at row %ipx",
+    (row) => {
+      const { left, right } = defaultMohenLayout(row);
+      const available = row - 42;
+      const floor = sideMinimumWidth(available);
+      expect(left).toBeGreaterThanOrEqual(floor);
+      expect(right).toBeGreaterThanOrEqual(floor);
+      expect(left + right + 360 <= available || (left === floor && right === floor)).toBe(true);
+    },
+  );
+
+  it("uses the measured default only for MoHen and leaves native host dimensions unchanged", () => {
+    const { api } = mountBareDockview();
+    try {
+      api.layout(1821, 978);
+      buildEditLayout(api, 1863);
+      expect(api.getPanel("mohenChat")?.group.width).toBe(370);
+      expect(api.getPanel("design")?.group.width).toBe(298);
+      expect(api.getPanel("timeline")?.group.height).toBe(295);
+      buildEditLayout(api, 1821, ["preview", "timeline", "compositions", "assets", "design"]);
+      expect(api.getPanel("compositions")?.group.width).toBe(320);
+      expect(api.getPanel("design")?.group.width).toBe(310);
+      expect(api.getPanel("timeline")?.group.height).toBe(286);
+    } finally {
+      api.dispose();
+      document.body.innerHTML = "";
+    }
+  });
 });
 
 describe("applySideMinimums", () => {
