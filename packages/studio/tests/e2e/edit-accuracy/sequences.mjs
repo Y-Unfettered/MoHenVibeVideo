@@ -35,8 +35,8 @@ import { scoreTeleport, stopFrames } from "./teleport.mjs";
 const STEP_PX = 28;
 const STRAIGHT_STEPS = 20;
 const UNDONE_QUIET_MS = 3000;
-const AUTO_KEYFRAME = 'button[aria-label="Auto-record manual edits as keyframes"]';
-const ADD_KEYFRAME = 'button[aria-label^="Add keyframe at playhead"]';
+const AUTO_KEYFRAME = 'button[data-testid="auto-keyframe-toggle"]';
+const ADD_KEYFRAME = 'button[data-testid="toggle-keyframe-at-playhead"]';
 
 /** Every step but a seek or a toggle writes the file once. */
 const saves = (step) => step.do !== "seek" && step.do !== "autokey";

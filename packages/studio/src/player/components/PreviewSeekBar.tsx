@@ -46,6 +46,7 @@ export const PreviewSeekBar = memo(function PreviewSeekBar({
         defaultValue={0}
         disabled={disabled || duration <= 0}
         aria-label="定位预览"
+        data-testid="preview-seek"
         onPointerDown={() => {
           settledRef.current = false;
         }}

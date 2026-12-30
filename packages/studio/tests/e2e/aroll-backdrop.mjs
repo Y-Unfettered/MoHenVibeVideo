@@ -22,7 +22,7 @@ try {
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(STUDIO_URL, { waitUntil: "domcontentloaded" });
   // Ready when Play is enabled and the preview's A-roll has a frame to paint.
-  await page.waitForSelector('button[aria-label="Play"]:not([disabled])', { timeout: 60_000 });
+  await page.waitForSelector('button[data-testid="player-play-toggle"]:not([disabled])', { timeout: 60_000 });
   const iframe = await page.waitForFunction(
     () => document.querySelector("hyperframes-player")?.shadowRoot?.querySelector("iframe"),
     { timeout: 60_000 },
@@ -139,7 +139,7 @@ try {
   expectAroll("paused-start", start);
 
   evidence.step = "playing before the plate";
-  await page.click('button[aria-label="Play"]');
+  await page.click('button[data-testid="player-play-toggle"][data-state="paused"]');
   await playheadIn(1, PLATE_START_S - 1);
   const playing = await shoot("playing");
   if (!playing.after.playing || playing.after.time >= PLATE_START_S)
@@ -161,7 +161,7 @@ try {
 
   evidence.step = "paused after the plate";
   await playheadIn(PLATE_END_S + 0.2, 10);
-  await page.click('button[aria-label="Pause"]');
+  await page.click('button[data-testid="player-play-toggle"][data-state="playing"]');
   await page.waitForFunction(
     () => {
       const frame = document.querySelector("hyperframes-player").shadowRoot.querySelector("iframe");

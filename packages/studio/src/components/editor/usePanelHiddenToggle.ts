@@ -4,14 +4,6 @@ import { useTimelineEditContextOptional } from "../../contexts/TimelineEditConte
 import { hiddenToggleVerb } from "../../player/components/hiddenToggle";
 import type { DomEditSelection } from "./domEditingTypes";
 
-// hiddenToggleVerb (player) returns English; translate the history label only.
-const HIDDEN_VERB_LABEL: Record<string, string> = {
-  Show: "显示",
-  Hide: "隐藏",
-  Mute: "静音",
-  Unmute: "取消静音",
-};
-
 /** The panel header's hide toggle, or undefined when this selection has no writer for it. */
 export function usePanelHiddenToggle({
   element,
@@ -35,7 +27,7 @@ export function usePanelHiddenToggle({
           audioGroupId,
           "data-hidden",
           hidden ? null : "",
-          `${HIDDEN_VERB_LABEL[hiddenToggleVerb(true, hidden)] ?? hiddenToggleVerb(true, hidden)}元素`,
+          `${hiddenToggleVerb(true, hidden)}元素`,
         ))
     : selectedElementId && onToggleElementHidden
       ? () => onToggleElementHidden(selectedElementId, !hidden)

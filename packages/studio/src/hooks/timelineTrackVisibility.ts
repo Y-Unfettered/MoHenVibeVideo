@@ -223,12 +223,6 @@ async function setElementsHidden({
   }
 }
 
-/** 历史标签中的隐藏/静音动词中文显示（hiddenToggleVerb 返回英文枚举）。 */
-function hiddenToggleVerbZh(asMute: boolean, hidden: boolean): string {
-  const verb = hiddenToggleVerb(asMute, hidden);
-  return { Hide: "隐藏", Show: "显示", Mute: "静音", Unmute: "取消静音" }[verb] ?? verb;
-}
-
 export async function toggleTimelineTrackHidden({
   projectId,
   activeCompPath,
@@ -252,7 +246,7 @@ export async function toggleTimelineTrackHidden({
   );
   const trackElements = timelineElements.filter((element) => element.track === track);
   const hiddenBefore = !hidden;
-  const label = `${hiddenToggleVerbZh(isAudioOnlyTrack(trackElements), hiddenBefore)}轨道${suffix}`;
+  const label = `${hiddenToggleVerb(isAudioOnlyTrack(trackElements), hiddenBefore)}轨道${suffix}`;
   return setElementsHidden({
     projectId,
     activeCompPath,
@@ -280,7 +274,7 @@ export async function toggleTimelineElementHidden({
   const keys = new Set(typeof elementKey === "string" ? [elementKey] : elementKey);
   const elements = timelineElements.filter((item) => keys.has(item.key ?? item.id));
   const hiddenBefore = !hidden;
-  const verb = hiddenToggleVerbZh(isAudioOnlyTrack(elements), hiddenBefore);
+  const verb = hiddenToggleVerb(isAudioOnlyTrack(elements), hiddenBefore);
   return setElementsHidden({
     projectId,
     activeCompPath,

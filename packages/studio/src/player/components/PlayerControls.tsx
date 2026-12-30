@@ -258,6 +258,8 @@ export const PlayerControls = memo(function PlayerControls({
           <button
             type="button"
             aria-label={isPlaying ? "暂停" : "播放"}
+            data-testid="player-play-toggle"
+            data-state={isPlaying ? "playing" : "paused"}
             onClick={() => {
               trackStudioEvent("playback", { action: isPlaying ? "pause" : "play" });
               onTogglePlay();

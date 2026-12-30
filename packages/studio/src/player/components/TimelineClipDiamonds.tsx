@@ -344,6 +344,7 @@ export const TimelineDiamondLane = memo(function TimelineDiamondLane({
             data-keyframe-percentage={
               groupAware ? (kf.tweenPercentage ?? kf.percentage) : undefined
             }
+            data-testid="keyframe-diamond"
             data-keyframe-at-playhead={String(atPlayhead)}
             data-keyframe-selected={String(isKfSelected)}
             aria-current={atPlayhead ? "time" : undefined}

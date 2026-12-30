@@ -322,6 +322,7 @@ function FormatExportButton({
           </div>
           <Select
             label="格式"
+            data-testid="render-format"
             value={format}
             options={FORMAT_OPTIONS}
             disabled={isRendering}
@@ -336,6 +337,7 @@ function FormatExportButton({
           <span className="text-step-10 text-text-4">分辨率</span>
           <Select
             label="分辨率"
+            data-testid="render-resolution"
             value={resolution}
             options={SCALE_OPTION_ORDER.map((value) => ({
               value,
@@ -350,6 +352,7 @@ function FormatExportButton({
           <span className="text-step-10 text-text-4">帧率</span>
           <Select
             label="帧率"
+            data-testid="render-fps"
             value={String(fps)}
             options={getRenderFpsOptions(format)}
             disabled={isRendering}
@@ -365,6 +368,7 @@ function FormatExportButton({
             <span className="text-step-10 text-text-4">质量</span>
             <Select
               label="质量"
+              data-testid="render-quality"
               value={quality}
               options={QUALITY_OPTIONS}
               disabled={isRendering}

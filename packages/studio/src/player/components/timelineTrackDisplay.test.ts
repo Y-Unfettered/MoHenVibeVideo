@@ -51,4 +51,21 @@ describe("localizeDisplayName", () => {
     expect(localizeDisplayName("clip-1")).toBe("clip-1");
     expect(localizeDisplayName("div")).toBe("div");
   });
+
+  it("does not rewrite user names built from mapped words without a generated suffix", () => {
+    // Every word is in the map, but there is no number/single-letter suffix,
+    // so these read as names the user chose — keep them verbatim.
+    expect(localizeDisplayName("Video Title")).toBe("Video Title");
+    expect(localizeDisplayName("Main Window")).toBe("Main Window");
+    expect(localizeDisplayName("Window Track")).toBe("Window Track");
+    expect(localizeDisplayName("New Text")).toBe("New Text");
+    expect(localizeDisplayName("Music Video")).toBe("Music Video");
+  });
+
+  it("still maps system defaults and suffixed generated names", () => {
+    expect(localizeDisplayName("Untitled")).toBe("未命名");
+    expect(localizeDisplayName("Scene 2")).toBe("场景 2");
+    expect(localizeDisplayName("Window B")).toBe("窗口 B");
+    expect(localizeDisplayName("Caption Track 3")).toBe("字幕轨道 3");
+  });
 });

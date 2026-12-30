@@ -385,6 +385,7 @@ export const AssetsTab = memo(function AssetsTab({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="搜索素材…"
             aria-label="搜索素材"
+            data-testid="asset-search-input"
             hint="Ctrl + K"
             className="mb-2"
           />

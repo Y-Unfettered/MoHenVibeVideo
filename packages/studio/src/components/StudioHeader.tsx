@@ -66,7 +66,7 @@ export const StudioHeader = memo(function StudioHeader({
       event.preventDefault();
       useDockLayoutStore.getState().activatePanel("assets");
       requestAnimationFrame(() =>
-        document.querySelector<HTMLInputElement>('input[aria-label="搜索素材"]')?.focus(),
+        document.querySelector<HTMLInputElement>('input[data-testid="asset-search-input"]')?.focus(),
       );
     };
     window.addEventListener("keydown", handler);

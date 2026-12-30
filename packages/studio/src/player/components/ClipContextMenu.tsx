@@ -131,6 +131,7 @@ export const ClipContextMenu = memo(function ClipContextMenu({
       ref={menuRef}
       role="menu"
       aria-label="片段操作"
+      data-testid="clip-actions-menu"
       className={`${menuClasses.panel} fixed z-200 min-w-[180px]`}
       style={{ left, top }}
     >

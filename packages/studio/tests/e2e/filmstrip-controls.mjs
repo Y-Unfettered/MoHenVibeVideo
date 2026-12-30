@@ -52,9 +52,9 @@ try {
     assert(geometry.fadeHitHeight >= 15, `${kind} fade target must fit its visible tab`);
     const fxBox = await fx.boundingBox();
     await page.mouse.click(fxBox.x + fxBox.width / 2, fxBox.y + fxBox.height / 2);
-    await page.waitForSelector('[role="menu"][aria-label="Clip actions"]', { timeout: 10_000 });
+    await page.waitForSelector('[role="menu"][data-testid="clip-actions-menu"]', { timeout: 10_000 });
     await page.keyboard.press("Escape");
-    await page.waitForSelector('[role="menu"][aria-label="Clip actions"]', { hidden: true });
+    await page.waitForSelector('[role="menu"][data-testid="clip-actions-menu"]', { hidden: true });
     await clip.hover();
     const dragHandle = await page.waitForSelector(
       `${selector} [data-testid="clip-fade-handle-out"]`,
@@ -132,7 +132,7 @@ try {
         const fade = node.querySelector('[data-testid="clip-fade-handle-in"]');
         const f = fade.getBoundingClientRect();
         const clip = node.getBoundingClientRect();
-        const diamond = [...document.querySelectorAll('button[aria-label*="keyframe at"]')].find(
+        const diamond = [...document.querySelectorAll('button[data-testid="keyframe-diamond"]')].find(
           (d) => {
             const r = d.getBoundingClientRect();
             return (

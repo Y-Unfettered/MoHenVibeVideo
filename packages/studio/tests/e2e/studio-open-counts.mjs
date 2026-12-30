@@ -89,7 +89,7 @@ try {
   // Open is done when the film can play and the timeline shows every scene.
   await page.waitForFunction(
     (sceneCount) => {
-      const play = document.querySelector('button[aria-label="Play"]');
+      const play = document.querySelector('button[data-testid="player-play-toggle"]');
       const timeline = document.querySelector("[data-timeline-element-count]");
       return (
         play instanceof HTMLButtonElement &&

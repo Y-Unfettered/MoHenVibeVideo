@@ -143,6 +143,7 @@ export const SnapToolbar = memo(function SnapToolbar() {
             : `吸附已关闭 (${keyHint("snap", keys)})`
         }
         aria-label="切换吸附"
+        data-testid="snap-toggle"
       >
         <MagnetStraight size={16} weight={prefs.snapEnabled ? "fill" : "regular"} />
       </button>

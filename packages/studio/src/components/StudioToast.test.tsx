@@ -35,7 +35,7 @@ describe("StudioToast", () => {
 
   it("gives a persisting error toast a Dismiss button that dismisses it once", () => {
     const dismissed = mount("error");
-    act(() => document.querySelector<HTMLElement>("[aria-label=Dismiss]")?.click());
+    act(() => document.querySelector<HTMLElement>('[aria-label="关闭"]')?.click());
     expect(dismissed).toEqual(["error"]);
   });
 });

@@ -62,7 +62,7 @@ async function open(beforeNavigate) {
   page.on("console", recordConsole);
   if (beforeNavigate) await beforeNavigate(page);
   await page.goto(url, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector('button[aria-label="Play"]:not([disabled])', { timeout: 60_000 });
+  await page.waitForSelector('button[data-testid="player-play-toggle"][data-state="paused"]:not([disabled])', { timeout: 60_000 });
   const handle = await page.waitForFunction(() =>
     document.querySelector("hyperframes-player")?.shadowRoot?.querySelector("iframe"),
   );
@@ -131,12 +131,12 @@ async function seek(host, time) {
 }
 
 async function play(host) {
-  await host.page.click('button[aria-label="Play"]');
+  await host.page.click('button[data-testid="player-play-toggle"][data-state="paused"]');
   await host.frame.waitForFunction(() => window.__player.isPlaying(), { timeout: 15_000 });
 }
 
 async function pause(host) {
-  await host.page.click('button[aria-label="Pause"]');
+  await host.page.click('button[data-testid="player-play-toggle"][data-state="playing"]');
   await host.frame.waitForFunction(() => !window.__player.isPlaying());
 }
 
@@ -284,7 +284,7 @@ async function nativeOnlyHandoff() {
     await host.frame.evaluate(() => {
       void window.__player.seek(7, { settled: true });
     });
-    await host.page.click('button[aria-label="Play"]');
+    await host.page.click('button[data-testid="player-play-toggle"][data-state="paused"]');
     const retained = await picture(host, "native-only-handoff", true);
     assert.equal(
       retained.scene,
@@ -423,7 +423,7 @@ try {
   await host.page.waitForFunction(() => document.body.textContent.includes("#foreground"));
   evidence.picking = "foreground source video";
 
-  const slider = await host.page.$('input[aria-label="Seek preview"]');
+  const slider = await host.page.$('input[data-testid="preview-seek"]');
   const track = await slider.boundingBox();
   assert(track);
   await host.page.mouse.move(track.x + track.width * (2 / 12), track.y + track.height / 2);

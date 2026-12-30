@@ -472,6 +472,7 @@ export const DomEditOverlay = memo(function DomEditOverlay({
       data-editing-text={inlineText.editing ? "true" : undefined}
       tabIndex={-1}
       aria-label="合成画布"
+      data-testid="composition-canvas"
       // Cursor follows marquee rect *state* (re-renders), not the mutable ref.
       style={marquee.marqueeRect ? { cursor: "crosshair" } : undefined}
       onPointerDownCapture={(event) => {

@@ -571,6 +571,7 @@ export function DomEditCropHandles({
               aria-label={`裁剪${{ top: "上边", right: "右边", bottom: "下边", left: "左边" }[edge]}`}
               title="裁剪"
               data-dom-edit-crop-handle="true"
+              data-crop-edge={edge}
               className="pointer-events-auto absolute flex items-center justify-center border-0 bg-transparent p-0"
               style={{
                 ...layout.hit,

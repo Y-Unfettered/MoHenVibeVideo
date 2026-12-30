@@ -70,7 +70,7 @@ export function readTimelinePerformanceDiagnostics(
   root: ParentNode = document,
 ): Readonly<TimelinePerformanceDiagnostics> {
   const timelineRoots = root.querySelectorAll<HTMLElement>(
-    '[aria-label="Timeline track view"], [aria-label="时间线轨道视图"]',
+"[data-timeline-element-count]",
   );
   let mountedTimelineDescendants = 0;
   for (const timelineRoot of timelineRoots) {

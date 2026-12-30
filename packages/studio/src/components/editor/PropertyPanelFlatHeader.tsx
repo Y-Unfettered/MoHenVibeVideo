@@ -11,14 +11,6 @@ const ICON_COLOR_BY_KIND = {
 
 import { keyHint, useStudioKeys } from "../../player/components/studioShortcuts";
 
-// hiddenToggleVerb (player) returns English; translate at display only.
-const HIDDEN_VERB_LABEL: Record<string, string> = {
-  Show: "显示",
-  Hide: "隐藏",
-  Mute: "静音",
-  Unmute: "取消静音",
-};
-
 export function PropertyPanelFlatHeader({
   name,
   meta,
@@ -46,7 +38,7 @@ export function PropertyPanelFlatHeader({
 }) {
   const track = useTrackDesignInput();
   const Icon = ICON_BY_KIND[elementKind];
-  const visibilityLabel = `${HIDDEN_VERB_LABEL[hiddenToggleVerb(asMute, hidden)] ?? hiddenToggleVerb(asMute, hidden)}元素`;
+  const visibilityLabel = `${hiddenToggleVerb(asMute, hidden)}元素`;
 
   return (
     <div className="flex items-center gap-2.5 border-b border-panel-hairline px-4 py-3">

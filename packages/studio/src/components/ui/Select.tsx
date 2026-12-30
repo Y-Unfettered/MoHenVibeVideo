@@ -28,6 +28,8 @@ export interface SelectProps {
   disabled?: boolean;
   className?: string;
   "data-preview-state"?: PreviewState;
+  /** Stable locator for tests/CSS, independent of the visible label. */
+  "data-testid"?: string;
 }
 
 export function Select({
@@ -39,6 +41,7 @@ export function Select({
   disabled,
   className,
   "data-preview-state": previewState,
+  "data-testid": testId,
 }: SelectProps) {
   return (
     <BaseSelect.Root
@@ -61,6 +64,7 @@ export function Select({
           className,
         )}
         data-preview-state={previewState}
+        data-testid={testId}
       >
         <BaseSelect.Value className="truncate" />
         <BaseSelect.Icon className="shrink-0 text-text-4" aria-hidden="true">

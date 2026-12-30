@@ -4,14 +4,14 @@
 import { launchStudioChrome } from "./chrome-executable.mjs";
 
 const STUDIO_URL = process.env.STUDIO_URL;
-const LABELS = ["Format", "Resolution", "Frame rate", "Quality"];
+const LABELS = ["render-format", "render-resolution", "render-fps", "render-quality"];
 const SHOT_DIR = process.env.RENDER_SELECTS_SHOT_DIR;
 
 if (!STUDIO_URL) {
   console.error("STUDIO_URL is required and must point at a Studio project with ?tab=renders");
   process.exit(2);
 }
-const trigger = (label) => `[role="combobox"][aria-label="${label}"]`;
+const trigger = (label) => `[role="combobox"][data-testid="${label}"]`;
 const { browser } = await launchStudioChrome();
 const failures = [];
 const evidence = [];
@@ -19,8 +19,8 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(STUDIO_URL, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector(trigger("Format"), { visible: true, timeout: 60_000 });
-  // Format's last option is WebM, which keeps Quality on screen for the last pass.
+  await page.waitForSelector(trigger("render-format"), { visible: true, timeout: 60_000 });
+  // The format select's last option is WebM, which keeps Quality on screen for the last pass.
   for (const label of LABELS) {
     if (!(await page.$(trigger(label)))) {
       failures.push(`${label}: no Select on the Renders panel`);

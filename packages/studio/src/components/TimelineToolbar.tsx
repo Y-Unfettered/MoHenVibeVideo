@@ -312,6 +312,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
                   type="button"
                   disabled={!onToggleKeyframe}
                   onClick={onToggleKeyframe}
+                  data-testid="toggle-keyframe-at-playhead"
                   aria-label={
                     keyframePathEndpoint
                       ? "运动路径端点"
@@ -362,6 +363,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
                   type="button"
                   onClick={() => setAutoKeyframeEnabled(!autoKeyframeEnabled)}
                   aria-label="自动将手动编辑记录为关键帧"
+                  data-testid="auto-keyframe-toggle"
                   aria-pressed={autoKeyframeEnabled}
                   className={`${flatBtn} active:scale-[0.98] hover:bg-hover ${
                     autoKeyframeEnabled
@@ -552,6 +554,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
             value={timelineZoomPercentToSlider(displayedTimelineZoomPercent, timelineFitPps)}
             title={`${displayedTimelineZoomPercent}%`}
             aria-label="时间线缩放"
+            data-testid="timeline-zoom"
             onChange={(e) =>
               setManualZoomPercent(
                 timelineSliderToZoomPercent(Number(e.target.value), timelineFitPps),

@@ -37,9 +37,10 @@ export function trackDisplaySuffix(displayNumber: number | null): string {
 /**
  * Display-only Chinese mapping for names generated from an element's id/class
  * (e.g. "Windows 2 window b" → "窗口 2 窗口 b"). The underlying project data is
- * never touched. A name is only mapped when every word in it is a known
- * generated-name word, a number, or a single letter — a name containing real
- * words of its own (user text, a title) is shown exactly as authored.
+ * never touched. A name is only mapped when it looks system-generated:
+ * every word is a known generated-name word and it carries a number or
+ * single-letter suffix (or it is an exact system default). User-authored
+ * names are shown exactly as written.
  */
 const DISPLAY_NAME_WORDS: Record<string, string> = {
   window: "窗口",
@@ -97,18 +98,42 @@ const DISPLAY_NAME_WORDS: Record<string, string> = {
   index: "index",
 };
 
+/**
+ * Single-word names the system itself assigns (a user naming a layer exactly
+ * one of these is indistinguishable from the default, and the default is by
+ * far the common case).
+ */
+const SYSTEM_DEFAULT_NAMES: Record<string, string> = {
+  voiceover: "旁白",
+  narration: "旁白",
+  untitled: "未命名",
+};
+
 export function localizeDisplayName(name: string): string {
   // A raw id/class ("clip-1", "window_b") is an identifier, not a generated
   // display name — only the humanized, space-separated form is mapped.
   if (/[-_]/.test(name)) return name;
+  const exact = SYSTEM_DEFAULT_NAMES[name.trim().toLowerCase()];
+  if (exact) return exact;
   const tokens = name.split(/(\s+)/);
   const words = tokens.filter((token) => /[A-Za-z]/.test(token));
-  const generated = words.every(
-    (word) =>
-      word.length === 1 ||
-      Object.hasOwn(DISPLAY_NAME_WORDS, word.toLowerCase()) ||
-      /^\d+$/.test(word),
+  // Conservative: a multi-word name is only treated as system-generated when
+  // it carries a generated suffix — a number ("Track 1") or a single letter
+  // ("window b") — and every word is a known generated-name word. A name a
+  // user authored from plain words ("Video Title", "Main Window", "New
+  // Text") has no such suffix and is shown exactly as written, even when
+  // every word happens to be in the map.
+  const hasGeneratedSuffix = tokens.some(
+    (token) => /^\d+$/.test(token) || /^[A-Za-z]$/.test(token),
   );
+  const generated =
+    hasGeneratedSuffix &&
+    words.every(
+      (word) =>
+        word.length === 1 ||
+        Object.hasOwn(DISPLAY_NAME_WORDS, word.toLowerCase()) ||
+        /^\d+$/.test(word),
+    );
   if (!generated || words.length === 0) return name;
   return tokens
     .map((token) => DISPLAY_NAME_WORDS[token.toLowerCase()] ?? token)

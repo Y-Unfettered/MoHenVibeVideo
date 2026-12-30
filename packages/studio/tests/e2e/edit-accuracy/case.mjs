@@ -606,10 +606,10 @@ export async function blurPreview(page) {
 
 /** Snapping deliberately pulls the box off the pointer, so the bench turns it off with Studio's own toggle. */
 async function disableSnap(page) {
-  const title = await page.$eval('[aria-label="Toggle snap"]', (b) => b.title);
-  if (/enabled/i.test(title)) await page.click('[aria-label="Toggle snap"]');
-  const after = await page.$eval('[aria-label="Toggle snap"]', (b) => b.title);
-  if (!/disabled/i.test(after)) throw new Error(`snap toggle did not turn off: ${after}`);
+  const title = await page.$eval('[data-testid="snap-toggle"]', (b) => b.title);
+  if (/已开启/.test(title)) await page.click('[data-testid="snap-toggle"]');
+  const after = await page.$eval('[data-testid="snap-toggle"]', (b) => b.title);
+  if (!/已关闭/.test(after)) throw new Error(`snap toggle did not turn off: ${after}`);
 }
 
 const zoomOf = (page) =>
@@ -684,12 +684,12 @@ export async function selectTarget(ctx, m) {
 async function handlePoint(ctx, m, gesture) {
   if (gesture === "move" || gesture === "nudge") return m.map.toScreen(centre(m.visible));
   if (gesture === "rotate") {
-    const [h] = await overlayRect(ctx.page, '[aria-label="Rotate selection"]');
+    const [h] = await overlayRect(ctx.page, '[data-testid="rotate-selection-handle"]');
     if (!h) throw new Error("no rotate handle");
     return [h.x, h.y];
   }
   if (gesture === "crop") {
-    const [h] = await overlayRect(ctx.page, '[aria-label="Crop right"]');
+    const [h] = await overlayRect(ctx.page, '[data-crop-edge="right"]');
     if (!h) throw new Error("no crop right handle");
     return [h.x, h.y];
   }

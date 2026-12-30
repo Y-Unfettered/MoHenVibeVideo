@@ -40,7 +40,7 @@ try {
 
   evidence.step = "zoom";
   // Deepest zoom, then card-d's start three quarters across, so the drag stays clear of the edges.
-  await page.$eval('input[aria-label="Timeline zoom"]', (input) => {
+  await page.$eval('input[data-testid="timeline-zoom"]', (input) => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     setValue.call(input, "100");
     input.dispatchEvent(new Event("input", { bubbles: true }));

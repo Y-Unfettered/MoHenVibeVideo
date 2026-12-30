@@ -12,7 +12,7 @@ const ORIGIN = new URL(STUDIO_URL).origin;
 const FAILURE = '[data-testid="composition-preview-error"]';
 const SELECTION_BOX = '[data-dom-edit-selection-box="true"]';
 const CANVAS_MENU = "body > div.fixed.z-200";
-const TEXT_TOOLBAR = '[role="toolbar"][aria-label="Text formatting"]';
+const TEXT_TOOLBAR = '[role="toolbar"][data-testid="text-formatting-toolbar"]';
 
 const painted = (page) =>
   page.waitForFunction(() => document.querySelector("hyperframes-player")?.painted === true, {
@@ -86,7 +86,7 @@ async function failThenRetry(page) {
   );
   await painted(page);
   await page.waitForFunction(
-    () => !document.querySelector('[aria-label="Composition canvas"]')?.closest("[inert]"),
+    () => !document.querySelector('[data-testid="composition-canvas"]')?.closest("[inert]"),
     { timeout: 10_000 },
   );
 }

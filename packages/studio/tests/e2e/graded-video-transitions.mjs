@@ -30,7 +30,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(STUDIO_URL, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector('button[aria-label="Play"]:not([disabled])', { timeout: 60_000 });
+  await page.waitForSelector('button[data-testid="player-play-toggle"]:not([disabled])', { timeout: 60_000 });
   const handle = await page.waitForFunction(
     () => document.querySelector("hyperframes-player")?.shadowRoot?.querySelector("iframe"),
     { timeout: 60_000 },
