@@ -107,6 +107,34 @@ describe("AudioRow click behavior", () => {
 
     expect(useAssetPreviewStore.getState().previewAsset).toBe("assets/bgm.mp3");
   });
+
+  it.each([false, true])(
+    "keeps the row action separate from its nested play button (used=%s)",
+    (used) => {
+      usePlayerStore
+        .getState()
+        .setElements([clip({ id: "bgm1", tag: "audio", src: "assets/bgm.mp3" })]);
+      usePlayerStore.getState().setSelectedElementId("other");
+      useAssetPreviewStore.getState().setPreviewAsset("assets/other.mp3", "p1");
+      const host = mount(<AudioRow {...rowProps} asset="assets/bgm.mp3" used={used} />);
+      const button = host.querySelector('button[aria-label="Play preview of bgm"]');
+      if (!button) throw new Error("Expected the inner preview button");
+      const PointerCtor =
+        (window as { PointerEvent?: typeof MouseEvent }).PointerEvent ?? MouseEvent;
+      act(() => {
+        button.dispatchEvent(
+          new PointerCtor("pointerdown", { bubbles: true, clientX: 5, clientY: 5, button: 0 }),
+        );
+        button.dispatchEvent(
+          new PointerCtor("pointerup", { bubbles: true, clientX: 5, clientY: 5, button: 0 }),
+        );
+      });
+      // The button's eventual click controls inline playback; its pointer events
+      // must not activate the independently clickable row or change selection.
+      expect(useAssetPreviewStore.getState().previewAsset).toBe("assets/other.mp3");
+      expect(usePlayerStore.getState().selectedElementId).toBe("other");
+    },
+  );
 });
 
 describe("Asset context actions", () => {
