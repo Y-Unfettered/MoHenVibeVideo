@@ -135,10 +135,14 @@ describe("AudioGainDialog", () => {
     expect(ok()?.disabled).toBe(false);
     typeDb("Set Gain to", "-3.5");
     choose("Adjust Gain by");
-    expect(row("Adjust Gain by")?.querySelector("input[type=number]")?.value).toBe("");
+    expect(
+      row("Adjust Gain by")?.querySelector<HTMLInputElement>("input[type=number]")?.value,
+    ).toBe("");
     expect(ok()?.disabled).toBe(true);
     choose("Set Gain to");
-    expect(row("Set Gain to")?.querySelector("input[type=number]")?.value).toBe("-3.5");
+    expect(row("Set Gain to")?.querySelector<HTMLInputElement>("input[type=number]")?.value).toBe(
+      "-3.5",
+    );
     expect(ok()?.disabled).toBe(false);
   });
 
