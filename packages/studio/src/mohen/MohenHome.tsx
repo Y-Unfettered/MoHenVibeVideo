@@ -12,6 +12,9 @@ import {
   ArrowUpRight,
   FilmSlate,
   FolderOpen,
+  CaretRight,
+  CaretDown,
+  ChatCircleDots,
   Star,
   X,
   Waveform,
@@ -22,6 +25,7 @@ import "./mohen.css";
 import { WorkMark, projectDisplayName } from "./MohenEditorFrame";
 import { MohenRecordingControls } from "./MohenRecordingControls";
 import { startAutoRecordingOnOpen } from "./mohenRecording";
+import { loadHomeChats, setHomeChatIntent, type HomeChatIntent, type HomeChatList } from "./mohenHomeChatNavigation";
 
 type Project = { id: string; title?: string };
 type Section = "home" | "inspiration" | "tools";
@@ -61,6 +65,9 @@ function MohenHome() {
     ),
     [collapsed, setCollapsed] = useState(false),
     [query, setQuery] = useState("");
+  const [expandedProjects, setExpandedProjects] = useState<Set<string>>(() => new Set());
+  const [projectChats, setProjectChats] = useState<Record<string, HomeChatList | "loading" | "error">>({});
+  const chatRequests = useRef(new Map<string, number>());
   const [projects, setProjects] = useState<Project[]>([]),
     [busy, setBusy] = useState(true),
     [err, setErr] = useState(""),
@@ -127,10 +134,38 @@ function MohenHome() {
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [openProjectSearch]);
-  function open(p: Project) {
+  function open(p: Project, intent?: HomeChatIntent) {
+    if (!setHomeChatIntent(p.id, intent) && intent) {
+      setErr("无法传递对话选择，请打开工程后手动切换。");
+      return;
+    }
     startAutoRecordingOnOpen(p.id);
     setStored(recentKey, [p.id, ...stored(recentKey).filter((x) => x !== p.id)].slice(0, 20));
     window.location.hash = buildProjectHash(p.id);
+  }
+  function loadProjectChats(id: string) {
+    const request = (chatRequests.current.get(id) ?? 0) + 1;
+    chatRequests.current.set(id, request);
+    setProjectChats((prev) => ({ ...prev, [id]: "loading" }));
+    void loadHomeChats(id)
+      .then((list) => {
+        if (chatRequests.current.get(id) === request) setProjectChats((prev) => ({ ...prev, [id]: list }));
+      })
+      .catch(() => {
+        if (chatRequests.current.get(id) === request) setProjectChats((prev) => ({ ...prev, [id]: "error" }));
+      });
+  }
+  function toggleProjectChats(id: string) {
+    if (expandedProjects.has(id)) {
+      setExpandedProjects((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    } else {
+      setExpandedProjects((prev) => new Set([...prev, id]));
+      loadProjectChats(id);
+    }
   }
   function favorite(id: string) {
     const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
@@ -269,16 +304,56 @@ function MohenHome() {
               </button>
             </div>
             <div className="mohen-nav-projects">
-              {projects.filter(filter).map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => open(p)}
-                  title={projectDisplayName(p.id, p.title)}
-                >
-                  <FilmSlate size={15} />
-                  <span>{projectDisplayName(p.id, p.title)}</span>
-                </button>
-              ))}
+              {projects.filter(filter).map((p) => {
+                const label = projectDisplayName(p.id, p.title);
+                const expanded = expandedProjects.has(p.id);
+                const list = projectChats[p.id];
+                return (
+                  <div className="mohen-project-tree-node" key={p.id}>
+                    <div className="mohen-project-tree-row">
+                      <button
+                        title={expanded ? "收起对话" : "展开对话"}
+                        aria-label={(expanded ? "收起对话：" : "展开对话：") + label}
+                        aria-expanded={expanded}
+                        onClick={() => toggleProjectChats(p.id)}
+                      >
+                        {expanded ? <CaretDown size={13} /> : <CaretRight size={13} />}
+                      </button>
+                      <button className="mohen-project-tree-open" onClick={() => open(p)} title={label}>
+                        <FolderOpen size={15} />
+                        <span>{label}</span>
+                      </button>
+                      <button title="新对话" aria-label={"新对话：" + label} onClick={() => open(p, { kind: "create" })}>
+                        <Plus size={14} />
+                      </button>
+                    </div>
+                    {expanded && (
+                      <div className="mohen-project-tree-chats" aria-label={label + "的对话"}>
+                        {list === "loading" || !list ? (
+                          <small>读取工程对话…</small>
+                        ) : list === "error" ? (
+                          <button onClick={() => loadProjectChats(p.id)}>读取失败 · 重试</button>
+                        ) : (
+                          <>
+                            {list.source === "local" && <small>本地对话缓存</small>}
+                            {list.chats.map((chat) => (
+                              <button
+                                key={chat.id}
+                                title={chat.name}
+                                onClick={() => open(p, { kind: "select", chatId: chat.id })}
+                              >
+                                <ChatCircleDots size={14} />
+                                <span>{chat.name}</span>
+                              </button>
+                            ))}
+                            {!list.chats.length && <small>暂无已保存对话</small>}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
             <div className="mohen-home-foot">
               <span className="mohen-status-dot" /> HyperFrames v0.10.15

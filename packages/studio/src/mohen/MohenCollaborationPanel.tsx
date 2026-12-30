@@ -14,12 +14,14 @@ import {
   MOHEN_EVENT,
   newMohenChat,
   readMohenWorkspace,
+  readStoredMohenWorkspace,
   recordMohenMessage,
   writeMohenWorkspace,
   type MohenAnchorRole,
   type MohenReference,
 } from "./mohenReferences";
 import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
+import { selectLoadedHomeChat, takeHomeChatIntent } from "./mohenHomeChatNavigation";
 import "./mohen.css";
 
 function clock(seconds: number) {
@@ -118,6 +120,31 @@ function MohenPanel() {
     window.addEventListener(MOHEN_EVENT, refresh);
     return () => window.removeEventListener(MOHEN_EVENT, refresh);
   }, [projectId]);
+  useEffect(() => {
+    if (syncStatus === "loading" || syncStatus === "saving") return;
+    // Defer one turn so a persisted "saved" status from a previous editor mount
+    // cannot consume the intent before the current persistence effect sets loading.
+    const timer = window.setTimeout(() => {
+      const intent = takeHomeChatIntent(projectId);
+      if (!intent) return;
+      if (syncStatus === "conflict") {
+        showToast("工程对话存在保存冲突，请先处理后再切换。", "error");
+        return;
+      }
+      const current = readStoredMohenWorkspace(projectId);
+      if (intent.kind === "create") {
+        setCreating(true);
+        return;
+      }
+      const selected = current && selectLoadedHomeChat(current, intent.chatId);
+      if (!selected) {
+        showToast("未找到该对话，请在工程内选择。", "info");
+        return;
+      }
+      if (current?.active !== selected.active) writeMohenWorkspace(projectId, selected);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [projectId, syncStatus, showToast]);
   async function capture(role: MohenAnchorRole) {
     if (playing) return showToast("先暂停播放，再记录准确位置。", "info");
     await waitForPendingDomEditSaves();

@@ -1253,3 +1253,47 @@
     width: calc(100% - 44px);
   }
 }
+
+/* The home project tree is built from real per-project conversation summaries. */
+.mohen-home .mohen-project-tree-node {
+  min-width: 0;
+}
+.mohen-home .mohen-project-tree-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 24px;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+}
+.mohen-home .mohen-project-tree-row > button {
+  min-width: 0;
+  padding: 5px 3px;
+  min-height: 29px;
+  justify-content: center;
+  gap: 7px;
+}
+.mohen-home .mohen-project-tree-row > .mohen-project-tree-open {
+  justify-content: flex-start;
+}
+.mohen-home .mohen-project-tree-open svg,
+.mohen-home .mohen-project-tree-chats svg {
+  flex: none;
+}
+.mohen-home .mohen-project-tree-chats {
+  display: grid;
+  gap: 1px;
+  margin-left: 10px;
+  padding-left: 8px;
+  border-left: 1px solid #343b42;
+}
+.mohen-home .mohen-project-tree-chats > button {
+  min-width: 0;
+  padding: 6px 5px;
+  font-size: 12px;
+  gap: 7px;
+}
+.mohen-home .mohen-project-tree-chats > small {
+  color: #8b95a0;
+  padding: 6px 5px;
+  font-size: 11px;
+}
