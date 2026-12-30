@@ -506,3 +506,48 @@
 .mohen-edit-shell .mohen-caption-footer{flex-wrap:wrap}
 .mohen-edit-shell .mohen-caption-footer small{min-width:0}
 .mohen-edit-shell .mohen-caption-footer button{flex:none;white-space:nowrap}
+
+/* ============================================================
+   V12-NIGHT-006B: assets library + right rail vs prototype.
+   Prototype: rail 42, button 34x44 icon18 label9 gap4, toggle
+   33; panel-content pad10, search pad7/9 r6, chips pad5/8 f12
+   gap5, section-title f12/650, assets 2col gap8, card r8,
+   thumb h59 (55 short screens), detail pad5/7/6 strong12.
+   Current was rail43 btn35x46, grid gap7, thumb83 (16/10),
+   caption30, chips f11. Presentation only, entries untouched.
+   ============================================================ */
+/* ---- right rail ---- */
+.mohen-edit-shell .mh-right-rail{width:42px;padding:6px 3px;gap:4px}
+.mohen-edit-shell .mh-right-rail button{width:34px;height:44px;gap:3px;font-size:9px;border-radius:6px}
+.mohen-edit-shell .mh-right-rail button svg{width:18px;height:18px}
+.mohen-edit-shell .mh-right-rail .mh-right-toggle{height:33px;margin-bottom:7px}
+/* ---- assets head: scope / import / search / chips ---- */
+.mohen-edit-shell .mh-assets-panel>div:first-child{padding:10px 10px 2px}
+.mohen-edit-shell .mh-assets-panel>div:first-child>div:first-child button{height:28px;font-size:12px;border-radius:6px}
+.mohen-edit-shell .mh-assets-panel>div:first-child>button{height:32px;font-size:12px;border-radius:6px;margin-bottom:8px}
+.mohen-edit-shell .mh-assets-panel div:has(>input[aria-label="Search assets"]){background:#111417;border:1px solid #343940;border-radius:6px;padding:7px 9px;gap:8px}
+.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"]{background:transparent;border:0;font-size:13px;color:#e4e7ec;min-width:0}
+.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child{gap:5px;margin-top:2px}
+.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button{padding:5px 8px;font-size:12px;border-radius:6px;background:#23272c;border:1px solid #30363d;color:#969ca8;white-space:nowrap}
+.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button:hover{color:#eff1f4}
+.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button[aria-pressed="true"]{color:#edac7c;border-color:#5c4435;background:#322923}
+/* ---- section titles + card grid ---- */
+.mohen-edit-shell .mh-assets-panel h3{font-size:12px;font-weight:650;color:#a5acb6}
+.mohen-edit-shell .mh-assets-panel h3+span{font-size:11px;color:#6e7885;font-weight:500}
+.mohen-edit-shell .mh-assets-panel .grid.grid-cols-2{gap:8px;padding:0 10px 10px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card{border-radius:8px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card:focus-visible{border-color:#edac7c;outline:2px solid #edac7c66;outline-offset:1px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb{height:59px;min-height:0;aspect-ratio:auto;background:#15181c}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb img{width:100%;height:100%;object-fit:cover}
+.mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:5px 7px 6px;min-height:0}
+.mohen-edit-shell .mh-assets-panel .mh-asset-caption span{font-size:12px;font-weight:650;color:#eff1f4}
+@media(max-height:830px){
+  .mohen-edit-shell .mh-assets-panel .mh-asset-thumb{height:55px}
+  .mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:4px 6px}
+}
+@media(max-width:1400px){
+  .mohen-edit-shell .mh-assets-panel>div:first-child{padding:8px 8px 2px}
+  .mohen-edit-shell .mh-assets-panel .grid.grid-cols-2{padding:0 8px 8px}
+  .mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button{padding:4px 7px;font-size:11.5px}
+  .mohen-edit-shell .mh-assets-panel .mh-asset-caption span{font-size:11.5px}
+}
