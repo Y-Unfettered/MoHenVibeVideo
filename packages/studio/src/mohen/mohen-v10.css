@@ -490,3 +490,21 @@
 .mohen-edit-shell .mh-player-controls .hf-preview-volume-range{accent-color:#edac7c}
 .mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child{background:#343a43}
 .mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child>div{background:#edac7c}
+
+/* V12-NIGHT-006C/006C2 topbar/stage/left-nav parity: proto final
+   header 58 (53 @h<=830), stage-bar 44, step 37/13/550 pad11 gap8,
+   steps-title 11/650, stage-info 12, collapsed nav-item 40.
+   Expanded nav links stay full-row so labels sit inside the button. */
+.mohen-edit-shell .mh-stage-bar{height:44px}
+.mohen-edit-shell .mh-step{height:37px;padding:0 11px;gap:8px;font-size:13px;font-weight:550}
+.mohen-edit-shell .mh-step.active{font-weight:650}
+.mohen-edit-shell .mh-stage-label{font-size:11px;margin-right:11px}
+.mohen-edit-shell .mh-stage-state{font-size:12px}
+.mohen-edit-shell .mh-editor-nav{gap:4px;padding:11px 8px 9px}
+.mohen-edit-shell:not(.nav-expanded) .mh-editor-nav button{width:40px;height:40px;min-height:40px}
+.mohen-edit-shell.nav-expanded .mh-editor-nav button{width:100%;height:40px;min-height:40px;justify-content:flex-start}
+.mohen-edit-shell .mh-editor-logo{height:40px}
+.mohen-edit-shell .mh-nav-profile{padding-top:11px}
+.mohen-edit-shell .mh-header-project strong{font-size:14px}
+@media(max-height:830px){.mohen-edit-shell .mh-studio-header{height:53px}}
+@media(max-width:1400px){.mohen-edit-shell .mh-step{padding:0 8px;gap:6px;font-size:12px}}
