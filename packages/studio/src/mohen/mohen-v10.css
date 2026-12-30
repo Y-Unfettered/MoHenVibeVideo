@@ -517,7 +517,8 @@
    - preview meta: proto .center-top 43 pad0/10 fs12 strong13
      (was 36 / fs11)
    - timeline top: proto .timeline-top 40 pad0/10 (was 33);
-     ruler 27 (was 24); clip label fs11 (was 10.5 native)
+     ruler retains native 24 (prototype 27; coordinated geometry needed);
+     clip label fs11 (was 10.5 native)
    - header text buttons: proto .btn bg#23272d border#353b43
      fs13 fw550 (was transparent 12.5/400); export fw720
    - dock tab label fs13, active fw650 (proto .tabbar button;
@@ -534,7 +535,6 @@
 .mohen-edit-shell .mh-preview-meta b{font-size:13px;color:#e5e7eb}
 .mohen-edit-shell [data-studio-timeline]>div:first-child>div:first-child{height:40px}
 .mohen-edit-shell [data-studio-timeline]>div:first-child>div:first-child>div{height:40px;padding:0 10px}
-.mohen-edit-shell [data-studio-timeline] .sticky[class~="top-0"]{height:27px!important}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip__label{font-size:11px!important}
 .mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn){background:#23272d;border:1px solid #353b43;font-size:13px;font-weight:550}
 .mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn):hover{background:#30363d}
