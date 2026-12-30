@@ -492,5 +492,17 @@
   .mohen-edit-shell .mohen-caption-tools{padding:9px 10px 5px}
   .mohen-edit-shell .mohen-caption-list{padding:0 8px 8px}
 }
-.mohen-edit-shell .mohen-pending .mohen-ref-head strong{flex:1;min-width:0}
+/* ---- V12-NIGHT-003B: long attachment names must not clip the remove × ----
+   .mohen-pending is a grid; its implicit auto column sized to the nowrap
+   filename's max-content, pushing the card (and ×) past the compose box.
+   Pin the track to minmax(0,1fr) and let the card/name shrink + ellipsize. */
+.mohen-edit-shell .mohen-pending{grid-template-columns:minmax(0,1fr);min-width:0}
+.mohen-edit-shell .mohen-pending .mohen-ref-card{min-width:0;max-width:100%}
+.mohen-edit-shell .mohen-pending .mohen-ref-head strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mohen-edit-shell .mohen-pending .mohen-ref-head button{flex:none;width:22px;height:22px}
+/* Narrow caption panel: search shrinks, filter/footer buttons never hide. */
+.mohen-edit-shell .mohen-caption-tools>input{flex:1 1 auto;min-width:0}
+.mohen-edit-shell .mohen-caption-tools button{flex:none;white-space:nowrap}
+.mohen-edit-shell .mohen-caption-footer{flex-wrap:wrap}
+.mohen-edit-shell .mohen-caption-footer small{min-width:0}
+.mohen-edit-shell .mohen-caption-footer button{flex:none;white-space:nowrap}
