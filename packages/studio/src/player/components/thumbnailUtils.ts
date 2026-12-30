@@ -70,7 +70,7 @@ export function probeImageSize(
     image.onerror = () => {
       cleanup();
       if (tolerateSvgError && /\.svg($|\?)/i.test(imageSrc)) resolve({ width: 1920, height: 1080 });
-      else reject(new Error("Image thumbnail failed to load"));
+      else reject(new Error("图片缩略图加载失败"));
     };
     signal.addEventListener("abort", onAbort, { once: true });
     image.src = imageSrc;

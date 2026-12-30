@@ -37,15 +37,15 @@ export function getTextStyleValue(
 
 const ALL_WEIGHTS = ["100", "200", "300", "400", "500", "600", "700", "800", "900"];
 export const WEIGHT_LABELS: Record<string, string> = {
-  "100": "100 · Thin",
-  "200": "200 · Extra Light",
-  "300": "300 · Light",
-  "400": "400 · Regular",
-  "500": "500 · Medium",
-  "600": "600 · Semi Bold",
-  "700": "700 · Bold",
-  "800": "800 · Extra Bold",
-  "900": "900 · Black",
+  "100": "100 · 极细",
+  "200": "200 · 特细",
+  "300": "300 · 细体",
+  "400": "400 · 常规",
+  "500": "500 · 中等",
+  "600": "600 · 半粗",
+  "700": "700 · 粗体",
+  "800": "800 · 特粗",
+  "900": "900 · 超粗",
 };
 
 export function detectAvailableWeights(fontFamily: string): string[] {
@@ -189,7 +189,7 @@ function FontWeightField({
   return (
     <div className={FIELD}>
       <div className="flex min-w-0 items-center gap-3">
-        <span className="shrink-0 text-[11px] font-medium text-neutral-500">Weight</span>
+        <span className="shrink-0 text-[11px] font-medium text-neutral-500">字重</span>
         <select
           value={value}
           disabled={disabled}
@@ -225,14 +225,26 @@ function AdvancedTextControls({
     <div className="space-y-4">
       <div className={RESPONSIVE_GRID}>
         <SelectField
-          label="Line"
+          label="行高"
           value={getTextStyleValue(field, inheritedStyles, "line-height", "normal")}
           disabled={disabled}
-          options={["normal", "1", "1.1", "1.2", "1.25", "1.3", "1.4", "1.5", "1.6", "1.75", "2"]}
+          options={[
+            { value: "normal", label: "正常" },
+            "1",
+            "1.1",
+            "1.2",
+            "1.25",
+            "1.3",
+            "1.4",
+            "1.5",
+            "1.6",
+            "1.75",
+            "2",
+          ]}
           onChange={(n) => onCommit("line-height", normalizeTextMetricValue("line-height", n))}
         />
         <SelectField
-          label="Track"
+          label="字距"
           value={getTextStyleValue(field, inheritedStyles, "letter-spacing", "0px")}
           disabled={disabled}
           options={[
@@ -258,26 +270,41 @@ function AdvancedTextControls({
       </div>
       <div className={RESPONSIVE_GRID}>
         <SelectField
-          label="Align"
+          label="对齐"
           value={getTextStyleValue(field, inheritedStyles, "text-align", "start")}
           disabled={disabled}
           onChange={(n) => onCommit("text-align", n)}
-          options={["start", "left", "center", "right", "justify", "end"]}
+          options={[
+            { value: "start", label: "起始" },
+            { value: "left", label: "左" },
+            { value: "center", label: "居中" },
+            { value: "right", label: "右" },
+            { value: "justify", label: "两端对齐" },
+            { value: "end", label: "末尾" },
+          ]}
         />
         <SelectField
-          label="Case"
+          label="大小写"
           value={getTextStyleValue(field, inheritedStyles, "text-transform", "none")}
           disabled={disabled}
           onChange={(n) => onCommit("text-transform", n)}
-          options={["none", "uppercase", "lowercase", "capitalize"]}
+          options={[
+            { value: "none", label: "无" },
+            { value: "uppercase", label: "全大写" },
+            { value: "lowercase", label: "全小写" },
+            { value: "capitalize", label: "首字母大写" },
+          ]}
         />
       </div>
       <SelectField
-        label="Style"
+        label="样式"
         value={getTextStyleValue(field, inheritedStyles, "font-style", "normal")}
         disabled={disabled}
         onChange={(n) => onCommit("font-style", n)}
-        options={["normal", "italic"]}
+        options={[
+          { value: "normal", label: "正常" },
+          { value: "italic", label: "斜体" },
+        ]}
       />
     </div>
   );
@@ -312,7 +339,7 @@ function TextFieldEditor({
       <div className={showRemove ? "flex min-w-0 items-center justify-between gap-2" : "min-w-0"}>
         <div className="min-w-0">
           <div className="truncate text-[11px] font-medium text-neutral-100">
-            {formatTextFieldPreview(field.value) || "Text"}
+            {formatTextFieldPreview(field.value) || "文本"}
           </div>
           <div className="text-[10px] text-neutral-500">{field.tagName}</div>
         </div>
@@ -325,7 +352,7 @@ function TextFieldEditor({
             }}
             className="inline-flex h-7 shrink-0 items-center rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 text-[11px] font-medium text-neutral-300 transition-colors hover:border-neutral-600 hover:text-text-0"
           >
-            Remove
+            移除
           </button>
         )}
       </div>
@@ -333,7 +360,7 @@ function TextFieldEditor({
         {({ value, onCommit }) => (
           <TextAreaField
             key={field.key}
-            label="Content"
+            label="内容"
             value={value ?? field.value}
             disabled={false}
             autoFocus={showRemove}
@@ -347,7 +374,7 @@ function TextFieldEditor({
       >
         {({ value, onCommit }) => (
           <ColorField
-            label="Text color"
+            label="文本颜色"
             value={value ?? getTextFieldColor(field, styles)}
             disabled={false}
             onCommit={onCommit ?? ((next) => onSetTextFieldStyle(field.key, "color", next))}
@@ -356,7 +383,7 @@ function TextFieldEditor({
       </PromotableControl>
       <div className={RESPONSIVE_GRID}>
         <MetricField
-          label="Size"
+          label="字号"
           value={field.computedStyles["font-size"] || styles["font-size"] || "16px"}
           disabled={false}
           liveCommit
@@ -414,9 +441,9 @@ export function TextSection({
   onSetTextFieldStyle: (fieldKey: string, property: string, value: string) => void;
   onAddTextField: (afterFieldKey?: string) => string | Promise<string | null> | null;
   onRemoveTextField: (fieldKey: string) => void;
-  /** Skip TextSection's own "Text" Section heading/wrapper — for callers (the
+  /** Skip TextSection's own "文本" Section heading/wrapper — for callers (the
    *  flat inspector's multi-field fallback) that already render their own
-   *  "Text" heading one level up, to avoid a doubled heading. Defaults to
+   *  "文本" heading one level up, to avoid a doubled heading. Defaults to
    *  false so the legacy (non-flat) call site is unaffected. */
   hideOwnHeading?: boolean;
 }) {
@@ -455,7 +482,7 @@ export function TextSection({
     );
     if (hideOwnHeading) return content;
     return (
-      <Section title="Text" icon={<Type size={15} />} defaultCollapsed>
+      <Section title="文本" icon={<Type size={15} />} defaultCollapsed>
         {content}
       </Section>
     );
@@ -465,7 +492,7 @@ export function TextSection({
     <div className="space-y-4">
       <div className="grid gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <span className={LABEL}>Text layers</span>
+          <span className={LABEL}>文本图层</span>
           <button
             type="button"
             onClick={() => {
@@ -477,7 +504,7 @@ export function TextSection({
             className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 text-[11px] font-medium text-neutral-300 transition-colors hover:border-neutral-600 hover:text-text-0"
           >
             <Plus size={12} className="shrink-0" />
-            <span className="truncate">Add text</span>
+            <span className="truncate">添加文本</span>
           </button>
         </div>
         <div className="grid gap-2">
@@ -501,7 +528,7 @@ export function TextSection({
                       style={{ backgroundColor: getTextFieldColor(field, styles) }}
                     />
                     <span className="min-w-0 truncate text-[11px] font-medium text-neutral-100">
-                      {formatTextFieldPreview(field.value) || `Text ${index + 1}`}
+                      {formatTextFieldPreview(field.value) || `文本 ${index + 1}`}
                     </span>
                   </div>
                   <span className="shrink-0 rounded-md border border-neutral-700 bg-neutral-950 px-1.5 py-0.5 text-[10px] text-neutral-500">
@@ -527,7 +554,7 @@ export function TextSection({
   );
   if (hideOwnHeading) return content;
   return (
-    <Section title="Text" icon={<Type size={15} />}>
+    <Section title="文本" icon={<Type size={15} />}>
       {content}
     </Section>
   );

@@ -265,7 +265,7 @@ export async function persistTimelineEdit(input: PersistTimelineEditInput): Prom
   const targetPath = input.element.sourceFile || input.activeCompPath || "index.html";
   const patchTarget = buildPatchTarget(input.element);
   if (!patchTarget) {
-    throw new Error(`Timeline element ${input.element.id} is missing a patchable target`);
+    throw new Error(`时间线元素 ${input.element.id} 缺少可修补的目标`);
   }
 
   await saveProjectFilesWithHistory({
@@ -307,16 +307,16 @@ export function operationChanges(
 
 const RENAMED_MOUNT = /__hf\d+"?\]?$/;
 const lookup = (value: string, kind: string) =>
-  RENAMED_MOUNT.test(value) ? `runtime-renamed ${kind}` : kind;
+  RENAMED_MOUNT.test(value) ? `运行时重命名的 ${kind}` : kind;
 const selectorLookup = (selector: string) =>
   selector.startsWith("[data-composition-id=")
-    ? lookup(selector, "composition id")
+    ? lookup(selector, "合成 id")
     : /^\.[\w-]+$/.test(selector) && "class";
 
 function missedLookups(element: Pick<TimelineElement, "sourceFile">, target: PatchTarget): string {
   const kinds = [target.hfId && "hf-id", target.id && lookup(target.id, "id")];
   const by = [...kinds, target.selector && selectorLookup(target.selector)].filter(Boolean);
-  return `by ${by.join(", ") || "nothing"}; ${element.sourceFile ? "file from the clip" : "no file on the clip"}`;
+  return `通过 ${by.join(", ") || "无"} 查找；${element.sourceFile ? "文件来自片段" : "片段上没有文件"}`;
 }
 
 /** Patches each change into `source`, failing loudly on a target the file does not hold. */
@@ -328,12 +328,12 @@ export function patchTimelineChangesInSource(
   let current = source;
   for (const { element, buildPatches } of changes) {
     const target = buildPatchTarget(element);
-    if (!target) throw new Error(`Timeline element ${element.id} is missing a patchable target`);
+    if (!target) throw new Error(`时间线元素 ${element.id} 缺少可修补的目标`);
     current = servedSource(current, target);
     // Resolve first: a member already at its target values patches to the same string, a missing one must throw.
     if (!findTagByTarget(current, target)) {
       throw new Error(
-        `Unable to patch timeline element ${element.id} in ${targetPath} (${missedLookups(element, target)})`,
+        `无法修补 ${targetPath} 中的时间线元素 ${element.id}（${missedLookups(element, target)}）`,
       );
     }
     current = buildPatches(current, target);
@@ -461,7 +461,7 @@ export async function persistElementAttribute({
   return serializeStudioFileMutations(writeProjectFile, [targetPath], async () => {
     const before = await readFileContent(projectId, targetPath);
     if (readTagSnippetByTarget(before, patchTarget) === undefined) {
-      throw new Error(`Unable to patch element in ${targetPath}`);
+      throw new Error(`无法修补 ${targetPath} 中的元素`);
     }
     // Unwind to the file's value: live writers already patched the DOM, so `readLive()`
     // would equal `value` and a failed save would keep a never-saved preview.

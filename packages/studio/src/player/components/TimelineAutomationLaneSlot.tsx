@@ -110,9 +110,9 @@ function ClipAutomationLanes({
             // — because "not editable" without that reads as broken.
             readOnlyNote={
               isCarveLane(lane.target, bound.chain)
-                ? "Owned by the voiceover carve and re-derived on every analysis. Change strength in the FX rack, or turn the carve off to edit these by hand."
+                ? "由旁白闪避（carve）控制，每次分析都会重新生成。请在效果机架中调整强度，或关闭闪避后手动编辑。"
                 : bound.readOnly
-                  ? "Read-only here."
+                  ? "此处为只读。"
                   : undefined
             }
             rangeSelection={

@@ -13,8 +13,8 @@ describe("project routing utilities", () => {
     "rejects unsafe decoded project IDs: %s",
     (id) => {
       expect(parseProjectIdFromHash(`#project/${encodeURIComponent(id)}`)).toBeNull();
-      expect(() => buildProjectApiPath(id, "/files/index.html")).toThrow("Invalid project ID");
-      expect(() => buildProjectHash(id)).toThrow("Invalid project ID");
+      expect(() => buildProjectApiPath(id, "/files/index.html")).toThrow("项目 ID 无效");
+      expect(() => buildProjectHash(id)).toThrow("项目 ID 无效");
     },
   );
 

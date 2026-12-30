@@ -11,16 +11,16 @@ import { LocalShareError, shareAction, shareJob, shareSnapshot } from "./localSh
 import { shareInteraction } from "./localShareTelemetry";
 import { shareConfirmMessage } from "./shareConfirm";
 const STEP_LABELS: Record<string, string> = {
-  preparing: "Preparing your video…",
-  signing_in: "Finish signing in in your browser…",
-  uploading: "Uploading your video…",
-  processing: "Processing your video…",
-  checking: "Checking your video…",
+  preparing: "正在准备视频…",
+  signing_in: "在浏览器中完成登录…",
+  uploading: "正在上传视频…",
+  processing: "正在处理视频…",
+  checking: "正在检查视频…",
 };
 const failure = (error: unknown) =>
   error instanceof LocalShareError
     ? error.message
-    : "Sharing couldn’t finish. Try again to check its status.";
+    : "分享未能完成。重试以查看状态。";
 
 export function useQuickShare(token: string, beforeShare?: () => Promise<void>) {
   const [snapshot, setSnapshot] = useState<LocalShareSnapshot | null>(null);
@@ -47,7 +47,7 @@ export function useQuickShare(token: string, beforeShare?: () => Promise<void>) 
     if (signal.aborted) return;
     if (job.state === "running") {
       setWorking(true);
-      setProgress(STEP_LABELS[job.step] ?? "Preparing share…");
+      setProgress(STEP_LABELS[job.step] ?? "正在准备分享…");
       timer.current = setTimeout(() => {
         void shareJob(token, job.id, signal)
           .then((next) => poll(next, signal))
@@ -118,7 +118,7 @@ export function useQuickShare(token: string, beforeShare?: () => Promise<void>) 
     setErrorCode(null);
     setCopied(false);
     setNotice("");
-    setProgress("Preparing share…");
+    setProgress("正在准备分享…");
     try {
       if (["share", "update", "sync"].includes(action.action)) await beforeShare?.();
       if (!signal.aborted) await poll(await shareAction(token, action, signal), signal);
@@ -186,7 +186,7 @@ export function useQuickShare(token: string, beforeShare?: () => Promise<void>) 
       acknowledgeCopy();
       shareInteraction(token, { event: "share_link_copied", via: "copy" });
     } catch {
-      setError("Couldn’t copy. Open the shared page and copy its address.");
+      setError("无法复制。打开分享页并复制其地址。");
     }
   }
   const track = (event: LocalShareInteraction) => shareInteraction(token, event);
@@ -213,8 +213,8 @@ export type QuickShareModel = ReturnType<typeof useQuickShare>;
 
 function completionNotice(job: LocalShareJob) {
   if (job.state !== "done") return "";
-  if (job.result?.upToDate) return "Already up to date.";
-  return job.result?.updated ? "Shared version updated." : "";
+  if (job.result?.upToDate) return "已是最新版本。";
+  return job.result?.updated ? "分享版本已更新。" : "";
 }
 
 function useCopyAcknowledgement() {

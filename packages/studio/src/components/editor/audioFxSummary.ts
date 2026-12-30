@@ -33,16 +33,16 @@ export function audioFxSummary(element: DomEditSelection, groupLabel?: string): 
   // the same job the rack's OUT does from the other end. It outranks the effect
   // count: a member with no effects of its own is still IN the group, and that
   // is the more useful thing to say about it.
-  if (groupLabel) return `in ${groupLabel}`;
+  if (groupLabel) return `在 ${groupLabel} 中`;
   const counts = countEnabledNodes(element.dataAttributes?.[HF_AUDIO_FX_DATA_KEY]);
-  if (!counts) return "unreadable";
+  if (!counts) return "无法读取";
   const parts: string[] = [];
   if (counts.handBuilt > 0) {
-    parts.push(`${counts.handBuilt} effect${counts.handBuilt === 1 ? "" : "s"}`);
+    parts.push(`${counts.handBuilt} 个效果`);
   }
   // One name for the module however many filters are behind it. Named when the
   // carve is switched on at all, because the control is in this section whether or
   // not it has compiled to anything yet.
-  if (counts.carve > 0 || element.dataAttributes?.["fx-carve"]) parts.push("carve");
-  return parts.length > 0 ? parts.join(" + ") : "none";
+  if (counts.carve > 0 || element.dataAttributes?.["fx-carve"]) parts.push("人声避让");
+  return parts.length > 0 ? parts.join(" + ") : "无";
 }

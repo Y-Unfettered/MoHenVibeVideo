@@ -57,8 +57,8 @@ export const StudioOverlays = memo(function StudioOverlays({
           findings={consoleErrors}
           projectId={projectId}
           projectDir={projectDir}
-          title="Console errors in preview"
-          promptIntro="Fix these runtime console errors from the composition preview"
+          title="预览中的控制台错误"
+          promptIntro="修复合成预览中的这些运行时控制台错误"
           onClose={clearConsoleErrors}
         />
       )}

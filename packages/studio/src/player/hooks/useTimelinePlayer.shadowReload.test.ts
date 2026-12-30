@@ -397,9 +397,9 @@ describe("shadow reload readiness and failure", () => {
     expect(getApi().previewSlots).toEqual([{ gen: 0, role: "live" }]);
     expect(getApi().iframeRef.current).toBe(live);
     expect(live.style.visibility).toBe("");
-    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("too long"));
+    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("加载耗时过长"));
     expect(onPreviewReloadFailed).toHaveBeenCalledWith(
-      expect.stringContaining("still waiting for the page and its runtime to load"),
+      expect.stringContaining("仍在等待页面及其运行时加载"),
     );
     expect(consoleError).toHaveBeenCalled();
     unmount(root);
@@ -424,26 +424,26 @@ describe("shadow reload readiness and failure", () => {
     expect(onPreviewReloadFailed).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
     expect(getApi().previewSlots).toEqual([{ gen: 0, role: "live" }]);
-    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("too long"));
+    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("加载耗时过长"));
     expect(onPreviewReloadFailed).toHaveBeenCalledWith(
-      expect.stringContaining("still waiting for the page and its runtime to load"),
+      expect.stringContaining("仍在等待页面及其运行时加载"),
     );
     unmount(root);
   });
 
   const loaded = { URL: "http://127.0.0.1/preview", readyState: "complete" };
   it.each([
-    ["blank", {}, { ...loaded, URL: "about:blank" }],
-    ["unreadable", {}, null],
-    ["page-loading", {}, { ...loaded, readyState: "loading" }],
-    ["startup-error", { __hfStartupError: "failed", __hyperframes: {} }, loaded],
-    ["runtime-not-run", {}, loaded],
+    ["blank", "空白页", {}, { ...loaded, URL: "about:blank" }],
+    ["unreadable", "无法读取", {}, null],
+    ["page-loading", "页面加载中", {}, { ...loaded, readyState: "loading" }],
+    ["startup-error", "启动错误", { __hfStartupError: "failed", __hyperframes: {} }, loaded],
+    ["runtime-not-run", "运行时未运行", {}, loaded],
     // Its runtime ran, but the composition's scripts never finished (fonts that never load, say).
-    ["scripts-waiting", { __hyperframes: {} }, loaded],
-    ["no-player", { __hyperframes: {}, __hyperframeRuntimeBootstrapped: true }, loaded],
+    ["scripts-waiting", "脚本等待中", { __hyperframes: {} }, loaded],
+    ["no-player", "无播放器", { __hyperframes: {}, __hyperframeRuntimeBootstrapped: true }, loaded],
   ])(
     "says its page got to %s when a shadow gives up waiting for the runtime",
-    (phase, win, doc) => {
+    (_phase, phaseLabel, win, doc) => {
       vi.useFakeTimers();
       vi.spyOn(console, "error").mockImplementation(() => {});
       const onPreviewReloadFailed = vi.fn();
@@ -456,7 +456,7 @@ describe("shadow reload readiness and failure", () => {
       });
       act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
       expect(onPreviewReloadFailed).toHaveBeenCalledWith(
-        expect.stringContaining(`Its page had got to: ${phase}.`),
+        expect.stringContaining(`其页面已进行到：${phaseLabel}。`),
       );
       unmount(root);
     },
@@ -469,8 +469,8 @@ describe("shadow reload readiness and failure", () => {
     const { root } = beginReload({ onPreviewReloadFailed });
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
     const [message] = onPreviewReloadFailed.mock.calls[0]!;
-    expect(message).toContain("Its page had got to: no-frame.");
-    expect(message).not.toContain("Its frame");
+    expect(message).toContain("其页面已进行到：无框架。");
+    expect(message).not.toContain("其框架");
     unmount(root);
   });
 
@@ -488,7 +488,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
     const [message] = onPreviewReloadFailed.mock.calls[0]!;
     expect(message).toContain(
-      `Its page had got to: blank. Its frame was never given a page address and was added ${FULL_WAIT_MS - 1000} ms ago.`,
+      `其页面已进行到：空白页。其框架从未获得页面地址，加入于 ${FULL_WAIT_MS - 1000} 毫秒前。`,
     );
     unmount(root);
   });
@@ -511,7 +511,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
     expect(onPreviewReloadFailed).toHaveBeenCalledTimes(1);
     expect(onPreviewReloadFailed.mock.calls[0]![0]).toContain(
-      "Its page had got to: runtime-not-run.",
+      "其页面已进行到：运行时未运行。",
     );
     unmount(root);
   });
@@ -532,7 +532,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(SHADOW_READY_TIMEOUT_MS + FULL_WAIT_MS));
     expect(onPreviewReloadFailed).toHaveBeenCalledTimes(1);
     expect(onPreviewReloadFailed.mock.calls[0]![0]).toContain(
-      "Its page had got to: blank. Its frame was given a page address",
+      "其页面已进行到：空白页。其框架已获得页面地址",
     );
     unmount(root);
   });
@@ -552,7 +552,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
 
     expect(onPreviewReloadFailed).toHaveBeenCalledWith(
-      expect.stringContaining("still waiting for its timeline to be ready"),
+      expect.stringContaining("仍在等待其时间线就绪"),
     );
     unmount(root);
   });
@@ -573,9 +573,9 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
 
     const [message] = onPreviewReloadFailed.mock.calls[0]!;
-    expect(message).toContain("still waiting for its runtime to report a timeline");
-    expect(message).toContain("Its page had got to: sealed.");
-    expect(message).not.toContain("Its frame");
+    expect(message).toContain("仍在等待其运行时报告时间线");
+    expect(message).toContain("其页面已进行到：隔离预览。");
+    expect(message).not.toContain("其框架");
     unmount(root);
   });
 
@@ -597,7 +597,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
 
     const [message] = onPreviewReloadFailed.mock.calls[0]!;
-    expect(message).toContain("still waiting for its restore seek to paint");
+    expect(message).toContain("仍在等待其恢复定位绘制完成");
     unmount(root);
   });
 
@@ -615,7 +615,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
 
     expect(onPreviewReloadFailed).toHaveBeenCalledWith(
-      expect.stringContaining("still waiting for its loaders to clear"),
+      expect.stringContaining("仍在等待其加载器清除"),
     );
     unmount(root);
   });
@@ -674,7 +674,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS - 1));
     expect(onPreviewReloadFailed).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
-    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("too long"));
+    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("加载耗时过长"));
     unmount(root);
   });
 
@@ -719,7 +719,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS - 1));
     expect(onPreviewReloadFailed).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
-    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("too long"));
+    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("加载耗时过长"));
     expect(getApi().iframeRef.current).toBe(live);
     unmount(root);
   });
@@ -763,7 +763,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS - 1));
     expect(onPreviewReloadFailed).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
-    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("too long"));
+    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("加载耗时过长"));
     expect(getApi().iframeRef.current).toBe(live);
     unmount(root);
   });
@@ -802,7 +802,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS - 1));
     expect(onPreviewReloadFailed).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
-    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("too long"));
+    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("加载耗时过长"));
     expect(getApi().iframeRef.current).toBe(live);
     unmount(root);
   });
@@ -818,7 +818,7 @@ describe("shadow reload readiness and failure", () => {
     act(() => getApi().refreshPlayer());
     act(() => frames.resume());
     act(() => void vi.advanceTimersByTime(FULL_WAIT_MS));
-    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("too long"));
+    expect(onPreviewReloadFailed).toHaveBeenCalledWith(expect.stringContaining("加载耗时过长"));
     unmount(root);
   });
 
@@ -842,7 +842,7 @@ describe("shadow reload readiness and failure", () => {
     expect(isPreviewChanging()).toBe(false);
     expect(onPreviewReloadFailed).toHaveBeenCalledTimes(1);
     expect(onPreviewReloadFailed).toHaveBeenCalledWith(
-      expect.stringContaining("still waiting for the page and its runtime to load"),
+      expect.stringContaining("仍在等待页面及其运行时加载"),
     );
     unmount(root);
   });
@@ -865,10 +865,10 @@ describe("shadow reload readiness and failure", () => {
 
     expect(consoleError).toHaveBeenCalledWith(
       expect.stringMatching(
-        /^\[studio\] The preview did not reload \(Uncaught TypeError: x is not a function\)\..* Its first page error came from: project\.$/,
+        /^\[studio\] 预览未能重新加载（Uncaught TypeError: x is not a function）。.* 其首个页面错误来源：项目。$/,
       ),
     );
-    expect(onPreviewReloadFailed.mock.calls[0]![0]).not.toContain("came from");
+    expect(onPreviewReloadFailed.mock.calls[0]![0]).not.toContain("错误来源");
     unmount(root);
   });
 
@@ -879,7 +879,7 @@ describe("shadow reload readiness and failure", () => {
 
     act(() => getApi().onShadowError(gen, "Composition timeline not found after 8s"));
 
-    expect(consoleError.mock.calls[0]![0]).not.toContain("came from");
+    expect(consoleError.mock.calls[0]![0]).not.toContain("错误来源");
     unmount(root);
   });
 

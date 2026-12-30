@@ -66,7 +66,7 @@ function typeDb(text: string, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-const ok = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "OK");
+const ok = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "确定");
 const peakText = () => document.querySelector("[data-testid='audio-gain-peak']")?.textContent;
 
 beforeEach(() => {
@@ -79,7 +79,7 @@ describe("AudioGainDialog", () => {
   it("shows the selection's peak amplitude at the clips' current gain", async () => {
     stubPeaks({ pk1: [0.25, 0.5] });
     open([clip("pk1", { volume: 2 })]);
-    await vi.waitFor(() => expect(peakText()).toBe("Peak Amplitude: 0.0 dB"));
+    await vi.waitFor(() => expect(peakText()).toBe("峰值幅度： 0.0 dB"));
   });
 
   it("Set Gain writes every selected clip in one undo step", async () => {
@@ -87,13 +87,13 @@ describe("AudioGainDialog", () => {
     const a = clip("set-a");
     const b = clip("set-b", { volume: 0.5 });
     open([a, b]);
-    choose("Set Gain to");
-    typeDb("Set Gain to", "-6");
+    choose("将增益设为");
+    typeDb("将增益设为", "-6");
     await act(async () => ok()?.click());
     expect(setMany).toHaveBeenCalledTimes(1);
     const [edits, attr, label] = setMany.mock.calls[0] ?? [];
     expect(attr).toBe("data-volume");
-    expect(label).toBe("Audio Gain");
+    expect(label).toBe("音频增益");
     expect(edits?.map((e) => audioGainToDb(Number(e.value)))).toEqual([
       expect.closeTo(-6, 3),
       expect.closeTo(-6, 3),
@@ -104,9 +104,9 @@ describe("AudioGainDialog", () => {
   it("Normalize All Peaks brings each clip's own peak to the target", async () => {
     stubPeaks({ na1: [0.5], na2: [0.25] });
     open([clip("na1"), clip("na2")]);
-    await vi.waitFor(() => expect(peakText()).not.toContain("measuring"));
-    choose("Normalize All Peaks to");
-    typeDb("Normalize All Peaks to", "-3");
+    await vi.waitFor(() => expect(peakText()).not.toContain("测量中"));
+    choose("将所有峰值归一化至");
+    typeDb("将所有峰值归一化至", "-3");
     await act(async () => ok()?.click());
     const [edits] = setMany.mock.calls[0] ?? [];
     const gains = edits?.map((e) => Number(e.value)) ?? [];
@@ -117,17 +117,17 @@ describe("AudioGainDialog", () => {
   it("refuses a peak target above 0 dB", async () => {
     stubPeaks({ over: [0.5] });
     open([clip("over")]);
-    await vi.waitFor(() => expect(peakText()).not.toContain("measuring"));
-    choose("Normalize Max Peak to");
-    typeDb("Normalize Max Peak to", "2");
+    await vi.waitFor(() => expect(peakText()).not.toContain("测量中"));
+    choose("将最高峰值归一化至");
+    typeDb("将最高峰值归一化至", "2");
     expect(ok()?.disabled).toBe(true);
   });
 
   it("disables the peak options when the clip cannot be measured", async () => {
     stubPeaks({});
     open([clip("unmeasured")]);
-    await vi.waitFor(() => expect(peakText()).toBe("Peak Amplitude: Unavailable"));
-    expect(row("Normalize Max Peak to")?.querySelector("input")?.disabled).toBe(true);
-    expect(row("Adjust Gain by")?.querySelector("input")?.disabled).toBe(false);
+    await vi.waitFor(() => expect(peakText()).toBe("峰值幅度： 不可用"));
+    expect(row("将最高峰值归一化至")?.querySelector("input")?.disabled).toBe(true);
+    expect(row("增益调整量")?.querySelector("input")?.disabled).toBe(false);
   });
 });

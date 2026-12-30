@@ -98,9 +98,7 @@ describe("FlatColorGradingAccessory", () => {
         }}
       />,
     );
-    const compareButton = host.querySelector<HTMLButtonElement>(
-      '[aria-label="Hold to show original"]',
-    );
+    const compareButton = host.querySelector<HTMLButtonElement>('[aria-label="按住查看原图"]');
     expect(compareButton?.disabled).toBe(true);
     const resetButton = host.querySelector<HTMLButtonElement>('[data-flat-grade-reset="true"]');
     act(() => resetButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -145,9 +143,7 @@ describe("FlatColorGradingAccessory", () => {
         }}
       />,
     );
-    const compareButton = host.querySelector<HTMLButtonElement>(
-      '[aria-label="Hold to show original"]',
-    );
+    const compareButton = host.querySelector<HTMLButtonElement>('[aria-label="按住查看原图"]');
     if (!compareButton) throw new Error("expected a compare button");
     act(() => compareButton.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
     expect(commitCompare).toHaveBeenNthCalledWith(1, true);
@@ -169,9 +165,7 @@ describe("FlatColorGradingAccessory", () => {
         }}
       />,
     );
-    const compareButton = host.querySelector<HTMLButtonElement>(
-      '[aria-label="Hold to show original"]',
-    );
+    const compareButton = host.querySelector<HTMLButtonElement>('[aria-label="按住查看原图"]');
     if (!compareButton) throw new Error("expected a compare button");
     act(() =>
       compareButton.dispatchEvent(
@@ -201,9 +195,7 @@ describe("FlatColorGradingAccessory", () => {
         }}
       />,
     );
-    const compareButton = host.querySelector<HTMLButtonElement>(
-      '[aria-label="Hold to show original"]',
-    );
+    const compareButton = host.querySelector<HTMLButtonElement>('[aria-label="按住查看原图"]');
     if (!compareButton) throw new Error("expected a compare button");
     act(() => compareButton.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
     expect(commitCompare).toHaveBeenNthCalledWith(1, true);
@@ -230,9 +222,7 @@ describe("FlatColorGradingAccessory", () => {
       .appendChild(document.createElement("div"))
       .attachShadow({ mode: "open" })
       .appendChild(document.createElement("iframe"));
-    const compareButton = host.querySelector<HTMLButtonElement>(
-      '[aria-label="Hold to show original"]',
-    );
+    const compareButton = host.querySelector<HTMLButtonElement>('[aria-label="按住查看原图"]');
     if (!compareButton) throw new Error("expected a compare button");
     act(() => compareButton.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
     act(() => {
@@ -420,7 +410,7 @@ describe("FlatColorGradingSection — Preset + LUT", () => {
 
     await act(async () => {
       const sample = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((button) =>
-        button.textContent?.includes("Sample color from frame"),
+        button.textContent?.includes("从帧中取色"),
       );
       sample?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       await Promise.resolve();
@@ -500,7 +490,7 @@ describe("FlatColorGradingSection — Preset + LUT", () => {
     );
     expect(onRequestPresetPreviews).not.toHaveBeenCalled();
     const retry = Array.from(host.querySelectorAll("button")).find(
-      (button) => button.textContent === "Retry look previews",
+      (button) => button.textContent === "重试效果预览",
     );
     if (!retry) throw new Error("expected an explicit preview retry");
     act(() => retry.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -535,7 +525,7 @@ describe("FlatColorGradingSection — Preset + LUT", () => {
     act(() => lutToggle?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const lutSelect = host.querySelector<HTMLSelectElement>('[data-flat-grade-lut-select="true"]');
     if (!lutSelect) throw new Error("expected a LUT catalog select");
-    expect(lutSelect.getAttribute("aria-label")).toBe("Custom LUT");
+    expect(lutSelect.getAttribute("aria-label")).toBe("自定义 LUT");
     act(() => {
       lutSelect.value = "assets/luts/cool.cube";
       lutSelect.dispatchEvent(new Event("change", { bubbles: true }));
@@ -603,7 +593,7 @@ describe("FlatColorGradingSection — Adjust sliders", () => {
         onCommitColorGrading={onCommitColorGrading}
       />,
     );
-    const contrastRow = findRowByText(host, '[data-flat-grade-adjust="true"]', "Contrast");
+    const contrastRow = findRowByText(host, '[data-flat-grade-adjust="true"]', "对比度");
     clickSliderReset(contrastRow);
     expect(onCommitColorGrading).toHaveBeenCalledTimes(1);
     expect(onCommitColorGrading.mock.calls[0][0].adjust.contrast).toBe(0);
@@ -618,7 +608,7 @@ describe("FlatColorGradingSection — Adjust sliders", () => {
         onCommitColorGrading={onCommitColorGrading}
       />,
     );
-    const contrastRow = findRowByText(host, '[data-flat-grade-adjust="true"]', "Contrast");
+    const contrastRow = findRowByText(host, '[data-flat-grade-adjust="true"]', "对比度");
     // min=-100, max=100, step=1, ratio=0.75 -> raw=50 -> commit(50) -> adjust.contrast = 50/100 = 0.5
     dragSliderTrack(contrastRow, 75, 100);
     expect(onCommitColorGrading).toHaveBeenCalledTimes(1);
@@ -639,7 +629,7 @@ describe("FlatColorGradingSection — Adjust sliders", () => {
         onCommitColorGrading={onCommitColorGrading}
       />,
     );
-    const exposureRow = findRowByText(host, '[data-flat-grade-adjust="true"]', "Exposure");
+    const exposureRow = findRowByText(host, '[data-flat-grade-adjust="true"]', "曝光");
     // min=-200, max=200, step=5, ratio=1.0 -> raw=200 -> commit(200) -> adjust.exposure = 200/100 = 2
     dragSliderTrack(exposureRow, 200, 200);
     expect(onCommitColorGrading).toHaveBeenCalledTimes(1);
@@ -658,7 +648,7 @@ describe("FlatColorGradingSection — Adjust sliders", () => {
         onCommitColorGrading={onCommitColorGrading}
       />,
     );
-    const contrastRow = findRowByText(host, '[data-flat-grade-adjust="true"]', "Contrast");
+    const contrastRow = findRowByText(host, '[data-flat-grade-adjust="true"]', "对比度");
     // min=-100, max=100, step=1, ratio=0.75 -> raw=50 -> commit(50) -> adjust.contrast = 0.5
     dragSliderTrack(contrastRow, 75, 100);
     expect(onCommitColorGrading).toHaveBeenCalledTimes(1);
@@ -677,7 +667,7 @@ describe("FlatColorGradingSection — Adjust sliders", () => {
         onCommitColorGrading={onCommitColorGrading}
       />,
     );
-    const strengthRow = findRowByText(host, "div", "Amount", "startsWith");
+    const strengthRow = findRowByText(host, "div", "强度", "startsWith");
     // min=0, max=100, step=1, ratio=0.4 -> raw=40 -> commit(40) -> intensity = 40/100 = 0.4
     dragSliderTrack(strengthRow, 40, 100);
     expect(onCommitColorGrading).toHaveBeenCalledTimes(1);
@@ -694,8 +684,8 @@ describe("FlatColorGradingSection — Vignette and Grain", () => {
     );
     expect(vignetteGear).not.toBeNull();
     act(() => vignetteGear?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(host.textContent).toContain("Midpoint");
-    expect(host.textContent).toContain("Feather");
+    expect(host.textContent).toContain("中点");
+    expect(host.textContent).toContain("羽化");
     act(() => root.unmount());
   });
 
@@ -703,7 +693,7 @@ describe("FlatColorGradingSection — Vignette and Grain", () => {
     const { host, root } = renderInto(<FlatColorGradingSection {...neutralPropsBase()} />);
     const gear = host.querySelector<HTMLButtonElement>('[data-flat-grade-settings="vignette"]');
     act(() => gear?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const midpointRow = findRowByText(host, "div", "Midpoint", "startsWith");
+    const midpointRow = findRowByText(host, "div", "中点", "startsWith");
     expect(midpointRow.querySelector('[data-flat-slider-reset="true"]')).toBeNull();
     act(() => root.unmount());
   });
@@ -718,7 +708,7 @@ describe("FlatColorGradingSection — Vignette and Grain", () => {
     );
     const gear = host.querySelector<HTMLButtonElement>('[data-flat-grade-settings="vignette"]');
     act(() => gear?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const roundnessRow = findRowByText(host, "div", "Roundness", "startsWith");
+    const roundnessRow = findRowByText(host, "div", "圆度", "startsWith");
     // min=-100, max=100, step=1, ratio=0.75 -> raw=50 -> commit(50) -> details.vignetteRoundness = 50/100 = 0.5
     dragSliderTrack(roundnessRow, 75, 100);
     expect(onCommitColorGrading).toHaveBeenCalledTimes(1);
@@ -741,7 +731,7 @@ describe("FlatColorGradingSection — Vignette and Grain", () => {
     );
     const gear = host.querySelector<HTMLButtonElement>('[data-flat-grade-settings="vignette"]');
     act(() => gear?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const roundnessRow = findRowByText(host, "div", "Roundness", "startsWith");
+    const roundnessRow = findRowByText(host, "div", "圆度", "startsWith");
     clickSliderReset(roundnessRow);
     expect(onCommitColorGrading).toHaveBeenCalledTimes(1);
     expect(onCommitColorGrading.mock.calls[0][0].details.vignetteRoundness).toBe(0);
@@ -760,7 +750,7 @@ describe("FlatColorGradingSection — HDR banner and Apply scope", () => {
         }}
       />,
     );
-    expect(host.textContent).toContain("SDR preview");
+    expect(host.textContent).toContain("SDR 预览");
     act(() => root.unmount());
   });
 
@@ -814,7 +804,7 @@ describe("FlatColorGradingSection — HDR banner and Apply scope", () => {
         }}
       />,
     );
-    expect(host.textContent).not.toContain("SDR preview");
+    expect(host.textContent).not.toContain("SDR 预览");
     act(() => root.unmount());
   });
 
@@ -846,7 +836,7 @@ describe("FlatColorGradingSection — HDR banner and Apply scope", () => {
 
   it("gives the Copy-grade-to scope select an accessible name — the visible text sits in a sibling span, not a <label>", () => {
     const { host, root } = renderInto(<FlatColorGradingSection {...neutralPropsBase()} />);
-    const scopeSelect = host.querySelector<HTMLSelectElement>('[aria-label="Copy grade to"]');
+    const scopeSelect = host.querySelector<HTMLSelectElement>('[aria-label="复制调色到"]');
     expect(scopeSelect).not.toBeNull();
     act(() => root.unmount());
   });

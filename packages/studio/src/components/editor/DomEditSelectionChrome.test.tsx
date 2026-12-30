@@ -429,7 +429,7 @@ describe("DomEditSelectionChrome with body drag off", () => {
       resizeHandle: "nw",
       resizeCorner: { x: 7, y: 9 },
     });
-    press(host.querySelector('[aria-label="Rotate selection"]')!);
+    press(host.querySelector('[aria-label="旋转所选元素"]')!);
     expect(gestures.startGesture).toHaveBeenCalledWith("rotate", expect.anything());
     cleanup();
   });
@@ -438,7 +438,7 @@ describe("DomEditSelectionChrome with body drag off", () => {
   it("places the rotate handle inside the handles wrapper so it rides the box's write", () => {
     const { host, cleanup } = renderChrome(true);
     const handles = host.querySelector<HTMLElement>('[data-dom-edit-selection-handles="true"]')!;
-    const rotate = handles.querySelector<HTMLElement>('[aria-label="Rotate selection"]');
+    const rotate = handles.querySelector<HTMLElement>('[aria-label="旋转所选元素"]');
     expect(rotate).not.toBeNull();
     cleanup();
   });

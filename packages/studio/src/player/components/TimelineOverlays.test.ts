@@ -190,7 +190,7 @@ describe("TimelineOverlays context lifecycle", () => {
       onDeleteAllKeyframes,
     });
     const button = Array.from(document.body.querySelectorAll("button")).find(
-      (candidate) => candidate.textContent === "Delete All Keyframes",
+      (candidate) => candidate.textContent === "删除全部关键帧",
     );
 
     act(() => button?.click());
@@ -240,6 +240,6 @@ describe("TimelineOverlays context lifecycle", () => {
     const rows = [...document.body.querySelectorAll('[role="menuitem"]')].map(
       (row) => row.textContent,
     );
-    expect(rows).toContain("Split at 2.00s⌥S");
+    expect(rows).toContain("在 2.00 秒处分割⌥S");
   });
 });

@@ -55,7 +55,7 @@ it("saves a map mixing both forms as one patch and one undo step, all under CSS 
     msTransform: "none",
   });
   expect(saves).toHaveLength(1);
-  expect(saves[0]!.label).toBe("Edit layer style");
+  expect(saves[0]!.label).toBe("编辑图层样式");
   expect(written(saves[0]!.operations)).toEqual([
     ["border-radius", "4px"],
     ["border-color", "red"],

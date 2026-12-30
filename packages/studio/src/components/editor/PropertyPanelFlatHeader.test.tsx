@@ -58,10 +58,8 @@ describe("PropertyPanelFlatHeader", () => {
 
   it("fires onCopy and onClear from their action buttons", () => {
     const { host, root, props } = renderHeader();
-    const copy = host.querySelector<HTMLButtonElement>(
-      '[aria-label="Copy element info to clipboard"]',
-    );
-    const clear = host.querySelector<HTMLButtonElement>('[aria-label="Clear selection"]');
+    const copy = host.querySelector<HTMLButtonElement>('[aria-label="复制元素信息到剪贴板"]');
+    const clear = host.querySelector<HTMLButtonElement>('[aria-label="清除选择"]');
     act(() => copy?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     act(() => clear?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(props.onCopy).toHaveBeenCalledTimes(1);
@@ -71,10 +69,10 @@ describe("PropertyPanelFlatHeader", () => {
 
   it("only renders Ungroup when showUngroup is true", () => {
     const { host: without } = renderHeader({ showUngroup: false });
-    expect(without.querySelector('[aria-label="Ungroup"]')).toBeNull();
+    expect(without.querySelector('[aria-label="取消编组"]')).toBeNull();
 
     const { host: withUngroup } = renderHeader({ showUngroup: true, onUngroup: vi.fn() });
-    expect(withUngroup.querySelector('[aria-label="Ungroup"]')).not.toBeNull();
+    expect(withUngroup.querySelector('[aria-label="取消编组"]')).not.toBeNull();
   });
 
   it("renders no visibility control when its caller withholds the handler", () => {
@@ -82,15 +80,15 @@ describe("PropertyPanelFlatHeader", () => {
     const labels = Array.from(host.querySelectorAll("button")).map((b) =>
       b.getAttribute("aria-label"),
     );
-    expect(labels).not.toContain("Hide element");
-    expect(labels).not.toContain("Show element");
+    expect(labels).not.toContain("隐藏元素");
+    expect(labels).not.toContain("显示元素");
   });
 
   it("names a mute on an audio selection", () => {
     const { host } = renderHeader({ onToggleHidden: vi.fn(), asMute: true });
-    expect(host.querySelector('button[aria-label="Mute element"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="静音元素"]')).not.toBeNull();
     const { host: muted } = renderHeader({ onToggleHidden: vi.fn(), asMute: true, hidden: true });
-    expect(muted.querySelector('button[aria-label="Unmute element"]')).not.toBeNull();
+    expect(muted.querySelector('button[aria-label="取消静音元素"]')).not.toBeNull();
   });
 
   it("renders it when the handler is supplied", () => {
@@ -98,6 +96,6 @@ describe("PropertyPanelFlatHeader", () => {
     const labels = Array.from(host.querySelectorAll("button")).map((b) =>
       b.getAttribute("aria-label"),
     );
-    expect(labels).toContain("Hide element");
+    expect(labels).toContain("隐藏元素");
   });
 });

@@ -67,15 +67,15 @@ export function isRenderExportBlocked(
 
 export const FORMAT_INFO: Record<"mp4" | "webm" | "mov" | "gif", { label: string; desc: string }> =
   {
-    gif: { label: "GIF", desc: "Animated image for docs and chat. No audio; up to 30 fps." },
-    mp4: { label: "MP4", desc: "Best for general use. Smallest file, universal playback." },
+    gif: { label: "GIF", desc: "适用于文档与聊天的动画图片。无音频，最高 30 fps。" },
+    mp4: { label: "MP4", desc: "通用首选。文件最小，兼容性最广。" },
     mov: {
       label: "MOV (ProRes 4444)",
-      desc: "Transparent video. Works in Final Cut Pro, DaVinci Resolve, and most video editors. Large files.",
+      desc: "透明视频。适用于 Final Cut Pro、DaVinci Resolve 及多数视频编辑器。文件较大。",
     },
     webm: {
       label: "WebM (VP9)",
-      desc: "Transparent video for web. Smaller than MOV but limited editor support.",
+      desc: "适用于网页的透明视频。比 MOV 小，但编辑器支持有限。",
     },
   };
 

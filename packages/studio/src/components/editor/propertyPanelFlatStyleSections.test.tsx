@@ -81,8 +81,8 @@ function clickSegment(host: HTMLElement, label: string) {
 describe("FlatStyleSection — Fill", () => {
   it("renders the Fill segmented control defaulting to Solid, and a mint Color row when a color is set", () => {
     const { host, root } = renderSection();
-    expect(host.textContent).toContain("Fill");
-    expect(host.textContent).toContain("Solid");
+    expect(host.textContent).toContain("填充");
+    expect(host.textContent).toContain("纯色");
     const swatch = host.querySelector('[data-flat-color-trigger="true"]');
     expect(swatch).not.toBeNull();
     act(() => root.unmount());
@@ -93,7 +93,7 @@ describe("FlatStyleSection — Fill", () => {
       "background-image": "linear-gradient(90deg, #000, #fff)",
     });
     const gradientSegment = Array.from(host.querySelectorAll('[data-flat-segment="true"]')).find(
-      (el) => el.textContent === "Gradient",
+      (el) => el.textContent === "渐变",
     );
     expect(gradientSegment?.className).toContain("text-panel-text-0");
     act(() => root.unmount());
@@ -101,7 +101,7 @@ describe("FlatStyleSection — Fill", () => {
 
   it("clicking Gradient commits a serialized default gradient built from the current fill color", () => {
     const { host, root, onSetStyle } = renderSection();
-    clickSegment(host, "Gradient");
+    clickSegment(host, "渐变");
     const expectedGradient = serializeGradient(buildDefaultGradientModel("#0D0C09"));
     expect(onSetStyle).toHaveBeenCalledWith("background-image", expectedGradient);
     act(() => root.unmount());
@@ -111,15 +111,15 @@ describe("FlatStyleSection — Fill", () => {
     const { host, root, onSetStyle } = renderSection({
       "background-image": "linear-gradient(90deg, #000, #fff)",
     });
-    clickSegment(host, "Solid");
+    clickSegment(host, "纯色");
     expect(onSetStyle).toHaveBeenCalledWith("background-image", "none");
     act(() => root.unmount());
   });
 
   it("clicking Image switches to the image-fill field without committing a style", () => {
     const { host, root, onSetStyle } = renderSection();
-    clickSegment(host, "Image");
-    expect(host.textContent).toContain("Upload image");
+    clickSegment(host, "图片");
+    expect(host.textContent).toContain("上传图片");
     expect(onSetStyle).not.toHaveBeenCalledWith("background-image", expect.anything());
     act(() => root.unmount());
   });
@@ -178,15 +178,15 @@ function setInputValue(input: HTMLInputElement, nextValue: string) {
 describe("FlatStyleSection — Stroke and Radius", () => {
   it("renders a width-only Stroke width row — style is only ever set through the Stroke style select below it", () => {
     const { host, root } = renderSection(STROKE_STYLES);
-    expect(host.textContent).toContain("Stroke width");
-    expect(host.textContent).toContain("Stroke style");
-    expect(getFlatRowInput(host, "Stroke width").value).toBe("1px");
+    expect(host.textContent).toContain("描边宽度");
+    expect(host.textContent).toContain("描边样式");
+    expect(getFlatRowInput(host, "描边宽度").value).toBe("1px");
     act(() => root.unmount());
   });
 
   it("commits a new stroke width without touching the existing style", async () => {
     const { host, root, onSetStyle } = renderSection(STROKE_STYLES);
-    await commitFlatRowInput(host, "Stroke width", "2px");
+    await commitFlatRowInput(host, "描边宽度", "2px");
     expect(onSetStyle).toHaveBeenCalledWith("border-width", "2px");
     expect(onSetStyle).not.toHaveBeenCalledWith("border-style", expect.anything());
     act(() => root.unmount());
@@ -198,28 +198,28 @@ describe("FlatStyleSection — Stroke and Radius", () => {
       "border-style": "none",
       "border-color": "rgba(255,255,255,.12)",
     });
-    await commitFlatRowInput(host, "Stroke width", "3px");
+    await commitFlatRowInput(host, "描边宽度", "3px");
     expect(onSetStyle).toHaveBeenCalledWith("border-style", "solid");
     act(() => root.unmount());
   });
 
   it("clamps an out-of-range stroke width commit to 200px (fix 2)", async () => {
     const { host, root, onSetStyle } = renderSection(STROKE_STYLES);
-    await commitFlatRowInput(host, "Stroke width", "9999px");
+    await commitFlatRowInput(host, "描边宽度", "9999px");
     expect(onSetStyle).toHaveBeenCalledWith("border-width", "200px");
     act(() => root.unmount());
   });
 
   it("ignores an unparseable stroke width commit", async () => {
     const { host, root, onSetStyle } = renderSection(STROKE_STYLES);
-    await commitFlatRowInput(host, "Stroke width", "bogus");
+    await commitFlatRowInput(host, "描边宽度", "bogus");
     expect(onSetStyle).not.toHaveBeenCalled();
     act(() => root.unmount());
   });
 
   it("commits a stroke style change through the discoverable Stroke style select (fix 2)", () => {
     const { host, root, onSetStyle } = renderSection(STROKE_STYLES);
-    changeFlatSelectRow(host, "Stroke style", "dashed");
+    changeFlatSelectRow(host, "描边样式", "dashed");
     expect(onSetStyle).toHaveBeenCalledWith("border-style", "dashed");
     act(() => root.unmount());
   });
@@ -232,7 +232,7 @@ describe("FlatStyleSection — Stroke and Radius", () => {
     });
     const trigger = Array.from(
       host.querySelectorAll<HTMLButtonElement>('[data-flat-color-trigger="true"]'),
-    ).find((btn) => btn.getAttribute("aria-label") === "Pick stroke color color");
+    ).find((btn) => btn.getAttribute("aria-label") === "选择描边颜色");
     if (!trigger) throw new Error("expected the stroke color trigger");
     act(() => trigger.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const hexInput = Array.from(document.querySelectorAll<HTMLInputElement>("input")).find(
@@ -250,15 +250,15 @@ describe("FlatStyleSection — Stroke and Radius", () => {
 
   it("uses BorderRadiusEditor for radius, linked by default, even when corners are uniform (fix 3)", () => {
     const { host, root } = renderSection({ "border-radius": "12px" });
-    const unlinkButton = host.querySelector<HTMLButtonElement>('button[title="Unlink corners"]');
+    const unlinkButton = host.querySelector<HTMLButtonElement>('button[title="取消联动各角"]');
     expect(unlinkButton).not.toBeNull();
-    expect(getMetricFieldInput(host, "All").value).toBe("12");
+    expect(getMetricFieldInput(host, "全部").value).toBe("12");
     act(() => root.unmount());
   });
 
   it("commits a uniform radius value through BorderRadiusEditor's linked All field", () => {
     const { host, root, onSetStyle } = renderSection({ "border-radius": "12px" });
-    const allInput = getMetricFieldInput(host, "All");
+    const allInput = getMetricFieldInput(host, "全部");
     act(() => setInputValue(allInput, "20"));
     act(() => allInput.dispatchEvent(new Event("focusout", { bubbles: true })));
     expect(onSetStyle).toHaveBeenCalledWith("border-radius", "20px");
@@ -267,10 +267,10 @@ describe("FlatStyleSection — Stroke and Radius", () => {
 
   it("commits a single-corner radius update after unlinking a uniform radius (fix 3)", () => {
     const { host, root, onSetStyle } = renderSection({ "border-radius": "12px" });
-    const unlinkButton = host.querySelector<HTMLButtonElement>('button[title="Unlink corners"]');
+    const unlinkButton = host.querySelector<HTMLButtonElement>('button[title="取消联动各角"]');
     if (!unlinkButton) throw new Error("expected the unlink toggle button");
     act(() => unlinkButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const trInput = getMetricFieldInput(host, "TR");
+    const trInput = getMetricFieldInput(host, "右上");
     act(() => setInputValue(trInput, "18"));
     act(() => trInput.dispatchEvent(new Event("focusout", { bubbles: true })));
     expect(onSetStyle).toHaveBeenCalledWith("border-top-right-radius", "18px");
@@ -320,8 +320,8 @@ function changeFlatSelectRow(host: HTMLElement, label: string, nextValue: string
 describe("FlatStyleSection — Shadow and Blend", () => {
   it("renders Shadow with the inferred preset and a reset when set, Blend with a plain select", () => {
     const { host, root } = renderSection({ "box-shadow": "0 8px 24px rgba(0,0,0,.35)" });
-    expect(host.textContent).toContain("Shadow");
-    expect(host.textContent).toContain("Blend");
+    expect(host.textContent).toContain("阴影");
+    expect(host.textContent).toContain("混合");
     const selects = host.querySelectorAll("select");
     expect(selects.length).toBeGreaterThanOrEqual(2);
     act(() => root.unmount());
@@ -329,14 +329,14 @@ describe("FlatStyleSection — Shadow and Blend", () => {
 
   it("commits a shadow preset change through onSetStyle", () => {
     const { host, root, onSetStyle } = renderSection({});
-    changeFlatSelectRow(host, "Shadow", "soft");
+    changeFlatSelectRow(host, "阴影", "soft");
     expect(onSetStyle).toHaveBeenCalledWith("box-shadow", expect.any(String));
     act(() => root.unmount());
   });
 
   it("commits a blend mode change through onSetStyle", () => {
     const { host, root, onSetStyle } = renderSection({});
-    changeFlatSelectRow(host, "Blend", "multiply");
+    changeFlatSelectRow(host, "混合", "multiply");
     expect(onSetStyle).toHaveBeenCalledWith("mix-blend-mode", "multiply");
     act(() => root.unmount());
   });
@@ -345,7 +345,7 @@ describe("FlatStyleSection — Shadow and Blend", () => {
     const { host, root, onSetStyle } = renderSection({
       "box-shadow": "0 12px 36px rgba(0, 0, 0, 0.28)",
     });
-    const { resetButton } = getFlatSelectRow(host, "Shadow");
+    const { resetButton } = getFlatSelectRow(host, "阴影");
     if (!resetButton) throw new Error("expected the shadow reset button");
     act(() => resetButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onSetStyle).toHaveBeenCalledWith("box-shadow", "none");
@@ -354,7 +354,7 @@ describe("FlatStyleSection — Shadow and Blend", () => {
 
   it("resets the blend mode back to normal via the reset button", () => {
     const { host, root, onSetStyle } = renderSection({ "mix-blend-mode": "multiply" });
-    const { resetButton } = getFlatSelectRow(host, "Blend");
+    const { resetButton } = getFlatSelectRow(host, "混合");
     if (!resetButton) throw new Error("expected the blend reset button");
     act(() => resetButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onSetStyle).toHaveBeenCalledWith("mix-blend-mode", "normal");
@@ -381,8 +381,8 @@ describe("FlatStyleSection — blur sliders", () => {
         />,
       );
     });
-    expect(host.textContent).toContain("Layer blur");
-    expect(host.textContent).toContain("Backdrop");
+    expect(host.textContent).toContain("图层模糊");
+    expect(host.textContent).toContain("背景模糊");
     expect(host.textContent).toContain("4px");
     const track = host.querySelectorAll('[data-flat-slider-track="true"]')[0];
     Object.defineProperty(track, "getBoundingClientRect", {
@@ -399,7 +399,7 @@ describe("FlatStyleSection — blur sliders", () => {
 
   it("renders the Backdrop slider from backdrop-filter and commits a new blur value on track click", () => {
     const { host, root, onSetStyle } = renderSection({ "backdrop-filter": "blur(6px)" });
-    expect(host.textContent).toContain("Backdrop");
+    expect(host.textContent).toContain("背景模糊");
     expect(host.textContent).toContain("6px");
     const tracks = host.querySelectorAll('[data-flat-slider-track="true"]');
     // Track order is Layer blur, Backdrop, Opacity — Backdrop is the second track.
@@ -466,9 +466,9 @@ describe("FlatStyleSection — Overflow and Mask", () => {
       overflow: "hidden",
       "clip-path": "inset(8px round 4px)",
     });
-    expect(host.textContent).toContain("Overflow");
-    expect(host.textContent).toContain("Mask");
-    expect(host.textContent).toContain("hidden");
+    expect(host.textContent).toContain("溢出");
+    expect(host.textContent).toContain("蒙版");
+    expect(host.textContent).toContain("隐藏");
     act(() => root.unmount());
   });
 
@@ -504,7 +504,7 @@ describe("FlatStyleSection — Overflow and Mask", () => {
 
   it("resets overflow back to visible via the reset button", () => {
     const { host, root, onSetStyle } = renderSection({ overflow: "scroll" });
-    const { resetButton } = getFlatSelectRow(host, "Overflow");
+    const { resetButton } = getFlatSelectRow(host, "溢出");
     if (!resetButton) throw new Error("expected the overflow reset button");
     act(() => resetButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onSetStyle).toHaveBeenCalledWith("overflow", "visible");
@@ -513,14 +513,14 @@ describe("FlatStyleSection — Overflow and Mask", () => {
 
   it("commits a mask preset change through onSetStyle, building an inset() clip-path", () => {
     const { host, root, onSetStyle } = renderSection({});
-    changeFlatSelectRow(host, "Mask", "inset");
+    changeFlatSelectRow(host, "蒙版", "inset");
     expect(onSetStyle).toHaveBeenCalledWith("clip-path", "inset(0 round 0px)");
     act(() => root.unmount());
   });
 
   it("resets the mask back to none via the reset button", () => {
     const { host, root, onSetStyle } = renderSection({ "clip-path": "circle(50% at 50% 50%)" });
-    const { resetButton } = getFlatSelectRow(host, "Mask");
+    const { resetButton } = getFlatSelectRow(host, "蒙版");
     if (!resetButton) throw new Error("expected the mask reset button");
     act(() => resetButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onSetStyle).toHaveBeenCalledWith("clip-path", "none");
@@ -563,7 +563,7 @@ describe("FlatStyleSection — Overflow and Mask", () => {
 
   it("renders a uniform Mask inset slider and commits clip-path via buildInsetClipPathValue (fix 4)", () => {
     const { host, root, onSetStyle } = renderSection({ "clip-path": "inset(8px round 4px)" });
-    expect(host.textContent).toContain("Mask inset");
+    expect(host.textContent).toContain("蒙版内缩");
     const tracks = host.querySelectorAll('[data-flat-slider-track="true"]');
     // Track order: Layer blur, Backdrop, Mask inset, Opacity.
     const maskInsetTrack = tracks[2];
@@ -601,7 +601,7 @@ describe("FlatStyleSection — Opacity", () => {
         />,
       );
     });
-    expect(host.textContent).toContain("Opacity");
+    expect(host.textContent).toContain("不透明度");
     expect(host.textContent).toContain("100%");
     const tracks = host.querySelectorAll('[data-flat-slider-track="true"]');
     const opacityTrack = tracks[tracks.length - 1];

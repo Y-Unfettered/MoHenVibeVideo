@@ -152,7 +152,7 @@ export function useGsapSelectionHandlers({
         targetSourceFile: selection.sourceFile,
       });
       if (!isStudioSaveErrorAlreadyToasted(error)) {
-        showToast(`Couldn't save animation: ${getStudioSaveErrorMessage(error)}`, "error");
+        showToast(`无法保存动画：${getStudioSaveErrorMessage(error)}`, "error");
       }
     },
     [showToast],
@@ -199,7 +199,7 @@ export function useGsapSelectionHandlers({
         updateGsapMeta(sel, animId, updates),
         sel,
         "update-meta",
-        "Edit GSAP animation",
+        "编辑 GSAP 动画",
       );
     },
     [resolveWriteSelection, observeGsapMutation, updateGsapMeta],
@@ -213,7 +213,7 @@ export function useGsapSelectionHandlers({
         deleteGsapAnimation(sel, animId),
         sel,
         "delete",
-        "Delete GSAP animation",
+        "删除 GSAP 动画",
       );
     },
     [resolveWriteSelection, deleteGsapAnimation, observeGsapMutation],
@@ -228,7 +228,7 @@ export function useGsapSelectionHandlers({
         deleteAllForSelector(sel, targetSelector),
         sel,
         "delete-all-for-selector",
-        "Delete all animations for element",
+        "删除元素的全部动画",
       );
     },
     [domEditSelection, deleteAllForSelector, observeGsapMutation],
@@ -242,7 +242,7 @@ export function useGsapSelectionHandlers({
         addGsapAnimation(selection, method, usePlayerStore.getState().currentTime),
         selection,
         "add",
-        `Add GSAP ${method} animation`,
+        `添加 GSAP ${method} 动画`,
       );
       if (selectionDataAttribute(selection, "data-hf-studio-path-offset") !== null) {
         // The reset owns rollback and the position commit already owns user and
@@ -263,7 +263,7 @@ export function useGsapSelectionHandlers({
         addGsapProperty(domEditSelection, animId, prop),
         domEditSelection,
         "add-property",
-        `Add GSAP ${prop}`,
+        `添加 GSAP ${prop}`,
       );
     },
     [domEditSelection, addGsapProperty, observeGsapMutation],
@@ -276,7 +276,7 @@ export function useGsapSelectionHandlers({
         removeGsapProperty(domEditSelection, animId, prop),
         domEditSelection,
         "remove-property",
-        `Remove GSAP ${prop}`,
+        `移除 GSAP ${prop}`,
       );
     },
     [domEditSelection, observeGsapMutation, removeGsapProperty],
@@ -289,7 +289,7 @@ export function useGsapSelectionHandlers({
         updateGsapFromProperty(domEditSelection, animId, prop, value),
         domEditSelection,
         "update-from-property",
-        `Edit GSAP from-${prop}`,
+        `编辑 GSAP from-${prop}`,
       );
     },
     [domEditSelection, observeGsapMutation, updateGsapFromProperty],
@@ -302,7 +302,7 @@ export function useGsapSelectionHandlers({
         addGsapFromProperty(domEditSelection, animId, prop),
         domEditSelection,
         "add-from-property",
-        `Add GSAP from-${prop}`,
+        `添加 GSAP from-${prop}`,
       );
     },
     [domEditSelection, addGsapFromProperty, observeGsapMutation],
@@ -315,7 +315,7 @@ export function useGsapSelectionHandlers({
         removeGsapFromProperty(domEditSelection, animId, prop),
         domEditSelection,
         "remove-from-property",
-        `Remove GSAP from-${prop}`,
+        `移除 GSAP from-${prop}`,
       );
     },
     [domEditSelection, observeGsapMutation, removeGsapFromProperty],
@@ -348,7 +348,7 @@ export function useGsapSelectionHandlers({
       if (!sel) return Promise.resolve();
       return addKeyframeBatch(sel, animId, percentage, properties, commitOverrides).catch(
         (error) => {
-          trackGsapHandlerFailure(error, sel, "add-keyframe", "Add keyframe");
+          trackGsapHandlerFailure(error, sel, "add-keyframe", "添加关键帧");
         },
       );
     },
@@ -440,7 +440,7 @@ export function useGsapSelectionHandlers({
       if (!sel) return Promise.resolve();
       return convertToKeyframes(sel, animId, resolvedFromValues, duration, commitOverrides).catch(
         (error) => {
-          trackGsapHandlerFailure(error, sel, "convert-to-keyframes", "Convert to keyframes");
+          trackGsapHandlerFailure(error, sel, "convert-to-keyframes", "转换为关键帧");
         },
       );
     },
@@ -452,7 +452,7 @@ export function useGsapSelectionHandlers({
       const selection = resolveWriteSelection(selectionOverride);
       if (!selection) return Promise.resolve(false);
       return removeAllKeyframes(selection, animId, "remove_all", telemetry).catch((error) => {
-        trackGsapHandlerFailure(error, selection, "remove-all-keyframes", "Remove all keyframes");
+        trackGsapHandlerFailure(error, selection, "remove-all-keyframes", "移除全部关键帧");
         return false;
       });
     },
@@ -468,7 +468,7 @@ export function useGsapSelectionHandlers({
         error,
         domEditSelection,
         "remove-all-keyframes",
-        "Remove all keyframes",
+        "移除全部关键帧",
       );
     });
     return true;

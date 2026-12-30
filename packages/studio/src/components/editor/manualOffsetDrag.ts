@@ -247,7 +247,7 @@ export function measureManualOffsetDragScreenToOffsetMatrix(
 ): { ok: true; matrix: ManualOffsetDragMatrix } | { ok: false; reason: string } {
   const probeSize = options.probeSize ?? DEFAULT_OFFSET_PROBE_PX;
   if (!Number.isFinite(probeSize) || probeSize <= 0) {
-    return { ok: false, reason: "Invalid movement probe size." };
+    return { ok: false, reason: "移动探测尺寸无效。" };
   }
 
   const draw = options.plainTranslate ? writeTranslatePx : applyStudioPathOffsetDraft;
@@ -256,7 +256,7 @@ export function measureManualOffsetDragScreenToOffsetMatrix(
     draw(element, initialOffset);
     const origin = getRectCenter(element);
     if (!origin) {
-      return { ok: false, reason: "Element has no measurable box." };
+      return { ok: false, reason: "元素没有可测量的边界框。" };
     }
 
     draw(element, {
@@ -265,7 +265,7 @@ export function measureManualOffsetDragScreenToOffsetMatrix(
     });
     const probeX = getRectCenter(element);
     if (!probeX) {
-      return { ok: false, reason: "Element X movement could not be measured." };
+      return { ok: false, reason: "无法测量元素的 X 轴移动。" };
     }
 
     draw(element, {
@@ -274,7 +274,7 @@ export function measureManualOffsetDragScreenToOffsetMatrix(
     });
     const probeY = getRectCenter(element);
     if (!probeY) {
-      return { ok: false, reason: "Element Y movement could not be measured." };
+      return { ok: false, reason: "无法测量元素的 Y 轴移动。" };
     }
 
     const xColumn = {
@@ -291,7 +291,7 @@ export function measureManualOffsetDragScreenToOffsetMatrix(
       vectorLength(xColumn) < MIN_PROBE_VECTOR_LENGTH_PX ||
       vectorLength(yColumn) < MIN_PROBE_VECTOR_LENGTH_PX
     ) {
-      return { ok: false, reason: "Element movement response is too small to measure." };
+      return { ok: false, reason: "元素移动响应太小，无法测量。" };
     }
 
     const offsetToScreen = {
@@ -302,7 +302,7 @@ export function measureManualOffsetDragScreenToOffsetMatrix(
     };
     const screenToOffset = invertManualOffsetDragMatrix(offsetToScreen);
     if (!screenToOffset) {
-      return { ok: false, reason: "Element movement response is not invertible." };
+      return { ok: false, reason: "元素移动响应不可逆。" };
     }
 
     return { ok: true, matrix: screenToOffset };

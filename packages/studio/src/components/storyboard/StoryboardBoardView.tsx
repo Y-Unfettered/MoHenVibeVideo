@@ -26,10 +26,10 @@ export function boardMode(
   asWritten: boolean,
 ): { mode: "page" | "loading" | "frames"; frames: BoardFrame[]; reason: string | null } {
   if (read.state === "failed")
-    return { mode: "page", frames: [], reason: "Couldn't read the page, shown as written" };
+    return { mode: "page", frames: [], reason: "无法读取页面，按原文显示" };
   if (read.state === "loading") return { mode: "loading", frames: [], reason: null };
   if (!read.frames.length)
-    return { mode: "page", frames: [], reason: "No frames found, shown as written" };
+    return { mode: "page", frames: [], reason: "未找到帧，按原文显示" };
   return { mode: asWritten ? "page" : "frames", frames: read.frames, reason: null };
 }
 
@@ -66,7 +66,7 @@ export function StoryboardBoardView({ projectId, board, onShowInPreview }: Props
           <PageAsWritten url={projectFileUrl(projectId, board.path, board.revision)} />
         )}
         {mode === "loading" && (
-          <p className="p-6 text-step-11 text-text-4">Reading the storyboard…</p>
+          <p className="p-6 text-step-11 text-text-4">正在读取分镜…</p>
         )}
         {mode === "frames" && (
           <FramesBody frames={frames} still={still} onShowInPreview={onShowInPreview} />
@@ -136,20 +136,20 @@ function BoardBar({
   return (
     <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border-strong bg-surface px-3 py-1">
       <div className="flex min-w-0 items-center gap-2 text-step-11">
-        <span className="font-semibold text-text-0">Storyboard</span>
-        {count > 0 && !asWritten && <span className="text-text-3">{count} frames</span>}
+        <span className="font-semibold text-text-0">分镜</span>
+        {count > 0 && !asWritten && <span className="text-text-3">{count} 帧</span>}
         <span className="truncate text-text-4" title={path}>
           {reason ?? path}
         </span>
         {canToggle && (
           <Button variant="ghost" size="sm" onClick={onToggle}>
-            {asWritten ? "Show as board" : "Show page as written"}
+            {asWritten ? "以分镜板显示" : "按原文显示页面"}
           </Button>
         )}
       </div>
       <div className="flex items-center gap-2">
         <span className="text-step-10 text-text-3 max-[1100px]:hidden">
-          Approve to have your agent build it. Comments on frames are in the desktop app
+          批准后让智能体构建。帧评论在桌面应用中
         </span>
         <ApproveBoardButton />
         <OpenInDesktopButton placement="storyboard" />
@@ -187,7 +187,7 @@ function BoardGrid({
                   type="button"
                   onClick={() => onOpen(at)}
                   className="group flex flex-col overflow-hidden rounded-lg border border-border-strong bg-neutral-900 text-left outline-hidden hover:border-accent focus-visible:border-accent"
-                  aria-label={`Frame ${frame.number}: ${frame.title}`}
+                  aria-label={`第 ${frame.number} 帧：${frame.title}`}
                 >
                   <div className="flex aspect-video w-full items-center justify-center bg-black">
                     {src ? (
@@ -198,12 +198,12 @@ function BoardGrid({
                         loading="lazy"
                       />
                     ) : (
-                      <span className="text-step-11 text-text-4">Not sketched yet</span>
+                      <span className="text-step-11 text-text-4">尚未绘制</span>
                     )}
                   </div>
                   <div className="flex flex-col gap-0.5 p-2.5">
                     <span className="truncate text-step-11 font-semibold text-text-0">
-                      {frame.number}: {frame.title || "Untitled"}
+                      {frame.number}: {frame.title || "未命名"}
                     </span>
                     {frame.time && (
                       <span className="text-step-10 tabular-nums text-text-3">{frame.time}</span>
@@ -261,7 +261,7 @@ function OpenFrame({
     <div className="flex h-full min-h-0 flex-col gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <Button variant="ghost" size="sm" onClick={onClose}>
-          ← Whole board
+          ← 整个分镜板
         </Button>
         <div className="flex items-center gap-1">
           <Button
@@ -270,7 +270,7 @@ function OpenFrame({
             disabled={index === 0}
             onClick={() => onStep(index - 1)}
           >
-            Back
+            上一个
           </Button>
           <span className="px-1 text-step-11 tabular-nums text-text-2">
             {index + 1} / {count}
@@ -281,23 +281,23 @@ function OpenFrame({
             disabled={index >= count - 1}
             onClick={() => onStep(index + 1)}
           >
-            Next
+            下一个
           </Button>
         </div>
         <Button variant="ghost" size="sm" onClick={onShowInPreview}>
-          Show in preview
+          在预览中显示
         </Button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg bg-black">
         {src ? (
           <img src={src} alt="" className="max-h-full max-w-full object-contain" />
         ) : (
-          <span className="text-step-12 text-text-4">Not sketched yet</span>
+          <span className="text-step-12 text-text-4">尚未绘制</span>
         )}
       </div>
       <div className="flex flex-col gap-1">
         <span className="text-step-12 font-semibold text-text-0">
-          {frame.number}: {frame.title || "Untitled"}
+          {frame.number}: {frame.title || "未命名"}
           {frame.time && (
             <span className="ml-2 font-normal tabular-nums text-text-3">{frame.time}</span>
           )}
@@ -323,7 +323,7 @@ export function PageAsWritten({ url }: { url: string }) {
   return (
     <iframe
       key={src}
-      title="Storyboard page"
+      title="分镜页面"
       src={src}
       sandbox=""
       referrerPolicy="no-referrer"

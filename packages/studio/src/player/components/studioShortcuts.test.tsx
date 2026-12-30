@@ -63,12 +63,12 @@ describe("studio key resolver", () => {
 
   it("lists the remapped key in the shortcut list", () => {
     setStudioKeys({ mute: "x", seekToIn: "u" });
-    expect(hintFor("Toggle mute")).toBe("X");
-    expect(hintFor("Jump to in-point")).toBe("U");
-    expect(hintFor("Toggle loop")).toBe("⇧L");
+    expect(hintFor("切换静音")).toBe("X");
+    expect(hintFor("跳到入点")).toBe("U");
+    expect(hintFor("切换循环")).toBe("⇧L");
     setStudioKeys({ shuttleForward: "y" });
-    expect(hintFor("Play forward")).toBe("Y");
-    expect(hintFor("Toggle loop")).toBe("⇧L");
+    expect(hintFor("向前播放")).toBe("Y");
+    expect(hintFor("切换循环")).toBe("⇧L");
   });
 
   it("refuses a map that binds two actions to one key and keeps every default", () => {
@@ -112,15 +112,15 @@ describe("studio key resolver", () => {
 
 describe("lists follow combos", () => {
   it("shows the remapped combos and keeps today's default text", () => {
-    expect(hintFor("Undo")).toBe("⌘Z");
-    expect(hintFor("Redo")).toBe("⌘⇧Z");
-    expect(hintFor("Play / Pause")).toBe("Space");
-    expect(hintFor("Step 1 frame")).toBe("←/→");
-    expect(hintFor("Step 10 frames")).toBe("⇧←/⇧→");
-    expect(hintFor("Toggle loop")).toBe("⇧L");
+    expect(hintFor("撤销")).toBe("⌘Z");
+    expect(hintFor("重做")).toBe("⌘⇧Z");
+    expect(hintFor("播放 / 暂停")).toBe("Space");
+    expect(hintFor("步进 1 帧")).toBe("←/→");
+    expect(hintFor("步进 10 帧")).toBe("⇧←/⇧→");
+    expect(hintFor("切换循环")).toBe("⇧L");
     setStudioKeys({ undo: "mod+u", playPause: "p", frameBack: "y", frameForward: "u" });
-    expect(hintFor("Undo")).toBe("⌘U");
-    expect(hintFor("Play / Pause")).toBe("P");
-    expect(hintFor("Step 1 frame")).toBe("Y/U");
+    expect(hintFor("撤销")).toBe("⌘U");
+    expect(hintFor("播放 / 暂停")).toBe("P");
+    expect(hintFor("步进 1 帧")).toBe("Y/U");
   });
 });

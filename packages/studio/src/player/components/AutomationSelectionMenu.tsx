@@ -64,13 +64,13 @@ export const AutomationSelectionMenu = memo(function AutomationSelectionMenu({
         type="button"
         className={row}
         disabled={!canSimplify}
-        title={canSimplify ? undefined : "Fewer than three points in the selection"}
+        title={canSimplify ? undefined : "选区内的点少于三个"}
         onClick={() => {
           onSimplify();
           onClose();
         }}
       >
-        Simplify
+        简化
       </button>
     </div>,
     document.body,

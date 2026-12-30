@@ -22,7 +22,7 @@ import { clipTimingStart } from "../../hooks/gsapShared";
 import { LaneToggleButton, LayerDisclosureRow } from "./LayerDisclosureRow";
 import { LABEL_COL_W, TRACK_H, getTimelineLaneTop } from "./timelineLayout";
 import type { TimelineTheme } from "./timelineTheme";
-import { trackDisplaySuffix } from "./timelineTrackDisplay";
+import { localizeDisplayName, trackDisplaySuffix } from "./timelineTrackDisplay";
 import { AutomationLaneHeaderRow, PropertyGroupHeaderRow } from "./trackHeaderLabelRows";
 import { useMemo } from "react";
 
@@ -212,8 +212,8 @@ export function TimelineTrackHeader({
   // slice's. Shared by both layouts so the name cannot change with the layout.
   const laneOwnerName =
     clipCount > 1
-      ? `Track${trackDisplaySuffix(trackDisplayNumber)}`
-      : (keyframeClip?.label ?? keyframeClip?.domId ?? keyframeClip?.id ?? trackLabel);
+      ? `轨道${trackDisplaySuffix(trackDisplayNumber)}`
+      : localizeDisplayName(keyframeClip?.label ?? keyframeClip?.domId ?? keyframeClip?.id ?? trackLabel);
 
   // C1: the FX entry point. A single audio clip has one chain to point at; a
   // track holding several ungrouped ones has no single chain — the design
@@ -240,7 +240,7 @@ export function TimelineTrackHeader({
   ) => {
     const value = next.nodes.length ? serializeAudioFxChain(next) : null;
     if (!live) {
-      void onSetElementAttributeQuiet?.(clip, HF_AUDIO_FX_ATTR, value, "Apply preset");
+      void onSetElementAttributeQuiet?.(clip, HF_AUDIO_FX_ATTR, value, "应用预设");
       return;
     }
     onSetElementAttributeLive?.(clip, HF_AUDIO_FX_ATTR, value);

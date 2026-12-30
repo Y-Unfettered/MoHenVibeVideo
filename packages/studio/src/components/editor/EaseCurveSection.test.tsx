@@ -116,7 +116,7 @@ describe("EaseCurveSection preset grid", () => {
       { animationId: "fade", tweenPercentage: 80 },
     ]);
 
-    expect(host.textContent).toContain("Applies to 3 animations");
+    expect(host.textContent).toContain("适用于 3 个动画");
 
     act(() => root.unmount());
   });
@@ -126,7 +126,7 @@ describe("EaseCurveSection preset grid", () => {
     (collidingAnimationTargets) => {
       const { host, root } = renderSection("power2.out", vi.fn(), collidingAnimationTargets);
 
-      expect(host.textContent).not.toContain("Applies to");
+      expect(host.textContent).not.toContain("适用于");
 
       act(() => root.unmount());
     },
@@ -153,19 +153,19 @@ describe("EaseCurveSection preset grid", () => {
 
     expect(graph?.querySelector("path")).not.toBeNull();
     expect(graph?.querySelectorAll(".cursor-grab")).toHaveLength(0);
-    expect(host.querySelector('[aria-label="Wiggle count"]')).not.toBeNull();
-    expect(host.querySelector('[aria-label="Wiggle type"]')).not.toBeNull();
-    expect(host.querySelector('[aria-label="Wiggle amplitude"]')).not.toBeNull();
-    expect(host.textContent).not.toContain("switch to");
+    expect(host.querySelector('[aria-label="摆动次数"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="摆动类型"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="摆动幅度"]')).not.toBeNull();
+    expect(host.textContent).not.toContain("切换到上方");
 
     act(() => root.unmount());
   });
 
   it.each([
-    ["spring(0.6)", "Bouncy"],
-    ["spring(0.37)", "Custom spring"],
-    ["wiggle(2,uniform,0.3)", "Custom wiggle"],
-    ["custom(M0,0 C0.1,0.2 0.8,0.9 1,1)", "Custom bezier"],
+    ["spring(0.6)", "弹跳"],
+    ["spring(0.37)", "自定义弹簧"],
+    ["wiggle(2,uniform,0.3)", "自定义摆动"],
+    ["custom(M0,0 C0.1,0.2 0.8,0.9 1,1)", "自定义贝塞尔"],
   ])("labels %s as %s", (ease, expectedLabel) => {
     const { host, root } = renderSection(ease);
 
@@ -332,13 +332,13 @@ describe("EaseCurveSection preset grid", () => {
     expect(host.querySelector('[data-ease-mode="spring"]')?.getAttribute("aria-checked")).toBe(
       "true",
     );
-    expect(host.querySelector('[aria-label="Spring bounce"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="弹簧回弹"]')).not.toBeNull();
 
     renderEase("spring(0.42)");
     expect(host.querySelector('[data-ease-mode="spring"]')?.getAttribute("aria-checked")).toBe(
       "true",
     );
-    expect(host.querySelector('[aria-label="Spring bounce"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="弹簧回弹"]')).not.toBeNull();
     expect(onCustomEaseCommit).toHaveBeenCalledExactlyOnceWith("spring(0.42)");
 
     act(() => root.unmount());
@@ -406,15 +406,15 @@ describe("EaseCurveSection preset grid", () => {
     expect(host.querySelector('[data-ease-mode="wiggle"]')?.getAttribute("aria-checked")).toBe(
       "true",
     );
-    expect(host.querySelector('[aria-label="Wiggle count"]')).not.toBeNull();
-    expect(host.querySelector('[aria-label="Spring bounce"]')).toBeNull();
+    expect(host.querySelector('[aria-label="摆动次数"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="弹簧回弹"]')).toBeNull();
 
     act(() => root.unmount());
   });
 
   it("keeps spring bounce editing wired to the custom-ease callback", () => {
     const { host, root, onCustomEaseCommit } = renderStatefulSection("spring(0.37)");
-    const bounceInput = host.querySelector<HTMLInputElement>('[aria-label="Spring bounce"]');
+    const bounceInput = host.querySelector<HTMLInputElement>('[aria-label="弹簧回弹"]');
     expect(bounceInput).not.toBeNull();
 
     act(() => {

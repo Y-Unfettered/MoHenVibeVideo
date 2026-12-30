@@ -69,7 +69,9 @@ function sumDataAttribute(root: ParentNode, selector: string, dataKey: string): 
 export function readTimelinePerformanceDiagnostics(
   root: ParentNode = document,
 ): Readonly<TimelinePerformanceDiagnostics> {
-  const timelineRoots = root.querySelectorAll<HTMLElement>('[aria-label="Timeline track view"]');
+  const timelineRoots = root.querySelectorAll<HTMLElement>(
+    '[aria-label="Timeline track view"], [aria-label="时间线轨道视图"]',
+  );
   let mountedTimelineDescendants = 0;
   for (const timelineRoot of timelineRoots) {
     mountedTimelineDescendants += timelineRoot.querySelectorAll("*").length;

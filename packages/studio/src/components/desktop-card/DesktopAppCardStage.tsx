@@ -62,7 +62,7 @@ export function DesktopAppCardStage({ agentLogo, stageRef, onDownload }: Desktop
               >
                 <path d="M8.5 7.5l11 5.5-5.2 1.6-1.6 5.2z" />
               </svg>
-              <span>Select</span>
+              <span>选择</span>
             </button>
             <button
               ref={(el) => {
@@ -83,7 +83,7 @@ export function DesktopAppCardStage({ agentLogo, stageRef, onDownload }: Desktop
               >
                 <path d="M15 4l4 4-9.5 9.5L4 19l1.5-5.5z" />
               </svg>
-              <span>Draw</span>
+              <span>绘制</span>
             </button>
             <button
               ref={(el) => {
@@ -104,7 +104,7 @@ export function DesktopAppCardStage({ agentLogo, stageRef, onDownload }: Desktop
               >
                 <path d="M4.5 11.2c0-3.7 3.4-6.2 7.5-6.2s7.5 2.5 7.5 6.2-3.4 6.2-7.5 6.2c-1 0-2-.1-2.9-.4L5.5 18.6l.9-3.3c-1.2-1.1-1.9-2.5-1.9-4.1z" />
               </svg>
-              <span>Comment</span>
+              <span>评论</span>
             </button>
           </div>
           <svg className="hf-dc-ink" width="637" height="637" aria-hidden="true">
@@ -177,7 +177,7 @@ export function DesktopAppCardStage({ agentLogo, stageRef, onDownload }: Desktop
                 className="hf-dc-home-tab"
                 data-active="true"
               >
-                Your Projects
+                你的项目
               </button>
               <button
                 ref={(el) => {
@@ -188,7 +188,7 @@ export function DesktopAppCardStage({ agentLogo, stageRef, onDownload }: Desktop
                 className="hf-dc-home-tab"
                 data-active="false"
               >
-                <span>For You</span>
+                <span>为你推荐</span>
                 <span className="hf-dc-home-badge">23</span>
               </button>
             </div>
@@ -241,7 +241,7 @@ export function DesktopAppCardStage({ agentLogo, stageRef, onDownload }: Desktop
                 <rect x="2.5" y="4.5" width="9" height="9" rx="2" />
                 <path d="M5 2.5h6.5a2 2 0 0 1 2 2V11" />
               </svg>
-              <span>Add as inspiration</span>
+              <span>添加为灵感</span>
             </div>
             <div
               ref={(el) => {

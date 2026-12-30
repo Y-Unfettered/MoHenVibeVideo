@@ -140,10 +140,10 @@ export function createCardChoreography(params: {
   const layers: Record<LayerKey, HTMLDivElement> = { P: layerP, A: layerA, B: layerB, R: layerR };
   const lines = [
     agentHeadline,
-    "Comment and draw on any frame",
-    "All your projects, available instantly",
-    "The motion library",
-    "Remix any video",
+    "在任意画面上评论和绘制",
+    "你的全部项目，随时可用",
+    "动效素材库",
+    "混剪任意视频",
   ];
   const reduce =
     typeof window.matchMedia === "function" &&

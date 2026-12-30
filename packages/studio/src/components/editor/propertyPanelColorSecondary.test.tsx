@@ -43,7 +43,7 @@ function renderSecondary({
 
 async function captureSecondaryFrame(host: HTMLElement) {
   const capture = Array.from(host.querySelectorAll("button")).find((button) =>
-    button.textContent?.includes("Sample color from frame"),
+    button.textContent?.includes("从帧中取色"),
   );
   await act(async () => {
     capture?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -56,7 +56,7 @@ describe("PropertyPanelColorSecondary", () => {
     const { host, root, onCommit } = renderSecondary({ secondaries: [] });
     act(() => {
       host
-        .querySelector<HTMLButtonElement>('button[title="Add color selection"]')
+        .querySelector<HTMLButtonElement>('button[title="添加颜色选区"]')
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(onCommit.mock.calls[0]?.[0]).toHaveLength(1);
@@ -65,8 +65,7 @@ describe("PropertyPanelColorSecondary", () => {
 
     const maximum = renderSecondary({ secondaries: normalizedSecondaries(4) });
     expect(
-      maximum.host.querySelector<HTMLButtonElement>('button[title="Add secondary color selection"]')
-        ?.disabled,
+      maximum.host.querySelector<HTMLButtonElement>('button[title="添加二级颜色选区"]')?.disabled,
     ).toBe(true);
     act(() => maximum.root.unmount());
   });
@@ -80,7 +79,7 @@ describe("PropertyPanelColorSecondary", () => {
 
     act(() => {
       host
-        .querySelector<HTMLButtonElement>('[role="switch"][aria-label="Selection enabled"]')
+        .querySelector<HTMLButtonElement>('[role="switch"][aria-label="启用选区"]')
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
@@ -97,7 +96,7 @@ describe("PropertyPanelColorSecondary", () => {
 
     act(() => {
       host
-        .querySelector<HTMLElement>('[role="slider"][aria-label="Saturation min"]')
+        .querySelector<HTMLElement>('[role="slider"][aria-label="饱和度最小值"]')
         ?.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
     });
     expect(onCommit.mock.calls.at(-1)?.[0]?.[0]?.key.saturation).toMatchObject({
@@ -107,7 +106,7 @@ describe("PropertyPanelColorSecondary", () => {
 
     act(() => {
       host
-        .querySelector<HTMLElement>('[role="slider"][aria-label="Luma max"]')
+        .querySelector<HTMLElement>('[role="slider"][aria-label="亮度最大值"]')
         ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
     });
     expect(onCommit.mock.calls.at(-1)?.[0]?.[0]?.key.luma).toMatchObject({
@@ -128,7 +127,7 @@ describe("PropertyPanelColorSecondary", () => {
     });
     if (!grading?.secondaries) throw new Error("Expected normalized secondaries");
     const { host, root } = renderSecondary({ secondaries: grading.secondaries });
-    const hue = host.querySelector<HTMLElement>('[role="slider"][aria-label="Hue"]');
+    const hue = host.querySelector<HTMLElement>('[role="slider"][aria-label="色相"]');
 
     expect(Number(hue?.getAttribute("aria-valuenow"))).toBeCloseTo(359.7);
     expect(hue?.getAttribute("aria-valuemax")).toBe("359.99");
@@ -141,9 +140,7 @@ describe("PropertyPanelColorSecondary", () => {
     });
     await captureSecondaryFrame(host);
 
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-      "Preview frame unavailable",
-    );
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("预览帧不可用");
     expect(onCommit).not.toHaveBeenCalled();
     act(() => root.unmount());
   });
@@ -166,7 +163,7 @@ describe("PropertyPanelColorSecondary", () => {
 
     await act(async () => {
       host
-        .querySelector<HTMLButtonElement>('[aria-label="Sample color from captured frame"]')
+        .querySelector<HTMLButtonElement>('[aria-label="从捕获帧取色"]')
         ?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
     });
 
@@ -174,7 +171,7 @@ describe("PropertyPanelColorSecondary", () => {
     expect(onCommit.mock.calls[0]?.[0]?.[0]?.key.hue.center).toBeCloseTo(0);
     const matteToggle = Array.from(
       host.querySelectorAll<HTMLButtonElement>('button[aria-pressed="true"]'),
-    ).find((button) => button.textContent?.includes("Selection matte"));
+    ).find((button) => button.textContent?.includes("选区遮罩"));
     expect(matteToggle).toBeDefined();
     act(() => root.unmount());
   });

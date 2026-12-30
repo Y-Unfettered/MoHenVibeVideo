@@ -28,7 +28,7 @@ export function Row({ label, children }: { label: string; children: React.ReactN
 
 interface NumberFieldProps {
   value: number | undefined;
-  /** True when a multi-selection has differing values — shows "Mixed" until edited. */
+  /** True when a multi-selection has differing values — shows "混合" until edited. */
   mixed?: boolean;
   step?: number;
   min?: number;
@@ -82,7 +82,7 @@ export function NumberField({
       type="number"
       className={inputCls}
       value={display}
-      placeholder={mixed ? "Mixed" : undefined}
+      placeholder={mixed ? "混合" : undefined}
       step={step}
       min={min}
       max={max}

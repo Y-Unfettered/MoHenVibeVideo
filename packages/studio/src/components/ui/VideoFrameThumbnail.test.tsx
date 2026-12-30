@@ -108,21 +108,21 @@ describe("VideoFrameThumbnail", () => {
   };
 
   it("renders the fallback label when the video errors", () => {
-    render({ src: "missing.mp4", fallbackLabel: "VIDEO" });
+    render({ src: "missing.mp4", fallbackLabel: "视频" });
     const video = videos[0];
     expect(video.src).toBe("missing.mp4");
     expect(video.loadCalls).toBe(1);
 
     act(() => video.dispatch("error"));
 
-    expect(container.textContent).toContain("VIDEO");
+    expect(container.textContent).toContain("视频");
     // cleanup ran once: detached the error listener and reset the media element
     expect(video.src).toBe("");
     expect(video.loadCalls).toBe(2);
   });
 
   it("does not loop when the cleared src fires a synthetic error", () => {
-    render({ src: "missing.mp4", fallbackLabel: "VIDEO" });
+    render({ src: "missing.mp4", fallbackLabel: "视频" });
     const video = videos[0];
     act(() => video.dispatch("error"));
     expect(video.loadCalls).toBe(2);
@@ -136,7 +136,7 @@ describe("VideoFrameThumbnail", () => {
     });
 
     expect(video.loadCalls).toBe(2);
-    expect(container.textContent).toContain("VIDEO");
+    expect(container.textContent).toContain("视频");
   });
 
   it("keeps the extracted frame and stays inert after a post-seek synthetic error", () => {

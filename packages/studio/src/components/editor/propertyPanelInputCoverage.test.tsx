@@ -350,7 +350,7 @@ describe.each(["classic", "flat"] as const)("shared %s input telemetry", (ui) =>
     const host = render(
       section(<ColorField flat={ui === "flat"} label="Color" value="#FF0000" onCommit={vi.fn()} />),
     );
-    const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Pick color color"]');
+    const trigger = host.querySelector<HTMLButtonElement>('[aria-label="选择Color"]');
     act(() => trigger?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const hex = Array.from(document.body.querySelectorAll<HTMLInputElement>("input")).find(
       (input) => input.value === "#FF0000",
@@ -495,11 +495,11 @@ describe("classic PropertyPanel input coverage", () => {
     // (Copy is skipped: its handler reaches for the clipboard, unavailable here.
     // The visibility toggle is store-gated on a live selection this unit mock does
     // not model; Clear selection already exercises the header section.)
-    const clear = host.querySelector<HTMLButtonElement>('[aria-label="Clear selection"]');
+    const clear = host.querySelector<HTMLButtonElement>('[aria-label="清除选择"]');
     if (!clear) throw new Error("expected classic Clear selection control");
     act(() => clear.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const recordButton = Array.from(host.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("Record gesture"),
+      b.textContent?.includes("录制手势"),
     );
     if (!recordButton) throw new Error("expected classic gesture record button");
     act(() => recordButton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -551,7 +551,7 @@ describe("flat PropertyPanel input coverage", () => {
       />,
     );
     const layout = host.querySelector('[data-flat-group-open="true"]');
-    if (!layout || !layout.textContent?.includes("Layout")) {
+    if (!layout || !layout.textContent?.includes("布局")) {
       throw new Error("expected open flat Layout group");
     }
     const inputs = Array.from(layout.querySelectorAll<HTMLInputElement>('input[type="text"]'));
@@ -566,7 +566,7 @@ describe("flat PropertyPanel input coverage", () => {
     // it renders only when the dispatcher forwards a live selection handle, which this
     // unit-level mock does not model. Clear selection already covers the header section.
     for (const selector of [
-      '[aria-label="Clear selection"]',
+      '[aria-label="清除选择"]',
       '[data-flat-footer-ask="true"]',
       '[data-flat-footer-record="true"]',
     ]) {

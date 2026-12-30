@@ -90,8 +90,8 @@ function pick(text: string) {
 describe("ClipMenuToolItems", () => {
   it("Voice writes a single-choice data-fx-chain on a video with sound", () => {
     const { setQuiet, onClose } = renderItems("sound", video);
-    openSubmenu("Voice");
-    pick("Clean");
+    openSubmenu("人声");
+    pick("干净");
     const [element, attr, value] = setQuiet.mock.calls[0] ?? [];
     expect(element).toBe(video);
     expect(attr).toBe("data-fx-chain");
@@ -104,7 +104,7 @@ describe("ClipMenuToolItems", () => {
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect as DOMRect);
     const spy = rowAt({ top: 50, left: 100, right: 300 });
     renderItems("sound", video);
-    openSubmenu("Voice");
+    openSubmenu("人声");
     let menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu.className).toContain("fixed");
     expect([menu.style.top, menu.style.left]).toEqual(["50px", "300px"]);
@@ -116,7 +116,7 @@ describe("ClipMenuToolItems", () => {
       right: window.innerWidth - 10,
     } as DOMRect);
     renderItems("sound", video);
-    openSubmenu("Voice");
+    openSubmenu("人声");
     menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     expect([menu.style.top, menu.style.right, menu.style.left]).toEqual(["50px", "200px", ""]);
     spy.mockRestore();
@@ -124,8 +124,8 @@ describe("ClipMenuToolItems", () => {
 
   it("Voice None drops the attribute", () => {
     const { setQuiet } = renderItems("sound", video);
-    openSubmenu("Voice");
-    pick("None");
+    openSubmenu("人声");
+    pick("无");
     expect(setQuiet.mock.calls[0]?.slice(1, 3)).toEqual(["data-fx-chain", null]);
   });
 
@@ -136,10 +136,10 @@ describe("ClipMenuToolItems", () => {
 
   it("Look writes the preset form and None removes it", () => {
     const { setQuiet } = renderItems("picture", video);
-    openSubmenu("Look");
-    pick("Warm daylight");
-    openSubmenu("Look");
-    pick("None");
+    openSubmenu("画面风格");
+    pick("暖阳");
+    openSubmenu("画面风格");
+    pick("无");
     expect(setQuiet.mock.calls.map((call) => call.slice(1, 3))).toEqual([
       ["data-color-grading", '{"preset":"warm-daylight","intensity":1}'],
       ["data-color-grading", null],
@@ -149,7 +149,7 @@ describe("ClipMenuToolItems", () => {
   it("Crop opens the preset bar for this clip", () => {
     renderItems("picture", video);
     const crop = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
-      (button) => button.textContent === "Crop",
+      (button) => button.textContent === "裁剪",
     );
     act(() => crop?.click());
     expect(useCropPresetBarStore.getState().openFor).toEqual({ hfId: undefined, id: "talk" });
@@ -163,7 +163,7 @@ describe("ClipMenuToolItems", () => {
   it("Freeze frame calls the freeze mutation at the playhead on a video", () => {
     const { freeze } = renderItems("time", video, 3.2);
     const item = document.querySelector<HTMLButtonElement>('[role="menuitem"]');
-    expect(item?.textContent).toBe("Freeze frame");
+    expect(item?.textContent).toBe("定格帧");
     act(() => item?.click());
     expect(freeze).toHaveBeenCalledWith(video, 3.2);
   });
@@ -205,9 +205,9 @@ describe("ClipMenuToolItems", () => {
 
     it("hover applies the look live after the debounce, without saving", () => {
       const { setLive, setQuiet } = renderItems("picture", video);
-      openSubmenu("Look");
+      openSubmenu("画面风格");
       act(() => {
-        enter("Warm daylight");
+        enter("暖阳");
         vi.advanceTimersByTime(40);
       });
       expect(setLive).not.toHaveBeenCalled();
@@ -222,16 +222,16 @@ describe("ClipMenuToolItems", () => {
 
     it("opening the submenu by click does not preview the auto-focused first option", () => {
       const { setLive } = renderItems("picture", video);
-      openSubmenu("Look");
+      openSubmenu("画面风格");
       act(() => vi.advanceTimersByTime(200));
       expect(setLive).not.toHaveBeenCalled();
     });
 
     it("keyboard focus previews and None previews no look", () => {
       const { setLive } = renderItems("picture", video);
-      openSubmenu("Look");
+      openSubmenu("画面风格");
       act(() => {
-        option("None").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        option("无").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
         vi.advanceTimersByTime(100);
       });
       expect(setLive).toHaveBeenCalledWith(video, "data-color-grading", null);
@@ -239,16 +239,16 @@ describe("ClipMenuToolItems", () => {
 
     it("leaving the submenu reverts to the saved look", () => {
       const { revertLive } = renderItems("picture", video);
-      openSubmenu("Look");
-      hover("Warm daylight");
+      openSubmenu("画面风格");
+      hover("暖阳");
       leave();
       expect(revertLive).toHaveBeenCalledWith(video, "data-color-grading");
     });
 
     it("leaving before the debounce fires never previews or reverts", () => {
       const { setLive, revertLive } = renderItems("picture", video);
-      openSubmenu("Look");
-      act(() => enter("Warm daylight"));
+      openSubmenu("画面风格");
+      act(() => enter("暖阳"));
       leave();
       act(() => vi.advanceTimersByTime(200));
       expect(setLive).not.toHaveBeenCalled();
@@ -257,9 +257,9 @@ describe("ClipMenuToolItems", () => {
 
     it("clicking commits once and does not revert afterwards", () => {
       const { setQuiet, revertLive } = renderItems("picture", video);
-      openSubmenu("Look");
-      hover("Warm daylight");
-      act(() => option("Warm daylight").click());
+      openSubmenu("画面风格");
+      hover("暖阳");
+      act(() => option("暖阳").click());
       act(() => root?.unmount());
       root = null;
       expect(setQuiet).toHaveBeenCalledTimes(1);
@@ -268,8 +268,8 @@ describe("ClipMenuToolItems", () => {
 
     it("closing the menu while previewing reverts", () => {
       const { revertLive } = renderItems("picture", video);
-      openSubmenu("Look");
-      hover("Warm daylight");
+      openSubmenu("画面风格");
+      hover("暖阳");
       act(() => root?.unmount());
       root = null;
       expect(revertLive).toHaveBeenCalledWith(video, "data-color-grading");
@@ -277,9 +277,9 @@ describe("ClipMenuToolItems", () => {
 
     it("does nothing when the host has no live callbacks", () => {
       const { setQuiet } = renderItems("picture", video, 2, false);
-      openSubmenu("Look");
+      openSubmenu("画面风格");
       expect(() => {
-        hover("Warm daylight");
+        hover("暖阳");
         leave();
       }).not.toThrow();
       expect(setQuiet).not.toHaveBeenCalled();

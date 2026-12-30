@@ -202,7 +202,7 @@ function renderLanes(options: RenderLanesOptions = {}): {
 }
 
 function visibilityLabels(host: HTMLElement): (string | null)[] {
-  return Array.from(host.querySelectorAll("button[aria-label^='Hide track ']")).map((button) =>
+  return Array.from(host.querySelectorAll("button[aria-label^='隐藏轨道 ']")).map((button) =>
     button.getAttribute("aria-label"),
   );
 }
@@ -244,7 +244,7 @@ describe("TimelineLanes track numbering", () => {
       elements: [element("clip-a", TRACK_A), element("clip-b", TRACK_B)],
     });
 
-    expect(visibilityLabels(view.host)).toEqual(["Hide track 1", "Hide track 2"]);
+    expect(visibilityLabels(view.host)).toEqual(["隐藏轨道 1", "隐藏轨道 2"]);
     expect(view.host.querySelectorAll("[data-timeline-row]")).toHaveLength(2);
     // Only what a user reads. The fractional key still identifies the row in
     // `id` / `data-` attributes, which is exactly where an opaque sort key
@@ -261,7 +261,7 @@ describe("TimelineLanes track numbering", () => {
       onToggleTrackHidden,
     });
 
-    const second = view.host.querySelector<HTMLButtonElement>('button[aria-label="Hide track 2"]');
+    const second = view.host.querySelector<HTMLButtonElement>('button[aria-label="隐藏轨道 2"]');
     act(() => second?.click());
 
     // Both, and they are different numbers: the real key acts, the display row
@@ -426,7 +426,7 @@ describe("TimelineLanes disclosure target", () => {
     const clipA = view.host.querySelector<HTMLElement>('[data-el-id="clip-a"]');
     const diamonds = () =>
       view.host
-        .querySelector('[data-el-id="clip-a"] ~ div button[aria-label*="keyframe at"]')
+        .querySelector('[data-el-id="clip-a"] ~ div button[aria-label*="关键帧，位于"]')
         ?.closest<HTMLElement>("div.pointer-events-none");
     expect(clipA).not.toBeNull();
     expect(clipA?.parentElement).toBe(

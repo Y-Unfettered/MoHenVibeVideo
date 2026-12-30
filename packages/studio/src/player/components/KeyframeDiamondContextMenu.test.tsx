@@ -58,8 +58,8 @@ describe("KeyframeDiamondContextMenu", () => {
     const onDelete = vi.fn();
     const onMoveToPlayhead = vi.fn();
 
-    clickMenuItem("Delete Keyframe", { onDelete });
-    clickMenuItem("Move to Playhead", { onMoveToPlayhead });
+    clickMenuItem("删除关键帧", { onDelete });
+    clickMenuItem("移到播放头", { onMoveToPlayhead });
 
     const target = {
       percentage: 50,
@@ -86,7 +86,7 @@ describe("KeyframeDiamondContextMenu", () => {
     const labels = Array.from(document.body.querySelectorAll("button")).map(
       (button) => button.textContent,
     );
-    expect(labels).toEqual(["Delete All Keyframes"]);
+    expect(labels).toEqual(["删除全部关键帧"]);
 
     act(() => root.unmount());
     host.remove();
@@ -98,7 +98,7 @@ describe("KeyframeDiamondContextMenu", () => {
   it("deletes all keyframes from the animation that opened the menu", () => {
     const onDeleteAll = vi.fn();
 
-    clickMenuItem("Delete All Keyframes", { onDeleteAll });
+    clickMenuItem("删除全部关键帧", { onDeleteAll });
 
     expect(onDeleteAll).toHaveBeenCalledExactlyOnceWith(element, "box-to-1-position");
   });

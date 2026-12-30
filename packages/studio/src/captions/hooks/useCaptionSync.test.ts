@@ -22,9 +22,9 @@ describe("useCaptionSync", () => {
   it.each([
     [
       { why: "permission" },
-      "caption-overrides.json can't be changed: it is read-only or protected. Check its permissions, then try again.",
+      "caption-overrides.json 无法修改：它是只读或受保护的。请检查其权限，然后重试。",
     ],
-    [{ error: "boom" }, "Caption changes couldn't be saved"],
+    [{ error: "boom" }, "字幕更改无法保存"],
   ])("says why a refused save failed: %o", async (answer, words) => {
     vi.stubGlobal(
       "fetch",

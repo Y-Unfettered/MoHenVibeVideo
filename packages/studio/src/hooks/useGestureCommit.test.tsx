@@ -302,7 +302,7 @@ async function recordMergeInto(tween: GsapAnimation) {
     hook().handleToggleRecording();
     await vi.waitFor(() => expect(writer).toHaveBeenCalled());
   });
-  expect(writer.mock.calls[0]![1]).toMatchObject({ label: "Gesture recording (merge)" });
+  expect(writer.mock.calls[0]![1]).toMatchObject({ label: "手势录制（合并）" });
   return writer.mock.calls[0]![0] as unknown as Parameters<typeof xAtTime>[0] & {
     type: string;
     ease?: string;

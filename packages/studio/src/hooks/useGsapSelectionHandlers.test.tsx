@@ -88,7 +88,7 @@ describe("useGsapSelectionHandlers save failures", () => {
     });
     await flushRejection();
 
-    expect(showToast).toHaveBeenCalledWith("Couldn't save animation: write failed", "error");
+    expect(showToast).toHaveBeenCalledWith("无法保存动画：write failed", "error");
     rendered.unmount();
   });
 
@@ -102,7 +102,7 @@ describe("useGsapSelectionHandlers save failures", () => {
     act(() => rendered.handlers().handleGsapAddProperty("anim-1", "opacity"));
     await flushRejection();
 
-    expect(showToast).toHaveBeenCalledWith("Couldn't save animation: write failed", "error");
+    expect(showToast).toHaveBeenCalledWith("无法保存动画：write failed", "error");
     rendered.unmount();
   });
 

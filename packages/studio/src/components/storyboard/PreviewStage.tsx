@@ -60,14 +60,14 @@ export function PreviewStage({ projectId, children }: { projectId: string; child
       {path !== null && (
         <Tabs value={tab} onValueChange={(value) => show(value as StageTab)}>
           <div className="flex h-9 shrink-0 items-center border-b border-border-strong bg-surface px-2">
-            <TabsList aria-label="Preview pages" className="bg-transparent p-0">
-              <Tab value="preview">Preview</Tab>
+            <TabsList aria-label="预览页面" className="bg-transparent p-0">
+              <Tab value="preview">预览</Tab>
               <Tab value="storyboard" data-testid="stage-tab-storyboard">
                 Storyboard
                 {dotted && (
                   <span
                     className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-accent"
-                    aria-label=", updated"
+                    aria-label="，已更新"
                   />
                 )}
               </Tab>

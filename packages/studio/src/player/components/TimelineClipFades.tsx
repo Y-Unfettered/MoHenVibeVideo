@@ -176,7 +176,7 @@ export function TimelineClipFades({
   const attrFor = (edge: FadeEdge) =>
     edge === "in" ? HF_AUDIO_FADE_IN_ATTR : HF_AUDIO_FADE_OUT_ATTR;
   const attrText = (seconds: number) => (seconds > 0 ? formatFadeSeconds(seconds) : null);
-  const labelFor = (edge: FadeEdge) => (edge === "in" ? "Fade in" : "Fade out");
+  const labelFor = (edge: FadeEdge) => (edge === "in" ? "淡入" : "淡出");
   const currentSeconds = (edge: FadeEdge) =>
     fade.draft?.edge === edge ? fade.draft.seconds : edge === "in" ? authoredIn : authoredOut;
   const limitFor = (edge: FadeEdge) =>
@@ -525,10 +525,10 @@ function FadeHandle({
   onKeyUp: () => void;
   onFocusChange: (focused: boolean) => void;
 }) {
-  const label = direction === "in" ? "Fade in" : "Fade out";
-  const text = `${label} ${formatFadeSeconds(value)} s`;
+  const label = direction === "in" ? "淡入" : "淡出";
+  const text = `${label} ${formatFadeSeconds(value)} 秒`;
   return (
-    <Tooltip label={snapLabel ? `${text}, snapped to ${snapLabel}` : text}>
+    <Tooltip label={snapLabel ? `${text}，已吸附至 ${snapLabel}` : text}>
       <div
         role="slider"
         tabIndex={focusable ? 0 : -1}

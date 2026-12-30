@@ -68,7 +68,7 @@ describe("LayoutGeometryRows", () => {
     expect(host.textContent).toContain("Y");
     expect(host.textContent).toContain("W");
     expect(host.textContent).toContain("H");
-    expect(host.textContent).toContain("Angle");
+    expect(host.textContent).toContain("角度");
     expect(getFlatRowInput(host, "W").value).toBe("257.4px");
     expect(getFlatRowInput(host, "Y").value).toBe("-24px");
     act(() => root.unmount());
@@ -130,7 +130,7 @@ describe("LayoutGeometryRows", () => {
         })}
       />,
     );
-    const addButton = host.querySelector('[title="Add x keyframe"]');
+    const addButton = host.querySelector('[title="添加X 轴移动关键帧"]');
     if (!addButton) throw new Error("expected an Add x keyframe button");
     act(() => {
       (addButton as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -147,7 +147,7 @@ describe("LayoutZIndexRow", () => {
     const { host, root } = renderInto(
       <LayoutZIndexRow styles={{ "z-index": "3" }} onSetStyle={onSetStyle} />,
     );
-    expect(host.textContent).toContain("Z-index");
+    expect(host.textContent).toContain("层级");
     const input = host.querySelector("input");
     if (!input) throw new Error("expected an input");
     expect(input.value).toBe("3");
@@ -180,9 +180,9 @@ describe("LayoutFlexBlock", () => {
         disabled={false}
       />,
     );
-    expect(host.textContent).toContain("Flex");
+    expect(host.textContent).toContain("弹性布局");
     const columnOption = Array.from(host.querySelectorAll('[data-flat-segment="true"]')).find(
-      (el) => el.textContent === "Column",
+      (el) => el.textContent === "纵排",
     );
     if (!columnOption) throw new Error("expected a Column segment option");
     act(() =>
@@ -251,9 +251,9 @@ describe("FlatLayoutSection", () => {
     );
     const text = host.textContent ?? "";
     expect(text).toContain("X");
-    expect(text).toContain("Z-index");
-    expect(text).toContain("Flex");
-    expect(text).toContain("3D Transform");
+    expect(text).toContain("层级");
+    expect(text).toContain("弹性布局");
+    expect(text).toContain("3D 变换");
     act(() => root.unmount());
   });
 
@@ -287,7 +287,7 @@ describe("FlatLayoutSection", () => {
         onSeekToTime={vi.fn()}
       />,
     );
-    expect(host.textContent).not.toContain("Flex");
+    expect(host.textContent).not.toContain("弹性布局");
     act(() => root.unmount());
   });
 });

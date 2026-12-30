@@ -223,6 +223,12 @@ async function setElementsHidden({
   }
 }
 
+/** 历史标签中的隐藏/静音动词中文显示（hiddenToggleVerb 返回英文枚举）。 */
+function hiddenToggleVerbZh(asMute: boolean, hidden: boolean): string {
+  const verb = hiddenToggleVerb(asMute, hidden);
+  return { Hide: "隐藏", Show: "显示", Mute: "静音", Unmute: "取消静音" }[verb] ?? verb;
+}
+
 export async function toggleTimelineTrackHidden({
   projectId,
   activeCompPath,
@@ -246,7 +252,7 @@ export async function toggleTimelineTrackHidden({
   );
   const trackElements = timelineElements.filter((element) => element.track === track);
   const hiddenBefore = !hidden;
-  const label = `${hiddenToggleVerb(isAudioOnlyTrack(trackElements), hiddenBefore)} track${suffix}`;
+  const label = `${hiddenToggleVerbZh(isAudioOnlyTrack(trackElements), hiddenBefore)}轨道${suffix}`;
   return setElementsHidden({
     projectId,
     activeCompPath,
@@ -274,13 +280,13 @@ export async function toggleTimelineElementHidden({
   const keys = new Set(typeof elementKey === "string" ? [elementKey] : elementKey);
   const elements = timelineElements.filter((item) => keys.has(item.key ?? item.id));
   const hiddenBefore = !hidden;
-  const verb = hiddenToggleVerb(isAudioOnlyTrack(elements), hiddenBefore);
+  const verb = hiddenToggleVerbZh(isAudioOnlyTrack(elements), hiddenBefore);
   return setElementsHidden({
     projectId,
     activeCompPath,
     elements,
     hidden,
-    label: elements.length > 1 ? `${verb} ${elements.length} elements` : `${verb} element`,
+    label: elements.length > 1 ? `${verb} ${elements.length} 个元素` : `${verb}元素`,
     previewIframe,
     writeProjectFile,
     recordEdit,
@@ -311,7 +317,7 @@ export function useTimelineTrackVisibilityEditing({
   return useCallback(
     async (track: number, hidden: boolean, displayNumber?: number | null) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return;
       }
       const pid = projectIdRef.current;
@@ -333,7 +339,7 @@ export function useTimelineTrackVisibilityEditing({
       } catch (error) {
         console.error("[Timeline] Failed to toggle track visibility", error);
         const message =
-          error instanceof Error ? error.message : "Failed to toggle track visibility";
+          error instanceof Error ? error.message : "切换轨道可见性失败";
         showToast(message);
       }
     },
@@ -370,14 +376,14 @@ export function useTimelineElementVisibilityEditing({
   return useCallback(
     async (elementKey: string | readonly string[], hidden: boolean) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return;
       }
       const pid = projectIdRef.current;
       if (!pid) return;
       const keys = typeof elementKey === "string" ? [elementKey] : elementKey;
       if (!timelineElements.some((item) => keys.includes(item.key ?? item.id))) {
-        showToast("This element is inside a sub-composition and has no timeline row to hide.");
+        showToast("此元素位于子合成中，没有可隐藏的时间线行。");
         return;
       }
       try {
@@ -396,7 +402,7 @@ export function useTimelineElementVisibilityEditing({
       } catch (error) {
         console.error("[Timeline] Failed to toggle element visibility", error);
         const message =
-          error instanceof Error ? error.message : "Failed to toggle element visibility";
+          error instanceof Error ? error.message : "切换元素可见性失败";
         showToast(message);
       }
     },

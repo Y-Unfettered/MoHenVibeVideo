@@ -65,7 +65,7 @@ export function handleClipPickupKeyboardEvent(
       break;
     default: {
       const unreachable: never = action;
-      throw new Error(`Unknown pickup action: ${unreachable}`);
+      throw new Error(`未知的拾取操作：${unreachable}`);
     }
   }
 }

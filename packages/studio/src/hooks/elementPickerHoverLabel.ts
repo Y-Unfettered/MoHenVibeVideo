@@ -11,7 +11,7 @@ export interface ElementPickerHoverInfo {
 }
 
 export function formatElementPickerIdentifier(info: ElementPickerHoverInfo): string {
-  const tag = info.tagName.trim().toLowerCase() || "element";
+  const tag = info.tagName.trim().toLowerCase() || "元素";
   const id = info.id?.trim();
   const firstClass = info.className
     ?.split(/\s+/)

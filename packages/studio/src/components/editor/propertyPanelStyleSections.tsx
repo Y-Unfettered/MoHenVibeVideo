@@ -172,43 +172,49 @@ export function StyleSections({
   return (
     <>
       {isFlex && !hideFlex && (
-        <Section title="Flex" icon={<Layers size={15} />} defaultCollapsed>
+        <Section title="弹性布局" icon={<Layers size={15} />} defaultCollapsed>
           <div className="space-y-4">
             <SegmentedControl
-              trackName="Flex direction"
+              trackName="弹性方向"
               disabled={styleEditingDisabled}
               value={styles["flex-direction"] || "row"}
               onChange={(next) => onSetStyle("flex-direction", next)}
               options={[
-                { label: "→ Row", value: "row" },
-                { label: "↓ Column", value: "column" },
+                { label: "→ 横排", value: "row" },
+                { label: "↓ 纵排", value: "column" },
               ]}
             />
             <div className={RESPONSIVE_GRID}>
               <SelectField
-                label="Justify"
+                label="主轴对齐"
                 value={styles["justify-content"] || "flex-start"}
                 disabled={styleEditingDisabled}
                 onChange={(next) => onSetStyle("justify-content", next)}
                 options={[
-                  "flex-start",
-                  "center",
-                  "space-between",
-                  "space-around",
-                  "space-evenly",
-                  "flex-end",
+                  { value: "flex-start", label: "起始" },
+                  { value: "center", label: "居中" },
+                  { value: "space-between", label: "两端分布" },
+                  { value: "space-around", label: "环绕分布" },
+                  { value: "space-evenly", label: "均匀分布" },
+                  { value: "flex-end", label: "末尾" },
                 ]}
               />
               <SelectField
-                label="Align"
+                label="对齐"
                 value={styles["align-items"] || "stretch"}
                 disabled={styleEditingDisabled}
                 onChange={(next) => onSetStyle("align-items", next)}
-                options={["stretch", "flex-start", "center", "flex-end", "baseline"]}
+                options={[
+                  { value: "stretch", label: "拉伸" },
+                  { value: "flex-start", label: "起始" },
+                  { value: "center", label: "居中" },
+                  { value: "flex-end", label: "末尾" },
+                  { value: "baseline", label: "基线" },
+                ]}
               />
             </div>
             <DetailField
-              label="Gap"
+              label="间距"
               value={styles.gap ?? "0px"}
               disabled={styleEditingDisabled}
               onCommit={(next) => onSetStyle("gap", next.endsWith("px") ? next : `${next}px`)}
@@ -218,7 +224,7 @@ export function StyleSections({
       )}
 
       {hasVisualBackground && (
-        <Section title="Radius" icon={<Settings size={15} />} defaultCollapsed>
+        <Section title="圆角" icon={<Settings size={15} />} defaultCollapsed>
           <BorderRadiusEditor
             tl={radiusTL}
             tr={radiusTR}
@@ -243,11 +249,11 @@ export function StyleSections({
         </Section>
       )}
 
-      <Section title="Stroke" icon={<Square size={15} />} defaultCollapsed>
+      <Section title="描边" icon={<Square size={15} />} defaultCollapsed>
         <div className="space-y-4">
           <div className={RESPONSIVE_GRID}>
             <MetricField
-              label="Width"
+              label="宽度"
               value={formatPxMetricValue(borderWidthValue)}
               disabled={styleEditingDisabled}
               liveCommit
@@ -267,7 +273,7 @@ export function StyleSections({
               }}
             />
             <SelectField
-              label="Style"
+              label="样式"
               value={borderStyleValue}
               disabled={styleEditingDisabled}
               onChange={async (next) => {
@@ -279,21 +285,21 @@ export function StyleSections({
                 }
               }}
               options={[
-                "none",
-                "solid",
-                "dashed",
-                "dotted",
-                "double",
-                "hidden",
-                "groove",
-                "ridge",
-                "inset",
-                "outset",
+                { value: "none", label: "无" },
+                { value: "solid", label: "实线" },
+                { value: "dashed", label: "虚线" },
+                { value: "dotted", label: "点线" },
+                { value: "double", label: "双线" },
+                { value: "hidden", label: "隐藏" },
+                { value: "groove", label: "凹槽" },
+                { value: "ridge", label: "凸脊" },
+                { value: "inset", label: "内嵌" },
+                { value: "outset", label: "外凸" },
               ]}
             />
           </div>
           <ColorField
-            label="Stroke color"
+            label="描边颜色"
             value={borderColorValue}
             disabled={styleEditingDisabled}
             onCommit={(next) => onSetStyle("border-color", next)}
@@ -301,10 +307,10 @@ export function StyleSections({
         </div>
       </Section>
 
-      <Section title="Effects" icon={<Zap size={15} />} defaultCollapsed>
+      <Section title="效果" icon={<Zap size={15} />} defaultCollapsed>
         <div className="space-y-4">
           <SelectField
-            label="Shadow"
+            label="阴影"
             value={boxShadowPreset}
             disabled={styleEditingDisabled}
             onChange={(next) => {
@@ -314,13 +320,19 @@ export function StyleSections({
                 buildBoxShadowPresetValue(next as BoxShadowPreset, styles["box-shadow"]),
               );
             }}
-            options={["custom", "none", "soft", "lift", "glow"]}
+            options={[
+              { value: "custom", label: "自定义" },
+              { value: "none", label: "无" },
+              { value: "soft", label: "柔和" },
+              { value: "lift", label: "浮起" },
+              { value: "glow", label: "发光" },
+            ]}
           />
           <div className={RESPONSIVE_GRID}>
             <div className="grid min-w-0 gap-1.5">
-              <span className={LABEL}>Layer blur</span>
+              <span className={LABEL}>图层模糊</span>
               <SliderControl
-                trackName="Layer blur"
+                trackName="图层模糊"
                 value={filterBlurValue}
                 min={0}
                 max={Math.max(40, Math.ceil(filterBlurValue))}
@@ -334,9 +346,9 @@ export function StyleSections({
               />
             </div>
             <div className="grid min-w-0 gap-1.5">
-              <span className={LABEL}>Backdrop</span>
+              <span className={LABEL}>背景模糊</span>
               <SliderControl
-                trackName="Backdrop blur"
+                trackName="背景模糊"
                 value={backdropBlurValue}
                 min={0}
                 max={Math.max(60, Math.ceil(backdropBlurValue))}
@@ -356,18 +368,24 @@ export function StyleSections({
         </div>
       </Section>
 
-      <Section title="Clip" icon={<Layers size={15} />} defaultCollapsed>
+      <Section title="裁剪" icon={<Layers size={15} />} defaultCollapsed>
         <div className="space-y-4">
           <div className={RESPONSIVE_GRID}>
             <SelectField
-              label="Overflow"
+              label="溢出"
               value={styles.overflow || "visible"}
               disabled={styleEditingDisabled}
               onChange={(next) => onSetStyle("overflow", next)}
-              options={["visible", "hidden", "clip", "auto", "scroll"]}
+              options={[
+                { value: "visible", label: "可见" },
+                { value: "hidden", label: "隐藏" },
+                { value: "clip", label: "裁剪" },
+                { value: "auto", label: "自动" },
+                { value: "scroll", label: "滚动" },
+              ]}
             />
             <SelectField
-              label="Mask"
+              label="蒙版"
               value={clipPathPreset}
               disabled={styleEditingDisabled}
               onChange={(next) => {
@@ -381,13 +399,18 @@ export function StyleSections({
                   ),
                 );
               }}
-              options={["custom", "none", "inset", "circle"]}
+              options={[
+                { value: "custom", label: "自定义" },
+                { value: "none", label: "无" },
+                { value: "inset", label: "内缩" },
+                { value: "circle", label: "圆形" },
+              ]}
             />
           </div>
           <div className="grid min-w-0 gap-1.5">
-            <span className={LABEL}>Mask inset</span>
+            <span className={LABEL}>蒙版内缩</span>
             <SliderControl
-              trackName="Mask inset"
+              trackName="蒙版内缩"
               value={clipInsetValue}
               min={0}
               max={Math.max(120, Math.ceil(clipInsetValue))}
@@ -433,10 +456,10 @@ export function StyleSections({
         </div>
       </Section>
 
-      <Section title="Transparency" icon={<Eye size={15} />} defaultCollapsed>
+      <Section title="透明度" icon={<Eye size={15} />} defaultCollapsed>
         <div className="space-y-4">
           <SliderControl
-            trackName="Opacity"
+            trackName="不透明度"
             value={opacityValue}
             min={0}
             max={100}
@@ -447,31 +470,38 @@ export function StyleSections({
             onCommit={(next) => onSetStyle("opacity", formatNumericValue(next / 100))}
           />
           <SelectField
-            label="Mode"
+            label="模式"
             value={styles["mix-blend-mode"] || "normal"}
             disabled={styleEditingDisabled}
             onChange={(next) => onSetStyle("mix-blend-mode", next)}
-            options={["normal", "multiply", "screen", "overlay", "darken", "lighten"]}
+            options={[
+              { value: "normal", label: "正常" },
+              { value: "multiply", label: "正片叠底" },
+              { value: "screen", label: "滤色" },
+              { value: "overlay", label: "叠加" },
+              { value: "darken", label: "变暗" },
+              { value: "lighten", label: "变亮" },
+            ]}
           />
         </div>
       </Section>
 
-      <Section title="Fill" icon={<Palette size={15} />}>
+      <Section title="填充" icon={<Palette size={15} />}>
         <div className="space-y-4">
           <SegmentedControl
-            trackName="Fill type"
+            trackName="填充类型"
             disabled={styleEditingDisabled}
             value={preferredFillMode}
             onChange={handleFillModeChange}
             options={[
-              { label: "Solid", value: "Solid" },
-              { label: "Gradient", value: "Gradient" },
-              { label: "Image", value: "Image" },
+              { label: "纯色", value: "Solid" },
+              { label: "渐变", value: "Gradient" },
+              { label: "图片", value: "Image" },
             ]}
           />
           {preferredFillMode === "Solid" ? (
             <ColorField
-              label="Fill color"
+              label="填充颜色"
               value={styles["background-color"] ?? "transparent"}
               disabled={styleEditingDisabled}
               onCommit={(next) => onSetStyle("background-color", next)}
@@ -501,7 +531,7 @@ export function StyleSections({
           )}
           {!hasTextControls && (
             <ColorField
-              label="Text color"
+              label="文本颜色"
               value={styles.color ?? "rgb(0, 0, 0)"}
               disabled={styleEditingDisabled}
               onCommit={(next) => onSetStyle("color", next)}

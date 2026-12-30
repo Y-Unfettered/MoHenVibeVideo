@@ -153,7 +153,7 @@ describe("AnimationCard", () => {
     const view = renderFocusCard(null, vi.fn(), true);
     expect(view.host.querySelector("[data-card-ease]")?.textContent).toBe("power1.inOut");
     expect(view.host.querySelector("[data-card-run-ease]")?.textContent).toBe(
-      "Run ease: power1.out",
+      "整体缓动：power1.out",
     );
     act(() => view.root.unmount());
   });
@@ -172,7 +172,7 @@ describe("AnimationCard", () => {
       },
     };
     const view = renderFocusCard(null, vi.fn(), true, animation);
-    expect(view.host.querySelector("[data-card-ease]")?.textContent).toBe("Mixed");
+    expect(view.host.querySelector("[data-card-ease]")?.textContent).toBe("混合");
     expect(view.host.querySelector("[data-card-run-ease]")).toBeNull();
     act(() => view.root.unmount());
   });
@@ -323,9 +323,9 @@ function baseAnimation(overrides: Partial<GsapAnimation> = {}): GsapAnimation {
 
 describe("AnimationCard ease editing", () => {
   it.each([
-    ["spring", "power2.out", "spring(0.42)", "Spring bounce"],
-    ["wiggle", "power2.out", "wiggle(3,easeInOut,0.12)", "Wiggle count"],
-    ["curve", "spring(0.6)", "custom(M0,0 C0.16,1 0.3,1 1,1)", "Cubic bezier control points"],
+    ["spring", "power2.out", "spring(0.42)", "弹簧回弹"],
+    ["wiggle", "power2.out", "wiggle(3,easeInOut,0.12)", "摆动次数"],
+    ["curve", "spring(0.6)", "custom(M0,0 C0.16,1 0.3,1 1,1)", "三次贝塞尔控制点"],
   ] as const)(
     "commits and immediately displays the %s default when a keyframe segment switches mode",
     (mode, currentEase, ease, fieldLabel) => {
@@ -418,13 +418,13 @@ describe("AnimationCard flat branch", () => {
   it("toggles expanded state when the collapsed header button is clicked, in both modes", () => {
     for (const flat of [false, true]) {
       const { host, root } = renderCard({ defaultExpanded: false, flat: flat || undefined });
-      expect(host.textContent).not.toContain("Remove");
+      expect(host.textContent).not.toContain("移除");
       const button = host.querySelector("button");
       expect(button).not.toBeNull();
       act(() => {
         button?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
-      expect(host.textContent).toContain("Remove");
+      expect(host.textContent).toContain("移除");
       act(() => root.unmount());
     }
   });
@@ -433,7 +433,7 @@ describe("AnimationCard flat branch", () => {
     const onDeleteAnimation = vi.fn();
     const { host, root } = renderCard({ flat: true, onDeleteAnimation });
     const buttons = Array.from(host.querySelectorAll("button"));
-    const removeButton = buttons.find((b) => b.textContent === "Remove");
+    const removeButton = buttons.find((b) => b.textContent === "移除");
     expect(removeButton).not.toBeUndefined();
     act(() => {
       removeButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));

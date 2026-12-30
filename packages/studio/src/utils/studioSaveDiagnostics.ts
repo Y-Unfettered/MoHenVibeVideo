@@ -69,7 +69,7 @@ export class StudioFileConflictError extends StudioSaveHttpError {
     currentContent: string | null;
     attemptedContent: string;
   }) {
-    super(`Save conflict: ${input.filePath} changed outside this Studio session`, 409);
+    super(`保存冲突：${input.filePath} 已在此 Studio 会话之外被修改`, 409);
     this.name = "StudioFileConflictError";
     this.filePath = input.filePath;
     this.currentVersion = input.currentVersion;
@@ -90,8 +90,8 @@ function readNumericProperty(value: object, key: string): number | undefined {
 }
 
 function createStudioSaveAbortError(): Error {
-  if (typeof DOMException !== "undefined") return new DOMException("Save aborted", "AbortError");
-  const error = new Error("Save aborted");
+  if (typeof DOMException !== "undefined") return new DOMException("保存已中止", "AbortError");
+  const error = new Error("保存已中止");
   error.name = "AbortError";
   return error;
 }
@@ -120,7 +120,7 @@ export function getStudioSaveErrorTone(error: unknown): "info" | "error" {
 export function getStudioSaveErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === "string" && error.trim()) return error;
-  return "Unknown save failure";
+  return "未知保存失败";
 }
 
 export function markStudioSaveErrorAlreadyToasted<T>(error: T): T {
@@ -272,9 +272,9 @@ export function trackStudioEditBlocked(input: StudioSaveFailureInput): void {
 }
 
 const HELD_FILE_WORDS = {
-  busy: (file: string) => `${file} is open in another program. Close it there, then try again.`,
+  busy: (file: string) => `${file} 已在其他程序中打开。请在那里关闭它，然后重试。`,
   permission: (file: string) =>
-    `${file} can't be changed: it is read-only or protected. Check its permissions, then try again.`,
+    `${file} 无法修改：它是只读或受保护的。请检查其权限，然后重试。`,
 } as const;
 
 function heldFileMessage(body: string, path: string | undefined): string | null {
@@ -394,5 +394,5 @@ export async function retryStudioSave<T>(
     }
   }
 
-  throw new Error("Save retry loop exited unexpectedly");
+  throw new Error("保存重试循环意外退出");
 }

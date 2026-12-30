@@ -147,9 +147,9 @@ export function useDomGeometryCommit({
       restore = noop,
     ): Promise<DomEditCommitOutcome> => {
       const refusal = !projectIdRef.current
-        ? "No project is open"
+        ? "没有打开的项目"
         : !isPreviewBooted(projectIdRef.current)
-          ? "The preview for this project has not loaded yet"
+          ? "此项目的预览尚未加载"
           : null;
       if (refusal) {
         restore();

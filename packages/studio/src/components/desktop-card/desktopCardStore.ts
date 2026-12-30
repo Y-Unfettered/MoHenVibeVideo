@@ -109,9 +109,9 @@ export function resolveDownloadOs(os: string): {
   key: "mac" | "win" | "linux";
   label: string;
 } {
-  if (os === "win32") return { key: "win", label: "Download free for Windows" };
-  if (os === "linux") return { key: "linux", label: "Download free for Linux" };
-  return { key: "mac", label: "Download free for Mac" };
+  if (os === "win32") return { key: "win", label: "免费下载 Windows 版" };
+  if (os === "linux") return { key: "linux", label: "免费下载 Linux 版" };
+  return { key: "mac", label: "免费下载 Mac 版" };
 }
 
 /** Tag the download URL with this page's telemetry tab id so installs are attributable. */
@@ -131,7 +131,7 @@ export function launchDesktopDownload(
   trackStudioEvent("toolbar_action", { action: "get_desktop_app", ...ctx });
   const tab = window.open(withDesktopCta(route.downloadUrl), "_blank");
   if (!tab) {
-    showToast?.(`Get the HyperFrames desktop app at ${route.downloadUrl}`, "info");
+    showToast?.(`在 ${route.downloadUrl} 获取 HyperFrames 桌面应用`, "info");
     trackStudioEvent("desktop_cta_outcome", {
       outcome: "failed",
       reason: "download_tab_blocked",

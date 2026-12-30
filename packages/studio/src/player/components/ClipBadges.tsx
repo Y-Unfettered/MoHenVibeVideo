@@ -53,13 +53,13 @@ export const ClipBadges = memo(function ClipBadges({
           title={volume}
           data-badge="volume"
         >
-          <SpeakerGlyph muted={volume === "Muted"} />
-          {volume === "Muted" ? null : <span className="truncate">{volume}</span>}
+          <SpeakerGlyph muted={volume === "已静音"} />
+          {volume === "已静音" ? null : <span className="truncate">{volume}</span>}
         </span>
       )}
       <span
         className={`${BADGE_CLASS} pointer-events-auto shrink-0 cursor-pointer ${hasEffects ? FX_ON : FX_OFF}`}
-        title={hasEffects ? effects.join(" · ") : "No effects"}
+        title={hasEffects ? effects.join(" · ") : "无效果"}
         data-badge="fx"
         data-fx-active={hasEffects ? "true" : "false"}
         onPointerDown={(event) => event.stopPropagation()}

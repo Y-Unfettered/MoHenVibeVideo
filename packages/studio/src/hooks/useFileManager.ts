@@ -137,7 +137,7 @@ export function useFileManager({
       }
       studioApiFetch(`/api/projects/${encodeURIComponent(pid)}/files/${encodeURIComponent(path)}`)
         .then((r) => {
-          if (!r.ok) throw new Error(`Failed to load ${path} (${r.status})`);
+          if (!r.ok) throw new Error(`加载 ${path} 失败（${r.status}）`);
           return r.json();
         })
         .then((data: { content?: string; version?: string }) => {
@@ -147,7 +147,7 @@ export function useFileManager({
           }
         })
         .catch((err: unknown) => {
-          showToast(err instanceof Error ? err.message : `Failed to load ${path}`, "error");
+          showToast(err instanceof Error ? err.message : `加载 ${path} 失败`, "error");
         });
     },
     [fileVersions, showToast],
@@ -212,28 +212,28 @@ export function useFileManager({
         if (res.ok) {
           const data = await res.json();
           if (data.skipped?.length) {
-            showToast(`Skipped (too large): ${data.skipped.join(", ")}`);
+            showToast(`已跳过（文件过大）：${data.skipped.join(", ")}`);
           }
           if (data.invalid?.length) {
             const why = data.invalid
               .map((entry: { name: string; reason: string }) => `${entry.name} (${entry.reason})`)
               .join(", ");
-            showToast(`Not added: ${why}`);
+            showToast(`未添加：${why}`);
           }
           if (data.unchecked?.length) {
             const names = data.unchecked.map((entry: { name: string }) => entry.name).join(", ");
-            showToast(`Added ${names}, ${data.unchecked[0].reason}`, "info");
+            showToast(`已添加 ${names}，${data.unchecked[0].reason}`, "info");
           }
           await refreshFileTree();
           setRefreshKey((k) => k + 1);
           return Array.isArray(data.files) ? data.files : [];
         } else if (res.status === 413) {
-          showToast("Upload rejected: payload too large");
+          showToast("上传被拒绝：文件过大");
         } else {
-          showToast(`Upload failed (${res.status})`);
+          showToast(`上传失败（${res.status}）`);
         }
       } catch {
-        showToast("Upload failed: network error");
+        showToast("上传失败：网络错误");
       }
       return [];
     },
@@ -265,7 +265,7 @@ export function useFileManager({
       } else {
         const err = await res.json().catch(() => ({ error: "unknown" }));
         console.error(`Create file failed: ${err.error}`);
-        showToast(`Couldn't create ${path}: ${err.error}`, "error");
+        showToast(`无法创建 ${path}：${err.error}`, "error");
       }
     },
     [refreshFileTree, handleFileSelect, showToast],
@@ -288,7 +288,7 @@ export function useFileManager({
       } else {
         const err = await res.json().catch(() => ({ error: "unknown" }));
         console.error(`Create folder failed: ${err.error}`);
-        showToast(`Couldn't create folder ${path}: ${err.error}`, "error");
+        showToast(`无法创建文件夹 ${path}：${err.error}`, "error");
       }
     },
     [refreshFileTree, showToast],
@@ -310,7 +310,7 @@ export function useFileManager({
       } else {
         const err = await res.json().catch(() => ({ error: "unknown" }));
         console.error(`Delete failed: ${err.error}`);
-        showToast(`Couldn't delete ${path}: ${err.error}`, "error");
+        showToast(`无法删除 ${path}：${err.error}`, "error");
       }
     },
     [refreshFileTree, showToast],
@@ -337,16 +337,16 @@ export function useFileManager({
         const data = await res.json().catch(() => null);
         const unchanged: unknown = data?.unchangedReferences;
         if (Array.isArray(unchanged) && unchanged.length > 0) {
-          const more = unchanged.length > 5 ? ` and ${unchanged.length - 5} more` : "";
+          const more = unchanged.length > 5 ? ` 等另外 ${unchanged.length - 5} 个文件` : "";
           showToast(
-            `Renamed. These files still use the old name, so update them by hand: ${unchanged.slice(0, 5).join(", ")}${more}`,
+            `已重命名。以下文件仍在使用旧名称，请手动更新：${unchanged.slice(0, 5).join(", ")}${more}`,
             "info",
           );
         }
       } else {
         const err = await res.json().catch(() => ({ error: "unknown" }));
         console.error(`Rename failed: ${err.error}`);
-        showToast(`Couldn't rename ${oldPath}: ${err.error}`, "error");
+        showToast(`无法重命名 ${oldPath}：${err.error}`, "error");
       }
     },
     [refreshFileTree, handleFileSelect, setRefreshKey, showToast],
@@ -368,7 +368,7 @@ export function useFileManager({
       } else {
         const err = await res.json().catch(() => ({ error: "unknown" }));
         console.error(`Duplicate failed: ${err.error}`);
-        showToast(`Couldn't duplicate ${path}: ${err.error}`, "error");
+        showToast(`无法复制 ${path}：${err.error}`, "error");
       }
     },
     [refreshFileTree, handleFileSelect, showToast],

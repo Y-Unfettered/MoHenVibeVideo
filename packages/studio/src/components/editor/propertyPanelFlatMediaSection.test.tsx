@@ -109,7 +109,7 @@ describe("FlatMediaSection — cutout", () => {
         />,
       );
     });
-    expect(host.textContent).toContain("transparent WebM");
+    expect(host.textContent).toContain("透明 WebM");
     const removeBgButton = host.querySelector<HTMLButtonElement>(
       '[data-flat-media-remove-bg="true"]',
     );
@@ -126,7 +126,7 @@ describe("FlatMediaSection — cutout", () => {
   it("toggles BG plate via FlatToggle", () => {
     const { host, root } = renderSection();
     const plateToggle = host.querySelector<HTMLButtonElement>(
-      '[data-flat-toggle="true"][aria-label="BG plate"]',
+      '[data-flat-toggle="true"][aria-label="背景底板"]',
     );
     expect(plateToggle).not.toBeNull();
     expect(plateToggle?.getAttribute("aria-checked")).toBe("false");
@@ -182,7 +182,7 @@ describe("FlatMediaSection — volume/rate/media-start", () => {
         />,
       );
     });
-    const volumeTrack = host.querySelector('[data-flat-slider-track="true"][aria-label="Volume"]')!;
+    const volumeTrack = host.querySelector('[data-flat-slider-track="true"][aria-label="音量"]')!;
     Object.defineProperty(volumeTrack, "getBoundingClientRect", {
       value: () => ({ left: 0, width: 100, top: 0, height: 2, right: 100, bottom: 2 }),
     });
@@ -219,12 +219,10 @@ describe("FlatMediaSection — volume/rate/media-start", () => {
           />,
         );
       });
-      expect(labelsOf(host).filter((label) => label === "Volume" || label === "Gain")).toEqual([
-        "Volume",
+      expect(labelsOf(host).filter((label) => label === "音量" || label === "Gain")).toEqual([
+        "音量",
       ]);
-      const volumeTrack = host.querySelector(
-        '[data-flat-slider-track="true"][aria-label="Volume"]',
-      )!;
+      const volumeTrack = host.querySelector('[data-flat-slider-track="true"][aria-label="音量"]')!;
       Object.defineProperty(volumeTrack, "getBoundingClientRect", {
         value: () => ({ left: 0, width: 100, top: 0, height: 2, right: 100, bottom: 2 }),
       });
@@ -256,7 +254,7 @@ describe("FlatMediaSection — volume/rate/media-start", () => {
         />,
       );
     });
-    const rateTrack = host.querySelector('[data-flat-slider-track="true"][aria-label="Speed"]')!;
+    const rateTrack = host.querySelector('[data-flat-slider-track="true"][aria-label="速度"]')!;
     Object.defineProperty(rateTrack, "getBoundingClientRect", {
       value: () => ({ left: 0, width: 100, top: 0, height: 2, right: 100, bottom: 2 }),
     });
@@ -289,7 +287,7 @@ describe("FlatMediaSection — volume/rate/media-start", () => {
       );
     });
     const mediaStartTrack = host.querySelector(
-      '[data-flat-slider-track="true"][aria-label="Media start"]',
+      '[data-flat-slider-track="true"][aria-label="媒体起始点"]',
     )!;
     Object.defineProperty(mediaStartTrack, "getBoundingClientRect", {
       value: () => ({ left: 0, width: 100, top: 0, height: 2, right: 100, bottom: 2 }),
@@ -327,13 +325,13 @@ describe("FlatMediaSection — loop/muted/has-audio", () => {
       );
     });
     const loopToggle = host.querySelector<HTMLButtonElement>(
-      '[data-flat-toggle="true"][aria-label="Loop"]',
+      '[data-flat-toggle="true"][aria-label="循环"]',
     );
     act(() => loopToggle?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onSetHtmlAttribute).toHaveBeenCalledWith("loop", "true");
 
     const hasAudioToggle = host.querySelector<HTMLButtonElement>(
-      '[data-flat-toggle="true"][aria-label="Has audio track"]',
+      '[data-flat-toggle="true"][aria-label="含音频轨道"]',
     );
     expect(hasAudioToggle?.getAttribute("aria-checked")).toBe("true");
     act(() => root.unmount());
@@ -460,31 +458,31 @@ function labelsOf(host: HTMLElement): string[] {
 describe("FlatMediaSection — audio clips", () => {
   it("offers speed presets on video but not on audio", () => {
     const video = renderWithRate(makeVideoElement({ dataAttributes: { duration: "10" } }));
-    expect(video.host.textContent).toContain("Speed preset");
+    expect(video.host.textContent).toContain("速度预设");
     act(() => video.root.unmount());
 
     const audio = renderWithRate(makeAudioElement());
-    expect(audio.host.textContent).not.toContain("Speed preset");
+    expect(audio.host.textContent).not.toContain("速度预设");
     act(() => audio.root.unmount());
   });
 
   it("shows Fade in / Fade out rows for audio, and for video only when it carries audio", () => {
     const audio = renderWithRate(makeAudioElement());
     expect(labelsOf(audio.host)).toEqual(
-      expect.arrayContaining(["Volume", "Speed", "Media start", "Fade in", "Fade out"]),
+      expect.arrayContaining(["音量", "速度", "媒体起始点", "淡入", "淡出"]),
     );
     act(() => audio.root.unmount());
 
     const mutedSelection = makeVideoElement({ dataAttributes: { duration: "10" } });
     mutedSelection.element.setAttribute("muted", "");
     const silentVideo = renderWithRate(mutedSelection);
-    expect(labelsOf(silentVideo.host)).not.toContain("Fade in");
+    expect(labelsOf(silentVideo.host)).not.toContain("淡入");
     act(() => silentVideo.root.unmount());
 
     const audibleVideo = renderWithRate(
       makeVideoElement({ dataAttributes: { duration: "10", "has-audio": "true" } }),
     );
-    expect(labelsOf(audibleVideo.host)).toContain("Fade out");
+    expect(labelsOf(audibleVideo.host)).toContain("淡出");
     act(() => audibleVideo.root.unmount());
   });
 
@@ -498,7 +496,7 @@ describe("FlatMediaSection — audio clips", () => {
     expect(readouts).toEqual(expect.arrayContaining(["0.50s", "2.00s"]));
 
     const fadeInTrack = host.querySelector<HTMLElement>(
-      '[data-flat-slider-track="true"][aria-label="Fade in"]',
+      '[data-flat-slider-track="true"][aria-label="淡入"]',
     );
     if (!fadeInTrack) throw new Error("expected a Fade in slider");
     Object.defineProperty(fadeInTrack, "getBoundingClientRect", {
@@ -520,11 +518,11 @@ describe("FlatMediaSection — audio clips", () => {
   });
 
   it.each([
-    ["Media start", "media-start", "45.00", {}, "9999"],
-    ["Fade in", "fade-in", "10", {}, "9999"],
-    ["Fade out", "fade-out", "10", {}, "9999"],
-    ["Fade in", "fade-in", "5", { "fade-out": "5" }, "8"],
-    ["Fade out", "fade-out", "5", { "fade-in": "5" }, "8"],
+    ["媒体起始点", "media-start", "45.00", {}, "9999"],
+    ["淡入", "fade-in", "10", {}, "9999"],
+    ["淡出", "fade-out", "10", {}, "9999"],
+    ["淡入", "fade-in", "5", { "fade-out": "5" }, "8"],
+    ["淡出", "fade-out", "5", { "fade-in": "5" }, "8"],
   ] as const)("bounds typed %s to the slider limit", (label, attribute, expected, fades, typed) => {
     const { host, root, onSetAttribute } = renderWithRate(
       makeAudioElement({ "source-duration": "45", ...fades }),
@@ -558,7 +556,7 @@ describe("FlatMediaSection — audio clips", () => {
     });
     const { host, root } = renderWithRate(makeAudioElement(attrs), onSetAttribute);
     const readout = host
-      .querySelector('[data-flat-slider-track="true"][aria-label="Media start"]')
+      .querySelector('[data-flat-slider-track="true"][aria-label="媒体起始点"]')
       ?.parentElement?.querySelector<HTMLElement>('[data-flat-slider-value="true"]');
     if (!readout) throw new Error("expected Media start readout");
     expect(readout.textContent).toBe(formatTimingValue(playbackReads()));
@@ -597,7 +595,7 @@ describe("FlatMediaSection — audio clips", () => {
         />,
       );
     });
-    const slider = host.querySelector<HTMLInputElement>('input[aria-label="Media start"]');
+    const slider = host.querySelector<HTMLInputElement>('input[aria-label="媒体起始点"]');
     if (!slider) throw new Error("expected Media start slider");
     act(() => typeInto(slider, "300"));
     act(() => slider.dispatchEvent(new MouseEvent("mouseup", { bubbles: true })));
@@ -621,7 +619,7 @@ describe("FlatMediaSection — audio clips", () => {
     expect(Number(value)).toBeCloseTo(10 ** (-6 / 20), 2);
 
     const fadeOutRow = host.querySelector<HTMLElement>(
-      '[data-flat-slider-track="true"][aria-label="Fade out"]',
+      '[data-flat-slider-track="true"][aria-label="淡出"]',
     )?.parentElement;
     const fadeOutReadout = fadeOutRow?.querySelector<HTMLElement>(
       '[data-flat-slider-value="true"]',
@@ -750,7 +748,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — Muted is one atomic e
     const handlers = makeHandlers();
     const element = makeVideoElement({ dataAttributes: { "has-audio": "true" } });
     const { host, root } = mountPanel(kind, element, handlers);
-    await clickToggle(kind, host, "Muted", "On");
+    await clickToggle(kind, host, "静音", "开");
     expect(handlers.onSetAttributeBatch).toHaveBeenCalledTimes(1);
     expect(handlers.onSetAttributeBatch.mock.calls[0]?.[1]).toEqual([
       htmlOp("muted", "true"),
@@ -767,7 +765,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — Muted is one atomic e
     const element = makeVideoElement();
     element.element.setAttribute("muted", "");
     const { host, root } = mountPanel(kind, element, handlers);
-    await clickToggle(kind, host, "Muted", "Off");
+    await clickToggle(kind, host, "静音", "关");
     expect(String(probe.mock.calls[0]?.[0])).toContain("assets%2Fintro-loop.mp4");
     expect(handlers.onSetAttributeBatch).toHaveBeenCalledTimes(1);
     expect(handlers.onSetAttributeBatch.mock.calls[0]?.[1]).toEqual([
@@ -783,7 +781,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — Muted is one atomic e
     const element = makeVideoElement();
     element.element.setAttribute("muted", "");
     const { host, root } = mountPanel(kind, element, handlers);
-    await clickToggle(kind, host, "Muted", "Off");
+    await clickToggle(kind, host, "静音", "关");
     expect(handlers.onSetAttributeBatch.mock.calls[0]?.[1]).toEqual([
       htmlOp("muted", null),
       dataOp("has-audio", "false"),
@@ -797,7 +795,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — Muted is one atomic e
     const element = makeVideoElement();
     element.element.setAttribute("muted", "");
     const { host, root } = mountPanel(kind, element, handlers);
-    await clickToggle(kind, host, "Muted", "Off");
+    await clickToggle(kind, host, "静音", "关");
     expect(handlers.onSetAttributeBatch.mock.calls[0]?.[1]).toEqual([
       htmlOp("muted", null),
       dataOp("has-audio", null),
@@ -808,7 +806,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — Muted is one atomic e
   it("audio Muted toggles only the muted attribute", async () => {
     const handlers = makeHandlers();
     const { host, root } = mountPanel(kind, makeAudioElement({}), handlers);
-    await clickToggle(kind, host, "Muted", "On");
+    await clickToggle(kind, host, "静音", "开");
     expect(handlers.onSetAttributeBatch).toHaveBeenCalledTimes(1);
     expect(handlers.onSetAttributeBatch.mock.calls[0]?.[1]).toEqual([htmlOp("muted", "true")]);
     act(() => root.unmount());
@@ -818,7 +816,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — Muted is one atomic e
     const handlers = makeHandlers();
     const element = makeVideoElement({ dataAttributes: { "has-audio": "true" } });
     const { host, root } = mountPanel(kind, element, handlers);
-    await clickToggle(kind, host, "Has audio track", "No");
+    await clickToggle(kind, host, "含音频轨道", "否");
     expect(handlers.onSetAttributeBatch).toHaveBeenCalledTimes(1);
     expect(handlers.onSetAttributeBatch.mock.calls[0]?.[1]).toEqual([
       dataOp("has-audio", null),
@@ -832,7 +830,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — Muted is one atomic e
     const element = makeVideoElement();
     element.element.setAttribute("muted", "");
     const { host, root } = mountPanel(kind, element, handlers);
-    await clickToggle(kind, host, "Has audio track", "Yes");
+    await clickToggle(kind, host, "含音频轨道", "是");
     expect(handlers.onSetAttributeBatch.mock.calls[0]?.[1]).toEqual([
       dataOp("has-audio", "true"),
       htmlOp("muted", null),
@@ -851,7 +849,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — cutout keeps the soun
       kind === "flat"
         ? host.querySelector<HTMLButtonElement>('[data-flat-media-remove-bg="true"]')
         : Array.from(host.querySelectorAll("button")).find((b) =>
-            /remove bg/i.test(b.textContent ?? ""),
+            /移除背景/.test(b.textContent ?? ""),
           );
     if (!button) throw new Error("expected remove background button");
     await act(async () => {
@@ -899,7 +897,7 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — cutout keeps the soun
     expect(audio?.getAttribute("data-duration")).toBe("3");
     expect(audio?.getAttribute("data-link")).toBe("lk-1");
     expect(audio?.getAttribute("data-volume")).toBe("0.5");
-    expect(text).toContain("Background removed. Sound kept on a linked audio track.");
+    expect(text).toContain("已移除背景，声音保留在关联的音频轨道上。");
   });
 
   it("silent video: one write swaps the src and inserts no audio", async () => {
@@ -915,6 +913,6 @@ describe.each<PanelKind>(["flat", "design"])("%s panel — cutout keeps the soun
       dataOp("has-audio", null),
     ]);
     expect(options?.prepareContent).toBeUndefined();
-    expect(text).toContain("Applied cutout");
+    expect(text).toContain("已应用抠图");
   });
 });

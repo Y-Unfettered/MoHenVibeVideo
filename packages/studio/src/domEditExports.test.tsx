@@ -66,7 +66,7 @@ describe("DOM editing package exports", () => {
       ),
     );
     expect(seen.at(-1)).toBeNull();
-    const canvas = el.querySelector('[aria-label="Composition canvas"]');
+    const canvas = el.querySelector('[aria-label="合成画布"]');
     expect(canvas?.className).toContain("pointer-events-none");
     await act(async () => root.unmount());
   });

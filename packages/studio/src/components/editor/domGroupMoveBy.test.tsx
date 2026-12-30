@@ -196,7 +196,7 @@ describe("handleDomGroupMoveBy", () => {
     [
       "a member an animation took over",
       (doc: Document) => layer(doc, "folded", [1, 0, 0, 1], { x: "94px" }),
-      /animation took over/,
+      /动画接管/,
     ],
     [
       "a member the GSAP write refuses",

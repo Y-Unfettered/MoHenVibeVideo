@@ -130,7 +130,7 @@ function groupHeaderAim(
     (track) => memberTracks.has(track) && input.audioTracks.has(track) === input.isAudio,
   );
   if (member !== undefined) return { kind: "member", track: member };
-  if (!input.origin) throw new Error("Group-header drop requires the clip origin");
+  if (!input.origin) throw new Error("编组标题拖放需要片段原点");
   return { kind: "origin", ...input.origin };
 }
 
@@ -217,7 +217,7 @@ export function timeRangesOverlap(
   return aStart < bEnd && bStart < aEnd;
 }
 
-export const LANE_OVERLAP_NOTICE = "Clips on the same track can't overlap.";
+export const LANE_OVERLAP_NOTICE = "同一轨道上的片段不能重叠。";
 export const LANE_OVERLAP_TONE = "info";
 
 export const laneOverlapRefusal = () =>

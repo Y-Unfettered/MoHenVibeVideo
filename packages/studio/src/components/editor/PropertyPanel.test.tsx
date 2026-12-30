@@ -336,14 +336,14 @@ describe("PropertyPanel — STUDIO_FLAT_INSPECTOR_ENABLED on", () => {
     const { host, root } = await renderPanel(true);
     expect(host.querySelector('[data-flat-header-icon="true"]')).not.toBeNull();
     expect(host.querySelector('[data-flat-group-open="true"]')).not.toBeNull();
-    expect(host.textContent).toContain("Ask agent about this element");
+    expect(host.textContent).toContain("向智能体询问此元素");
     act(() => root.unmount());
   });
 
   it("collapses the Text group on caret click and can reopen it", async () => {
     const { host, root } = await renderPanel(true);
     const collapseButton = host.querySelector<HTMLButtonElement>(
-      '[data-flat-group-open="true"] button[title="Collapse"]',
+      '[data-flat-group-open="true"] button[title="收起"]',
     );
     act(() => collapseButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(host.querySelector('[data-flat-group-open="true"]')).toBeNull();
@@ -368,8 +368,8 @@ describe("PropertyPanel — STUDIO_FLAT_INSPECTOR_ENABLED on", () => {
     const collapsedTitles = Array.from(
       host.querySelectorAll('[data-flat-group-collapsed="true"] .text-panel-text-2'),
     ).map((el) => el.textContent);
-    expect(openTitle).not.toBe("Text");
-    expect(collapsedTitles).not.toContain("Text");
+    expect(openTitle).not.toBe("文本");
+    expect(collapsedTitles).not.toContain("文本");
     act(() => root.unmount());
   });
 
@@ -382,7 +382,7 @@ describe("PropertyPanel — STUDIO_FLAT_INSPECTOR_ENABLED on", () => {
     expect(host.querySelector('[data-flat-group-open="true"]')).not.toBeNull();
     expect(host.querySelector('[data-panel-section="text"]')).toBeNull();
     // Content from the flat multi-field layer list must render.
-    expect(host.textContent).toContain("Text layers");
+    expect(host.textContent).toContain("文本图层");
     act(() => root.unmount());
   });
 });
@@ -390,8 +390,8 @@ describe("PropertyPanel — STUDIO_FLAT_INSPECTOR_ENABLED on", () => {
 describe("PropertyPanel — Style group (flag on)", () => {
   it("renders the Style group for a style-editable, non-text element", async () => {
     const { host, root } = await renderPanel(true, styleOnlyElement());
-    expect(host.textContent).toContain("Style");
-    expect(host.textContent).toContain("Fill");
+    expect(host.textContent).toContain("样式");
+    expect(host.textContent).toContain("填充");
     act(() => root.unmount());
   });
 
@@ -400,14 +400,14 @@ describe("PropertyPanel — Style group (flag on)", () => {
     // true, so both the Text and Style groups render for it.
     const { host, root } = await renderPanel(true);
     const textGroup = () => host.querySelector('[data-flat-group-open="true"]');
-    expect(textGroup()?.textContent).toContain("Text");
+    expect(textGroup()?.textContent).toContain("文本");
     const styleCollapsedRow = Array.from(
       host.querySelectorAll('[data-flat-group-collapsed="true"]'),
-    ).find((el) => el.textContent?.includes("Style"));
+    ).find((el) => el.textContent?.includes("样式"));
     if (!styleCollapsedRow) throw new Error("expected a collapsed Style row");
     act(() => styleCollapsedRow.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(textGroup()?.textContent).not.toContain("Text");
-    expect(host.querySelector('[data-flat-group-open="true"]')?.textContent).toContain("Style");
+    expect(textGroup()?.textContent).not.toContain("文本");
+    expect(host.querySelector('[data-flat-group-open="true"]')?.textContent).toContain("样式");
     act(() => root.unmount());
   });
 });
@@ -416,18 +416,18 @@ describe("PropertyPanel — Layout group (Plan 3a)", () => {
   it("always renders the Layout group, and opening it closes whichever other group was open", async () => {
     const { host, root } = await renderPanel(true);
     // Text group is open by default for the base text-editable fixture.
-    expect(host.querySelector('[data-flat-group-open="true"]')?.textContent).toContain("Text");
+    expect(host.querySelector('[data-flat-group-open="true"]')?.textContent).toContain("文本");
 
     const layoutCollapsedRow = Array.from(
       host.querySelectorAll('[data-flat-group-collapsed="true"]'),
-    ).find((el) => el.textContent?.includes("Layout"));
+    ).find((el) => el.textContent?.includes("布局"));
     if (!layoutCollapsedRow) throw new Error("expected a collapsed Layout row");
     act(() => layoutCollapsedRow.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
     const openGroup = host.querySelector('[data-flat-group-open="true"]');
-    expect(openGroup?.textContent).toContain("Layout");
+    expect(openGroup?.textContent).toContain("布局");
     expect(openGroup?.textContent).toContain("X");
-    expect(openGroup?.textContent).not.toContain("Ask agent"); // sanity: not matching the footer
+    expect(openGroup?.textContent).not.toContain("向智能体询问"); // sanity: not matching the footer
     act(() => root.unmount());
   });
 
@@ -435,7 +435,7 @@ describe("PropertyPanel — Layout group (Plan 3a)", () => {
     const { host, root } = await renderPanel(true, flexElement());
     const layoutCollapsedRow = Array.from(
       host.querySelectorAll('[data-flat-group-collapsed="true"]'),
-    ).find((el) => el.textContent?.includes("Layout"));
+    ).find((el) => el.textContent?.includes("布局"));
     if (!layoutCollapsedRow) throw new Error("expected a collapsed Layout row");
     act(() => layoutCollapsedRow.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
@@ -445,8 +445,8 @@ describe("PropertyPanel — Layout group (Plan 3a)", () => {
     // presence proves Flex renders exactly once (not twice, not zero).
     expect(host.querySelector('[data-panel-section="flex"]')).toBeNull();
     const openGroup = host.querySelector('[data-flat-group-open="true"]');
-    expect(openGroup?.textContent).toContain("Layout");
-    expect(openGroup?.textContent).toContain("Flex");
+    expect(openGroup?.textContent).toContain("布局");
+    expect(openGroup?.textContent).toContain("弹性布局");
     act(() => root.unmount());
   });
 });
@@ -455,22 +455,22 @@ describe("PropertyPanel — Motion group (Plan 3b)", () => {
   it("renders the Motion group with Timing, and opening it closes the previously open group (4-way exclusivity)", async () => {
     const { host, root } = await renderPanel(true, animatedElement());
     // Text is open by default for the text-editable fixture.
-    expect(openGroupText(host)).toContain("Text");
+    expect(openGroupText(host)).toContain("文本");
 
-    openFlatGroup(host, "Motion");
+    openFlatGroup(host, "动效");
     const openGroup = openGroupText(host);
-    expect(openGroup).toContain("Motion");
+    expect(openGroup).toContain("动效");
     // FlatTimingRow (Start/End/Duration) renders inside the Motion group.
-    expect(openGroup).toContain("Start");
-    expect(openGroup).toContain("Duration");
+    expect(openGroup).toContain("开始");
+    expect(openGroup).toContain("时长");
     // One-open accordion: opening Motion closed the Text group.
-    expect(openGroup).not.toContain("Text");
+    expect(openGroup).not.toContain("文本");
 
     // Reverse direction: opening Layout closes Motion.
-    openFlatGroup(host, "Layout");
+    openFlatGroup(host, "布局");
     const openAfter = openGroupText(host);
-    expect(openAfter).toContain("Layout");
-    expect(openAfter).not.toContain("Motion");
+    expect(openAfter).toContain("布局");
+    expect(openAfter).not.toContain("动效");
     act(() => root.unmount());
   });
 
@@ -478,11 +478,11 @@ describe("PropertyPanel — Motion group (Plan 3b)", () => {
     // None of the five required edit handlers are supplied here, so the
     // effect list stays closed — only the Timing row shows.
     const { host, root } = await renderPanel(true, animatedElement());
-    openFlatGroup(host, "Motion");
+    openFlatGroup(host, "动效");
     const openGroup = openGroupText(host);
-    expect(openGroup).toContain("Motion");
-    expect(openGroup).toContain("Duration"); // Timing still shows
-    expect(openGroup).not.toContain("Add effect"); // effects gated off
+    expect(openGroup).toContain("动效");
+    expect(openGroup).toContain("时长"); // Timing still shows
+    expect(openGroup).not.toContain("添加效果"); // effects gated off
     act(() => root.unmount());
   });
 
@@ -494,8 +494,8 @@ describe("PropertyPanel — Motion group (Plan 3b)", () => {
       onAddGsapProperty: vi.fn(),
       onAddGsapAnimation: vi.fn(),
     });
-    openFlatGroup(host, "Motion");
-    expect(openGroupText(host)).toContain("Add effect");
+    openFlatGroup(host, "动效");
+    expect(openGroupText(host)).toContain("添加效果");
     act(() => root.unmount());
   });
 });
@@ -510,10 +510,10 @@ describe("PropertyPanel — flat Layout/Motion timing agreement (whole-plan cohe
     const { host, root } = await renderPanel(true, inferredMotionElement(), {
       gsapAnimations: [INFERRED_TIMING_ANIMATION],
     });
-    openFlatGroup(host, "Motion");
+    openFlatGroup(host, "动效");
     const motionGroup = host.querySelector('[data-flat-group-open="true"]');
     if (!motionGroup) throw new Error("expected the Motion group to be open");
-    expect(motionGroup.textContent).toContain("Inferred");
+    expect(motionGroup.textContent).toContain("推断");
     const inputs = motionGroup.querySelectorAll<HTMLInputElement>("input");
     // FlatTimingRow renders Start, End, Duration in that order.
     expect(inputs[0]?.value).toBe("2.00s");
@@ -532,7 +532,7 @@ describe("PropertyPanel — flat Layout/Motion timing agreement (whole-plan cohe
       { gsapAnimations: [INFERRED_TIMING_ANIMATION], onSeekToTime },
       { currentTime: 2 },
     );
-    openFlatGroup(host, "Layout");
+    openFlatGroup(host, "布局");
     const layoutGroup = host.querySelector('[data-flat-group-open="true"]');
     if (!layoutGroup) throw new Error("expected the Layout group to be open");
 
@@ -546,7 +546,7 @@ describe("PropertyPanel — flat Layout/Motion timing agreement (whole-plan cohe
     // disabled (no earlier keyframe) and the next arrow seeks to the 50%
     // keyframe — exactly the case the coherence bug affected.
     const nextArrow = Array.from(gutter.querySelectorAll<HTMLButtonElement>("button")).find(
-      (b) => b.title === "Next keyframe" && !b.disabled,
+      (b) => b.title === "下一个关键帧" && !b.disabled,
     );
     if (!nextArrow) throw new Error("expected an enabled next-keyframe arrow button");
     act(() => nextArrow.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -573,7 +573,7 @@ describe("PropertyPanel — flat Layout currentPct basis (currentPct follow-up f
       { gsapAnimations: [INFERRED_TIMING_ANIMATION] },
       { currentTime: 3.5 },
     );
-    openFlatGroup(host, "Layout");
+    openFlatGroup(host, "布局");
     const layoutGroup = host.querySelector('[data-flat-group-open="true"]');
     if (!layoutGroup) throw new Error("expected the Layout group to be open");
 
@@ -589,7 +589,7 @@ describe("PropertyPanel — flat Layout currentPct basis (currentPct follow-up f
     if (!diamond) throw new Error("expected a keyframe diamond button");
     // "Remove" means active: on the naive 0..1 basis t=3.5 read as 350% and the diamond stayed
     // "Add" although the playhead sat on that keyframe.
-    expect(diamond.title).toBe("Remove x keyframe");
+    expect(diamond.title).toBe("移除X 轴移动关键帧");
     act(() => root.unmount());
   });
 
@@ -601,7 +601,7 @@ describe("PropertyPanel — flat Layout currentPct basis (currentPct follow-up f
       { gsapAnimations: [INFERRED_TIMING_ANIMATION], onSeekToTime },
       { currentTime: 3.5 },
     );
-    openFlatGroup(host, "Layout");
+    openFlatGroup(host, "布局");
     const layoutGroup = host.querySelector('[data-flat-group-open="true"]');
     if (!layoutGroup) throw new Error("expected the Layout group to be open");
 
@@ -691,7 +691,7 @@ describe("PropertyPanel — Grade group (flag on)", () => {
     const gradeCollapsedOrOpen =
       host.querySelector('[data-flat-group-collapsed="true"]') ||
       host.querySelector('[data-flat-group-open="true"]');
-    expect(host.textContent).toContain("Grade");
+    expect(host.textContent).toContain("调色");
     expect(gradeCollapsedOrOpen).not.toBeNull();
     act(() => root.unmount());
   });
@@ -704,8 +704,8 @@ describe("PropertyPanel — Grade group (flag on)", () => {
       tagName: "video",
       textFields: [],
     });
-    expect(host.textContent).toContain("Style");
-    expect(host.textContent).toContain("Grade");
+    expect(host.textContent).toContain("样式");
+    expect(host.textContent).toContain("调色");
     // Each legacy Section renders `<section data-panel-section="<slug>">`; text alone cannot tell
     // it from a flat row of the same name ("Fill" is both), so match that shape.
     for (const slug of [
@@ -727,7 +727,7 @@ describe("PropertyPanel — Media group (Plan 4)", () => {
   it("renders the flat Media group and not the legacy MediaSection, for a video element", async () => {
     const { host, root } = await renderPanel(true, videoElement() as never);
     // A Media FlatGroup exists (open or collapsed).
-    expect(flatGroupTitles(host)).toContain("Media");
+    expect(flatGroupTitles(host)).toContain("媒体");
     // The legacy MediaSection renders its rows inside a `Section` whose
     // data-panel-section slug is the media title ("video"/"image"/"audio").
     // On the flat path it's fully replaced, so none of those may appear.
@@ -741,33 +741,33 @@ describe("PropertyPanel — Media group (Plan 4)", () => {
     // videoElement() has canEditStyles: true and no text fields, so Style is
     // the default-open group; Layout and Media render collapsed alongside it.
     const { host, root } = await renderPanel(true, videoElement() as never);
-    expect(openGroupText(host)).toContain("Style");
+    expect(openGroupText(host)).toContain("样式");
 
     // Opening Media closes Style.
-    openFlatGroup(host, "Media");
+    openFlatGroup(host, "媒体");
     const afterMedia = openGroupText(host);
-    expect(afterMedia).toContain("Media");
-    expect(afterMedia).not.toContain("Style");
+    expect(afterMedia).toContain("媒体");
+    expect(afterMedia).not.toContain("样式");
 
     // Reverse direction: opening Layout closes Media — same shared openGroupId.
-    openFlatGroup(host, "Layout");
+    openFlatGroup(host, "布局");
     const afterLayout = openGroupText(host);
-    expect(afterLayout).toContain("Layout");
-    expect(afterLayout).not.toContain("Media");
+    expect(afterLayout).toContain("布局");
+    expect(afterLayout).not.toContain("媒体");
     act(() => root.unmount());
   });
 
   it("gates the Media group exactly like the legacy MediaSection: present for video/img/audio, absent for a plain div/text element", async () => {
     for (const fixture of [videoElement, imageElement, audioElement]) {
       const { host, root } = await renderPanel(true, fixture() as never);
-      expect(flatGroupTitles(host)).toContain("Media");
+      expect(flatGroupTitles(host)).toContain("媒体");
       act(() => root.unmount());
     }
 
     // baseElement() is a plain <div> with text — sections.media is false, so
     // no Media group (flat or legacy) may render.
     const { host, root } = await renderPanel(true);
-    expect(flatGroupTitles(host)).not.toContain("Media");
+    expect(flatGroupTitles(host)).not.toContain("媒体");
     expect(host.querySelector('[data-panel-section="video"]')).toBeNull();
     expect(host.querySelector('[data-panel-section="image"]')).toBeNull();
     expect(host.querySelector('[data-panel-section="audio"]')).toBeNull();
@@ -788,8 +788,8 @@ describe("PropertyPanel — fixed headers + scrollable open section (Plan 11)", 
     const { host, root } = await renderPanel(true, sixGroupElement());
     // sixGroupElement() opens Text by default; open Motion (index 3) to
     // match the worked example.
-    openFlatGroup(host, "Motion");
-    expect(openGroupText(host)).toContain("Motion");
+    openFlatGroup(host, "动效");
+    expect(openGroupText(host)).toContain("动效");
 
     const body = host.querySelector('[data-flat-panel-body="true"]');
     if (!body) throw new Error("expected the flat panel body container");
@@ -804,20 +804,20 @@ describe("PropertyPanel — fixed headers + scrollable open section (Plan 11)", 
     // Filter to just the group entries (drop any non-group nulls).
     const groupTitles = titles.filter((t): t is string => t !== null);
     expect(groupTitles).toHaveLength(7);
-    expect(groupTitles[0]).toContain("Text");
-    expect(groupTitles[1]).toContain("Style");
-    expect(groupTitles[2]).toContain("Layout");
-    expect(groupTitles[3]).toContain("Motion");
-    expect(groupTitles[4]).toContain("Grade");
-    expect(groupTitles[5]).toContain("Effects");
-    expect(groupTitles[6]).toContain("Media");
+    expect(groupTitles[0]).toContain("文本");
+    expect(groupTitles[1]).toContain("样式");
+    expect(groupTitles[2]).toContain("布局");
+    expect(groupTitles[3]).toContain("动效");
+    expect(groupTitles[4]).toContain("调色");
+    expect(groupTitles[5]).toContain("效果");
+    expect(groupTitles[6]).toContain("媒体");
 
     // The open group (Motion, index 3) is the one wrapped in
     // data-flat-group-open, sitting between the before/after collapsed
     // headers — and it must contain a dedicated scrollable body.
     const openWrapper = host.querySelector('[data-flat-group-open="true"]');
     if (!openWrapper) throw new Error("expected the open-group wrapper");
-    expect(openWrapper.textContent).toContain("Motion");
+    expect(openWrapper.textContent).toContain("动效");
     expect(openWrapper.querySelector(".overflow-y-auto")).not.toBeNull();
 
     // Nothing anywhere in the panel body carries inline sticky positioning
@@ -833,7 +833,7 @@ describe("PropertyPanel — fixed headers + scrollable open section (Plan 11)", 
     const { host, root } = await renderPanel(true, sixGroupElement());
     // Collapse the default-open Text group so openGroupId becomes "".
     const collapseButton = host.querySelector<HTMLButtonElement>(
-      '[data-flat-group-open="true"] button[title="Collapse"]',
+      '[data-flat-group-open="true"] button[title="收起"]',
     );
     act(() => collapseButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(host.querySelector('[data-flat-group-open="true"]')).toBeNull();
@@ -843,13 +843,13 @@ describe("PropertyPanel — fixed headers + scrollable open section (Plan 11)", 
     );
     expect(collapsedRows).toHaveLength(7);
     const titlesInOrder = collapsedRows.map((el) => el.textContent ?? "");
-    expect(titlesInOrder[0]).toContain("Text");
-    expect(titlesInOrder[1]).toContain("Style");
-    expect(titlesInOrder[2]).toContain("Layout");
-    expect(titlesInOrder[3]).toContain("Motion");
-    expect(titlesInOrder[4]).toContain("Grade");
-    expect(titlesInOrder[5]).toContain("Effects");
-    expect(titlesInOrder[6]).toContain("Media");
+    expect(titlesInOrder[0]).toContain("文本");
+    expect(titlesInOrder[1]).toContain("样式");
+    expect(titlesInOrder[2]).toContain("布局");
+    expect(titlesInOrder[3]).toContain("动效");
+    expect(titlesInOrder[4]).toContain("调色");
+    expect(titlesInOrder[5]).toContain("效果");
+    expect(titlesInOrder[6]).toContain("媒体");
 
     const body = host.querySelector('[data-flat-panel-body="true"]');
     expect(body?.querySelector(".overflow-y-auto")).toBeNull();
@@ -865,10 +865,10 @@ describe("PropertyPanel — flat group entrance animation scoping (fix round)", 
     const { host, root } = await renderPanel(true, sixGroupElement());
     // Text opens by default; jumping to Motion and back skips Style and Layout both ways, so they
     // shift position in the open slices without being toggled: what justToggledIds guards.
-    openFlatGroup(host, "Motion");
-    expect(openGroupText(host)).toContain("Motion");
-    openFlatGroup(host, "Text");
-    expect(openGroupText(host)).toContain("Text");
+    openFlatGroup(host, "动效");
+    expect(openGroupText(host)).toContain("动效");
+    openFlatGroup(host, "文本");
+    expect(openGroupText(host)).toContain("文本");
 
     const collapsedRowByTitle = (title: string) => {
       const row = Array.from(host.querySelectorAll('[data-flat-group-collapsed="true"]')).find(
@@ -880,14 +880,14 @@ describe("PropertyPanel — flat group entrance animation scoping (fix round)", 
 
     // Untouched, non-adjacent siblings must NOT receive the entrance class,
     // even though they shifted position in the collapsed-header list.
-    expect(collapsedRowByTitle("Style").classList.contains("hf-flat-group-enter")).toBe(false);
-    expect(collapsedRowByTitle("Layout").classList.contains("hf-flat-group-enter")).toBe(false);
-    expect(collapsedRowByTitle("Grade").classList.contains("hf-flat-group-enter")).toBe(false);
-    expect(collapsedRowByTitle("Media").classList.contains("hf-flat-group-enter")).toBe(false);
+    expect(collapsedRowByTitle("样式").classList.contains("hf-flat-group-enter")).toBe(false);
+    expect(collapsedRowByTitle("布局").classList.contains("hf-flat-group-enter")).toBe(false);
+    expect(collapsedRowByTitle("调色").classList.contains("hf-flat-group-enter")).toBe(false);
+    expect(collapsedRowByTitle("媒体").classList.contains("hf-flat-group-enter")).toBe(false);
 
     // Motion — open a moment ago, just implicitly closed by the click on
     // Text — must still play its own collapse-entrance animation (Finding 1).
-    expect(collapsedRowByTitle("Motion").classList.contains("hf-flat-group-enter")).toBe(true);
+    expect(collapsedRowByTitle("动效").classList.contains("hf-flat-group-enter")).toBe(true);
 
     // Text — the group actually clicked open — must animate too.
     const openWrapper = host.querySelector('[data-flat-group-open="true"]');
@@ -919,8 +919,8 @@ describe("PropertyPanel — Motion is for things that move", () => {
     const titles = Array.from(
       host.querySelectorAll<HTMLElement>("[data-flat-group-collapsed], [data-flat-group-open]"),
     ).map((node) => node.textContent ?? "");
-    expect(titles.some((title) => title.includes("Motion"))).toBe(false);
-    expect(titles.some((title) => title.includes("Timing"))).toBe(true);
+    expect(titles.some((title) => title.includes("动效"))).toBe(false);
+    expect(titles.some((title) => title.includes("时间"))).toBe(true);
     act(() => root.unmount());
   });
 
@@ -930,11 +930,11 @@ describe("PropertyPanel — Motion is for things that move", () => {
       host.querySelectorAll<HTMLElement>("[data-flat-group-collapsed], [data-flat-group-open]"),
     ).map((el) => el.textContent ?? "");
     // The clip's placement survives — it is still a clip on a track.
-    expect(titles.some((t) => t.includes("Timing"))).toBe(true);
+    expect(titles.some((t) => t.includes("时间"))).toBe(true);
     // "Motion" named the tween editor, which an <audio> element has no
     // transform, opacity or box for. Showing it was the panel gating on
     // handler presence rather than on the element.
-    expect(titles.some((t) => t.includes("Motion"))).toBe(false);
+    expect(titles.some((t) => t.includes("动效"))).toBe(false);
     act(() => root.unmount());
   });
 
@@ -946,7 +946,7 @@ describe("PropertyPanel — Motion is for things that move", () => {
       { onToggleElementHidden },
       { selectedElementId: "vo-1" },
     );
-    act(() => host.querySelector<HTMLElement>('button[aria-label="Mute element"]')!.click());
+    act(() => host.querySelector<HTMLElement>('button[aria-label="静音元素"]')!.click());
     expect(onToggleElementHidden).toHaveBeenCalledWith("vo-1", true);
     act(() => root.unmount());
   });
@@ -982,13 +982,13 @@ describe("PropertyPanel — Motion is for things that move", () => {
       if (!button) throw new Error(`Expected a "${label}" button`);
       await act(async () => button.click());
     };
-    await press("Unmute element");
-    await press("Mute element");
-    await press("Unmute element");
+    await press("取消静音元素");
+    await press("静音元素");
+    await press("取消静音元素");
     expect(onSetAudioGroupAttributeQuiet.mock.calls).toEqual([
-      ["voiceover", "data-hidden", null, "Unmute element"],
-      ["voiceover", "data-hidden", "", "Mute element"],
-      ["voiceover", "data-hidden", null, "Unmute element"],
+      ["voiceover", "data-hidden", null, "取消静音元素"],
+      ["voiceover", "data-hidden", "", "静音元素"],
+      ["voiceover", "data-hidden", null, "取消静音元素"],
     ]);
     act(() => root.unmount());
   });
@@ -1010,7 +1010,7 @@ describe("PropertyPanel — Motion is for things that move", () => {
         refreshSelection,
       },
     );
-    act(() => host.querySelector<HTMLElement>('button[aria-label="Mute element"]')!.click());
+    act(() => host.querySelector<HTMLElement>('button[aria-label="静音元素"]')!.click());
     const next = audioClipElement();
     selectionRef.current = next;
     await act(async () => land());
@@ -1023,10 +1023,10 @@ describe("PropertyPanel — Motion is for things that move", () => {
     const titles = Array.from(
       host.querySelectorAll<HTMLElement>("[data-flat-group-collapsed], [data-flat-group-open]"),
     ).map((el) => el.textContent ?? "");
-    expect(titles.some((t) => t.includes("Motion"))).toBe(false);
-    expect(titles.some((t) => t.includes("Timing"))).toBe(false);
+    expect(titles.some((t) => t.includes("动效"))).toBe(false);
+    expect(titles.some((t) => t.includes("时间"))).toBe(false);
     // It is still a mixer bus: the reason to select one at all.
-    expect(titles.some((t) => t.includes("Audio FX"))).toBe(true);
+    expect(titles.some((t) => t.includes("音频效果"))).toBe(true);
     act(() => root.unmount());
   });
 });

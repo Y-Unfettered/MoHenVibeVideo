@@ -136,7 +136,7 @@ export function useGsapKeyframeOps({
               sdkSession,
               sdkDeps,
               {
-                label: `Add keyframe at ${percentage}%`,
+                label: `在 ${percentage}% 处添加关键帧`,
                 coalesceKey: `gsap:${animationId}:kf:${percentage}`,
               },
             );
@@ -146,13 +146,13 @@ export function useGsapKeyframeOps({
             }
           }
           await commitMutation(selection, mutation, {
-            label: `Add keyframe at ${percentage}%`,
+            label: `在 ${percentage}% 处添加关键帧`,
             keyframeProperty: property,
             softReload: true,
           });
         },
       }).catch((error) => {
-        trackGsapSaveFailure(error, selection, mutation, `Add keyframe at ${percentage}%`);
+        trackGsapSaveFailure(error, selection, mutation, `在 ${percentage}% 处添加关键帧`);
       });
     },
     [activeCompPath, commitMutation, trackGsapSaveFailure, sdkSession, sdkDeps],
@@ -175,7 +175,7 @@ export function useGsapKeyframeOps({
           properties,
           sdkSession,
           sdkDeps,
-          toSdkPersistOptions(`Add keyframe at ${percentage}%`, commitOverrides),
+          toSdkPersistOptions(`在 ${percentage}% 处添加关键帧`, commitOverrides),
         );
         if (cutoverCommittedOrThrow(handled)) {
           if (handled.before !== handled.after && commitOverrides?.keyframeTelemetry !== false)
@@ -187,7 +187,7 @@ export function useGsapKeyframeOps({
         selection,
         { type: "add-keyframe", animationId, percentage, properties },
         {
-          label: `Add keyframe at ${percentage}%`,
+          label: `在 ${percentage}% 处添加关键帧`,
           softReload: true,
           ...commitOverrides,
         },
@@ -220,7 +220,7 @@ export function useGsapKeyframeOps({
           ),
         }),
         persist: async () => {
-          const label = `Remove keyframe at ${percentage}%`;
+          const label = `移除 ${percentage}% 处的关键帧`;
           if (sdkSession && sdkDeps) {
             const handled = await sdkGsapRemoveKeyframePersist(
               sourceFile,
@@ -238,7 +238,7 @@ export function useGsapKeyframeOps({
           await commitMutation(selection, mutation, commitOptions);
         },
       }).catch((error) => {
-        trackGsapSaveFailure(error, selection, mutation, `Remove keyframe at ${percentage}%`);
+        trackGsapSaveFailure(error, selection, mutation, `移除 ${percentage}% 处的关键帧`);
       });
     },
     [activeCompPath, commitMutation, trackGsapSaveFailure, sdkSession, sdkDeps],
@@ -259,7 +259,7 @@ export function useGsapKeyframeOps({
       try {
         let changed = false;
         await commitMutation(selection, mutation, {
-          label: `Move keyframe to ${toPercentage}%`,
+          label: `将关键帧移动到 ${toPercentage}%`,
           softReload: true,
           onResult: (result) => {
             changed = result.changed !== false;
@@ -267,7 +267,7 @@ export function useGsapKeyframeOps({
         });
         return changed;
       } catch (error) {
-        trackGsapSaveFailure(error, selection, mutation, `Move keyframe to ${toPercentage}%`);
+        trackGsapSaveFailure(error, selection, mutation, `将关键帧移动到 ${toPercentage}%`);
         return false;
       }
     },
@@ -295,7 +295,7 @@ export function useGsapKeyframeOps({
       try {
         let changed = false;
         await commitMutation(selection, mutation, {
-          label: "Retime keyframe (resize tween)",
+          label: "重新设定关键帧时间（调整补间大小）",
           softReload: true,
           onResult: (result) => {
             changed = result.changed !== false;
@@ -303,7 +303,7 @@ export function useGsapKeyframeOps({
         });
         return changed;
       } catch (error) {
-        trackGsapSaveFailure(error, selection, mutation, "Retime keyframe (resize tween)");
+        trackGsapSaveFailure(error, selection, mutation, "重新设定关键帧时间（调整补间大小）");
         return false;
       }
     },
@@ -326,7 +326,7 @@ export function useGsapKeyframeOps({
           resolvedFromValues,
           sdkSession,
           sdkDeps,
-          toSdkPersistOptions("Convert to keyframes", commitOverrides),
+          toSdkPersistOptions("转换为关键帧", commitOverrides),
         );
         if (cutoverCommittedOrThrow(handled)) {
           if (handled.before !== handled.after && commitOverrides.keyframeTelemetry !== false)
@@ -339,7 +339,7 @@ export function useGsapKeyframeOps({
         // `duration` only applies when the target is a static `set` (which has
         // none) — it spans the converted keyframes across the element's clip.
         { type: "convert-to-keyframes", animationId, resolvedFromValues, duration },
-        { label: "Convert to keyframes", ...commitOverrides },
+        { label: "转换为关键帧", ...commitOverrides },
       );
     },
     [commitMutation, activeCompPath, sdkSession, sdkDeps],
@@ -365,7 +365,7 @@ export function useGsapKeyframeOps({
           animationId,
           sdkSession,
           sdkDeps,
-          { label: "Remove all keyframes" },
+          { label: "移除全部关键帧" },
         );
         if (cutoverCommittedOrThrow(handled)) {
           clearCache();
@@ -379,7 +379,7 @@ export function useGsapKeyframeOps({
         selection,
         { type: "remove-all-keyframes", animationId },
         {
-          label: "Remove all keyframes",
+          label: "移除全部关键帧",
           keyframeAction: action,
           keyframeTelemetry: telemetry,
           softReload: true,

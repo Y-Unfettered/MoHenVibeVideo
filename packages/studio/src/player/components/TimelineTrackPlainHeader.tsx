@@ -2,7 +2,7 @@ import type React from "react";
 import { Music } from "../../icons/SystemIcons";
 import type { TimelineEditCallbacks } from "./timelineCallbacks";
 import { TrackClipCount } from "./TrackClipCount";
-import { trackDisplaySuffix } from "./timelineTrackDisplay";
+import { localizeDisplayName, trackDisplaySuffix } from "./timelineTrackDisplay";
 import { HiddenToggleIcon, hiddenToggleVerb } from "./hiddenToggle";
 
 export function VisibilityButton({
@@ -22,7 +22,7 @@ export function VisibilityButton({
   // Display number in the text, real key in the callback. The two must not be
   // conflated in either direction.
   const suffix = trackDisplaySuffix(trackDisplayNumber);
-  const label = `${hiddenToggleVerb(asMute, hidden)} track${suffix}`;
+  const label = `${hiddenToggleVerb(asMute, hidden)}轨道${suffix}`;
   return (
     <button
       type="button"
@@ -93,8 +93,8 @@ export function PlainTrackHeader({
             count sits against it rather than being pushed out to meet the
             controls. The slack goes to the `ml-auto` group below instead. */}
         {showTrackLabel && (
-          <span title={trackLabel} className="min-w-0 truncate text-[11px] leading-tight">
-            {trackLabel}
+          <span title={localizeDisplayName(trackLabel)} className="min-w-0 truncate text-[11px] leading-tight">
+            {localizeDisplayName(trackLabel)}
           </span>
         )}
         {showTrackLabel && <TrackClipCount clipCount={clipCount} />}

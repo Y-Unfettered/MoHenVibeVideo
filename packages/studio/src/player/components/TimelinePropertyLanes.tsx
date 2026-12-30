@@ -13,6 +13,7 @@ import { toClipKeyframes } from "../../hooks/gsapShared";
 import { synthesizeFlatTweenKeyframes } from "../../hooks/gsapTweenSynth";
 import { TimelineDiamondLane, type TimelineDiamondKeyframe } from "./TimelineClipDiamonds";
 import { LANE_H, getTimelineLaneTop } from "./timelineLayout";
+import { propertyGroupDisplayLabel } from "./trackHeaderLaneValues";
 import type { TimelineKeyframeTarget } from "./timelineKeyframeIdentity";
 import { timelineLogicalRowCellId, timelinePropertyRowId } from "./timelineNavigationIdentity";
 
@@ -236,7 +237,7 @@ export function TimelinePropertyLanes({
           key={group}
           id={timelineLogicalRowCellId(id, timelinePropertyRowId(elementId, group), "content")}
           role="group"
-          aria-label={`${group} keyframes`}
+          aria-label={`${propertyGroupDisplayLabel(group)} 关键帧`}
           data-property-group={group}
           data-timeline-element-id={elementId}
           data-timeline-property-lane=""

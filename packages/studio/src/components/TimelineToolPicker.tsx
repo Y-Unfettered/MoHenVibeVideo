@@ -30,14 +30,14 @@ export function TimelineToolPicker({ showSelectAroundPlayhead = true }) {
   const store = () => usePlayerStore.getState();
   const rows: ToolRow[] = [
     {
-      label: "Select",
+      label: "选择",
       shortcut: keyHint("selectTool", keys),
       icon: <SelectIcon />,
       active: activeTool === "select",
       run: () => store().setActiveTool("select"),
     },
     {
-      label: "Split",
+      label: "分割",
       shortcut: keyHint("razorTool", keys),
       icon: <Scissors size={16} />,
       active: activeTool === "razor",
@@ -47,14 +47,14 @@ export function TimelineToolPicker({ showSelectAroundPlayhead = true }) {
   if (showSelectAroundPlayhead) {
     rows.push(
       {
-        label: "Select leftward",
+        label: "向左选择",
         shortcut: keyHint("selectLeftward", keys),
         icon: <ArrowLineLeft size={16} aria-hidden="true" />,
         active: false,
         run: () => store().selectLeftward(),
       },
       {
-        label: "Select rightward",
+        label: "向右选择",
         shortcut: keyHint("selectRightward", keys),
         icon: <ArrowLineRight size={16} aria-hidden="true" />,
         active: false,
@@ -65,11 +65,11 @@ export function TimelineToolPicker({ showSelectAroundPlayhead = true }) {
   const current = rows.find((row) => row.active) ?? rows[0];
   return (
     <Menu
-      aria-label="Timeline tools"
+      aria-label="时间线工具"
       trigger={
         <button
           type="button"
-          aria-label={`Timeline tool: ${current.label}`}
+          aria-label={`时间线工具：${current.label}`}
           className={cn(flatIdle, "gap-0.5")}
         >
           {current.icon}

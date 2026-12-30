@@ -17,7 +17,7 @@ let catalogRequest: Promise<CatalogItem[]> | null = null;
 function loadCatalog(): Promise<CatalogItem[]> {
   catalogRequest ??= studioApiFetch("/api/registry/blocks")
     .then((response) => {
-      if (!response.ok) throw new Error("Failed to load catalog");
+      if (!response.ok) throw new Error("加载目录失败");
       return response.json() as Promise<RegistryItem[]>;
     })
     .then((items) => {
@@ -55,7 +55,7 @@ export function useBlockCatalog() {
         setBlocks(items);
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load catalog");
+        setError(err instanceof Error ? err.message : "加载目录失败");
       } finally {
         if (!cancelled) setLoading(false);
       }

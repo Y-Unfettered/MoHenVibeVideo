@@ -77,7 +77,7 @@ type RenderScale = "auto" | "1080p" | "4k";
 const SCALE_OPTION_ORDER: RenderScale[] = ["auto", "1080p", "4k"];
 
 const SCALE_LABEL: Record<RenderScale, string> = {
-  auto: "Auto",
+  auto: "自动",
   "1080p": "1080p",
   "4k": "4K",
 };
@@ -137,7 +137,7 @@ function scaleOptionLabel(
     ? `${SCALE_LABEL[scale]} · ${resolved.width}×${resolved.height}`
     : SCALE_LABEL[scale];
   if (dims && !scaleApplies(scale, dims)) {
-    return `${base} (not the shape of ${dims.width}×${dims.height})`;
+    return `${base}（与 ${dims.width}×${dims.height} 形状不符）`;
   }
   return base;
 }
@@ -200,7 +200,7 @@ function FormatInfoTooltip({ format }: { format: "mp4" | "webm" | "mov" | "gif" 
     <div ref={triggerRef} className="relative" onPointerEnter={show} onPointerLeave={hide}>
       <button
         type="button"
-        aria-label="About video formats"
+        aria-label="关于视频格式"
         aria-expanded={open}
         aria-describedby={open ? panelId : undefined}
         onFocus={show}
@@ -262,9 +262,9 @@ const FORMAT_OPTIONS: SelectOption[] = [
 ];
 
 const QUALITY_OPTIONS: SelectOption[] = [
-  { value: "draft", label: "Draft" },
-  { value: "standard", label: "Standard" },
-  { value: "high", label: "High Quality" },
+  { value: "draft", label: "草稿" },
+  { value: "standard", label: "标准" },
+  { value: "high", label: "高质量" },
 ];
 
 function FormatExportButton({
@@ -317,11 +317,11 @@ function FormatExportButton({
       <div className="grid grid-cols-2 gap-2">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1">
-            <span className="text-step-10 text-text-4">Format</span>
+            <span className="text-step-10 text-text-4">格式</span>
             <FormatInfoTooltip format={format} />
           </div>
           <Select
-            label="Format"
+            label="格式"
             value={format}
             options={FORMAT_OPTIONS}
             disabled={isRendering}
@@ -333,9 +333,9 @@ function FormatExportButton({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-step-10 text-text-4">Resolution</span>
+          <span className="text-step-10 text-text-4">分辨率</span>
           <Select
-            label="Resolution"
+            label="分辨率"
             value={resolution}
             options={SCALE_OPTION_ORDER.map((value) => ({
               value,
@@ -347,9 +347,9 @@ function FormatExportButton({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-step-10 text-text-4">Frame rate</span>
+          <span className="text-step-10 text-text-4">帧率</span>
           <Select
-            label="Frame rate"
+            label="帧率"
             value={String(fps)}
             options={getRenderFpsOptions(format)}
             disabled={isRendering}
@@ -362,9 +362,9 @@ function FormatExportButton({
         </div>
         {showQuality && (
           <div className="flex flex-col gap-1">
-            <span className="text-step-10 text-text-4">Quality</span>
+            <span className="text-step-10 text-text-4">质量</span>
             <Select
-              label="Quality"
+              label="质量"
               value={quality}
               options={QUALITY_OPTIONS}
               disabled={isRendering}
@@ -399,7 +399,7 @@ function FormatExportButton({
         data-testid="renders-export"
         loading={isRendering}
         disabled={exportBlocked}
-        title={missingFfmpeg ? "Install FFmpeg to export. See the note above." : undefined}
+        title={missingFfmpeg ? "安装 FFmpeg 后才能导出，见上方说明。" : undefined}
         onClick={() => {
           // loading already disables the button; this guard also stops a
           // double-click in the same frame from enqueueing two renders.
@@ -420,7 +420,7 @@ function FormatExportButton({
         // (AE3), which is exactly what it used to do.
         className="w-full"
       >
-        {isRendering ? "Rendering…" : "Export"}
+        {isRendering ? "渲染中…" : "导出"}
       </Button>
       <RenderDurationNote durationMs={lastRenderDurationMs} isRendering={isRendering} />
     </div>
@@ -483,7 +483,7 @@ export const RenderQueue = memo(function RenderQueue({
             <IconButton
               size="sm"
               onClick={onDismissActionError}
-              aria-label="Dismiss error"
+              aria-label="关闭错误提示"
               className="shrink-0"
               icon={
                 <svg
@@ -511,7 +511,7 @@ export const RenderQueue = memo(function RenderQueue({
             <p className="text-step-10 text-danger-ink text-center">{loadError}</p>
             {onRetryLoad && (
               <Button size="sm" variant="secondary" onClick={onRetryLoad}>
-                Retry
+                重试
               </Button>
             )}
           </div>
@@ -542,20 +542,20 @@ export const RenderQueue = memo(function RenderQueue({
                 strokeLinejoin="round"
               />
             </svg>
-            <p className="text-step-10 text-text-5 text-center">No renders yet</p>
+            <p className="text-step-10 text-text-5 text-center">尚无渲染记录</p>
           </div>
         ) : (
           <div>
             {completedCount > 0 && (
               <div className="flex items-center justify-between px-3 py-1.5 border-b border-border">
                 <span className="text-step-10 text-text-4">
-                  {jobs.length} render{jobs.length === 1 ? "" : "s"}
+                  {jobs.length} 条渲染记录
                 </span>
                 {/* "Hide", not "Clear": files stay on disk (delete is per-row
                     and confirmed); hidden rows don't resurrect on reload. */}
-                <Tooltip label="Hide finished renders from this list (files stay on disk)">
+                <Tooltip label="从此列表隐藏已完成的渲染（文件保留在磁盘上）">
                   <Button size="sm" variant="ghost" onClick={onClearCompleted}>
-                    Hide finished
+                    隐藏已完成
                   </Button>
                 </Tooltip>
               </div>

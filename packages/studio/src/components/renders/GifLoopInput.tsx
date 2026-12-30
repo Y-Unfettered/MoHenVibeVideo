@@ -23,7 +23,7 @@ export function GifLoopInput({
   if (format !== "gif") return null;
   return (
     <label className="flex flex-col gap-1 text-step-10 text-text-4">
-      GIF loop count (0 = forever, max 65535)
+      GIF 循环次数（0 = 无限，最大 65535）
       <input
         type="number"
         min={0}

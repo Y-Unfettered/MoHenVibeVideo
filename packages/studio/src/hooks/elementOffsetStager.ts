@@ -11,12 +11,11 @@ import { captureStudioPathOffset, restoreStudioPathOffset } from "../components/
 import { gsapHoldsTranslate } from "./gsapRuntimeKeyframes";
 import { markStudioSaveErrorAlreadyToasted } from "../utils/studioSaveDiagnostics";
 
-const GSAP_TOOK_OVER =
-  "The animation took over this layer's position during the move, so it was not saved.";
+const GSAP_TOOK_OVER = "移动过程中动画接管了此图层的位置，因此未保存。";
 
 const ELEMENT_OFFSET_REFUSED: Record<ElementOffsetRefusal, string> = {
-  anchored: "This layer is anchored from its right or bottom edge. Move it in the Code tab.",
-  percent: "This layer's position is set in percent. Move it in the Code tab.",
+  anchored: "此图层以右边缘或底边缘为锚点。请在代码标签页中移动它。",
+  percent: "此图层的位置以百分比设置。请在代码标签页中移动它。",
 };
 
 export interface ElementOffsetStagerDeps {
@@ -69,7 +68,7 @@ function stagePlainTranslate(
     if (el.style.getPropertyValue("translate") === written) restoreStudioPathOffset(el, before);
   };
   const key = coalesceKey ?? `move:${++plainMoveCounter}`;
-  const options = { label: "Move layer", coalesceKey: key, coalesceMs: Number.POSITIVE_INFINITY };
+  const options = { label: "移动图层", coalesceKey: key, coalesceMs: Number.POSITIVE_INFINITY };
   const save = () =>
     commitPositionPatchToHtml(selection, patches, options).catch((error) => {
       rollback();
@@ -107,7 +106,7 @@ export function stageElementOffset(
   };
   const save = () =>
     commitPositionPatchToHtml(selection, result, {
-      label: "Move layer",
+      label: "移动图层",
       coalesceKey: coalesceKey ?? `element-offset:${getDomEditTargetKey(selection)}`,
       ...(coalesceKey && { coalesceMs: Number.POSITIVE_INFINITY }),
     }).catch((error) => {

@@ -255,11 +255,17 @@ export function SelectField({
   label: string;
   value: string;
   disabled?: boolean;
-  options: string[];
+  options: Array<string | { value: string; label: string }>;
   onChange: (nextValue: string) => void;
 }) {
   const track = useTrackDesignInput();
-  const renderedOptions = value && !options.includes(value) ? [value, ...options] : options;
+  const normalizedOptions = options.map((option) =>
+    typeof option === "string" ? { value: option, label: option } : option,
+  );
+  const renderedOptions =
+    value && !normalizedOptions.some((option) => option.value === value)
+      ? [{ value, label: value }, ...normalizedOptions]
+      : normalizedOptions;
   return (
     <label className={`${FIELD} flex items-center gap-3`}>
       <span className="shrink-0 text-[11px] font-medium text-neutral-500">{label}</span>
@@ -273,8 +279,8 @@ export function SelectField({
         className="min-w-0 w-full appearance-none bg-transparent text-[11px] font-medium text-neutral-100 outline-hidden disabled:cursor-not-allowed disabled:text-neutral-600"
       >
         {renderedOptions.map((option) => (
-          <option key={option} value={option}>
-            {option}
+          <option key={option.value} value={option.value}>
+            {option.label}
           </option>
         ))}
       </select>
@@ -335,7 +341,27 @@ export function Section({
 // Stable hook for e2e/automation to locate a section without depending on the
 // display copy (h3 textContent matching breaks on wording tweaks or, if this
 // panel is ever localized, on translation).
+const SECTION_TITLE_SLUGS: Record<string, string> = {
+  动画: "animation",
+  布局: "layout",
+  文本: "text",
+  样式: "style",
+  弹性布局: "flex",
+  圆角: "radius",
+  描边: "stroke",
+  效果: "effects",
+  裁剪: "clip",
+  透明度: "transparency",
+  填充: "fill",
+  时间: "timing",
+  图片: "image",
+  视频: "video",
+  音频: "audio",
+};
+
 function slugifyPanelSectionTitle(title: string): string {
+  const known = SECTION_TITLE_SLUGS[title.trim()];
+  if (known) return known;
   return title
     .trim()
     .toLowerCase()

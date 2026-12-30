@@ -51,7 +51,7 @@ describe("planLinkEdit", () => {
 
   it("unlink strips data-link from both members", () => {
     const plan = planLinkEdit({ kind: "unlink", elements: [video, audio] }, elements);
-    expect(plan?.label).toBe("Unlink clips");
+    expect(plan?.label).toBe("取消链接片段");
     expect(plan?.transform(SOURCE)).not.toContain("data-link");
   });
 
@@ -87,7 +87,7 @@ describe("planLinkEdit into sync", () => {
 
   it("moves one clip's start, leaving its partner and link alone", () => {
     const plan = planLinkEdit({ kind: "move-into-sync", element: late, start: 2 }, [video, late]);
-    expect(plan?.label).toBe("Move into Sync");
+    expect(plan?.label).toBe("移入同步");
     const html = plan?.transform(drifted) ?? "";
     expect(html).toContain('id="talk-audio" src="talk.mp4" data-sync-origin="lk-1" data-start="2"');
     expect(html).toContain('id="talk" src="talk.mp4" muted data-sync-origin="lk-1" data-start="2"');
@@ -98,7 +98,7 @@ describe("planLinkEdit into sync", () => {
       video,
       late,
     ]);
-    expect(plan?.label).toBe("Slip into Sync");
+    expect(plan?.label).toBe("滑动至同步");
     const html = plan?.transform(drifted) ?? "";
     expect(html).toContain('data-start="2.5" data-duration="6" data-media-start="0.5"');
   });

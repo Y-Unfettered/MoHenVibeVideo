@@ -44,7 +44,7 @@ vi.mock("./useDomEditOverlayRects", () => {
 
 const BOX = '[data-dom-edit-selection-box="true"]';
 const DOTS = "div.h-4.w-4";
-const ROTATE = '[aria-label="Rotate selection"]';
+const ROTATE = '[aria-label="旋转所选元素"]';
 const RECT = { left: 100, top: 100, width: 200, height: 100, editScaleX: 1, editScaleY: 1 };
 let root: Root;
 let host: HTMLElement;

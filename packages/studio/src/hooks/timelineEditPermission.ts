@@ -18,10 +18,10 @@ export function projectForTimelineSave(
   showToast: (message: string, tone?: "error" | "info") => void,
 ): string | TimelineEditOutcome {
   if (isRecording) {
-    showToast("Cannot edit timeline while recording", "error");
-    return { status: "refused", reason: "Cannot edit timeline while recording" };
+    showToast("录制期间无法编辑时间线", "error");
+    return { status: "refused", reason: "录制期间无法编辑时间线" };
   }
-  return projectId ?? failedTimelineSave("No project is open", showToast);
+  return projectId ?? failedTimelineSave("没有打开的项目", showToast);
 }
 
 export function failedTimelineSave(

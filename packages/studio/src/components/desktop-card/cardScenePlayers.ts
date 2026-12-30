@@ -201,7 +201,7 @@ function playCommentScene(ctx: SceneContext, fromSeam: boolean): void {
     );
     ctx.moveCursor({ x: 352, y: 214 }, 0.6, EASE.out);
   });
-  const words = "Make this bolder";
+  const words = "让它更醒目";
   for (let k = 1; k <= words.length; k++) {
     ctx.at(3.5 + k * 0.055, () => {
       if (stage.bubbleText) stage.bubbleText.textContent = words.slice(0, k);

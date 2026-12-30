@@ -107,10 +107,10 @@ it("pins authored keyframes outside the clip to an inspectable boundary marker",
   const before = host.querySelectorAll<HTMLButtonElement>('[data-keyframe-outside-clip="before"]');
   const after = host.querySelector<HTMLButtonElement>('[data-keyframe-outside-clip="after"]');
   expect(Array.from(before, (marker) => marker.style.left)).toEqual(["-35px", "-23px"]);
-  expect(before[0]?.getAttribute("aria-label")).toBe("position keyframe at 6s (before clip)");
+  expect(before[0]?.getAttribute("aria-label")).toBe("位置 关键帧，位于 6s（位于片段前）");
   expect(after?.style.left).toBe("201px");
-  expect(after?.getAttribute("aria-label")).toBe("position keyframe at 22s (after clip)");
-  expect(host.querySelectorAll('button[aria-label*="keyframe at"]')).toHaveLength(4);
+  expect(after?.getAttribute("aria-label")).toBe("位置 关键帧，位于 22s（位于片段后）");
+  expect(host.querySelectorAll('button[aria-label*="关键帧，位于"]')).toHaveLength(4);
 
   act(() => root.unmount());
 });
@@ -307,7 +307,7 @@ describe("TimelineClipDiamonds", () => {
   it("gives keyframes time-based names and native keyboard selection semantics", () => {
     const { host, root, onClickKeyframe } = renderDiamonds();
     const diamond = host.querySelector<HTMLButtonElement>('button[title="50%"]')!;
-    expect(diamond.getAttribute("aria-label")).toBe("Motion keyframe at 15s");
+    expect(diamond.getAttribute("aria-label")).toBe("运动 关键帧，位于 15s");
     expect(diamond.getAttribute("aria-pressed")).toBe("false");
     act(() => diamond.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
     expect(onClickKeyframe).toHaveBeenCalledWith(
@@ -1276,8 +1276,8 @@ describe("TimelineClipDiamonds", () => {
     const { host, onSelectSegment, root } = renderSegmentLane(false);
     expect(host.querySelectorAll("[data-keyframe-ease-segment]").length).toBe(2);
     const ease = host.querySelector<HTMLButtonElement>("[data-keyframe-ease-button]")!;
-    expect(ease.getAttribute("aria-label")).toBe("Edit none easing after 10s");
-    expect(ease.getAttribute("title")).toBe("Edit none easing");
+    expect(ease.getAttribute("aria-label")).toBe("编辑 10s 之后的 none 缓动");
+    expect(ease.getAttribute("title")).toBe("编辑 none 缓动");
     expect(ease.classList.contains("opacity-40")).toBe(true);
     act(() => ease.click());
     expect(onSelectSegment).toHaveBeenCalledOnce();

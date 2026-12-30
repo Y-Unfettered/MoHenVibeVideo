@@ -421,7 +421,7 @@ export const BeatStrip = memo(function BeatStrip({
           <div
             key={`${t}-${i}`}
             className="absolute select-none"
-            title={`Drag to move · ${heldHint({ alt: true }, "click", "-")} to delete`}
+            title={`拖动以移动 · ${heldHint({ alt: true }, "单击", "-")}删除`}
             draggable={false}
             style={{
               left: x - BEAT_HIT_W / 2,

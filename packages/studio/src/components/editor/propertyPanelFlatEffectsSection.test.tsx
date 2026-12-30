@@ -66,7 +66,7 @@ describe("FlatEffectsSection", () => {
     const onCommit = vi.fn();
     const props = sectionProps(neutralGrading(), onCommit);
     const { host, root } = renderInto(<FlatEffectsSection {...props} />);
-    expect(host.textContent).not.toContain("Styles");
+    expect(host.textContent).not.toContain("样式");
     expect(props.onRequestPresetPreviews).not.toHaveBeenCalled();
     const retro = host.querySelector<HTMLButtonElement>(
       '[data-flat-effect-group="Retro & Glitch"]',
@@ -187,7 +187,7 @@ describe("FlatEffectsSection", () => {
     });
     if (!grading) throw new Error("expected chromatic grading");
     const { host, root } = renderInto(<FlatEffectsSection {...sectionProps(grading, onCommit)} />);
-    expect(host.textContent).toContain("Angle");
+    expect(host.textContent).toContain("角度");
     const effect = host.querySelector('[data-flat-effect-editor="chromaticAberration"]');
     if (!effect) throw new Error("expected chromatic effect");
     const rows = effect.querySelectorAll('[data-flat-slider-track="true"]');
@@ -212,11 +212,11 @@ describe("FlatEffectsSection", () => {
     if (!grading) throw new Error("expected ASCII grading");
     const { host, root } = renderInto(<FlatEffectsSection {...sectionProps(grading, onCommit)} />);
     expect(
-      host.querySelector<HTMLSelectElement>('select[aria-label="Style"]')?.options,
+      host.querySelector<HTMLSelectElement>('select[aria-label="样式"]')?.options,
     ).toHaveLength(8);
     expect(host.querySelectorAll('[data-flat-toggle="true"]')).toHaveLength(2);
     expect(host.querySelector('[data-flat-effect-editor="ascii"]')?.textContent).not.toContain(
-      "Mix",
+      "混合量",
     );
     expect(host.querySelectorAll("[data-flat-effects-palette-preset]")).toHaveLength(
       HF_COLOR_GRADING_PALETTES.length,
@@ -245,8 +245,8 @@ describe("FlatEffectsSection", () => {
     const { host, root } = renderInto(<FlatEffectsSection {...sectionProps(grading, onCommit)} />);
     expect(
       host.querySelector('[data-flat-effect-editor="digitalGlitch"]')?.textContent,
-    ).not.toContain("Mix");
-    const reset = host.querySelector<HTMLButtonElement>('[title="Reset Digital Glitch"]');
+    ).not.toContain("混合量");
+    const reset = host.querySelector<HTMLButtonElement>('[title="重置数字故障"]');
     act(() => reset?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onCommit.mock.calls.at(-1)?.[0].effects).toMatchObject(
       HF_COLOR_GRADING_EFFECT_APPLY_DEFAULTS.digitalGlitch,
@@ -264,7 +264,7 @@ describe("FlatEffectsSection", () => {
     });
     if (!grading) throw new Error("expected multi-effect grading");
     const { host, root } = renderInto(<FlatEffectsSection {...sectionProps(grading, onCommit)} />);
-    const remove = host.querySelector<HTMLButtonElement>('[title="Remove Blur"]');
+    const remove = host.querySelector<HTMLButtonElement>('[title="移除模糊"]');
     act(() => remove?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onCommit.mock.calls.at(-1)?.[0].effects.blur).toBe(0);
     expect(onCommit.mock.calls.at(-1)?.[0].effects.pixelate).toBe(

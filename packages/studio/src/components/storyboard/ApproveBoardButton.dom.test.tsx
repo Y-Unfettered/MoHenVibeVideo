@@ -34,7 +34,7 @@ it("approves without the desktop app: copies the go for the person's own agent",
   await press();
   expect(copy).toHaveBeenCalledWith(APPROVE_WORDS);
   expect(showToast).toHaveBeenCalledWith(
-    "Copied. Paste it to your agent to start the build.",
+    "已复制。粘贴给你的智能体以开始构建。",
     "info",
   );
   expect(track).toHaveBeenCalledWith("storyboard_action", { action: "approve_copied" });

@@ -34,7 +34,7 @@ function renderPanel(onRender = vi.fn()) {
   });
 
   const trigger = host.querySelector<HTMLButtonElement>(
-    'button[aria-label="Shortcuts and tools"]',
+    'button[aria-label="快捷键与工具"]',
   )!;
   return { host, trigger, onRender };
 }
@@ -91,7 +91,7 @@ describe("ShortcutsPanel", () => {
         expect(document.activeElement).toBe(trigger);
       } else {
         const panelInput = document.querySelector<HTMLInputElement>(
-          '[aria-label="Jump to frame"]',
+          '[aria-label="跳到帧"]',
         )!;
         panelInput.focus();
         eventTarget = panelInput;
@@ -103,7 +103,7 @@ describe("ShortcutsPanel", () => {
       });
 
       expect(trigger.getAttribute("aria-expanded")).toBe("false");
-      expect(document.querySelector('[aria-label="Jump to frame"]')).toBeNull();
+      expect(document.querySelector('[aria-label="跳到帧"]')).toBeNull();
     },
   );
 
@@ -112,7 +112,7 @@ describe("ShortcutsPanel", () => {
 
     pressQuestionMark(document.body);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(panelOf(trigger).textContent).toContain("Show / hide this panel");
+    expect(panelOf(trigger).textContent).toContain("显示 / 隐藏此面板");
 
     pressQuestionMark(document.activeElement ?? document.body);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -163,7 +163,7 @@ describe("ShortcutsPanel", () => {
     const { trigger } = renderPanel();
     openPanel(trigger);
 
-    pressQuestionMark(document.querySelector<HTMLInputElement>('[aria-label="Jump to frame"]')!);
+    pressQuestionMark(document.querySelector<HTMLInputElement>('[aria-label="跳到帧"]')!);
 
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
   });
@@ -193,18 +193,18 @@ describe("ShortcutsPanel", () => {
     document.removeEventListener("pointerdown", preventDefault, true);
     expect(pointerDown.defaultPrevented).toBe(true);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    expect(document.querySelector('[aria-label="Jump to frame"]')).toBeNull();
+    expect(document.querySelector('[aria-label="跳到帧"]')).toBeNull();
   });
 
   it("does not close on a click inside the panel", () => {
     const { trigger } = renderPanel();
     openPanel(trigger);
-    const panelInput = document.querySelector<HTMLInputElement>('[aria-label="Jump to frame"]')!;
+    const panelInput = document.querySelector<HTMLInputElement>('[aria-label="跳到帧"]')!;
 
     act(() => pressAndClick(panelInput));
 
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(document.querySelector('[aria-label="Jump to frame"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="跳到帧"]')).not.toBeNull();
   });
 
   it("toggles once per trigger click", () => {
@@ -268,19 +268,19 @@ describe("ShortcutsPanel", () => {
         );
       });
       const trigger = host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Shortcuts and tools"]',
+        'button[aria-label="快捷键与工具"]',
       )!;
       openPanel(trigger);
       return panelOf(trigger).textContent ?? "";
     };
     const withoutSplit = DEFAULT_SHORTCUT_SECTIONS.map((section) => ({
       ...section,
-      hints: section.hints.filter((hint) => hint.label !== "Split clip at playhead"),
+      hints: section.hints.filter((hint) => hint.label !== "在播放头处分割片段"),
     }));
 
-    expect(listed()).toContain("Split clip at playhead");
-    expect(listed(withoutSplit)).not.toContain("Split clip at playhead");
-    expect(listed(withoutSplit)).toContain("Toggle fullscreen");
+    expect(listed()).toContain("在播放头处分割片段");
+    expect(listed(withoutSplit)).not.toContain("在播放头处分割片段");
+    expect(listed(withoutSplit)).toContain("切换全屏");
   });
 
   it("renders an embedder list that repeats a key or a section title without key clashes", () => {
@@ -302,7 +302,7 @@ describe("ShortcutsPanel", () => {
         <PlayerControls onTogglePlay={vi.fn()} onSeek={vi.fn()} shortcutSections={sections} />,
       );
     });
-    openPanel(host.querySelector<HTMLButtonElement>('button[aria-label="Shortcuts and tools"]')!);
+    openPanel(host.querySelector<HTMLButtonElement>('button[aria-label="快捷键与工具"]')!);
 
     expect(document.body.textContent).toContain("Select");
     expect(document.body.textContent).toContain("Snap");
@@ -317,7 +317,7 @@ describe("ShortcutsPanel", () => {
       mount(host).render(<ShortcutsButton sections={[{ title: "Host", hints: [] }]} />);
     });
     const button = host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Shortcuts and tools"]',
+      'button[aria-label="快捷键与工具"]',
     )!;
 
     act(() => button.focus());
@@ -326,7 +326,7 @@ describe("ShortcutsPanel", () => {
     });
 
     const tip = document.querySelector<HTMLElement>('[role="tooltip"]');
-    expect(tip?.textContent).toBe("Shortcuts and tools");
+    expect(tip?.textContent).toBe("快捷键与工具");
     expect(button.getAttribute("aria-describedby")).toBe(tip?.id);
   });
 
@@ -340,11 +340,11 @@ describe("ShortcutsPanel", () => {
       act(() => {
         mount(host).render(<ShortcutsButton sections={[{ title: "Host", hints: [] }]} />);
       });
-      openPanel(host.querySelector<HTMLButtonElement>('button[aria-label="Shortcuts and tools"]')!);
+      openPanel(host.querySelector<HTMLButtonElement>('button[aria-label="快捷键与工具"]')!);
       expect(document.body.textContent).toContain("Host");
       expect(document.body.textContent).toContain("00:02");
 
-      const input = document.querySelector<HTMLInputElement>('input[aria-label="Jump to frame"]')!;
+      const input = document.querySelector<HTMLInputElement>('input[aria-label="跳到帧"]')!;
       act(() => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
           input,

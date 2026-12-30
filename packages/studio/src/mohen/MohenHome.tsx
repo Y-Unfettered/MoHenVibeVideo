@@ -342,7 +342,7 @@ function MohenHome() {
                     <i />
                   </div>
                 </div>
-                <span className="mohen-art-tag">EDIT · PREVIEW · ITERATE</span>
+                <span className="mohen-art-tag">编辑 · 预览 · 迭代</span>
                 <span className="mh-hero-float">✓ 当前镜头预览</span>
               </div>
             </section>
@@ -352,7 +352,7 @@ function MohenHome() {
           <section className="mohen-home-project-section">
             <div className="mohen-home-section-title">
               <div>
-                <span>{section === "inspiration" ? "SAVED / 收藏" : "WORKSPACE / 工作区"}</span>
+                <span>{section === "inspiration" ? "收藏" : "工作区"}</span>
                 <h2>{section === "inspiration" ? "我的灵感" : "最近项目"}</h2>
                 <p>
                   {section === "inspiration"
@@ -432,7 +432,7 @@ function MohenHome() {
           <section className="mohen-home-project-section">
             <div className="mohen-home-section-title">
               <div>
-                <span>TOOLS / 本地工具</span>
+                <span>本地工具</span>
                 <h2>我的自定义能力</h2>
                 <p>统一接入自己常用的工具。连接器尚未配置，不会自动调用任何服务。</p>
               </div>
@@ -494,7 +494,7 @@ function MohenHome() {
           <form className="mohen-home-dialog" onSubmit={createProject}>
             <header>
               <div>
-                <span>NEW PROJECT</span>
+                <span>新建项目</span>
                 <h2>新建视频项目</h2>
               </div>
               <button type="button" aria-label="取消新建" onClick={() => setCreate(false)}>

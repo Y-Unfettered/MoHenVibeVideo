@@ -167,7 +167,7 @@ describe("TimelineTrackHeader", () => {
       audioGroupAutomation: automation,
     };
     const view = renderHeader({ keyframeClip: clip, trackElements: [clip], animations: [] });
-    expect(view.host.textContent).toContain("Voiceover is also fading this.");
+    expect(view.host.textContent).toContain("旁白 也在对它做淡化。");
     act(() => view.root.unmount());
   });
 
@@ -194,7 +194,7 @@ describe("TimelineTrackHeader", () => {
       audioGroupLabel: "Voiceover",
     };
     const view = renderHeader({ keyframeClip: clip, trackElements: [clip], animations: [] });
-    expect(view.host.textContent).not.toContain("is also fading this");
+    expect(view.host.textContent).not.toContain("也在对它做淡化");
     act(() => view.root.unmount());
   });
 
@@ -239,7 +239,7 @@ describe("TimelineTrackHeader", () => {
     });
 
     expect(
-      view.host.querySelector<HTMLButtonElement>('button[aria-label="Next Position keyframe"]')
+      view.host.querySelector<HTMLButtonElement>('button[aria-label="下一个 位置 关键帧"]')
         ?.disabled,
     ).toBe(false);
     act(() => view.root.unmount());
@@ -249,18 +249,18 @@ describe("TimelineTrackHeader", () => {
   // otherwise invisible from the label column. A single-clip track stays silent.
   it("shows the track's clip count only once the track holds more than one clip", () => {
     const view = renderHeader({ clipCount: 1 });
-    expect(view.host.querySelector('[aria-label="1 clips"]')).toBeNull();
+    expect(view.host.querySelector('[aria-label="1 个片段"]')).toBeNull();
 
     view.rerender({ clipCount: 3 });
-    expect(view.host.querySelector('[aria-label="3 clips"]')?.textContent).toBe("3");
+    expect(view.host.querySelector('[aria-label="3 个片段"]')?.textContent).toBe("3");
     act(() => view.root.unmount());
   });
 
   // `data-hidden` silences an audio track, so its toggle is a mute, offered in
   // both states: an agent writes alternatives muted and the author flips them.
   it.each([
-    [false, "Mute track 1"],
-    [true, "Unmute track 1"],
+    [false, "静音轨道 1"],
+    [true, "取消静音轨道 1"],
   ])("offers the audio track toggle when hidden=%s", (isTrackHidden, label) => {
     const audio: TimelineElement = { ...ELEMENT, tag: "audio" };
     const view = renderHeader({
@@ -284,7 +284,7 @@ describe("TimelineTrackHeader", () => {
       isAudioTrack: true,
       animations: [],
     });
-    expect(view.host.querySelector('button[aria-label="Hide track 1"]')).not.toBeNull();
+    expect(view.host.querySelector('button[aria-label="隐藏轨道 1"]')).not.toBeNull();
     act(() => view.root.unmount());
   });
 
@@ -293,7 +293,7 @@ describe("TimelineTrackHeader", () => {
     const labels = Array.from(view.host.querySelectorAll("button")).map((b) =>
       b.getAttribute("aria-label"),
     );
-    expect(labels.some((l) => l && /^Hide track/.test(l))).toBe(true);
+    expect(labels.some((l) => l && /^隐藏轨道/.test(l))).toBe(true);
     act(() => view.root.unmount());
   });
 
@@ -301,10 +301,10 @@ describe("TimelineTrackHeader", () => {
   // in every disclosure state — a hover-gated eye is unusable by keyboard.
   it("keeps the visibility eye mounted whether the layer is expanded or collapsed", () => {
     const view = renderHeader({ expanded: true });
-    expect(view.host.querySelector('button[aria-label="Hide track 1"]')).not.toBeNull();
+    expect(view.host.querySelector('button[aria-label="隐藏轨道 1"]')).not.toBeNull();
 
     view.rerender({ expanded: false });
-    expect(view.host.querySelector('button[aria-label="Hide track 1"]')).not.toBeNull();
+    expect(view.host.querySelector('button[aria-label="隐藏轨道 1"]')).not.toBeNull();
     act(() => view.root.unmount());
   });
 
@@ -314,10 +314,10 @@ describe("TimelineTrackHeader", () => {
   it("announces the display track number but toggles with the real fractional key", () => {
     const onToggleTrackHidden = vi.fn();
     const view = renderHeader({ onToggleTrackHidden });
-    const eye = view.host.querySelector<HTMLButtonElement>('button[aria-label="Hide track 1"]');
+    const eye = view.host.querySelector<HTMLButtonElement>('button[aria-label="隐藏轨道 1"]');
 
     expect(eye).not.toBeNull();
-    expect(eye?.title).toBe("Hide track 1");
+    expect(eye?.title).toBe("隐藏轨道 1");
     expect(view.host.innerHTML).not.toContain("0.16666666666666666");
 
     act(() => eye?.click());
@@ -330,7 +330,7 @@ describe("TimelineTrackHeader", () => {
     const onTogglePropertyGroupKeyframe = vi.fn();
     const view = renderHeader({ currentTime: 0.5, onTogglePropertyGroupKeyframe });
 
-    click(view.host, "Add Opacity keyframe");
+    click(view.host, "添加 不透明度 关键帧");
     expect(onTogglePropertyGroupKeyframe).toHaveBeenLastCalledWith(
       ELEMENT,
       expect.objectContaining({
@@ -343,7 +343,7 @@ describe("TimelineTrackHeader", () => {
     );
 
     view.rerender({ currentTime: 1, onTogglePropertyGroupKeyframe });
-    click(view.host, "Remove Opacity keyframe");
+    click(view.host, "移除 不透明度 关键帧");
     expect(onTogglePropertyGroupKeyframe).toHaveBeenLastCalledWith(
       ELEMENT,
       expect.objectContaining({
@@ -376,9 +376,9 @@ describe("TimelineTrackHeader", () => {
       onSeek,
     });
 
-    click(view.host, "Next Position keyframe");
+    click(view.host, "下一个 位置 关键帧");
     expect(onSeek).toHaveBeenLastCalledWith(2);
-    click(view.host, "Previous Position keyframe");
+    click(view.host, "上一个 位置 关键帧");
     expect(onSeek).toHaveBeenLastCalledWith(0);
     expect(onSeek).not.toHaveBeenCalledWith(1.5);
     act(() => view.root.unmount());
@@ -418,13 +418,13 @@ describe("TimelineTrackHeader", () => {
   it("fills the toggle diamond exactly at that group's keyframe", () => {
     const view = renderHeader({ currentTime: 0.5 });
     const positionToggle = view.host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Add Position keyframe"]',
+      'button[aria-label="添加 位置 关键帧"]',
     );
     expect(positionToggle?.textContent).toBe("◇");
 
     view.rerender({ currentTime: 1 });
     expect(
-      view.host.querySelector<HTMLButtonElement>('button[aria-label="Remove Position keyframe"]')
+      view.host.querySelector<HTMLButtonElement>('button[aria-label="移除 位置 关键帧"]')
         ?.textContent,
     ).toBe("◆");
     act(() => view.root.unmount());
@@ -467,7 +467,7 @@ describe("TimelineTrackHeader", () => {
 
     // The same sampled value is what an added keyframe gets stamped with, so a
     // header insert lands on the existing curve instead of deforming it.
-    click(view.host, "Add Position keyframe");
+    click(view.host, "添加 位置 关键帧");
     expect(onTogglePropertyGroupKeyframe).toHaveBeenCalledOnce();
     expect(onTogglePropertyGroupKeyframe.mock.calls[0][1]).toMatchObject({
       properties: { x: 12.5, y: 6.25 },
@@ -478,14 +478,14 @@ describe("TimelineTrackHeader", () => {
   it("disables the previous chevron at or before the group's first keyframe", () => {
     const view = renderHeader({ currentTime: 0 });
     const prevAt0 = view.host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Previous Position keyframe"]',
+      'button[aria-label="上一个 位置 关键帧"]',
     );
     expect(prevAt0).not.toBeNull();
     expect(prevAt0?.disabled).toBe(true);
 
     view.rerender({ currentTime: 1 });
     const prevAt1 = view.host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Previous Position keyframe"]',
+      'button[aria-label="上一个 位置 关键帧"]',
     );
     expect(prevAt1?.disabled).toBe(false);
     act(() => view.root.unmount());
@@ -586,7 +586,7 @@ describe("TimelineTrackHeader", () => {
           showAudioEffects,
         });
         const button = host
-          .querySelector('[data-automation-lane-label="Peaking EQ 1.6 kHz · Gain"]')
+          .querySelector('[data-automation-lane-label="峰值 EQ 1.6 kHz · 增益"]')
           ?.querySelector("button");
         const state = {
           label: button?.getAttribute("aria-label") ?? null,
@@ -596,7 +596,7 @@ describe("TimelineTrackHeader", () => {
         return state;
       };
       expect(gainLabel()).toEqual({
-        label: "Show Peaking EQ 1.6 kHz · Gain in the effect rack",
+        label: "在效果机架中显示 峰值 EQ 1.6 kHz · 增益",
         disabled: false,
       });
       expect(gainLabel(false)).toEqual({ label: null, disabled: true });
@@ -608,20 +608,20 @@ describe("TimelineTrackHeader", () => {
       // The attribute is the ROW's identity, which is the label: a row can hold
       // several clips' envelopes, whose lane targets differ from each other.
       expect(rows.map((r) => r.getAttribute("data-automation-lane-label"))).toEqual([
-        "Peaking EQ 1.6 kHz · Gain",
-        "Volume",
+        "峰值 EQ 1.6 kHz · 增益",
+        "音量",
       ]);
       // A band is named by its frequency: with several of them, "Peaking EQ" says
       // nothing about which is which. Bands sit above the level lanes.
       // Two lines per row: what the effect is, then which knob the envelope
       // drives. One line truncated mid-word in a column this narrow.
       expect(rows.map((r) => r.querySelector("[data-automation-lane-name]")?.textContent)).toEqual([
-        "Peaking EQ 1.6 kHz",
-        "Volume",
+        "峰值 EQ 1.6 kHz",
+        "音量",
       ]);
       expect(rows.map((r) => r.querySelector("[data-automation-lane-param]")?.textContent)).toEqual(
         [
-          "Gain",
+          "增益",
           // Volume has no effect behind it, so it has no second line at all.
           undefined,
         ],
@@ -650,7 +650,7 @@ describe("TimelineTrackHeader", () => {
         onRemoveAutomationLane,
       });
       const button = host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Remove Peaking EQ 1.6 kHz · Gain automation"]',
+        'button[aria-label="移除 峰值 EQ 1.6 kHz · 增益 自动化"]',
       );
       expect(button).not.toBeNull();
       act(() => button?.click());
@@ -660,7 +660,7 @@ describe("TimelineTrackHeader", () => {
 
     it("offers no remove button when the lanes are read-only", () => {
       const { host, root } = renderHeader({ keyframeClip: BED, animations: [] });
-      expect(host.querySelectorAll('button[aria-label$="automation"]')).toHaveLength(0);
+      expect(host.querySelectorAll('button[aria-label$="自动化"]')).toHaveLength(0);
       act(() => root.unmount());
     });
 
@@ -728,7 +728,7 @@ describe("TimelineTrackHeader", () => {
       const second = renderHeader({ ...ROW, keyframeClip: NARRATION_2 });
       // narration-1 has no volume envelope, but the row is still there — it is
       // the track's, and it was its sibling's before the selection moved.
-      expect(labels(first.host)).toEqual(["Peaking EQ 1 kHz · Gain", "Volume"]);
+      expect(labels(first.host)).toEqual(["峰值 EQ 1 kHz · 增益", "音量"]);
       expect(labels(second.host)).toEqual(labels(first.host));
       act(() => first.root.unmount());
       act(() => second.root.unmount());
@@ -744,11 +744,11 @@ describe("TimelineTrackHeader", () => {
         onRemoveAutomationLane,
       });
       expect(
-        Array.from(host.querySelectorAll('button[aria-label$="automation"]')).map((b) =>
+        Array.from(host.querySelectorAll('button[aria-label$="自动化"]')).map((b) =>
           b.getAttribute("aria-label"),
         ),
-      ).toEqual(["Remove Peaking EQ 1 kHz · Gain automation"]);
-      act(() => host.querySelector<HTMLButtonElement>('button[aria-label$="automation"]')?.click());
+      ).toEqual(["移除 峰值 EQ 1 kHz · 增益 自动化"]);
+      act(() => host.querySelector<HTMLButtonElement>('button[aria-label$="自动化"]')?.click());
       expect(onRemoveAutomationLane).toHaveBeenCalledWith("fx.n1.gain");
       act(() => root.unmount());
     });
@@ -758,7 +758,7 @@ describe("TimelineTrackHeader", () => {
       expect(view.host.textContent).not.toContain("narration-2");
       // Asserted on the rendered text, not a `title`: the name wraps now rather
       // than truncating, so it no longer carries a tooltip to be found by.
-      expect(view.host.textContent).toContain("Track 1");
+      expect(view.host.textContent).toContain("轨道 1");
       // Alone on the track it is still named for itself.
       view.rerender({
         ...ROW,
@@ -823,7 +823,7 @@ describe("TimelineTrackHeader", () => {
         expanded: false,
         isAudioTrack: true,
       });
-      expect(view.host.querySelector('button[aria-label="Effects"]')).not.toBeNull();
+      expect(view.host.querySelector('button[aria-label="效果"]')).not.toBeNull();
       act(() => view.root.unmount());
     });
 
@@ -835,7 +835,7 @@ describe("TimelineTrackHeader", () => {
         animations: [],
         expanded: false,
       });
-      expect(view.host.querySelector('button[aria-label="Effects"]')).toBeNull();
+      expect(view.host.querySelector('button[aria-label="效果"]')).toBeNull();
       act(() => view.root.unmount());
     });
 
@@ -851,13 +851,13 @@ describe("TimelineTrackHeader", () => {
         isAudioTrack: true,
       };
       const pointer = (host: HTMLElement) =>
-        host.querySelector('button[aria-label="Effects: group these clips first"]');
+        host.querySelector('button[aria-label="效果：请先将这些片段编组"]');
       const view = renderHeader(opts);
       expect(pointer(view.host)).not.toBeNull();
       // One clip needs no grouping — the real FX button takes its place.
       view.rerender({ ...opts, trackElements: [VOICE], clipCount: 1 });
       expect(pointer(view.host)).toBeNull();
-      expect(view.host.querySelector('button[aria-label="Effects"]')).not.toBeNull();
+      expect(view.host.querySelector('button[aria-label="效果"]')).not.toBeNull();
       act(() => view.root.unmount());
     });
 
@@ -886,7 +886,7 @@ describe("TimelineTrackHeader", () => {
       };
       const pointer = (host: HTMLElement) =>
         host.querySelector<HTMLButtonElement>(
-          'button[aria-label="Effects: group these clips first"]',
+          'button[aria-label="效果：请先将这些片段编组"]',
         );
       const view = renderHeader(opts);
       const button = pointer(view.host);
@@ -955,11 +955,11 @@ describe("TimelineTrackHeader", () => {
       const controls = line?.lastElementChild as HTMLElement | null;
       expect(controls?.className).toContain("ml-auto");
       expect(
-        controls?.querySelector('button[aria-label="Effects: group these clips first"]'),
+        controls?.querySelector('button[aria-label="效果：请先将这些片段编组"]'),
       ).not.toBeNull();
       // And the clip count is beside the name, not out with the controls.
-      expect(controls?.querySelector('[aria-label="2 clips"]')).toBeNull();
-      expect(line?.querySelector('[aria-label="2 clips"]')).not.toBeNull();
+      expect(controls?.querySelector('[aria-label="2 个片段"]')).toBeNull();
+      expect(line?.querySelector('[aria-label="2 个片段"]')).not.toBeNull();
       act(() => view.root.unmount());
     });
   });

@@ -40,6 +40,8 @@ export type EffectSpec = {
 };
 
 type EffectGroup = {
+  /** Stable English key (state + data-* attribute); label is display-only. */
+  id: string;
   label: string;
   effects: readonly EffectSpec[];
   presets?: readonly HfColorGradingPresetId[];
@@ -80,50 +82,45 @@ function enumOptions(key: HfColorGradingEffectKey, labels: readonly string[]) {
 }
 
 const ASCII_STYLES = enumOptions("asciiStyle", [
-  "Standard",
-  "Dense",
-  "Minimal",
-  "Blocks",
-  "Braille",
-  "Technical",
-  "Matrix",
-  "Hatching",
+  "标准",
+  "密集",
+  "极简",
+  "方块",
+  "盲文",
+  "技术",
+  "矩阵",
+  "排线",
 ]);
 
-const SCREEN_SHAPES = enumOptions("monoScreenShape", [
-  "Circle",
-  "Square",
-  "Diamond",
-  "Triangle",
-  "Line",
-]);
+const SCREEN_SHAPES = enumOptions("monoScreenShape", ["圆形", "方形", "菱形", "三角形", "线条"]);
 
 export const EFFECT_GROUPS: readonly EffectGroup[] = [
   {
-    label: "Essentials",
+    id: "Essentials",
+    label: "基础",
     effects: [
       {
         key: "blur",
-        label: "Blur",
-        masterLabel: "Radius",
+        label: "模糊",
+        masterLabel: "半径",
         masterFormat: (value) => `${(0.75 + Math.pow(value, 1.35) * 32).toFixed(1)}px`,
       },
       {
         key: "pixelate",
-        label: "Pixelate",
-        masterLabel: "Cell Size",
+        label: "像素化",
+        masterLabel: "单元格大小",
         masterFormat: (value) => `${Math.round(1 + value * 47)}px`,
       },
       {
         key: "bloom",
-        label: "Bloom",
-        masterLabel: "Intensity",
+        label: "辉光",
+        masterLabel: "强度",
         max: controlRange("bloom", 100).max,
         settings: [
           {
             kind: "slider",
             key: "bloomRadius",
-            label: "Radius",
+            label: "半径",
             ...controlRange("bloomRadius", 1),
             unit: "px",
           },
@@ -132,104 +129,107 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
     ],
   },
   {
-    label: "Retro & Glitch",
+    id: "Retro & Glitch",
+    label: "复古与故障",
     presets: ["creator-camcorder", "vhs-playback", "home-movie-8mm"],
     effects: [
-      { key: "chromaBleed", label: "Chroma Softening", masterLabel: "Smear" },
+      { key: "chromaBleed", label: "色度柔化", masterLabel: "涂抹" },
       {
         key: "tapeDamage",
-        label: "Tape Damage",
+        label: "磁带损坏",
         showMaster: false,
         settings: [
-          percent("tapeTracking", "Tracking"),
-          percent("tapeNoise", "Noise"),
-          percent("tapeSpeed", "Speed"),
+          percent("tapeTracking", "跟踪"),
+          percent("tapeNoise", "噪点"),
+          percent("tapeSpeed", "速度"),
         ],
       },
-      { key: "filmArtifacts", label: "Film Artifacts", masterLabel: "Density" },
+      { key: "filmArtifacts", label: "胶片瑕疵", masterLabel: "密度" },
       {
         key: "scanlines",
-        label: "Scanlines",
-        masterLabel: "Opacity",
+        label: "扫描线",
+        masterLabel: "不透明度",
         settings: [
           {
-            ...percent("scanlineCount", "Line Count"),
+            ...percent("scanlineCount", "扫描线数量"),
             format: (value) => `${Math.round(50 + value * 450)}`,
           },
-          percent("scanlineSoftness", "Softness"),
+          percent("scanlineSoftness", "柔和度"),
         ],
       },
-      { key: "crtCurvature", label: "CRT Curvature", masterLabel: "Curvature" },
+      { key: "crtCurvature", label: "CRT 曲率", masterLabel: "曲率" },
       {
         key: "chromaticAberration",
-        label: "Channel Separation",
-        masterLabel: "Separation",
-        settings: [degrees("chromaticAngle", "Angle", 360)],
+        label: "通道分离",
+        masterLabel: "分离量",
+        settings: [degrees("chromaticAngle", "角度", 360)],
       },
       {
         key: "digitalGlitch",
-        label: "Digital Glitch",
+        label: "数字故障",
         showMaster: false,
         settings: [
-          percent("digitalGlitchColorSplit", "Color Split"),
-          percent("digitalGlitchLineTear", "Line Tear"),
-          percent("digitalGlitchPixelate", "Pixelation"),
-          percent("digitalGlitchBlockAmount", "Block Amount"),
-          percent("digitalGlitchBlockDisplacement", "Displacement"),
-          percent("digitalGlitchBlockOpacity", "Block Opacity"),
-          percent("digitalGlitchSpeed", "Speed"),
+          percent("digitalGlitchColorSplit", "色彩分离"),
+          percent("digitalGlitchLineTear", "行撕裂"),
+          percent("digitalGlitchPixelate", "像素化"),
+          percent("digitalGlitchBlockAmount", "色块数量"),
+          percent("digitalGlitchBlockDisplacement", "位移"),
+          percent("digitalGlitchBlockOpacity", "色块不透明度"),
+          percent("digitalGlitchSpeed", "速度"),
         ],
       },
     ],
   },
   {
-    label: "Print",
+    id: "Print",
+    label: "印刷",
     presets: ["editorial-halftone", "two-ink-print"],
     effects: [
       {
         key: "halftone",
-        label: "Halftone",
+        label: "半调网点",
         showMaster: false,
-        settings: [percent("halftoneSize", "Dot Size")],
+        settings: [percent("halftoneSize", "网点大小")],
       },
       {
         key: "twoInkPrint",
-        label: "Two-Ink Print",
+        label: "双色印刷",
         showMaster: false,
-        settings: [percent("twoInkPrintSize", "Dot Size")],
+        settings: [percent("twoInkPrintSize", "网点大小")],
       },
       {
         key: "dither",
-        label: "Ordered Dither",
+        label: "有序抖动",
         showMaster: false,
         palette: "mono",
         settings: [
           {
-            ...percent("ditherSize", "Point Size"),
+            ...percent("ditherSize", "点大小"),
             format: (value) => `${(1 + value * 4).toFixed(1)}px`,
           },
         ],
       },
       {
         key: "monoScreen",
-        label: "Mono Screen",
+        label: "单色网屏",
         showMaster: false,
         palette: "mono",
         settings: [
           {
-            ...percent("monoScreenSize", "Cell Size"),
+            ...percent("monoScreenSize", "单元格大小"),
             format: (value) => `${Math.round(4 + value * 14)}px`,
           },
-          degrees("monoScreenAngle", "Angle", 90),
-          percent("monoScreenSpread", "Spread"),
-          { kind: "select", key: "monoScreenShape", label: "Shape", options: SCREEN_SHAPES },
-          { kind: "toggle", key: "monoScreenInvert", label: "Invert" },
+          degrees("monoScreenAngle", "角度", 90),
+          percent("monoScreenSpread", "扩散"),
+          { kind: "select", key: "monoScreenShape", label: "形状", options: SCREEN_SHAPES },
+          { kind: "toggle", key: "monoScreenInvert", label: "反相" },
         ],
       },
     ],
   },
   {
-    label: "Art",
+    id: "Art",
+    label: "艺术",
     effects: [
       {
         key: "ascii",
@@ -238,59 +238,59 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
         palette: "mono",
         settings: [
           {
-            ...percent("asciiSize", "Character Size"),
+            ...percent("asciiSize", "字符大小"),
             format: (value) => `${Math.round(4 + value * 76)}px`,
           },
-          { kind: "select", key: "asciiStyle", label: "Style", options: ASCII_STYLES },
-          { kind: "toggle", key: "asciiInvert", label: "Invert" },
-          { kind: "toggle", key: "asciiColor", label: "Use Source Color" },
-          percent("asciiRotation", "Edge Rotation"),
+          { kind: "select", key: "asciiStyle", label: "样式", options: ASCII_STYLES },
+          { kind: "toggle", key: "asciiInvert", label: "反相" },
+          { kind: "toggle", key: "asciiColor", label: "使用源颜色" },
+          percent("asciiRotation", "边缘旋转"),
         ],
       },
       {
         key: "engraving",
-        label: "Engraving",
+        label: "雕刻",
         showMaster: false,
         palette: "art",
         settings: [
-          percent("engravingSpacing", "Spacing"),
-          percent("engravingMinThickness", "Min Thickness"),
-          percent("engravingMaxThickness", "Max Thickness"),
-          degrees("engravingAngle", "Angle", 180),
-          percent("engravingContrast", "Contrast"),
-          percent("engravingSharpness", "Sharpness"),
-          percent("engravingWave", "Wave"),
-          percent("engravingWaveFrequency", "Wave Frequency"),
+          percent("engravingSpacing", "间距"),
+          percent("engravingMinThickness", "最小粗细"),
+          percent("engravingMaxThickness", "最大粗细"),
+          degrees("engravingAngle", "角度", 180),
+          percent("engravingContrast", "对比度"),
+          percent("engravingSharpness", "锐度"),
+          percent("engravingWave", "波纹"),
+          percent("engravingWaveFrequency", "波纹频率"),
         ],
       },
       {
         key: "crosshatch",
-        label: "Crosshatch",
+        label: "交叉排线",
         showMaster: false,
         palette: "art",
         settings: [
-          percent("crosshatchSpacing", "Spacing"),
-          percent("crosshatchThickness", "Thickness"),
-          degrees("crosshatchAngle", "Angle", 180),
-          percent("crosshatchContrast", "Contrast"),
-          percent("crosshatchEdges", "Edge Detail"),
-          percent("crosshatchLineWeight", "Line Variation"),
-          percent("crosshatchWave", "Wave"),
-          percent("crosshatchWaveFrequency", "Wave Frequency"),
+          percent("crosshatchSpacing", "间距"),
+          percent("crosshatchThickness", "粗细"),
+          degrees("crosshatchAngle", "角度", 180),
+          percent("crosshatchContrast", "对比度"),
+          percent("crosshatchEdges", "边缘细节"),
+          percent("crosshatchLineWeight", "线条变化"),
+          percent("crosshatchWave", "波纹"),
+          percent("crosshatchWaveFrequency", "波纹频率"),
         ],
       },
       {
         key: "kuwahara",
-        label: "Kuwahara Paint",
+        label: "Kuwahara 绘画",
         showMaster: false,
         settings: [
           {
-            ...percent("kuwaharaRadius", "Radius"),
+            ...percent("kuwaharaRadius", "半径"),
             format: (value) => `${Math.round(2 + value * 14)}px`,
           },
-          percent("kuwaharaSharpness", "Sharpness"),
+          percent("kuwaharaSharpness", "锐度"),
           {
-            ...percent("kuwaharaSaturation", "Saturation"),
+            ...percent("kuwaharaSaturation", "饱和度"),
             format: (value) => `${Math.round(value * 200)}%`,
           },
         ],

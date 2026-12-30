@@ -131,7 +131,7 @@ async function loadWaveform(
 
 async function fetchWaveformPeaks(url: string, signal: AbortSignal): Promise<number[]> {
   const response = await studioApiFetch(url, { signal });
-  if (!response.ok) throw new Error(`Waveform request failed (${response.status})`);
+  if (!response.ok) throw new Error(`波形请求失败（${response.status}）`);
   const data: unknown = await response.json();
   if (
     typeof data !== "object" ||
@@ -140,7 +140,7 @@ async function fetchWaveformPeaks(url: string, signal: AbortSignal): Promise<num
     !Array.isArray(data.peaks) ||
     !data.peaks.every((peak) => typeof peak === "number")
   ) {
-    throw new Error("Invalid waveform response");
+    throw new Error("波形响应无效");
   }
   return data.peaks;
 }

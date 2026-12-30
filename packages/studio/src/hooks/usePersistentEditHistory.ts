@@ -150,11 +150,11 @@ async function post(
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   }).catch(() => null);
-  if (!response) return { ok: false, status: 0, error: "Studio could not reach its server." };
+  if (!response) return { ok: false, status: 0, error: "Studio 无法连接到服务器。" };
   const reply = (await response.json().catch(() => null)) as { error?: string } | null;
   if (response.ok && reply) return { ok: true, body: reply };
   if (response.ok)
-    return { ok: false, status: response.status, error: "The history's reply was unreadable." };
+    return { ok: false, status: response.status, error: "历史记录的响应无法读取。" };
   return { ok: false, status: response.status, error: reply?.error ?? `HTTP ${response.status}` };
 }
 
@@ -217,7 +217,7 @@ function closeHeldClaimWithAClaimOfNothing(
 ): Promise<void> {
   if (!heldClaimRef.current) return Promise.resolve();
   heldClaimRef.current = null;
-  return post(historyUrl(projectId, "/claim"), { label: "Edited in Studio", paths: [] }).then(
+  return post(historyUrl(projectId, "/claim"), { label: "在 Studio 中编辑", paths: [] }).then(
     (reply) => {
       if (reply.ok) void refresh();
     },
@@ -246,7 +246,7 @@ export function usePersistentEditHistory({ projectId }: UsePersistentEditHistory
       ? ((await response.json().catch(() => null)) as HistoryView | null)
       : EMPTY;
     if (projectIdRef.current !== projectId) return;
-    if (!next) return console.error("The history's reply was unreadable.");
+    if (!next) return console.error("历史记录的响应无法读取。");
     setView(next);
     own.offered(seen, next);
   }, [projectId, own]);

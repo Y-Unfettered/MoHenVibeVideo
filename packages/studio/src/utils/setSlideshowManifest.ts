@@ -68,10 +68,10 @@ export async function persistSlideshowManifest(args: PersistSlideshowArgs): Prom
   // composition. parseSlideshowManifest throws on a structurally-invalid island.
   try {
     if (!parseSlideshowManifest(islandHtml)) {
-      throw new Error("built island did not parse back to a manifest");
+      throw new Error("生成的清单数据无法解析回清单");
     }
   } catch (err) {
-    throw new Error(`refusing to persist invalid slideshow manifest: ${(err as Error).message}`);
+    throw new Error(`拒绝保存无效的幻灯片清单：${(err as Error).message}`);
   }
 
   await persistSdkSerialize(
@@ -88,7 +88,7 @@ export async function persistSlideshowManifest(args: PersistSlideshowArgs): Prom
     originalContent,
     deps,
     {
-      label: label ?? "Edit slideshow",
+      label: label ?? "编辑幻灯片",
       ...(coalesceKey ? { coalesceKey } : {}),
     },
   );

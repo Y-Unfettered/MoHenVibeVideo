@@ -106,7 +106,7 @@ describe("useTimelineLinkEditing", () => {
     expect(writeProjectFile).toHaveBeenCalledTimes(1);
     expect(writeProjectFile.mock.calls[0]?.[1]).not.toContain("data-link");
     expect(recordEdit).toHaveBeenCalledTimes(1);
-    expect(recordEdit.mock.calls[0]?.[0].label).toBe("Unlink clips");
+    expect(recordEdit.mock.calls[0]?.[0].label).toBe("取消链接片段");
     unmount();
   });
 

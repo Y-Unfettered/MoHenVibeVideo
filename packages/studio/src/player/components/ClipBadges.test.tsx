@@ -60,7 +60,7 @@ describe("ClipBadges", () => {
     expect(labels()).toEqual(["fx:fx"]);
     const fx = document.querySelector("[data-badge='fx']");
     expect(fx?.getAttribute("data-fx-active")).toBe("false");
-    expect(fx?.getAttribute("title")).toBe("No effects");
+    expect(fx?.getAttribute("title")).toBe("无效果");
   });
 
   it("falls back to the store's volume without a preview", () => {
@@ -76,7 +76,7 @@ describe("ClipBadges", () => {
     const fx = () => document.querySelector("[data-badge='fx']");
     expect(labels()).toEqual(["fx:fx"]);
     expect(fx()?.getAttribute("data-fx-active")).toBe("true");
-    expect(fx()?.getAttribute("title")).toBe("Crop");
+    expect(fx()?.getAttribute("title")).toBe("裁剪");
     const node = doc.getElementById("talk");
     await act(async () => {
       node?.setAttribute("data-color-grading", '{"preset":"warm-daylight","intensity":1}');
@@ -84,7 +84,7 @@ describe("ClipBadges", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(labels()).toEqual(["volume:60%", "fx:fx"]);
-    expect(fx()?.getAttribute("title")).toBe("Look: Warm daylight · Crop");
+    expect(fx()?.getAttribute("title")).toBe("画面风格：暖阳 · 裁剪");
   });
 
   it("lights the fx badge from what discovery read when the preview's node is out of reach", () => {
@@ -97,7 +97,7 @@ describe("ClipBadges", () => {
     render(read);
     const fx = document.querySelector("[data-badge='fx']");
     expect(fx?.getAttribute("data-fx-active")).toBe("true");
-    expect(fx?.getAttribute("title")).toBe("Look: Warm daylight · Crop · Ducked");
+    expect(fx?.getAttribute("title")).toBe("画面风格：暖阳 · 裁剪 · 已闪避");
   });
 
   it("opens the clip menu from the fx badge without reaching the clip", () => {

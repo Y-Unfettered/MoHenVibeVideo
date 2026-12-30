@@ -60,12 +60,12 @@ export async function applyColorGradingScopeUpdate({
   await waitForPendingDomEditSaves();
   const copied = value ? keepKnownColorGradingValues(value) : null;
   if (value && copied === null) {
-    showToast("That color grading could not be read, so nothing was applied.", "error");
+    showToast("无法读取该调色，未应用任何更改。", "error");
     return EMPTY_COLOR_GRADING_SCOPE_RESULT;
   }
   if (scope === "project" && hasRelativeLutSource(copied)) {
     showToast(
-      "Project-wide color grading cannot copy relative LUT paths. Apply to this file or use a URL/data LUT.",
+      "项目级调色无法复制相对 LUT 路径。请应用到此文件，或使用 URL/data LUT。",
       "error",
     );
     return EMPTY_COLOR_GRADING_SCOPE_RESULT;
@@ -80,19 +80,19 @@ export async function applyColorGradingScopeUpdate({
   const paths = colorGradingScopePaths(scope, selectedSourceFile, compositionPaths);
   const changedPaths = await saveProjectFilesWithHistory({
     projectId,
-    label: copied ? "Apply color grading" : "Clear color grading",
+    label: copied ? "应用调色" : "清除调色",
     files: Object.fromEntries(paths.map((path) => [path, patchGrading])),
     readFile: readProjectFile,
     writeFile: writeProjectFile,
     recordEdit,
   });
   if (changedPaths.length === 0) {
-    showToast("No color grading changed", "info");
+    showToast("调色未更改", "info");
     return EMPTY_COLOR_GRADING_SCOPE_RESULT;
   }
   reloadPreview();
   showToast(
-    `${copied ? "Applied" : "Cleared"} color grading on ${changedElements} media item${changedElements === 1 ? "" : "s"}`,
+    `${copied ? "已应用调色到" : "已清除调色："} ${changedElements} 个媒体项`,
     "info",
   );
   return { changedFiles: changedPaths.length, changedElements };

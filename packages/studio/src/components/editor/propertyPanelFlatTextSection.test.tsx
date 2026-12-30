@@ -62,8 +62,8 @@ describe("FlatTextLayerList", () => {
         onRemove={vi.fn()}
       />,
     );
-    expect(host.textContent).toContain("Text 1");
-    expect(host.textContent).toContain("Text 2");
+    expect(host.textContent).toContain("文本 1");
+    expect(host.textContent).toContain("文本 2");
     act(() => root.unmount());
   });
 
@@ -202,7 +202,7 @@ describe("FlatTextFieldEditor controls", () => {
         onRemoveTextField={vi.fn()}
       />,
     );
-    const capitalizeButton = segmentedRowButtons(host, "Case · Style").find(
+    const capitalizeButton = segmentedRowButtons(host, "大小写 · 样式").find(
       (button) => button.textContent === "Ag",
     );
     expect(capitalizeButton).not.toBeUndefined();
@@ -224,7 +224,7 @@ describe("FlatTextFieldEditor controls", () => {
         onRemoveTextField={vi.fn()}
       />,
     );
-    const alignButtons = segmentedRowButtons(host, "Align");
+    const alignButtons = segmentedRowButtons(host, "对齐");
     const rightButton = alignButtons.find((button) => button.textContent === "R");
     expect(rightButton).not.toBeUndefined();
     expect(rightButton?.className).toContain("border-panel-accent");
@@ -249,7 +249,7 @@ describe("FlatTextFieldEditor controls", () => {
         onRemoveTextField={vi.fn()}
       />,
     );
-    const alignButtons = segmentedRowButtons(host, "Align");
+    const alignButtons = segmentedRowButtons(host, "对齐");
     const centerButton = alignButtons.find((button) => button.textContent === "C");
     expect(centerButton).not.toBeUndefined();
     act(() => centerButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -273,7 +273,7 @@ describe("FlatTextFieldEditor controls", () => {
       />,
     );
     const sizeLabel = Array.from(host.querySelectorAll("span")).find(
-      (el) => el.textContent === "Size",
+      (el) => el.textContent === "字号",
     );
     const input = sizeLabel?.parentElement?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("expected the Size row's input");
@@ -312,10 +312,10 @@ describe("FlatTextSection — multi-field", () => {
     expect(host.textContent).toContain("Headline");
     expect(host.textContent).toContain("Subhead");
     // Active field's editor rows are visible (Font/Weight/etc. from FlatTextFieldEditor).
-    expect(host.textContent).toContain("Weight");
-    // Exactly one "Text layers" micro-label — this component doesn't duplicate its own list.
+    expect(host.textContent).toContain("字重");
+    // Exactly one "文本图层" micro-label — this component doesn't duplicate its own list.
     const layerLabels = Array.from(host.querySelectorAll("div")).filter(
-      (el) => el.textContent === "Text layers",
+      (el) => el.textContent === "文本图层",
     );
     expect(layerLabels.length).toBeLessThanOrEqual(1);
 

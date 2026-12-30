@@ -43,7 +43,7 @@ function normalizeHashParams(
 }
 
 export function encodeProjectId(projectId: string): string {
-  if (!isValidProjectId(projectId)) throw new Error("Invalid project ID");
+  if (!isValidProjectId(projectId)) throw new Error("项目 ID 无效");
   return encodeURIComponent(projectId);
 }
 

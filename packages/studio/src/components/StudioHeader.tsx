@@ -66,7 +66,7 @@ export const StudioHeader = memo(function StudioHeader({
       event.preventDefault();
       useDockLayoutStore.getState().activatePanel("assets");
       requestAnimationFrame(() =>
-        document.querySelector<HTMLInputElement>('input[aria-label="Search assets"]')?.focus(),
+        document.querySelector<HTMLInputElement>('input[aria-label="搜索素材"]')?.focus(),
       );
     };
     window.addEventListener("keydown", handler);
@@ -114,7 +114,7 @@ export const StudioHeader = memo(function StudioHeader({
         </span>
         <MohenRecordingControls project={projectId} />
         <div className="flex h-ctl items-center divide-x divide-border-strong overflow-hidden rounded-md border border-border-strong bg-bg-2">
-          <Tooltip label={capturing ? "Capturing frame…" : "Capture current frame"} side="bottom">
+          <Tooltip label={capturing ? "正在截帧…" : "截取当前帧"} side="bottom">
             {/* A real download link, so it wears Button's recipe rather than being
               one: `download` on an <a> is what saves the frame, and no <button>
               can do that. `enabled:` never matches a link, so the ghost
@@ -142,7 +142,7 @@ export const StudioHeader = memo(function StudioHeader({
                   ? "text-text-4 cursor-default"
                   : "hover:bg-hover hover:text-text-0 active:scale-[0.98]",
               )}
-              aria-label={capturing ? "Capturing frame" : "Capture current frame"}
+              aria-label={capturing ? "正在截帧" : "截取当前帧"}
             >
               {capturing ? (
                 <svg
@@ -174,7 +174,7 @@ export const StudioHeader = memo(function StudioHeader({
           <Tooltip label="属性检查器" side="bottom">
             <Button
               variant="ghost"
-              aria-label="Inspector"
+              aria-label="检查器"
               aria-pressed={inspectorButtonActive}
               className={cn(
                 "h-full rounded-none",
@@ -206,10 +206,10 @@ export const StudioHeader = memo(function StudioHeader({
         <Tooltip
           label={
             ffmpegMissing
-              ? "FFmpeg is not installed. Opens the Renders panel with the install command."
+              ? "尚未安装 FFmpeg。点击打开渲染记录面板查看安装命令。"
               : isRendering
-                ? "A render is already in progress"
-                : "Render and export this composition"
+                ? "已有渲染正在进行"
+                : "渲染并导出此合成"
           }
           side="bottom"
         >

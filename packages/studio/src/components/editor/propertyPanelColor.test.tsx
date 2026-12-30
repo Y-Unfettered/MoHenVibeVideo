@@ -85,7 +85,7 @@ describe("ColorField flat trigger", () => {
     act(() => {
       trigger.click();
     });
-    const hue = document.querySelector<HTMLElement>('[role="slider"][aria-label="Hue"]');
+    const hue = document.querySelector<HTMLElement>('[role="slider"][aria-label="色相"]');
     if (!hue) throw new Error("Hue slider was not rendered");
 
     act(() => {

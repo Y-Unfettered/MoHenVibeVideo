@@ -90,7 +90,7 @@ export function FlatSelectRow({
           <button
             type="button"
             data-flat-select-reset="true"
-            title="Remove and fall back to default"
+            title="移除并恢复默认"
             disabled={disabled}
             onClick={() => {
               track("button", `Reset ${trackName}`);

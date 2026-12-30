@@ -101,7 +101,7 @@ export function TimelineGroupRow({
   const writeGroupFxChain = (next: HfAudioFxChain, live: boolean, ended = false) => {
     const value = next.nodes.length ? serializeAudioFxChain(next) : null;
     if (!live) {
-      void onSetAudioGroupAttributeQuiet?.(group.id, HF_AUDIO_FX_ATTR, value, "Apply preset");
+      void onSetAudioGroupAttributeQuiet?.(group.id, HF_AUDIO_FX_ATTR, value, "应用预设");
       return;
     }
     onSetAudioGroupAttributeLive?.(group.id, HF_AUDIO_FX_ATTR, value);

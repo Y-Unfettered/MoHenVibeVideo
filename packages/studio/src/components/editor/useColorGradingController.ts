@@ -150,9 +150,9 @@ function readRuntimeColorGradingStatus(
       | null
       | undefined;
     const status = win?.__hf?.colorGrading?.getStatus?.(target);
-    return status ?? { state: "pending", message: "Waiting for runtime" };
+    return status ?? { state: "pending", message: "等待运行时" };
   } catch {
-    return { state: "unavailable", message: "Preview unavailable" };
+    return { state: "unavailable", message: "预览不可用" };
   }
 }
 
@@ -207,7 +207,7 @@ export function useColorGradingController({
   const [applyBusy, setApplyBusy] = useState(false);
   const [runtimeStatus, setRuntimeStatus] = useState<RuntimeColorGradingStatus>(() => ({
     state: "pending",
-    message: "Waiting for runtime",
+    message: "等待运行时",
   }));
   const selectedAssetPath = useMemo(
     () => selectedMediaAssetPath(element, projectId),
@@ -235,14 +235,14 @@ export function useColorGradingController({
     compareEnabledRef.current = false;
     setApplyScope("source-file");
     setApplyBusy(false);
-    setRuntimeStatus({ state: "pending", message: "Waiting for runtime" });
+    setRuntimeStatus({ state: "pending", message: "等待运行时" });
     setMediaMetadata(null);
   }
 
   const onSaveFailed = useCallback((reverted: NormalizedHfColorGrading) => {
     latestGradingRef.current = reverted;
     setGrading(reverted);
-    setRuntimeStatus({ state: "unavailable", message: "Save failed, changes reverted" });
+    setRuntimeStatus({ state: "unavailable", message: "保存失败，更改已撤销" });
   }, []);
   const { schedulePersist, isPersistPending } = useColorGradingPersistence({
     identityKey,
@@ -419,7 +419,7 @@ export function useColorGradingController({
     (nextGrading: NormalizedHfColorGrading) => {
       latestGradingRef.current = nextGrading;
       setGrading(nextGrading);
-      setRuntimeStatus({ state: "pending", message: "Updating shader" });
+      setRuntimeStatus({ state: "pending", message: "正在更新着色器" });
       postColorGrading(nextGrading);
       const active = isHfColorGradingActive(nextGrading);
       if (compareEnabledRef.current) {

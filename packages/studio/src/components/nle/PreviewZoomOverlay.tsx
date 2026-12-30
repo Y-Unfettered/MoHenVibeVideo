@@ -14,7 +14,7 @@ import {
 const NAVIGATOR_PX = 112;
 
 function zoomChipLabel(zoomPercent: number): string {
-  return isFitZoom(zoomPercent) ? "Panned" : `Zoomed ${Math.round(zoomPercent)}%`;
+  return isFitZoom(zoomPercent) ? "已平移" : `已缩放 ${Math.round(zoomPercent)}%`;
 }
 
 function navigatorFrameSize(stage: { width: number; height: number }) {
@@ -90,7 +90,7 @@ function ZoomPercentInput({
       }}
       onBlur={onDone}
       inputMode="decimal"
-      aria-label="Zoom percentage"
+      aria-label="缩放百分比"
       className="w-12 rounded bg-white/10 px-1 py-0.5 text-xs tabular-nums text-white outline-hidden focus:ring-1 focus:ring-studio-accent"
       data-testid="preview-zoom-input"
     />
@@ -217,7 +217,7 @@ export function PreviewZoomOverlay({
             type="button"
             className="rounded px-1 py-0.5 tabular-nums hover:bg-white/10 transition-colors"
             onClick={() => setEditing(true)}
-            aria-label="Type a zoom percentage"
+            aria-label="输入缩放百分比"
             data-testid="preview-zoom-readout"
           >
             {zoomChipLabel(zoom.zoomPercent)}
@@ -233,10 +233,10 @@ export function PreviewZoomOverlay({
             onZoom(DEFAULT_PREVIEW_ZOOM);
             viewportRef.current?.focus();
           }}
-          aria-label="Fit the whole frame in view"
+          aria-label="完整画面适应视图"
           data-testid="preview-zoom-fit"
         >
-          Fit
+          适应
         </button>
       </div>
       <div

@@ -22,34 +22,34 @@ interface DesktopEmptyOption {
 const DESKTOP_EMPTY_OPTIONS: readonly DesktopEmptyOption[] = [
   {
     id: "agent",
-    label: "Describe a change to the agent",
+    label: "向智能体描述要做的修改",
     iconClass: "text-accent-ink",
     shortcut: (os) => (os === "darwin" ? "⌘K" : "Ctrl+K"),
     scene: 0,
   },
   {
     id: "draw",
-    label: "Draw on any frame",
+    label: "在任意帧上绘制",
     iconClass: "text-accent-ink",
     shortcut: () => "D",
     scene: 1,
   },
   {
     id: "comment",
-    label: "Comment on any frame",
+    label: "评论任意帧",
     iconClass: "text-accent-ink",
     shortcut: () => "C",
     scene: 1,
   },
   {
     id: "library",
-    label: "Browse the motion library",
+    label: "浏览动效素材库",
     iconClass: "text-panel-media",
     scene: 3,
   },
   {
     id: "remix",
-    label: "Remix a reference video",
+    label: "混剪参考视频",
     iconClass: "text-panel-container",
     scene: 4,
   },
@@ -129,9 +129,9 @@ function FlatEmptyState() {
           <path d="M4 3l6 14 2-6 6-2z" strokeLinejoin="round" />
         </svg>
       </span>
-      <div className="text-[13px] font-semibold text-panel-text-0">Nothing selected</div>
+      <div className="text-[13px] font-semibold text-panel-text-0">未选择任何元素</div>
       <div className="max-w-[250px] text-[11px] leading-normal text-panel-text-3">
-        Click any element on the canvas to edit it, or drag to select several.
+        点击画布上的任意元素进行编辑，或拖动以选择多个元素。
       </div>
       {showDesktopRows && (
         <div
@@ -198,16 +198,16 @@ function FlatMultiSelectState({
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-semibold text-panel-text-0">
-            {multiSelectCount} elements selected
+            已选择 {multiSelectCount} 个元素
           </div>
           <div className="mt-px font-mono text-[10px] text-panel-text-3">
-            shift-click to add or remove
+            Shift 点击以添加或移除
           </div>
         </div>
         <button
           type="button"
           data-flat-multiselect-clear="true"
-          aria-label="Clear selection"
+          aria-label="清除选择"
           onClick={onClearSelection}
           className="flex h-[26px] w-[26px] shrink-0 items-center justify-center text-panel-text-3"
         >
@@ -266,7 +266,7 @@ function FlatMultiSelectState({
             className="flex h-[34px] flex-1 items-center justify-center gap-2 rounded-lg bg-panel-hover text-[11px] font-semibold text-panel-text-0"
           >
             <Layers size={13} />
-            Group selection
+            编组所选元素
           </button>
           <button
             type="button"
@@ -279,13 +279,11 @@ function FlatMultiSelectState({
             className="flex h-[34px] items-center gap-1.5 rounded-lg border border-panel-border-input bg-panel-input px-3 text-[11px] font-medium text-panel-text-2"
           >
             <Eye size={13} />
-            Hide all
+            全部隐藏
           </button>
         </div>
       )}
-      <span className="text-center text-[10px] text-panel-text-5">
-        Select a single element to edit its properties
-      </span>
+      <span className="text-center text-[10px] text-panel-text-5">选择单个元素以编辑其属性</span>
     </div>
   );
 }
@@ -325,23 +323,17 @@ export function PropertyPanelEmptyState({
         {multiSelectCount > 1 ? (
           <>
             <Layers size={18} className="mb-3 text-neutral-600" />
-            <p className="text-sm font-medium text-neutral-200">
-              {multiSelectCount} elements selected
-            </p>
+            <p className="text-sm font-medium text-neutral-200">已选择 {multiSelectCount} 个元素</p>
             <p className="mt-2 max-w-[260px] text-xs leading-5 text-neutral-500">
-              Select a single element to edit its properties. Click an element in the preview or use
-              the timeline layer panel.
+              选择单个元素以编辑其属性。点击预览中的元素，或使用时间线图层面板。
             </p>
           </>
         ) : (
           <>
             <Eye size={18} className="mb-3 text-neutral-600" />
-            <p className="text-sm font-medium text-neutral-200">
-              Select an element in the preview.
-            </p>
+            <p className="text-sm font-medium text-neutral-200">在预览中选择一个元素。</p>
             <p className="mt-2 max-w-[260px] text-xs leading-5 text-neutral-500">
-              The inspector is tuned for element edits with safer geometry controls, color picking,
-              and cleaner grouped layer controls.
+              属性面板专为元素编辑优化，提供更安全的几何控制、取色以及更清晰的编组图层控制。
             </p>
           </>
         )}

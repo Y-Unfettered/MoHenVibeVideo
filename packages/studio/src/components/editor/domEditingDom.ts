@@ -170,16 +170,114 @@ export function querySelectorAllSafely(doc: Document, selector: string): Element
   }
 }
 
+// Common identifier words shown in layer/selection names, mapped to Chinese
+// for display only — the underlying id/class in the project is untouched.
+// Unknown words keep their humanized form (e.g. "window-b" → "窗口 B").
+const IDENTIFIER_WORD_LABELS: Record<string, string> = {
+  window: "窗口",
+  background: "背景",
+  bg: "背景",
+  title: "标题",
+  subtitle: "副标题",
+  caption: "字幕",
+  text: "文本",
+  image: "图片",
+  img: "图片",
+  video: "视频",
+  audio: "音频",
+  header: "页眉",
+  footer: "页脚",
+  button: "按钮",
+  card: "卡片",
+  container: "容器",
+  wrapper: "包裹层",
+  main: "主",
+  hero: "主视觉",
+  icon: "图标",
+  shape: "形状",
+  circle: "圆形",
+  rectangle: "矩形",
+  line: "线条",
+  group: "编组",
+  layer: "图层",
+  clip: "片段",
+  scene: "场景",
+  overlay: "叠加层",
+  panel: "面板",
+  sidebar: "侧边栏",
+  nav: "导航",
+  navigation: "导航",
+  menu: "菜单",
+  content: "内容",
+  left: "左",
+  right: "右",
+  top: "上",
+  bottom: "下",
+  center: "居中",
+  centre: "居中",
+  composition: "合成",
+  element: "元素",
+  frame: "画框",
+  box: "框",
+  bar: "栏",
+  list: "列表",
+  item: "项",
+  row: "行",
+  column: "列",
+  grid: "网格",
+  badge: "徽标",
+  avatar: "头像",
+  banner: "横幅",
+  chart: "图表",
+  table: "表格",
+  form: "表单",
+  input: "输入框",
+  label: "标签",
+  name: "名称",
+  description: "描述",
+  price: "价格",
+  date: "日期",
+  time: "时间",
+  progress: "进度",
+  loading: "加载",
+  intro: "开场",
+  outro: "结尾",
+  end: "结束",
+  start: "开始",
+  first: "第一",
+  second: "第二",
+  third: "第三",
+  new: "新建",
+  old: "旧",
+  primary: "主要",
+  secondary: "次要",
+  accent: "强调",
+  highlight: "高亮",
+  shadow: "阴影",
+  border: "边框",
+  mask: "蒙版",
+  gradient: "渐变",
+  glow: "光晕",
+  blur: "模糊",
+};
+
 function humanizeIdentifier(value: string): string {
-  return (
-    value
-      .replace(/\.html$/i, "")
-      .replace(/^compositions\//i, "")
-      .split("/")
-      .at(-1)
-      ?.replace(/[-_]+/g, " ")
-      .replace(/\b\w/g, (char) => char.toUpperCase()) ?? value
-  );
+  const base = value
+    .replace(/\.html$/i, "")
+    .replace(/^compositions\//i, "")
+    .split("/")
+    .at(-1);
+  if (!base) return value;
+  return base
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map(
+      (word) =>
+        IDENTIFIER_WORD_LABELS[word.toLowerCase()] ?? word.charAt(0).toUpperCase() + word.slice(1),
+    )
+    .join(" ")
+    .replace(/([\u4e00-\u9fff]) (?=[\u4e00-\u9fff])/g, "$1");
 }
 
 // ─── CSS selector building ────────────────────────────────────────────────────

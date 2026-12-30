@@ -44,7 +44,7 @@ function mount(element: React.ReactNode) {
 describe("pointer target sizing classes (proxy for WCAG 2.5.8, not a geometry check)", () => {
   it("gives the timeline zoom slider a 24px box without changing its 2px track or 10px thumb", () => {
     const host = mount(<TimelineToolbar />);
-    const slider = host.querySelector<HTMLInputElement>('input[aria-label="Timeline zoom"]');
+    const slider = host.querySelector<HTMLInputElement>('input[aria-label="时间线缩放"]');
     if (!slider) throw new Error("zoom slider did not render");
 
     expect(slider.className).toContain("h-6");
@@ -63,7 +63,7 @@ describe("pointer target sizing classes (proxy for WCAG 2.5.8, not a geometry ch
         onRenderComposition={vi.fn()}
       />,
     );
-    const button = host.querySelector<HTMLButtonElement>('button[aria-label="Render headline"]');
+    const button = host.querySelector<HTMLButtonElement>('button[aria-label="渲染 headline"]');
     if (!button) throw new Error("render button did not render");
 
     expect(button.className).toContain("h-6");

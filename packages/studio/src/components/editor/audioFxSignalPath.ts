@@ -28,9 +28,9 @@ export interface AudioFxSignalPath {
 
 /** What a plain, ungrouped clip has always said, and the default everywhere. */
 export const CLIP_SIGNAL_PATH: AudioFxSignalPath = {
-  inLabel: "this track",
-  outLabel: "to mix",
-  subject: "track",
+  inLabel: "此轨道",
+  outLabel: "到混音",
+  subject: "轨道",
 };
 
 /**
@@ -40,7 +40,7 @@ export const CLIP_SIGNAL_PATH: AudioFxSignalPath = {
 /** "a", "a and b", "a, b and c" — how the designs read a member list aloud. */
 function joinNatural(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  return `${items.slice(0, -1).join("、")} 和 ${items[items.length - 1]}`;
 }
 
 export function audioFxSignalPath(
@@ -59,13 +59,13 @@ export function audioFxSignalPath(
       // comma list. The trailing "together" is the point: it says the group is
       // ONE signal hearing both, which is the thing two separate copies of a
       // chain cannot do, and it says it without "sum" or "bus".
-      inLabel: members.length > 0 ? `${joinNatural(members)}, together` : "nothing yet",
-      outLabel: "to mix",
-      subject: "group",
+      inLabel: members.length > 0 ? `${joinNatural(members)}，一起` : "暂无成员",
+      outLabel: "到混音",
+      subject: "编组",
     };
   }
   const owner = elementId ? groups.find((g) => g.memberIds.includes(elementId)) : undefined;
   // "into Voiceover", not "to" — a member feeds the group, and the design uses
   // the preposition that says so.
-  return owner ? { ...CLIP_SIGNAL_PATH, outLabel: `into ${owner.label}` } : CLIP_SIGNAL_PATH;
+  return owner ? { ...CLIP_SIGNAL_PATH, outLabel: `到 ${owner.label}` } : CLIP_SIGNAL_PATH;
 }

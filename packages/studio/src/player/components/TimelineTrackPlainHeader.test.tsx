@@ -44,18 +44,18 @@ const labelOf = (host: HTMLElement) => host.querySelector("button")?.getAttribut
 describe("VisibilityButton", () => {
   it("names the action, not the state", () => {
     const shown = renderButton({ hidden: false, trackDisplayNumber: 2 });
-    expect(labelOf(shown.host)).toBe("Hide track 2");
+    expect(labelOf(shown.host)).toBe("隐藏轨道 2");
     shown.unmount();
     const hiddenRow = renderButton({ hidden: true, trackDisplayNumber: 2 });
-    expect(labelOf(hiddenRow.host)).toBe("Show track 2");
+    expect(labelOf(hiddenRow.host)).toBe("显示轨道 2");
     hiddenRow.unmount();
   });
 
   it("keeps each row's name unique, so two tracks are distinguishable", () => {
     const first = renderButton({ hidden: false, trackDisplayNumber: 1 });
     const second = renderButton({ hidden: false, trackDisplayNumber: 3 });
-    expect(labelOf(first.host)).toBe("Hide track 1");
-    expect(labelOf(second.host)).toBe("Hide track 3");
+    expect(labelOf(first.host)).toBe("隐藏轨道 1");
+    expect(labelOf(second.host)).toBe("隐藏轨道 3");
     expect(labelOf(first.host)).not.toBe(labelOf(second.host));
     first.unmount();
     second.unmount();
@@ -73,10 +73,10 @@ describe("VisibilityButton", () => {
 
   it("names a mute on an audio-only track", () => {
     const audible = renderButton({ hidden: false, asMute: true, trackDisplayNumber: 2 });
-    expect(labelOf(audible.host)).toBe("Mute track 2");
+    expect(labelOf(audible.host)).toBe("静音轨道 2");
     audible.unmount();
     const muted = renderButton({ hidden: true, asMute: true, trackDisplayNumber: 2 });
-    expect(labelOf(muted.host)).toBe("Unmute track 2");
+    expect(labelOf(muted.host)).toBe("取消静音轨道 2");
     muted.unmount();
   });
 });
@@ -107,19 +107,19 @@ describe("PlainTrackHeader", () => {
 
   it("offers a mute on an audible audio track", () => {
     const view = renderHeader();
-    expect(labelOf(view.host)).toBe("Mute track 1");
+    expect(labelOf(view.host)).toBe("静音轨道 1");
     view.unmount();
   });
 
   it("offers the unmute on a muted audio track", () => {
     const view = renderHeader({ isTrackHidden: true });
-    expect(labelOf(view.host)).toBe("Unmute track 1");
+    expect(labelOf(view.host)).toBe("取消静音轨道 1");
     view.unmount();
   });
 
   it("keeps the eye on a visual track", () => {
     const view = renderHeader({ isAudioTrack: false, isAudioOnly: false });
-    expect(labelOf(view.host)).toBe("Hide track 1");
+    expect(labelOf(view.host)).toBe("隐藏轨道 1");
     view.unmount();
   });
 

@@ -174,7 +174,7 @@ describe("useRazorSplit — split is undoable via edit history", () => {
         // what a real undo (server-side, projectHistory.ts) restores from.
         expect(harness.records).toHaveLength(1);
         expect(harness.records[0]).toMatchObject({
-          label: "Split timeline clip",
+          label: "拆分时间线片段",
         });
         expect(harness.records[0]!.files["index.html"]).toEqual({
           before: ORIGINAL,

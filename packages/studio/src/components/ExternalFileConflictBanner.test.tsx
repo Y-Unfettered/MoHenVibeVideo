@@ -33,13 +33,13 @@ describe("ExternalFileConflictBanner", () => {
 
     await act(async () => root.render(<ExternalFileConflictBanner coordinator={coordinator} />));
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-      "Preview is paused so neither version is lost",
+      "预览已暂停，以免丢失任一版本",
     );
-    expect(document.body.textContent).toContain("Discard Studio edits and reload file");
-    expect(document.body.textContent).toContain("Overwrite file with Studio version");
+    expect(document.body.textContent).toContain("丢弃 Studio 编辑并重新加载文件");
+    expect(document.body.textContent).toContain("用 Studio 版本覆盖文件");
 
     const review = Array.from(document.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("Review or export both"),
+      button.textContent?.includes("查看或导出两个版本"),
     );
     await act(async () => review?.click());
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
@@ -72,12 +72,12 @@ describe("ExternalFileConflictBanner", () => {
 
     await act(async () => root.render(<ExternalFileConflictBanner coordinator={coordinator} />));
     const review = Array.from(document.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("Review or export Studio draft"),
+      button.textContent?.includes("查看或导出 Studio 草稿"),
     );
     await act(async () => review?.click());
     expect(document.querySelector("textarea")?.value).toBe("<html>recover me</html>");
-    expect(document.body.textContent).toContain("Copy");
-    expect(document.body.textContent).toContain("Download");
+    expect(document.body.textContent).toContain("复制");
+    expect(document.body.textContent).toContain("下载");
     await act(async () => root.unmount());
   });
 
@@ -102,9 +102,9 @@ describe("ExternalFileConflictBanner", () => {
     };
 
     await act(async () => root.render(<ExternalFileConflictBanner coordinator={coordinator} />));
-    expect(document.body.textContent).not.toContain("Retry save");
+    expect(document.body.textContent).not.toContain("重试保存");
     const overwrite = Array.from(document.querySelectorAll("button")).find((button) =>
-      button.textContent?.includes("Overwrite file with recovered Studio draft"),
+      button.textContent?.includes("用恢复的 Studio 草稿覆盖文件"),
     );
     expect(overwrite).toBeTruthy();
     vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -134,8 +134,8 @@ describe("ExternalFileConflictBanner", () => {
     };
 
     await act(async () => root.render(<ExternalFileConflictBanner coordinator={coordinator} />));
-    expect(document.body.textContent).not.toContain("Retry save");
-    expect(document.body.textContent).toContain("Discard Studio edits and reload file");
+    expect(document.body.textContent).not.toContain("重试保存");
+    expect(document.body.textContent).toContain("丢弃 Studio 编辑并重新加载文件");
 
     await act(async () => root.unmount());
   });

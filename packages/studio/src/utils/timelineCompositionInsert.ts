@@ -25,12 +25,12 @@ async function insertTimelineComposition(input: {
     buildProjectApiPath(input.projectId, `/files/${encodeURIComponent(input.targetPath)}`),
   );
   if (!current.ok) {
-    throw await createStudioSaveHttpError(current, `Failed to read ${input.targetPath}`, {
+    throw await createStudioSaveHttpError(current, `读取 ${input.targetPath} 失败`, {
       path: input.targetPath,
     });
   }
   const snapshot = (await current.json()) as { version?: string };
-  if (typeof snapshot.version !== "string") throw new Error("Missing composition file version");
+  if (typeof snapshot.version !== "string") throw new Error("缺少合成文件版本");
 
   const response = await studioApiFetch(
     buildProjectApiPath(
@@ -49,7 +49,7 @@ async function insertTimelineComposition(input: {
     },
   );
   if (!response.ok) {
-    throw await createStudioSaveHttpError(response, "Failed to add composition to timeline", {
+    throw await createStudioSaveHttpError(response, "将合成添加到时间线失败", {
       path: input.targetPath,
     });
   }
@@ -74,7 +74,7 @@ export async function commitTimelineCompositionInsertion(input: {
     input.observeVersion?.(input.targetPath, result.version);
     try {
       await input.recordEdit({
-        label: "Add composition to timeline",
+        label: "添加合成到时间线",
         files: { [input.targetPath]: { before: result.before, after: result.after } },
       });
     } catch (error) {

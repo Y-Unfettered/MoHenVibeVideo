@@ -9,7 +9,7 @@ import { studioApiFetch } from "../../utils/studioApiFetch";
  */
 export interface FfmpegStatus {
   ok: boolean;
-  /** Short headline, e.g. "FFmpeg not found". Absent when ok. */
+  /** Short headline, e.g. "未找到 FFmpeg". Absent when ok. */
   title?: string;
   /** Why it cannot run, in the server's words. Absent when ok. */
   detail?: string;
@@ -32,9 +32,9 @@ type ProbeResult = FfmpegStatus | null;
  * is narrow, and the command is the part the user acts on.
  */
 export function ffmpegInstallMessage(status: FfmpegStatus | null): string {
-  const title = status?.title ?? "FFmpeg not found";
+  const title = status?.title ?? "未找到 FFmpeg";
   const remedy = status?.command ?? status?.hint;
-  return remedy ? `${title}. Install it with: ${remedy}` : `${title}. Install FFmpeg to export.`;
+  return remedy ? `${title}。安装命令：${remedy}` : `${title}。请安装 FFmpeg 以导出。`;
 }
 
 // The Render panel unmounts on every right-panel tab switch, and each miss

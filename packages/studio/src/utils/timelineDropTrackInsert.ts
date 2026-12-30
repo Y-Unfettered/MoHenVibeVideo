@@ -59,7 +59,7 @@ export function applyTrackRenumbers(source: string, plan: DropTrackInsertPlan): 
   for (const { element, track } of plan.renumbers) {
     const target = buildPatchTarget(element);
     if (!target || readAttributeByTarget(out, target, "track-index") === undefined) {
-      throw new Error(`Cannot renumber the track of "${element.id}" in the source`);
+      throw new Error(`无法在源文件中重新编号「${element.id}」的轨道`);
     }
     out = applyPatchByTarget(out, target, {
       type: "attribute",
@@ -109,6 +109,6 @@ export function resolveDropTrack(input: {
   }
   const { insertRow, trackOrder } = placement;
   const plan = planDropTrackInsert({ elements, trackOrder, insertRow, dropped });
-  if (!plan) throw new Error("Cannot open a new track here: a locked clip would have to move.");
+  if (!plan) throw new Error("无法在此处新建轨道：需要移动一个已锁定的片段。");
   return { source: applyTrackRenumbers(source, plan), track: plan.track, start: dropped.start };
 }

@@ -26,7 +26,7 @@ describe("PropertyPanelEmptyState — flat empty", () => {
   it("says how to select, and offers no action that needs a selection", () => {
     const { host, root } = renderInto(<PropertyPanelEmptyState flat multiSelectCount={0} />);
     expect(host.textContent).toBe(
-      "Nothing selectedClick any element on the canvas to edit it, or drag to select several.",
+      "未选择任何元素点击画布上的任意元素进行编辑，或拖动以选择多个元素。",
     );
     act(() => root.unmount());
   });
@@ -52,7 +52,7 @@ describe("PropertyPanelEmptyState — flat multi-select", () => {
         onClearSelection={onClearSelection}
       />,
     );
-    expect(host.textContent).toContain("2 elements selected");
+    expect(host.textContent).toContain("已选择 2 个元素");
     expect(host.textContent).toContain("Mono Label");
     expect(host.textContent).toContain("S2 Chart");
 
@@ -100,7 +100,7 @@ describe("PropertyPanelEmptyState — flat multi-select", () => {
     // timeline owns that write as a mute.
     expect(host.querySelector('[data-flat-multiselect-hide-all="true"]')).toBeNull();
     // The list still names what is selected; only the actions go.
-    expect(host.textContent).toContain("2 elements selected");
+    expect(host.textContent).toContain("已选择 2 个元素");
     act(() => root.unmount());
   });
 

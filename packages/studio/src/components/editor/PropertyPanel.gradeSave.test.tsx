@@ -94,8 +94,8 @@ describe("PropertyPanel — saving a grade", () => {
       onSetAttributeLive,
       onSetAttributeQuiet,
     });
-    openFlatGroup(host, "Grade");
-    const track = host.querySelector<HTMLElement>('[role="slider"][aria-label="Exposure"]');
+    openFlatGroup(host, "调色");
+    const track = host.querySelector<HTMLElement>('[role="slider"][aria-label="曝光"]');
     if (!track) throw new Error("expected the Exposure slider");
     track.getBoundingClientRect = () => ({ left: 0, width: 400, top: 0, height: 20 }) as DOMRect;
     let captured = false;

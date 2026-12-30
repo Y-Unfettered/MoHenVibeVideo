@@ -236,7 +236,7 @@ async function setAudioGroupAttribute({
   // `audioGroup*` no group row existed for that case so nothing could reach
   // here. Now the row appears, and routing its writes at `activeCompPath`
   // means `readTagSnippetByTarget` finds nothing and every mute, fader move and
-  // FX preset throws "Unable to patch element in index.html". Every sibling
+  // FX preset throws "无法修补 index.html 中的元素". Every sibling
   // timeline writer already routes `element.sourceFile || activeCompPath`.
   const { path: targetPath, target: patchTarget, attr } = source;
   if (!patchTarget) return null;
@@ -400,12 +400,12 @@ export function useSetAudioGroupAttribute({
           pendingTimelineEditPathRef,
         });
         if (!written)
-          return unsaved(failedTimelineSave("This group has no id to save it by", showToast));
+          return unsaved(failedTimelineSave("此组没有可用于保存的 id", showToast));
         live.settle(value);
         return { status: "saved" };
       } catch (error) {
         console.error("[Timeline] Failed to set group attribute", error);
-        const message = error instanceof Error ? error.message : "Failed to update group";
+        const message = error instanceof Error ? error.message : "更新组失败";
         return unsaved(failedTimelineSave(message, showToast));
       }
     },

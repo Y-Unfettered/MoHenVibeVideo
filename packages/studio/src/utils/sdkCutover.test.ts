@@ -996,7 +996,7 @@ describe("sdkDeletePersist", () => {
     await sdkDeletePersist("hf-abc", "before-content", "/comp.html", session, deps);
     expect(deps.editHistory.recordEdit).toHaveBeenCalledWith(
       expect.objectContaining({
-        label: "Delete element",
+        label: "删除元素",
         files: { "/comp.html": { before: "before-content", after: "<html>after</html>" } },
       }),
     );

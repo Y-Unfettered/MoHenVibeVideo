@@ -58,7 +58,7 @@ export function buildStudioContextValue(input: StudioContextInput): StudioContex
     // Conflict first: when both are true the conflict is the one the user has
     // been asked to decide, and resolving it is what unblocks the queue.
     writeBlockedReason: input.externalFileConflict
-      ? "an external change to this file is waiting to be resolved"
+      ? "此文件的外部更改正在等待处理"
       : input.domEditSaveQueuePaused,
     handleUndo: input.handleUndo,
     handleRedo: input.handleRedo,

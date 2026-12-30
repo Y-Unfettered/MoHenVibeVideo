@@ -105,13 +105,13 @@ export function useElementLifecycleOps({
       const label =
         selections.length === 1
           ? selection.label || selection.id || selection.selector || selection.tagName
-          : `${selections.length} elements`;
+          : `${selections.length} 个元素`;
       // Say the press landed before doing the work. Deleting a marquee selection
       // takes seconds — reading the file, removing every member, saving, then
       // reloading the preview — and until it finishes the canvas looks exactly
       // like it did before. With nothing acknowledging the key, that silence is
       // indistinguishable from Delete being broken, which is how it got read.
-      if (selections.length > 1) showToast(`Deleting ${label}...`, "info");
+      if (selections.length > 1) showToast(`正在删除 ${label}…`, "info");
 
       // One file per pass; anything authored elsewhere is dropped rather than
       // patched into the wrong document.
@@ -122,7 +122,7 @@ export function useElementLifecycleOps({
       try {
         const patchTargets = sameFile.map((member) => buildDomEditPatchTarget(member));
         if (patchTargets.some((t) => !t.id && !t.selector && !t.hfId)) {
-          throw new Error("Selected element has no patchable target");
+          throw new Error("选中的元素没有可修补的目标");
         }
 
         // The SDK path can take the whole selection only when every member is
@@ -158,7 +158,7 @@ export function useElementLifecycleOps({
         const deleted = await saveServerRewriteWithHistory({
           projectId: pid,
           path: targetPath,
-          label: "Delete element",
+          label: "删除元素",
           writeFile: writeProjectFile,
           recordEdit: editHistory.recordEdit,
           rewrite: async (originalContent) => {
@@ -176,7 +176,7 @@ export function useElementLifecycleOps({
             if (!removeResponse.ok) {
               throw await createStudioSaveHttpError(
                 removeResponse,
-                `Failed to delete element from ${targetPath}`,
+                `从 ${targetPath} 删除元素失败`,
                 { path: targetPath },
               );
             }
@@ -196,7 +196,7 @@ export function useElementLifecycleOps({
           // matching at all means the preview is describing a document the file
           // does not have — say so rather than reporting a delete that happened.
           reloadPreview();
-          showToast("Nothing to delete, the preview was out of date. Try again.");
+          showToast("没有可删除的内容，预览已过期，请重试。");
           return domEditCommitDeclined("preview-stale");
         }
 
@@ -210,7 +210,7 @@ export function useElementLifecycleOps({
         showToast(deletedNotice(label, sameFile.length), "info");
         return { ok: true } as const;
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to delete element";
+        const message = error instanceof Error ? error.message : "删除元素失败";
         showToast(message, undefined, toastFailure("delete", error));
         // The toast is what tells the human. The returned outcome is what tells
         // a caller that has no screen to read.
@@ -385,7 +385,7 @@ export function useElementLifecycleOps({
               : null;
             const result = await afterSealedDraw(drawn && { drawn }, (allDrawn) =>
               commitDomEditPatchBatches(batches, {
-                label: "Reorder layers",
+                label: "重新排序图层",
                 coalesceKey,
                 // Unbounded: each key is unique per gesture, and one gesture's records sit a
                 // server round-trip apart, longer than the 300ms default window.

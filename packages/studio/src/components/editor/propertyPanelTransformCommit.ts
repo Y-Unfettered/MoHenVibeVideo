@@ -68,11 +68,7 @@ export function createTransformCommitHandlers({
     const parsed = parsePxMetricValue(nextValue);
     if (parsed == null) return;
     if (
-      await commitAnimatedTransformValue(
-        axis,
-        parsed,
-        "This element's position can't be edited here yet: its animation drives it",
-      )
+      await commitAnimatedTransformValue(axis, parsed, "此元素的位置尚无法在此编辑：它由其动画驱动")
     )
       return;
     const plainTranslate = await editsPlainCssSettled(element.element, "move");
@@ -97,7 +93,7 @@ export function createTransformCommitHandlers({
       return;
     }
     if (hasGsapAnimation) {
-      showToast?.("This element's size can't be edited here yet: its animation drives it");
+      showToast?.("此元素的尺寸尚无法在此编辑：它由其动画驱动");
       return;
     }
     const current = readStudioBoxSize(element.element);
@@ -124,7 +120,7 @@ export function createTransformCommitHandlers({
       await commitAnimatedTransformValue(
         "rotation",
         parsed,
-        "This element's rotation can't be edited here yet: its animation drives it",
+        "此元素的旋转尚无法在此编辑：它由其动画驱动",
       )
     )
       return;

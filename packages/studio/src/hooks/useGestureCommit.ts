@@ -28,7 +28,6 @@ import { previewFrameOpaque } from "../player/lib/previewChannel";
 import { previewGestureBase } from "../player/lib/previewElements";
 import type { EditingGestureBase } from "@hyperframes/core/runtime/editing-port";
 import { progressAtTime, runEaseOf, timeAtProgress, warpsTime } from "../utils/gsapKeyframeEases";
-import { countOf } from "../utils/countOf";
 
 type RecordedKeyframe = {
   percentage: number;
@@ -188,7 +187,7 @@ export function useGestureCommit({
       const sel = capturedSelectionRef.current;
       if (!sel) {
         if (frozenSamples.length > 2) {
-          showToast("Selection lost during recording", "error");
+          showToast("录制期间选区已丢失", "error");
         }
         return;
       }
@@ -196,11 +195,11 @@ export function useGestureCommit({
         frozenSamples.length > 0 ? (frozenSamples[frozenSamples.length - 1]?.time ?? 0) : 0;
 
       if (frozenSamples.length <= 2) {
-        showToast("No gesture detected. Move the pointer while recording", "error");
+        showToast("未检测到手势，请在录制时移动指针", "error");
         return;
       }
       if (duration <= 0) {
-        showToast("Recording too short. Try again", "error");
+        showToast("录制太短，请重试", "error");
         return;
       }
 
@@ -227,7 +226,7 @@ export function useGestureCommit({
       // would record the gesture onto every sibling sharing it.
       const selector = sel.id ? idSelector(sel.id) : sel.selector;
       if (!selector) {
-        showToast("Cannot save: element has no selector", "error");
+        showToast("无法保存：元素没有选择器", "error");
         return;
       }
       // A recorded gesture becomes a NEW tween, so its target must address one
@@ -235,7 +234,7 @@ export function useGestureCommit({
       // every sibling sharing its class (see writeTargetSelector).
       const writeSelector = writeTargetSelector(sel);
       if (!writeSelector) {
-        showToast("Cannot save: element has no unique selector", "error");
+        showToast("无法保存：元素没有唯一选择器", "error");
         return;
       }
       if (liveSession.commitMutation) {
@@ -276,7 +275,7 @@ export function useGestureCommit({
                 duration: roundTo3(duration),
                 keyframes,
               },
-              { label: "Gesture recording (replace set)", softReload: true, keyframeAction: "add" },
+              { label: "手势录制（替换集合）", softReload: true, keyframeAction: "add" },
             );
           } else {
             const tweenStart = existingPositionTween.resolvedStart ?? 0;
@@ -335,7 +334,7 @@ export function useGestureCommit({
                   keyframes: merged,
                   ...keyframeEases(existingPositionTween),
                 },
-                { label: "Gesture recording (merge)", softReload: true, keyframeAction: "add" },
+                { label: "手势录制（合并）", softReload: true, keyframeAction: "add" },
               );
             } else {
               // Emit one tween per property group so a mixed-prop gesture (e.g.
@@ -357,7 +356,7 @@ export function useGestureCommit({
                     easeEach: "none",
                   },
                   {
-                    label: "Gesture recording (new range)",
+                    label: "手势录制（新范围）",
                     ...coalesceOptions,
                     ...reloadOnlyLast(index, keyframeGroups.length),
                   },
@@ -380,7 +379,7 @@ export function useGestureCommit({
                 easeEach: "none",
               },
               {
-                label: "Gesture recording",
+                label: "手势录制",
                 ...coalesceOptions,
                 ...reloadOnlyLast(index, keyframeGroups.length),
               },
@@ -389,10 +388,10 @@ export function useGestureCommit({
         }
         trackPreviewEditResult("gesture_recording", recordingMethodRef.current, outcome.finish());
       }
-      showToast(`Recorded ${countOf(sortedPcts.length, "keyframe")}`, "info");
+      showToast(`已录制 ${sortedPcts.length} 个关键帧`, "info");
     } catch (err) {
       console.error("[GR:error]", err);
-      showToast(`Gesture commit failed: ${err}`, "error");
+      showToast(`手势提交失败：${err}`, "error");
     } finally {
       store.requestSeek(recordingStartTimeRef.current);
       gestureRecording.clearSamples();
@@ -421,12 +420,12 @@ export function useGestureCommit({
       if (readOnlyPreview) return;
       const sel = domEditSessionRef.current.domEditSelection;
       if (!sel) {
-        showToast("Select an element first", "error");
+        showToast("请先选择一个元素", "error");
         return;
       }
       const iframe = previewIframeRef.current;
       if (!iframe) {
-        showToast("Preview not ready. Try again", "error");
+        showToast("预览尚未就绪，请重试", "error");
         return;
       }
 
@@ -435,7 +434,7 @@ export function useGestureCommit({
         const elementEnd = recordingEnd(sel);
         const startTime = usePlayerStore.getState().currentTime;
         if (!gestureRecording.startRecording(sel.element, iframe, elementEnd, sealedBase)) {
-          showToast("Preview not ready. Try again", "error");
+          showToast("预览尚未就绪，请重试", "error");
           return;
         }
         recordingMethodRef.current = method;

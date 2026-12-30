@@ -31,7 +31,7 @@ describe("normalizeClipsLoudness", () => {
       normalizeClipsLoudness("p1", [clip("vo", { automation: volumeLane })], {
         onSetElementAttributeQuiet,
       }),
-    ).rejects.toThrow(/volume is automated/);
+    ).rejects.toThrow(/音量已设置自动化/);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(onSetElementAttributeQuiet).not.toHaveBeenCalled();
   });
@@ -61,7 +61,7 @@ describe("writeClipGains", () => {
       expect.objectContaining({ id: "vo" }),
       "data-volume",
       "2",
-      "Audio Gain",
+      "音频增益",
     );
   });
 

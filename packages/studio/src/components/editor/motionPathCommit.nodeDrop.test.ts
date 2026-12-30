@@ -11,10 +11,10 @@ it("names a node drop for its undo entry by what it moved", () => {
   const { autoKeyframeEnabled } = usePlayerStore.getState();
   onTestFinished(() => usePlayerStore.setState({ autoKeyframeEnabled }));
   usePlayerStore.setState({ autoKeyframeEnabled: true });
-  expect(nodeDropLabel({ type: "keyframe", pct: 50 })).toBe("Move keyframe");
+  expect(nodeDropLabel({ type: "keyframe", pct: 50 })).toBe("移动关键帧");
   usePlayerStore.setState({ autoKeyframeEnabled: false });
-  expect(nodeDropLabel({ type: "keyframe", pct: 50 })).toBe("Move animation path");
-  expect(nodeDropLabel({ type: "waypoint", index: 0 })).toBe("Move waypoint");
+  expect(nodeDropLabel({ type: "keyframe", pct: 50 })).toBe("移动动画路径");
+  expect(nodeDropLabel({ type: "waypoint", index: 0 })).toBe("移动路径点");
 });
 
 afterEach(() => {
@@ -134,7 +134,7 @@ it.each([true, false])(
       iframe: previewWith(element, [], { x: 0, y: 0 }),
     });
 
-    await expect(done).rejects.toThrow(/its own delay.*Code tab/);
+    await expect(done).rejects.toThrow(/独立的延迟.*代码标签页/);
     expect(commitMutation).not.toHaveBeenCalled();
   },
 );

@@ -17,5 +17,5 @@ export async function readServerError(res: Response): Promise<string> {
   } catch {
     // Not JSON, or the body was already consumed — fall through to the status.
   }
-  return `Server error (${res.status}). Check the terminal for details.`;
+  return `服务器错误（${res.status}）。请查看终端了解详情。`;
 }

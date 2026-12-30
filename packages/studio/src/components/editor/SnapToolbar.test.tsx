@@ -167,8 +167,8 @@ describe("SnapToolbar keys and a focused control", () => {
 
 describe("SnapToolbar ruler and safe-margin toggles", () => {
   it.each([
-    ["Toggle ruler", "rulerVisible"],
-    ["Toggle safe margins", "safeMarginsVisible"],
+    ["切换标尺", "rulerVisible"],
+    ["切换安全边距", "safeMarginsVisible"],
   ])("%s flips %s and remembers it", (label, key) => {
     usePreviewGuidesStore.setState({ rulerVisible: false, safeMarginsVisible: false });
     const { root } = renderToolbar();
@@ -188,10 +188,10 @@ vi.mock("../../utils/studioTelemetry", () => ({ trackStudioEvent: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 describe("preview setting usage", () => {
   it.each([
-    ["Toggle snap", "snapping"],
-    ["Toggle grid", "grid"],
-    ["Toggle ruler", "ruler"],
-    ["Toggle safe margins", "safe_margins"],
+    ["切换吸附", "snapping"],
+    ["切换网格", "grid"],
+    ["切换标尺", "ruler"],
+    ["切换安全边距", "safe_margins"],
   ])("counts the %s button without setting values", (label, feature) => {
     const { root } = renderToolbar();
     const button = document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
@@ -218,7 +218,7 @@ describe("preview setting usage", () => {
 describe("preview field and key gesture counting", () => {
   it("counts a grid spacing edit once when the field settles", () => {
     const { root } = renderToolbar();
-    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Grid options"]')!.click());
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="网格选项"]')!.click());
     const input = document.querySelector<HTMLInputElement>('input[type="number"]')!;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     act(() => input.focus());
@@ -239,7 +239,7 @@ describe("preview field and key gesture counting", () => {
   });
   it("counts snap-to-grid through its committed checkbox", () => {
     const { root } = renderToolbar();
-    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Grid options"]')!.click());
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="网格选项"]')!.click());
     act(() => document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     expect(trackStudioEvent).toHaveBeenCalledExactlyOnceWith("feature_used", {
       feature: "snap_to_grid",
@@ -265,7 +265,7 @@ describe("preview field and key gesture counting", () => {
 
 it("counts a changed field when click-away dismisses it before blur", () => {
   const { root } = renderToolbar();
-  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Grid options"]')!.click());
+  act(() => document.querySelector<HTMLButtonElement>('[aria-label="网格选项"]')!.click());
   const input = document.querySelector<HTMLInputElement>('input[type="number"]')!;
   act(() => input.focus());
   act(() => {

@@ -51,7 +51,7 @@ export function buildTimelineShellMeta(input: TimelineShellMetaInputs): Timeline
     emptyState: { isDragOver: input.isDragOver, onFileDrop: input.hasFileDrop, ...drop },
     container: {
       ref: input.setContainerRef,
-      "aria-label": "Timeline track view",
+      "aria-label": "时间线轨道视图",
       "data-timeline-element-count": input.elementCount,
       isDragOver: input.isDragOver,
       activeTool,

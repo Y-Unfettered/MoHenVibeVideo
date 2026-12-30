@@ -167,7 +167,7 @@ async function editsTheCaption(host: HTMLElement, boxes: () => HTMLElement[], he
     }),
   );
 
-  const xField = host.querySelector<HTMLInputElement>('input[aria-label="X position"]')!;
+  const xField = host.querySelector<HTMLInputElement>('input[aria-label="X 位置"]')!;
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
   act(() => {
     setValue.call(xField, "50");
@@ -239,7 +239,7 @@ it("draws a typed caption position through an open frame's GSAP, keeping the wor
   };
   act(() => boxes()[0]!.click());
 
-  const xField = host.querySelector<HTMLInputElement>('input[aria-label="X position"]')!;
+  const xField = host.querySelector<HTMLInputElement>('input[aria-label="X 位置"]')!;
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
   act(() => {
     setValue.call(xField, "50");

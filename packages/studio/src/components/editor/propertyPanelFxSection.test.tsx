@@ -215,7 +215,7 @@ describe("FxSection chain", () => {
   it("says so when the track has no effects", () => {
     const { host } = mount();
     // "other", because the carve module is in the rack whenever a voice exists.
-    expect(host.querySelector(".hf-fx-empty")?.textContent).toMatch(/No other effects/);
+    expect(host.querySelector(".hf-fx-empty")?.textContent).toMatch(/没有其他效果/);
   });
 
   it("offers every effect in the registry, grouped", () => {
@@ -328,7 +328,7 @@ describe("FxSection chain", () => {
 
   it("reorders, because chain order changes the sound", () => {
     const { host, onChainChange } = mount({ chain: chainOf("peaking", "reverb") });
-    const downs = Array.from(host.querySelectorAll('.hf-fx-move[title="Move down"]'));
+    const downs = Array.from(host.querySelectorAll('.hf-fx-move[title="下移"]'));
     click(downs[0]);
     const next = onChainChange.mock.calls[0]![0] as HfAudioFxChain;
     expect(next.nodes.map((n) => n.type)).toEqual(["reverb", "peaking"]);
@@ -403,21 +403,21 @@ describe("FxSection chain", () => {
 
   it("keeps the voice presets on a track whose name says nothing", () => {
     const { host } = mount({ trackKind: "unknown" });
-    click(byText(host, "button", "Presets"));
-    expect(shelfFamilies(host)).toEqual(["Voice", "Fix", "Character", "Space"]);
+    click(byText(host, "button", "预设"));
+    expect(shelfFamilies(host)).toEqual(["人声", "修复", "特性", "空间"]);
   });
 
   it("keeps them when nothing classified the track at all", () => {
     const { host } = mount({});
-    click(byText(host, "button", "Presets"));
-    expect(shelfFamilies(host)).toContain("Voice");
+    click(byText(host, "button", "预设"));
+    expect(shelfFamilies(host)).toContain("人声");
   });
 
   it("drops the voice shelf on a music bed, and on an effect", () => {
     for (const kind of ["music", "sfx"] as const) {
       const { host } = mount({ trackKind: kind });
-      click(byText(host, "button", "Presets"));
-      expect(shelfFamilies(host)).toEqual(["Fix", "Character", "Space"]);
+      click(byText(host, "button", "预设"));
+      expect(shelfFamilies(host)).toEqual(["修复", "特性", "空间"]);
       // The rest of the shelf is untouched — this hides one family, it does not
       // narrow the panel down to "repair".
       expect(presetButton(host, "telephone")).toBeTruthy();
@@ -427,7 +427,7 @@ describe("FxSection chain", () => {
 
   it("applies a preset as ordinary nodes, tagged with where they came from", () => {
     const { host, onChainChange } = mount({ chain: { version: 1, nodes: [] } });
-    click(byText(host, "button", "Presets"));
+    click(byText(host, "button", "预设"));
     click(presetButton(host, "telephone"));
 
     const next = onChainChange.mock.calls[0]![0] as HfAudioFxChain;
@@ -479,8 +479,8 @@ describe("FxSection chain", () => {
     const { host } = mount({ chain: chainOf("highpass", "limiter") });
     const terms = Array.from(host.querySelectorAll(".hf-fx-term")).map((e) => e.textContent);
     expect(terms).toHaveLength(2);
-    expect(terms[0]).toContain("In");
-    expect(terms[1]).toContain("Out");
+    expect(terms[0]).toContain("输入");
+    expect(terms[1]).toContain("输出");
     // Counted over what the rack SHOWS: the carve module leads it, so the first
     // hand-built effect is 02.
     const numbers = Array.from(host.querySelectorAll(".hf-fx-node-index")).map((e) =>
@@ -494,7 +494,7 @@ describe("FxSection chain", () => {
     // arrived together — the same failure the carve module exists to fix, one
     // level down.
     const { host, onChainChange } = mount({ chain: { version: 1, nodes: [] } });
-    click(byText(host, "button", "Presets"));
+    click(byText(host, "button", "预设"));
     click(presetButton(host, "telephone"));
     // Applying does not re-render this mount — the chain comes back as a prop —
     // so the rack is read from what was written.
@@ -786,7 +786,7 @@ describe("FxSection chain", () => {
 
   it("offers presets as the complaint they answer", () => {
     const { host } = mount({ chain: { version: 1, nodes: [] } });
-    click(byText(host, "button", "Presets"));
+    click(byText(host, "button", "预设"));
     const item = presetButton(host, "telephone");
     expect(item?.querySelector(".hf-fx-preset-problem")?.textContent).toBe(
       PRESET_PROBLEM.telephone,
@@ -857,7 +857,7 @@ describe("FxSection chain", () => {
       // whatsoever unless the author happened to be mid-playback.
       const onAuditionTransport = vi.fn();
       const { host } = mount({ chain: chainOf("peaking"), onAuditionTransport });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       act(() => (presetButton(host, "telephone") as HTMLElement | null)?.focus());
       expect(onAuditionTransport).toHaveBeenLastCalledWith(true);
     });
@@ -865,7 +865,7 @@ describe("FxSection chain", () => {
     it("stops it again on the way out", () => {
       const onAuditionTransport = vi.fn();
       const { host } = mount({ chain: chainOf("peaking"), onAuditionTransport });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       act(() => (presetButton(host, "telephone") as HTMLElement | null)?.focus());
       act(() => {
         host
@@ -880,7 +880,7 @@ describe("FxSection chain", () => {
       // the audition reached".
       const onAuditionTransport = vi.fn();
       const { host } = mount({ chain: { version: 1, nodes: [] }, onAuditionTransport });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       act(() => (presetButton(host, "telephone") as HTMLElement | null)?.focus());
       click(presetButton(host, "telephone"));
       expect(onAuditionTransport).toHaveBeenLastCalledWith(false);
@@ -889,7 +889,7 @@ describe("FxSection chain", () => {
     it("stops it if the panel goes away mid-audition", () => {
       const onAuditionTransport = vi.fn();
       const { host, root } = mount({ chain: chainOf("peaking"), onAuditionTransport });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       act(() => (presetButton(host, "telephone") as HTMLElement | null)?.focus());
       act(() => root.unmount());
       expect(onAuditionTransport).toHaveBeenLastCalledWith(false);
@@ -910,12 +910,12 @@ describe("FxSection chain", () => {
       // only thing that set them back — so an author who changed their mind had
       // to add an effect they did not want, or deselect the clip.
       const { host } = mount();
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       expect(host.querySelector(".hf-fx-preset-menu")).toBeTruthy();
 
-      click(byText(host, "button", "Close"));
+      click(byText(host, "button", "关闭"));
       expect(host.querySelector(".hf-fx-preset-menu")).toBeNull();
-      expect(byText(host, "button", "Presets")).toBeTruthy();
+      expect(byText(host, "button", "预设")).toBeTruthy();
     });
 
     it("closes the add menu the same way", () => {
@@ -925,27 +925,27 @@ describe("FxSection chain", () => {
 
       click(host.querySelector(".hf-fx-add"));
       expect(host.querySelector(".hf-fx-add-menu")).toBeNull();
-      expect(byText(host, "button", "+ effect")).toBeTruthy();
+      expect(byText(host, "button", "+ 效果")).toBeTruthy();
     });
 
     it("opens one menu in place of the other", () => {
       // Two open at once is two surfaces covering the rack, and neither says
       // which one the next click belongs to.
       const { host } = mount();
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       click(host.querySelector(".hf-fx-add"));
       expect(host.querySelector(".hf-fx-add-menu")).toBeTruthy();
       expect(host.querySelector(".hf-fx-preset-menu")).toBeNull();
 
       // And back the other way, which is a separate handler.
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       expect(host.querySelector(".hf-fx-preset-menu")).toBeTruthy();
       expect(host.querySelector(".hf-fx-add-menu")).toBeNull();
     });
 
     it("closes on Escape, which is what anyone reaches for first", () => {
       const { host } = mount();
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       escape(host);
       expect(host.querySelector(".hf-fx-preset-menu")).toBeNull();
 
@@ -958,9 +958,9 @@ describe("FxSection chain", () => {
       // Leaving the shelf by closing it is still leaving it, and an audition
       // left playing is audible over a chain the document does not have.
       const { host, onChainPreview } = mount({ chain: chainOf("peaking") });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       act(() => (presetButton(host, "telephone") as HTMLElement | null)?.focus());
-      click(byText(host, "button", "Close"));
+      click(byText(host, "button", "关闭"));
 
       const back = onChainPreview.mock.calls.at(-1)?.[0] as HfAudioFxChain;
       expect(back.nodes.map((n) => n.type)).toEqual(["peaking"]);
@@ -984,7 +984,7 @@ describe("FxSection chain", () => {
     // looks identical whether the audition is sounding or the pointer is just
     // resting there. Without an audition channel there is no audio to claim.
     const { host } = mount({ chain: { version: 1, nodes: [] } });
-    click(byText(host, "button", "Presets"));
+    click(byText(host, "button", "预设"));
     expect(presetButton(host, "telephone")?.querySelector(".hf-fx-preset-wave")).toBeTruthy();
 
     // Rendered directly rather than through `mount`, which supplies a preview
@@ -998,7 +998,7 @@ describe("FxSection chain", () => {
         sourceOptions={[]}
       />,
     );
-    click(byText(dry, "button", "Presets"));
+    click(byText(dry, "button", "预设"));
     expect(presetButton(dry, "telephone")?.querySelector(".hf-fx-preset-wave")).toBeNull();
   });
 
@@ -1015,7 +1015,7 @@ describe("FxSection chain", () => {
 
     it("plays a preset without committing to it", () => {
       const { host, onChainPreview, onChainChange } = mount({ chain: { version: 1, nodes: [] } });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       enter(presetButton(host, "telephone"));
 
       const heard = onChainPreview.mock.calls.at(-1)?.[0] as HfAudioFxChain;
@@ -1027,7 +1027,7 @@ describe("FxSection chain", () => {
 
     it("puts the chain back on the way out", () => {
       const { host, onChainPreview } = mount({ chain: chainOf("peaking") });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       enter(presetButton(host, "telephone"));
       leave(host, ".hf-fx-preset-menu");
 
@@ -1044,7 +1044,7 @@ describe("FxSection chain", () => {
       // here exercises. It is also the real route: applying a preset and then
       // clicking another clip does exactly this.
       const { host, root, onChainPreview } = mount({ chain: { version: 1, nodes: [] } });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       enter(presetButton(host, "telephone"));
       const auditions = onChainPreview.mock.calls.length;
       click(presetButton(host, "telephone"));
@@ -1058,7 +1058,7 @@ describe("FxSection chain", () => {
       // preview channel does not persist — so without this the author hears a
       // chain the document does not have until something else writes.
       const { host, root, onChainPreview } = mount({ chain: chainOf("peaking") });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       enter(presetButton(host, "telephone"));
       act(() => root.unmount());
 
@@ -1073,7 +1073,7 @@ describe("FxSection chain", () => {
       // about thirty times a second — during playback, which is the only time
       // there is anything to audition.
       const { host, root, onChainPreview } = mount({ chain: chainOf("peaking") });
-      click(byText(host, "button", "Presets"));
+      click(byText(host, "button", "预设"));
       enter(presetButton(host, "telephone"));
       const auditions = onChainPreview.mock.calls.length;
 
@@ -1096,7 +1096,7 @@ describe("FxSection chain", () => {
 
     it("auditions an effect the add menu is offering", () => {
       const { host, onChainPreview, onChainChange } = mount({ chain: chainOf("peaking") });
-      click(byText(host, "button", "+ effect"));
+      click(byText(host, "button", "+ 效果"));
       enter(byText(host, "button", EFFECT_COPY.reverb?.title ?? ""));
 
       const heard = onChainPreview.mock.calls.at(-1)?.[0] as HfAudioFxChain;
@@ -1113,8 +1113,8 @@ describe("FxSection chain", () => {
         onLevel: vi.fn(),
         onAuditionLevel,
       });
-      click(byText(host, "button", "+ effect"));
-      enter(byText(host, "button", "Even Out Levels"));
+      click(byText(host, "button", "+ 效果"));
+      enter(byText(host, "button", "均衡电平"));
       expect(onAuditionLevel).toHaveBeenLastCalledWith(true);
       leave(host, ".hf-fx-add-menu");
       expect(onAuditionLevel).toHaveBeenLastCalledWith(false);
@@ -1129,7 +1129,7 @@ describe("FxSection chain", () => {
       ],
     };
     const { host, onChainChange } = mount({ chain: existing });
-    click(byText(host, "button", "Presets"));
+    click(byText(host, "button", "预设"));
     click(presetButton(host, "rumble-cut"));
 
     const next = onChainChange.mock.calls[0]![0] as HfAudioFxChain;
@@ -1172,7 +1172,7 @@ describe("FxSection chain", () => {
   it("adds a Tone EQ as three ordinary filters on one control surface", () => {
     const { host, onChainChange } = mount({ chain: { version: 1, nodes: [] } });
     click(host.querySelector(".hf-fx-add"));
-    click(byText(host, ".hf-fx-add-composite", "Tone (EQ)"));
+    click(byText(host, ".hf-fx-add-composite", "音调 (EQ)"));
 
     const next = onChainChange.mock.calls[0]![0] as HfAudioFxChain;
     expect(next.nodes.map((n) => n.type)).toEqual(["lowshelf", "peaking", "highshelf"]);
@@ -1218,7 +1218,7 @@ describe("FxSection chain", () => {
     const names = Array.from(host.querySelectorAll(".hf-fx-node-name")).map((e) =>
       e.textContent?.trim(),
     );
-    expect(names).toContain("Tone");
+    expect(names).toContain("音调");
     expect(names).not.toContain("Bass");
     // Closed, it says what it is doing rather than listing three zeroes.
     expect(host.querySelector(".hf-fx-eq-summary")?.textContent).toMatch(/^Flat/);
@@ -1278,21 +1278,21 @@ describe("FxSection chain", () => {
     const onRemoveLevel = vi.fn();
     const { host } = mount({ onLevel, onRemoveLevel });
     click(host.querySelector(".hf-fx-add"));
-    click(byText(host, ".hf-fx-add-composite", "Even Out Levels"));
+    click(byText(host, ".hf-fx-add-composite", "均衡电平"));
     expect(onLevel).toHaveBeenCalledTimes(1);
 
     const already = mount({ onLevel, onRemoveLevel, levelled: true });
     click(already.host.querySelector(".hf-fx-add"));
     // The same control, because adding a second levelling stage is never what
     // an author means by pressing it twice.
-    click(byText(already.host, ".hf-fx-add-composite", "Remove levelling"));
+    click(byText(already.host, ".hf-fx-add-composite", "移除电平均衡"));
     expect(onRemoveLevel).toHaveBeenCalledTimes(1);
   });
 
   it("cannot move the ends past themselves", () => {
     const { host } = mount({ chain: chainOf("peaking", "reverb") });
-    const ups = host.querySelectorAll('.hf-fx-move[title="Move up"]');
-    const downs = host.querySelectorAll('.hf-fx-move[title="Move down"]');
+    const ups = host.querySelectorAll('.hf-fx-move[title="上移"]');
+    const downs = host.querySelectorAll('.hf-fx-move[title="下移"]');
     expect((ups[0] as HTMLButtonElement).disabled).toBe(true);
     expect((downs[1] as HTMLButtonElement).disabled).toBe(true);
   });
@@ -1429,14 +1429,14 @@ describe("FxSection carve module", () => {
     // One row for the carve, one for the low-pass the author added.
     expect(rows).toHaveLength(2);
     expect(host.querySelector(".hf-fx-carve-module")).not.toBeNull();
-    expect(host.querySelector(".hf-fx-carve-module")?.textContent).toContain("Voiceover carve");
+    expect(host.querySelector(".hf-fx-carve-module")?.textContent).toContain("旁白避让");
   });
 
   it("says what the module contains, since its parts are not listed", () => {
     const { host } = mount({ chain: carved });
     const text = host.querySelector(".hf-fx-carve-module")?.textContent ?? "";
-    expect(text).toMatch(/2 bands/);
-    expect(text).toMatch(/level/);
+    expect(text).toMatch(/2 个频段/);
+    expect(text).toMatch(/电平/);
   });
 
   it("offers one switch for the whole carve, not a bypass and a delete", () => {
@@ -1517,7 +1517,7 @@ describe("FxSection carve module", () => {
     act(() => module.querySelector<HTMLButtonElement>(".hf-fx-node-name")!.click());
     expect(module.querySelectorAll(".hf-fx-carve-member")).toHaveLength(0);
     expect(module.querySelectorAll(".hf-fx-carve-controls")).toHaveLength(0);
-    expect(module.textContent).toContain("2 bands + level");
+    expect(module.textContent).toContain("2 个频段 + 电平");
   });
 
   it("offers no per-effect controls inside the module", () => {
@@ -1537,7 +1537,7 @@ describe("FxSection carve", () => {
     const { host } = mount();
     expect(host.querySelector(".hf-fx-carve")).toBeTruthy();
     const items = openAddMenuItems(host);
-    expect(items).not.toContain("Voiceover carve");
+    expect(items).not.toContain("旁白避让");
   });
 
   it("presents itself on, at the default strength", () => {
@@ -1583,7 +1583,7 @@ describe("FxSection carve", () => {
 
   it("says when it is working, since there is no button to grey out", () => {
     const { host } = mount({ carve: { ...DEFAULT_CARVE, sources: ["vo"] }, analysing: true });
-    expect(host.querySelector(".hf-fx-carve-working")?.textContent).toMatch(/Analysing/i);
+    expect(host.querySelector(".hf-fx-carve-working")?.textContent).toMatch(/分析中/);
     // A spinner, not just a word: the analysis decodes both tracks and can take a
     // moment, and a static line reads as a state rather than as work in progress.
     expect(host.querySelector(".hf-fx-carve-spinner")).not.toBeNull();
@@ -1701,7 +1701,7 @@ describe("automation in the panel", () => {
       ".hf-fx-automate",
     ) as HTMLButtonElement;
     expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(button.getAttribute("aria-label")).toMatch(/remove/i);
+    expect(button.getAttribute("aria-label")).toMatch(/移除/);
     // The wording lives in the Tooltip component, which only renders its bubble
     // on hover; the button itself carries no native title hover.
     expect(button.hasAttribute("title")).toBe(false);
@@ -1740,7 +1740,7 @@ describe("automation in the panel", () => {
         vi.advanceTimersByTime(600);
       });
       const bubble = document.querySelector('[role="tooltip"]');
-      expect(bubble?.textContent).toBe("Automated");
+      expect(bubble?.textContent).toBe("已自动化");
     } finally {
       vi.useRealTimers();
     }
@@ -1820,7 +1820,7 @@ function renderTrackedFx(props: Partial<Parameters<typeof FxSection>[0]> = {}) {
 describe("custom FX inspector input usage", () => {
   it.each([
     [".hf-fx-bypass", "toggle", "effect-bypass"],
-    ['.hf-fx-move[title="Move down"]', "button", "move-effect"],
+    ['.hf-fx-move[title="下移"]', "button", "move-effect"],
     [".hf-fx-remove", "button", "remove-effect"],
   ])("tracks %s through design_input once", (selector, control, name) => {
     const onChainChange = vi.fn();
@@ -1838,9 +1838,9 @@ describe("custom FX inspector input usage", () => {
   it.each([false, true])("tracks a levelling button once (already levelled: %s)", (levelled) => {
     const action = vi.fn();
     const { host, root } = renderTrackedFx({ levelled, onLevel: action, onRemoveLevel: action });
-    click(byText(host, "button", "+ effect"));
+    click(byText(host, "button", "+ 效果"));
     vi.mocked(trackStudioEvent).mockClear();
-    click(byText(host, "button", levelled ? "Remove levelling" : "Even Out Levels"));
+    click(byText(host, "button", levelled ? "移除电平均衡" : "均衡电平"));
     expect(action).toHaveBeenCalledTimes(1);
     expect(trackStudioEvent).toHaveBeenCalledExactlyOnceWith("design_input", {
       ui: "flat",

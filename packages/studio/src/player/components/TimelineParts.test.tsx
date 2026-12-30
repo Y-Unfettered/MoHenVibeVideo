@@ -93,7 +93,7 @@ describe("Timeline parts composition", () => {
       expect(host.querySelector("[data-testid='timeline-ruler']")).not.toBeNull();
       expect(host.querySelector("[data-testid='timeline-clip']")?.textContent).toBe("clip-a");
       expect(host.querySelector("[data-testid='lane-render-bridge']")).not.toBeNull();
-      expect(document.querySelector("[role='menu'][aria-label='Clip actions']")).not.toBeNull();
+      expect(document.querySelector("[role='menu'][aria-label='片段操作']")).not.toBeNull();
     } finally {
       act(() => root.unmount());
     }

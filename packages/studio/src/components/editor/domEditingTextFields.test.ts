@@ -15,7 +15,7 @@ describe("serializeDomEditTextFields — mixed content", () => {
       serializeDomEditTextFields([
         {
           key: "text-node:0",
-          label: "Text 1",
+          label: "文本 1",
           value: "If you're ",
           tagName: "#text",
           attributes: [],
@@ -25,7 +25,7 @@ describe("serializeDomEditTextFields — mixed content", () => {
         },
         {
           key: "child:1:span",
-          label: "Text 2",
+          label: "文本 2",
           value: "turning 65",
           tagName: "span",
           attributes: [{ name: "class", value: "accent" }],
@@ -35,7 +35,7 @@ describe("serializeDomEditTextFields — mixed content", () => {
         },
         {
           key: "text-node:2",
-          label: "Text 3",
+          label: "文本 3",
           value: " soon...",
           tagName: "#text",
           attributes: [],
@@ -54,7 +54,7 @@ describe("serializeDomEditTextFields — mixed content", () => {
       serializeDomEditTextFields([
         {
           key: "text-node:0",
-          label: "Text 1",
+          label: "文本 1",
           value: "A < B & C > D",
           tagName: "#text",
           attributes: [],
@@ -107,7 +107,7 @@ describe("text fields — spaces between child elements", () => {
 
   it("keeps the spaces when a field is added from the panel", () => {
     const html = written(SPANS, (fields) => [...fields, buildDefaultDomEditTextField(fields[1])]);
-    expect(html).toMatch(/^<span>One<\/span> <span>Two<\/span><span[^>]*>New text<\/span>$/);
+    expect(html).toMatch(/^<span>One<\/span> <span>Two<\/span><span[^>]*>新建文本<\/span>$/);
   });
 
   it("keeps the spaces when a field is removed from the panel", () => {

@@ -10,25 +10,25 @@ function jsonResponse(body: unknown, status: number): Response {
 
 describe("readServerError", () => {
   // The regression this whole file exists for: the render route's 503 carries
-  // "FFmpeg not found" plus the install command, and Studio used to show the
+  // "未找到 FFmpeg" plus the install command, and Studio used to show the
   // user "Server error (503)" instead.
   it("prefers the server's cause and remediation over the status code", async () => {
-    const res = jsonResponse({ error: "FFmpeg not found", hint: "brew install ffmpeg" }, 503);
+    const res = jsonResponse({ error: "未找到 FFmpeg", hint: "brew install ffmpeg" }, 503);
 
-    await expect(readServerError(res)).resolves.toBe("FFmpeg not found. brew install ffmpeg");
+    await expect(readServerError(res)).resolves.toBe("未找到 FFmpeg. brew install ffmpeg");
   });
 
   it("uses the cause alone when the server sends no hint", async () => {
-    const res = jsonResponse({ error: "FFmpeg not found" }, 503);
+    const res = jsonResponse({ error: "未找到 FFmpeg" }, 503);
 
-    await expect(readServerError(res)).resolves.toBe("FFmpeg not found");
+    await expect(readServerError(res)).resolves.toBe("未找到 FFmpeg");
   });
 
   it("falls back to the status code when the body is not JSON", async () => {
     const res = new Response("<html>502 Bad Gateway</html>", { status: 502 });
 
     await expect(readServerError(res)).resolves.toBe(
-      "Server error (502). Check the terminal for details.",
+      "服务器错误（502）。请查看终端了解详情。",
     );
   });
 
@@ -36,7 +36,7 @@ describe("readServerError", () => {
     const res = jsonResponse({ hint: "brew install ffmpeg" }, 500);
 
     await expect(readServerError(res)).resolves.toBe(
-      "Server error (500). Check the terminal for details.",
+      "服务器错误（500）。请查看终端了解详情。",
     );
   });
 
@@ -44,7 +44,7 @@ describe("readServerError", () => {
     const res = jsonResponse({ error: { code: 17 } }, 500);
 
     await expect(readServerError(res)).resolves.toBe(
-      "Server error (500). Check the terminal for details.",
+      "服务器错误（500）。请查看终端了解详情。",
     );
   });
 });

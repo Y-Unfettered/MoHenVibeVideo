@@ -86,9 +86,9 @@ describe("MotionBlurPanel", () => {
   it("offers Off, Subtle and Strong and nothing else", async () => {
     const host = await mount();
     expect([...host.querySelectorAll('[role="radio"]')].map((el) => el.textContent)).toEqual([
-      "Off",
-      "Subtle",
-      "Strong",
+      "关",
+      "轻微",
+      "强",
     ]);
     expect(
       host.querySelectorAll('[role="slider"], [role="switch"], [role="combobox"], input'),
@@ -96,13 +96,13 @@ describe("MotionBlurPanel", () => {
   });
 
   it("labels itself Motion blur (Beta)", async () => {
-    expect((await mount()).textContent).toContain("Motion blur (Beta)");
+    expect((await mount()).textContent).toContain("动感模糊（Beta）");
   });
 
   it("shows the level the root is at", async () => {
-    expect(checked(await mount())).toEqual(["Off"]);
+    expect(checked(await mount())).toEqual(["关"]);
     cleanup();
-    expect(checked(await mount(' data-motion-blur="on"'))).toEqual(["Subtle"]);
+    expect(checked(await mount(' data-motion-blur="on"'))).toEqual(["轻微"]);
     cleanup();
     expect(
       checked(
@@ -110,14 +110,14 @@ describe("MotionBlurPanel", () => {
           ' data-motion-blur="on" data-motion-blur-shutter="720" data-motion-blur-samples="64"',
         ),
       ),
-    ).toEqual(["Strong"]);
+    ).toEqual(["强"]);
   });
 
   it("Subtle writes data-motion-blur and leaves the default shutter off the root", async () => {
     const host = await mount(
       ' data-motion-blur="on" data-motion-blur-shutter="720" data-motion-blur-samples="64"',
     );
-    await click(radio(host, "Subtle"));
+    await click(radio(host, "轻微"));
     const html = files["index.html"] ?? "";
     expect(html).toContain('data-motion-blur="on"');
     expect(html).not.toContain("data-motion-blur-shutter");
@@ -127,7 +127,7 @@ describe("MotionBlurPanel", () => {
 
   it("Strong writes the maximum shutter and samples", async () => {
     const host = await mount();
-    await click(radio(host, "Strong"));
+    await click(radio(host, "强"));
     const html = files["index.html"] ?? "";
     expect(html).toContain('data-motion-blur="on"');
     expect(html).toContain('data-motion-blur-shutter="720"');
@@ -138,7 +138,7 @@ describe("MotionBlurPanel", () => {
     const host = await mount(
       ' data-motion-blur="on" data-motion-blur-shutter="720" data-motion-blur-samples="64" data-motion-blur-tier="filter" data-motion-blur-events="on"',
     );
-    await click(radio(host, "Off"));
+    await click(radio(host, "关"));
     const html = files["index.html"] ?? "";
     expect(html).not.toContain('data-motion-blur="on"');
     expect(html).not.toContain("data-motion-blur-events");
@@ -149,15 +149,15 @@ describe("MotionBlurPanel", () => {
 
   it("turns the events attribute on with Subtle and Strong, so callback-driven motion is found", async () => {
     const host = await mount();
-    await click(radio(host, "Subtle"));
+    await click(radio(host, "轻微"));
     expect(files["index.html"]).toContain('data-motion-blur-events="on"');
-    await click(radio(host, "Strong"));
+    await click(radio(host, "强"));
     expect(files["index.html"]).toContain('data-motion-blur-events="on"');
   });
 
   it("writes nothing when the chosen level is already set", async () => {
     const host = await mount(' data-motion-blur="on" data-motion-blur-events="on"');
-    await click(radio(host, "Subtle"));
+    await click(radio(host, "轻微"));
     expect(writeProjectFile).not.toHaveBeenCalled();
   });
 
@@ -166,7 +166,7 @@ describe("MotionBlurPanel", () => {
     doc.body.innerHTML =
       '<div data-composition-id="main" data-motion-blur="on" data-motion-blur-shutter="720"></div>';
     shell.previewIframeRef.current = { contentDocument: doc } as unknown as HTMLIFrameElement;
-    expect(checked(await mount(' data-motion-blur="on"'))).toEqual(["Strong"]);
+    expect(checked(await mount(' data-motion-blur="on"'))).toEqual(["强"]);
   });
 
   it("writes the level picked even when the preview and the file disagree", async () => {
@@ -175,7 +175,7 @@ describe("MotionBlurPanel", () => {
       '<div data-composition-id="main" data-motion-blur="on" data-motion-blur-shutter="720" data-motion-blur-samples="64"></div>';
     shell.previewIframeRef.current = { contentDocument: doc } as unknown as HTMLIFrameElement;
     const host = await mount();
-    await click(radio(host, "Subtle"));
+    await click(radio(host, "轻微"));
     expect(files["index.html"]).toContain('data-motion-blur="on"');
     expect(files["index.html"]).not.toContain("data-motion-blur-samples");
   });
@@ -183,8 +183,8 @@ describe("MotionBlurPanel", () => {
   it("is read-only for a sub-composition, which blur does not read", async () => {
     shell.activeCompPath = "scene.html";
     const host = await mount();
-    expect(host.textContent).toContain("read from the main composition");
-    expect(radio(host, "Strong")?.hasAttribute("disabled")).toBe(true);
+    expect(host.textContent).toContain("从主合成读取");
+    expect(radio(host, "强")?.hasAttribute("disabled")).toBe(true);
     expect(checked(host)).toEqual([]);
   });
 });

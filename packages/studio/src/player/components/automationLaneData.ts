@@ -23,6 +23,7 @@ import {
 } from "@hyperframes/core/audio-automation";
 import { parseAudioFxChain, type HfAudioFxChain } from "@hyperframes/core/audio-fx";
 import { isAudioOrVideoTimelineElement } from "../../utils/timelineInspector";
+import { localizeAutomationLabel } from "./automationLaneGeometry";
 import type { TimelineElement } from "../store/playerStore";
 
 const EMPTY: HfAutomation = { version: 1, lanes: [] };
@@ -184,7 +185,7 @@ export function automationLaneLabelParts(
   const range = resolveAutomationRange(target, chain ?? undefined);
   if (!range) return null;
   // The registry's label is "<effect> · <param>", or just "<param>" for volume.
-  const parts = range.label.split(" · ");
+  const parts = localizeAutomationLabel(range.label).split(" · ");
   const param = parts.at(-1) ?? range.label;
   const effect = parts.length > 1 ? parts.slice(0, -1).join(" · ") : null;
   const freq = laneFrequency(target, chain);

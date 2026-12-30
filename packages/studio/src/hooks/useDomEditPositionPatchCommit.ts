@@ -78,7 +78,7 @@ export function useDomEditPositionPatchCommit({
         // caller reverts the preview instead of treating an unsaved edit as committed.
         if (error instanceof DomEditSaveQueueOpenError) throw error;
         if (!wasAlreadyToasted(error)) {
-          showToast(error instanceof Error ? error.message : "Failed to save position");
+          showToast(error instanceof Error ? error.message : "保存位置失败");
         }
         trackStudioSaveFailure({
           source: "dom_edit",

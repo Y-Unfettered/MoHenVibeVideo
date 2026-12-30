@@ -118,7 +118,7 @@ export async function commitDomStyles(
     persist: () =>
       afterSealedDraw(sealedEdit, (drawn) =>
         persistDomEditOperations(selection, operations, {
-          label: "Edit layer style",
+          label: "编辑图层样式",
           // Live styles skip the reload; a sealed frame reloads to load a new font.
           skipRefresh: drawn && !(sealedEdit && fontFamily !== undefined),
           importedFont: importedFont ?? undefined,

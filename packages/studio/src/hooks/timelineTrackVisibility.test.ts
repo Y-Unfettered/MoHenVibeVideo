@@ -99,7 +99,7 @@ describe("toggleTimelineTrackHidden", () => {
     expect(recordEdit).toHaveBeenCalledTimes(1);
     // Display row, not the raw key: track 0 is the first row, so it reads "1",
     // the same number the track header announces for that row.
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Hide track 1");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("隐藏轨道 1");
     expect(Object.keys(recordEdit.mock.calls[0]?.[0]?.files ?? {}).sort()).toEqual([
       "index.html",
       "scene.html",
@@ -165,7 +165,7 @@ describe("toggleTimelineTrackHidden", () => {
       pendingTimelineEditPathRef: { current: new Set() },
     });
 
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Hide track 2");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("隐藏轨道 2");
   });
 
   it("labels a show back with the display row too", async () => {
@@ -191,7 +191,7 @@ describe("toggleTimelineTrackHidden", () => {
       pendingTimelineEditPathRef: { current: new Set() },
     });
 
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Show track 2");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("显示轨道 2");
   });
 
   it("labels an audio-only track Mute/Unmute instead of Hide/Show", async () => {
@@ -214,7 +214,7 @@ describe("toggleTimelineTrackHidden", () => {
       pendingTimelineEditPathRef: { current: new Set() },
     });
 
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Mute track 1");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("静音轨道 1");
   });
 
   // The header derives its row from the GROUP-AWARE order (a synthetic anchor
@@ -244,7 +244,7 @@ describe("toggleTimelineTrackHidden", () => {
       pendingTimelineEditPathRef: { current: new Set() },
     });
 
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Mute track 2");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("静音轨道 2");
   });
 
   it("labels unmuting an audio-only track back on", async () => {
@@ -269,7 +269,7 @@ describe("toggleTimelineTrackHidden", () => {
       pendingTimelineEditPathRef: { current: new Set() },
     });
 
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Unmute track 1");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("取消静音轨道 1");
   });
 
   it("keeps Hide/Show wording for a mixed (audio + visual) track", async () => {
@@ -299,7 +299,7 @@ describe("toggleTimelineTrackHidden", () => {
       pendingTimelineEditPathRef: { current: new Set() },
     });
 
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Hide track 1");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("隐藏轨道 1");
   });
 });
 
@@ -395,7 +395,7 @@ describe("toggleTimelineElementHidden", () => {
       'id="track-mate" data-start="1" data-duration="2"></div>',
     );
     expect(recordEdit).toHaveBeenCalledTimes(1);
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Hide element");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("隐藏元素");
     expect(seek).toHaveBeenCalledWith(1.25);
     expect(forceTimelineRebind).toHaveBeenCalledTimes(1);
     expect(
@@ -454,7 +454,7 @@ describe("toggleTimelineElementHidden", () => {
     );
     expect(writes[0]?.content).toContain('id="badge" data-start="2" data-duration="2"></div>');
     expect(recordEdit).toHaveBeenCalledTimes(1);
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Hide 2 elements");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("隐藏 2 个元素");
   });
 });
 
@@ -528,7 +528,7 @@ describe("createAudioGroupAndAssignMembers", () => {
       'id="sfx-boom" data-start="0" data-duration="1"></audio>',
     );
     expect(recordEdit).toHaveBeenCalledTimes(1);
-    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("Group 2 voice clips");
+    expect(recordEdit.mock.calls[0]?.[0]?.label).toBe("将 2 个语音片段编组");
     expect(
       usePlayerStore.getState().elements.find((el) => el.key === "index.html:#narration")
         ?.audioGroup,
@@ -614,7 +614,7 @@ describe("createAudioGroupAndAssignMembers", () => {
         recordEdit,
         pendingTimelineEditPathRef: { current: new Set() },
       }),
-    ).rejects.toThrow("a group needs at least two");
+    ).rejects.toThrow("编组至少需要两个片段");
     expect(recordEdit).not.toHaveBeenCalled();
   });
 
@@ -633,7 +633,7 @@ describe("createAudioGroupAndAssignMembers", () => {
         recordEdit: vi.fn(),
         pendingTimelineEditPathRef: { current: new Set() },
       }),
-    ).rejects.toThrow("Invalid audio group id");
+    ).rejects.toThrow("音频组 id 无效");
   });
 
   it("reverts the optimistic live patch when the save fails", async () => {

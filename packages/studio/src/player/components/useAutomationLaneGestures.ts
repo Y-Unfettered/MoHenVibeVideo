@@ -360,7 +360,7 @@ export function useAutomationLaneGestures({
       // Read out where the bend now sits along the segment, which is what the
       // pointer is choosing: a percentage means more here than a curve exponent
       // the author never types.
-      setHint(`bend ${Math.round(bend.viaX * 100)}%`);
+      setHint(`弯曲 ${Math.round(bend.viaX * 100)}%`);
       commitPoints(
         // `curve` is dropped rather than carried: the via point supersedes it, and
         // leaving a stale exponent behind would make the segment's shape depend on

@@ -156,20 +156,20 @@ describe("TimelineFxButton", () => {
     act(() => byTextButton(host, "FX")?.click());
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain(
-      "Effects you add to the group apply to both clips at once, and they share one volume.",
+      "为该组添加的效果会同时应用于这两个片段，且它们共用一个音量。",
     );
     const group = Array.from(document.body.querySelectorAll("button")).find(
-      (b) => b.textContent === "Group",
+      (b) => b.textContent === "编组",
     );
     act(() => group?.click());
-    expect(onGroupClips).toHaveBeenCalledWith("Voiceover");
+    expect(onGroupClips).toHaveBeenCalledWith("旁白");
   });
 
   // Three or more must not read "both".
   it("counts the clips in the explanation", () => {
     mount(<TimelineFxButton variant="group-pointer" clipCount={3} onGroupClips={vi.fn()} />);
     act(() => byTextButton(document.body as HTMLElement, "FX")?.click());
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("all 3 clips at once");
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("全部 3 个片段");
   });
 
   // §1.4 keeps groups audio-only in v1, and §5 is explicit that a deliberate
@@ -188,9 +188,9 @@ describe("TimelineFxButton", () => {
     act(() => byTextButton(host, "FX")?.click());
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain("This track can't be grouped");
-    expect(document.querySelector('input[aria-label="Group name"]')).toBeNull();
+    expect(document.querySelector('input[aria-label="组名称"]')).toBeNull();
     expect(
-      Array.from(document.body.querySelectorAll("button")).some((b) => b.textContent === "Group"),
+      Array.from(document.body.querySelectorAll("button")).some((b) => b.textContent === "编组"),
     ).toBe(false);
   });
 
@@ -235,7 +235,7 @@ describe("TimelineFxButton", () => {
       <TimelineFxButton variant="group-pointer" clipCount={2} onGroupClips={onGroupClips} />,
     );
     act(() => byTextButton(host, "FX")?.click());
-    const input = document.querySelector<HTMLInputElement>('input[aria-label="Group name"]');
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="组名称"]');
     expect(input).not.toBeNull();
     // React tracks the input's value on the node, so assigning `.value`
     // directly is swallowed — the native setter is what makes onChange fire.
@@ -250,7 +250,7 @@ describe("TimelineFxButton", () => {
       }
     });
     const group = Array.from(document.body.querySelectorAll("button")).find(
-      (b) => b.textContent === "Group",
+      (b) => b.textContent === "编组",
     );
     act(() => group?.click());
     expect(onGroupClips).toHaveBeenCalledWith("SFX");

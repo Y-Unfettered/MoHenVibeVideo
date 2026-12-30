@@ -769,7 +769,7 @@ describe("resolveDomEditSelection", () => {
       },
     );
 
-    expect(selection?.textFields.map((field) => field.label)).toEqual(["Text 1", "Text 2"]);
+    expect(selection?.textFields.map((field) => field.label)).toEqual(["文本 1", "文本 2"]);
     expect(selection?.textFields.map((field) => field.value)).toEqual([
       "Headline",
       "Supporting copy",
@@ -810,7 +810,7 @@ describe("resolveDomEditSelection", () => {
     expect(selection?.textFields).toMatchObject([
       {
         key: "self:0:div",
-        label: "Content",
+        label: "内容",
         value: "",
         source: "self",
       },
@@ -855,7 +855,7 @@ describe("resolveDomEditSelection", () => {
     });
 
     expect(selection?.id).toBe("card");
-    expect(getDomEditNonEditableReason(child, selection)).toBe("Selection resolves to Card");
+    expect(getDomEditNonEditableReason(child, selection)).toBe("选择实际指向 卡片");
   });
 
   it("does not mark an element as non-editable when Studio can edit it directly", async () => {
@@ -1081,7 +1081,7 @@ describe("patch builders and prompt builder", () => {
       textFields: [
         {
           key: "self:0:div",
-          label: "Content",
+          label: "内容",
           value: "Drag me first",
           tagName: "div",
           attributes: [],
@@ -1210,7 +1210,7 @@ describe("patch builders and prompt builder", () => {
       serializeDomEditTextFields([
         {
           key: "child:0:strong",
-          label: "Text 1",
+          label: "文本 1",
           value: "Headline <1>",
           tagName: "strong",
           attributes: [],
@@ -1222,7 +1222,7 @@ describe("patch builders and prompt builder", () => {
         },
         {
           key: "child:1:span",
-          label: "Text 2",
+          label: "文本 2",
           value: "Details & more",
           tagName: "span",
           attributes: [],
@@ -1259,12 +1259,7 @@ describe("patch builders and prompt builder", () => {
         isMasterView: false,
       }),
     ).toBe(3);
-    expect(layers.map((layer) => layer.label)).toEqual([
-      "Scene Shell",
-      "Topline",
-      "Brand",
-      "Badge",
-    ]);
+    expect(layers.map((layer) => layer.label)).toEqual(["场景 Shell", "Topline", "Brand", "徽标"]);
     expect(layers[0]?.childCount).toBe(1);
     expect(layers.find((layer) => layer.label === "Brand")?.key).toBe(
       "compositions/hook.html:.brand:0",

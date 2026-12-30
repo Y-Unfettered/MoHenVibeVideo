@@ -59,7 +59,7 @@ export function createStudioWriteToken(): string {
   const webCrypto = globalThis.crypto;
   if (typeof webCrypto?.randomUUID === "function") return webCrypto.randomUUID();
   if (typeof webCrypto?.getRandomValues !== "function") {
-    throw new Error("Web Crypto getRandomValues is required for Studio write identity");
+    throw new Error("Studio 写入标识需要 Web Crypto 的 getRandomValues");
   }
 
   const bytes = webCrypto.getRandomValues(new Uint8Array(16));

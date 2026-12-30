@@ -134,23 +134,23 @@ export function useDomEditCommits({
   const commitDomEditPatchBatches: CommitDomEditPatchBatches = useCallback(
     (batches, options) => {
       const expectedProjectId = projectIdRef.current;
-      if (!expectedProjectId) return Promise.reject(new Error("No active project"));
+      if (!expectedProjectId) return Promise.reject(new Error("没有活动项目"));
       return queueDomEditSave(
         // One queued transaction owns validation, persistence, history, reload,
         // and its durable result; splitting those phases risks partial commits.
         // fallow-ignore-next-line complexity
         async () => {
           if (projectIdRef.current !== expectedProjectId) {
-            throw new Error("Active project changed before the edit could be saved");
+            throw new Error("活动项目已变更，无法保存此编辑");
           }
           const pid = expectedProjectId;
           const unsafeFields = batches.flatMap((batch) =>
             batch.patches.flatMap((patch) => findUnsafeDomPatchValues(patch)),
           );
           if (unsafeFields.length > 0) {
-            showToast("Couldn't save edit because it contains invalid layout values", "error");
+            showToast("无法保存编辑，因为它包含无效的布局值", "error");
             throw new DomEditPersistUnsafeValueError(
-              `DOM patch contains unsafe values: ${formatUnsafeFieldList(unsafeFields)}`,
+              `DOM 补丁包含不安全的值：${formatUnsafeFieldList(unsafeFields)}`,
               { alreadyToasted: true },
             );
           }
@@ -213,7 +213,7 @@ export function useDomEditCommits({
             error instanceof DomEditPersistUnsafeValueError) &&
           error.alreadyToasted;
         if (!alreadyToasted) {
-          showToast(error instanceof Error ? error.message : "Failed to reorder layers", "error");
+          showToast(error instanceof Error ? error.message : "重新排序图层失败", "error");
         }
         trackStudioSaveFailure({
           source: "dom_edit",

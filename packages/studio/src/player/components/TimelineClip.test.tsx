@@ -170,7 +170,7 @@ describe("TimelineClip", () => {
         automation,
       },
     });
-    expect(ramp.host.querySelector(".timeline-clip__name")?.textContent).toBe("Hero [ramp]");
+    expect(ramp.host.querySelector(".timeline-clip__name")?.textContent).toBe("Hero [速度渐变]");
     act(() => ramp.root.unmount());
   });
 
@@ -214,7 +214,7 @@ describe("TimelineClip", () => {
 
   it("gives audio clips the pill radius", () => {
     const { host, root } = renderClip({
-      element: { id: "vo", label: "Voice", tag: "audio", start: 0, duration: 2, track: 1 },
+      element: { id: "vo", label: "人声", tag: "audio", start: 0, duration: 2, track: 1 },
       pps: 100,
     });
     expect(host.querySelector<HTMLElement>(".timeline-clip")?.style.borderRadius).toBe(

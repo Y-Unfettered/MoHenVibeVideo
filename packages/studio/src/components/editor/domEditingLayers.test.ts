@@ -16,7 +16,7 @@ const opts = { activeCompositionPath: "index.html", isMasterView: true, skipSour
 function textField(overrides: Partial<DomEditTextField> = {}): DomEditTextField {
   return {
     key: "child:0:span",
-    label: "Text 1",
+    label: "文本 1",
     value: "Hello",
     tagName: "span",
     attributes: [],

@@ -20,52 +20,52 @@ export function shareConfirmMessage(
   const details = (...parts: string[]) =>
     lines(
       share.reviewId
-        ? `Review: ${share.reviewTitle ? quoted(share.reviewTitle) : "(title not available)"}`
+        ? `评审：${share.reviewTitle ? quoted(share.reviewTitle) : "（标题不可用）"}`
         : "",
-      share.url ? `Link: ${share.url}` : "",
-      space ? `Workspace: ${space.name}` : "",
+      share.url ? `链接：${share.url}` : "",
+      space ? `工作区：${space.name}` : "",
       ...parts,
     );
   const who = (audience?: LocalShareAudience) =>
-    audience ? `Who can open it: ${audienceLabel(audience)}` : "";
+    audience ? `谁可打开：${audienceLabel(audience)}` : "";
   const files = action.videoOnly
     ? ""
-    : "Includes already-synced project files if they match this video.";
+    : "若已同步的项目文件与此视频匹配，将一并包含。";
   switch (action.action) {
     case "sync":
       return ask(
-        "Sync project files to this workspace?",
+        "将项目文件同步到此工作区？",
         details(
-          "Uploads portable project files, including unused and Git-ignored files. This does not create a share link.",
+          "将上传可移植的项目文件，包括未使用和被 Git 忽略的文件。此操作不会创建分享链接。",
         ),
       );
     case "share":
       return ask(
         linked
-          ? "This folder is already linked to an existing review. Sharing adds this video to it and sets who can open it. If you didn't share this project before, cancel: it may have come with a folder someone sent you."
-          : "Create a share link for this project?",
+          ? "此文件夹已关联到现有评审。分享会将此视频添加到该评审并设置谁可打开。若你之前未分享过此项目，请取消：它可能来自他人发送的文件夹。"
+          : "为此项目创建分享链接？",
         details(who(action.audience), files),
       );
     case "update":
       return ask(
         firstUpload(snapshot)
-          ? "Create the share link for this review?"
-          : "Upload this project as a new version of this shared review?",
+          ? "为此评审创建分享链接？"
+          : "将此项目作为此分享评审的新版本上传？",
         details(who(share.audience ?? undefined), files),
       );
     case "access":
       return ask(
-        "Change who can open this shared review?",
+        "更改谁可打开此分享评审？",
         details(
-          share.audience ? `Now: ${audienceLabel(share.audience)}` : "",
-          action.audience ? `After: ${audienceLabel(action.audience)}` : "",
+          share.audience ? `当前：${audienceLabel(share.audience)}` : "",
+          action.audience ? `更改后：${audienceLabel(action.audience)}` : "",
         ),
       );
     case "on":
-      return ask("Turn this review's link back on?", details(who(share.audience ?? undefined)));
+      return ask("重新开启此评审的链接？", details(who(share.audience ?? undefined)));
     case "off":
       return ask(
-        "Turn off this link? Everyone using the link loses access. Comments are kept.",
+        "关闭此链接？所有使用该链接的人将失去访问权限。评论会保留。",
         details(),
       );
     case "login":

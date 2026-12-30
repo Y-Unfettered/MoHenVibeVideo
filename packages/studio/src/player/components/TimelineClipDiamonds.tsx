@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { BEAT_BAND_H } from "./BeatStrip";
 import { TimelineDiamondConnectors } from "./TimelineDiamondConnectors";
 import { LANE_H } from "./timelineLayout";
+import { propertyGroupDisplayLabel } from "./trackHeaderLaneValues";
 import { STUDIO_PREVIEW_FPS } from "../lib/time";
 import { timelineKeyframeSelectionKey } from "./timelineKeyframeIdentity";
 import {
@@ -348,7 +349,7 @@ export const TimelineDiamondLane = memo(function TimelineDiamondLane({
             aria-current={atPlayhead ? "time" : undefined}
             data-keyframe-outside-clip={boundary ?? undefined}
             tabIndex={focusId === rovingTargetId ? 0 : -1}
-            aria-label={`${kf.propertyGroup ?? "Motion"} keyframe at ${keyframeTimeLabel(clipStart, clipDuration, kf.percentage)}${boundary ? ` (${boundary} clip)` : ""}`}
+            aria-label={`${propertyGroupDisplayLabel(kf.propertyGroup)} 关键帧，位于 ${keyframeTimeLabel(clipStart, clipDuration, kf.percentage)}${boundary ? `（位于片段${boundary === "before" ? "前" : "后"}）` : ""}`}
             aria-pressed={isKfSelected}
             style={{
               left: leftPx,
@@ -393,7 +394,7 @@ export const TimelineDiamondLane = memo(function TimelineDiamondLane({
               e.stopPropagation();
               onContextMenuKeyframe?.(e, target);
             }}
-            title={`${roundPct(kf.percentage)}%${boundary ? ` · ${boundary} clip` : ""}`}
+            title={`${roundPct(kf.percentage)}%${boundary ? ` · 片段${boundary === "before" ? "前" : "后"}` : ""}`}
           >
             <svg
               width={marker.visualSize}

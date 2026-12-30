@@ -343,7 +343,7 @@ describe("useDomEditCommits z-index reorder persistence", () => {
         });
         expect(rendered.recordEdit).toHaveBeenCalledTimes(1);
         expect(rendered.recordEdit).toHaveBeenCalledWith({
-          label: "Reorder layers",
+          label: "重新排序图层",
           coalesceKey: "z-reorder:test",
           // Unbounded per-gesture fold window (keys are unique per gesture):
           // the z entry and its mirror/lane counterpart fold across the server
@@ -769,7 +769,7 @@ describe("useDomEditCommits z-index reorder persistence", () => {
       });
 
       expect(rejection).toBeInstanceOf(Error);
-      expect((rejection as Error).message).toBe("Invalid atomic element patch response");
+      expect((rejection as Error).message).toBe("原子元素补丁响应无效");
       expect(rendered.recordEdit).not.toHaveBeenCalled();
       expect(rendered.reloadPreview).toHaveBeenCalledTimes(1);
       expect(
@@ -894,7 +894,7 @@ describe("useDomEditCommits rich-text persist handling", () => {
 
       await vi.waitFor(() => expect(rendered.reloadPreview).toHaveBeenCalledTimes(1));
       expect(rendered.showToast).toHaveBeenCalledWith(
-        expect.stringMatching(/Couldn't save "Hero title"/),
+        expect.stringMatching(/无法保存“Hero title”/),
         "error",
         expect.objectContaining({ operation: "element", error_key: "unresolvable" }),
       );
@@ -928,7 +928,7 @@ describe("useDomEditCommits rich-text persist handling", () => {
       expect(fetchMock).not.toHaveBeenCalled();
       expect(rendered.showToast).toHaveBeenCalledWith(
         expect.stringMatching(
-          /Couldn't save the text edit: the text's element is gone from the preview/,
+          /无法保存文本编辑：该文本的元素已不在预览中/,
         ),
         "error",
       );
@@ -956,7 +956,7 @@ describe("useDomEditCommits style persist handling", () => {
 
     try {
       expect(rendered.showToast).toHaveBeenCalledWith(
-        expect.stringMatching(/Couldn't save "Hero title": Couldn't find this element/),
+        expect.stringMatching(/无法保存“Hero title”：在源文件中找不到此元素/),
         "error",
         expect.objectContaining({ operation: "element", error_key: "unresolvable" }),
       );
@@ -1039,7 +1039,7 @@ describe("useDomEditCommits style persist handling", () => {
 
     try {
       expect(rendered.showToast).toHaveBeenCalledWith(
-        'Couldn\'t save "Hero title": network down',
+        "无法保存“Hero title”：network down",
         "error",
         expect.objectContaining({ operation: "element", error_key: "network" }),
       );
@@ -1317,7 +1317,7 @@ describe("useDomEditCommits style persist handling", () => {
       });
 
       expect(rendered.showToast).toHaveBeenCalledWith(
-        expect.stringContaining("Failed to read index.html (503)"),
+        expect.stringContaining("读取 index.html 失败 (503)"),
         "error",
         expect.objectContaining({ operation: "element", error_key: "http" }),
       );
@@ -1399,7 +1399,7 @@ describe("useDomEditCommits style persist handling", () => {
 
       expect(rendered.showToast).toHaveBeenCalledTimes(1);
       expect(rendered.showToast).toHaveBeenCalledWith(
-        "Couldn't save edit: invalid value (style.color)",
+        "无法保存编辑：invalid value (style.color)",
         "error",
       );
     } finally {
@@ -1425,7 +1425,7 @@ describe("useDomEditCommits style persist handling", () => {
 
       expect(rendered.showToast).toHaveBeenCalledTimes(1);
       expect(rendered.showToast).toHaveBeenCalledWith(
-        "Couldn't save edit because it contains invalid layout values",
+        "无法保存编辑，因为它包含无效的布局值",
         "error",
       );
     } finally {
@@ -1496,7 +1496,7 @@ describe("useDomEditCommits style persist handling", () => {
       });
 
       expect(rendered.showToast).toHaveBeenCalledWith(
-        'Couldn\'t save "Hero title": network down',
+        "无法保存“Hero title”：network down",
         "error",
         expect.objectContaining({ operation: "element", error_key: "network" }),
       );
@@ -1528,7 +1528,7 @@ describe("useDomEditCommits attribute persist handling", () => {
       });
 
       expect(rendered.showToast).toHaveBeenCalledWith(
-        expect.stringMatching(/Couldn't save "Hero title": Couldn't find this element/),
+        expect.stringMatching(/无法保存“Hero title”：在源文件中找不到此元素/),
         "error",
         expect.objectContaining({ operation: "element", error_key: "unresolvable" }),
       );
@@ -1551,7 +1551,7 @@ describe("useDomEditCommits attribute persist handling", () => {
       });
 
       expect(rendered.showToast).toHaveBeenCalledWith(
-        'Couldn\'t save "Hero title": network down',
+        "无法保存“Hero title”：network down",
         "error",
         expect.objectContaining({ operation: "element", error_key: "network" }),
       );
@@ -1656,7 +1656,7 @@ describe("useDomEditCommits attribute persist handling", () => {
       });
 
       expect(rendered.showToast).toHaveBeenCalledWith(
-        'Couldn\'t save "Hero title": network down',
+        "无法保存“Hero title”：network down",
         "error",
         expect.objectContaining({ operation: "element", error_key: "network" }),
       );

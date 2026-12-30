@@ -112,8 +112,8 @@ function showNoticeOnce(): void {
   // anonymous analytics are on and how to opt out. Kept behind a pragma.
   // eslint-disable-next-line no-console
   console.info(
-    "%c[HyperFrames]%c Anonymous studio usage analytics enabled. " +
-      "Disable: localStorage.setItem('hyperframes-studio:telemetryDisabled','1') (then reload).",
+    "%c[HyperFrames]%c 已启用匿名 Studio 使用分析。" +
+      "禁用方法：localStorage.setItem('hyperframes-studio:telemetryDisabled','1')（然后重新加载）。",
     "color:#7c3aed;font-weight:bold",
     "color:inherit",
   );

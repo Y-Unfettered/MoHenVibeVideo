@@ -258,7 +258,7 @@ export const NLEPreview = memo(function NLEPreview({
           }
           // Live per-frame readout — without this the HUD shows an empty pill
           // on the first-ever zoom and a stale percentage mid-gesture.
-          hud.textContent = isPreviewAtFit(clamped) ? "Fit" : `${Math.round(clamped.zoomPercent)}%`;
+          hud.textContent = isPreviewAtFit(clamped) ? "适应" : `${Math.round(clamped.zoomPercent)}%`;
         }
       }
 
@@ -278,7 +278,7 @@ export const NLEPreview = memo(function NLEPreview({
         if (showHud) {
           const hud = hudRef.current;
           if (hud) {
-            hud.textContent = isPreviewAtFit(final) ? "Fit" : `${Math.round(final.zoomPercent)}%`;
+            hud.textContent = isPreviewAtFit(final) ? "适应" : `${Math.round(final.zoomPercent)}%`;
             if (hudTimerRef.current) clearTimeout(hudTimerRef.current);
             hudTimerRef.current = setTimeout(() => {
               if (hudRef.current) hudRef.current.style.opacity = "0";
@@ -480,7 +480,7 @@ export const NLEPreview = memo(function NLEPreview({
         ref={viewportRef}
         className="relative flex-1 flex items-center justify-center overflow-hidden min-h-0 outline-hidden focus:ring-1 focus:ring-studio-accent/40 bg-[var(--studio-preview-bg,var(--color-neutral-950))]"
         tabIndex={0}
-        aria-label="Composition preview"
+        aria-label="合成预览"
       >
         <div
           className="absolute flex items-center justify-center pointer-events-none"

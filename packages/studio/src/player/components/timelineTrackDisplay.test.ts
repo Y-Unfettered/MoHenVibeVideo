@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { timelineTrackOrder, trackDisplayNumber, trackDisplaySuffix } from "./timelineTrackDisplay";
+import {
+  localizeDisplayName,
+  timelineTrackOrder,
+  trackDisplayNumber,
+  trackDisplaySuffix,
+} from "./timelineTrackDisplay";
 
 describe("timelineTrackOrder", () => {
   it("is the ascending distinct key order, fractional sub-comp keys included", () => {
@@ -26,10 +31,24 @@ describe("trackDisplayNumber", () => {
 
 describe("trackDisplaySuffix", () => {
   it("names the row when there is one", () => {
-    expect(`Hide track${trackDisplaySuffix(3)}`).toBe("Hide track 3");
+    expect(`隐藏轨道${trackDisplaySuffix(3)}`).toBe("隐藏轨道 3");
   });
 
   it("drops the number entirely when there is no row", () => {
-    expect(`Hide track${trackDisplaySuffix(null)}`).toBe("Hide track");
+    expect(`隐藏轨道${trackDisplaySuffix(null)}`).toBe("隐藏轨道");
+  });
+});
+
+describe("localizeDisplayName", () => {
+  it("maps a generated layer name word by word", () => {
+    expect(localizeDisplayName("Windows 2 window b")).toBe("窗口 2 窗口 b");
+    expect(localizeDisplayName("Track 1")).toBe("轨道 1");
+    expect(localizeDisplayName("Voiceover")).toBe("旁白");
+  });
+
+  it("leaves authored names and raw ids untouched", () => {
+    expect(localizeDisplayName("My Video Essay")).toBe("My Video Essay");
+    expect(localizeDisplayName("clip-1")).toBe("clip-1");
+    expect(localizeDisplayName("div")).toBe("div");
   });
 });

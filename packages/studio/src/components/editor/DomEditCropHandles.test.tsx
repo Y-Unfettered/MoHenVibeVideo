@@ -104,11 +104,11 @@ describe("DomEditCropHandles clip lift", () => {
   });
 
   it.each([
-    { name: "a crop edge", clip: "inset(10px)", handle: "Crop right", dx: -20, dy: 0 },
+    { name: "a crop edge", clip: "inset(10px)", handle: "裁剪右边", dx: -20, dy: 0 },
     {
       name: "the reposition handle on fractional insets",
       clip: "inset(20px 0.42px 40px 0.03px)",
-      handle: "Reposition crop",
+      handle: "重新定位裁剪",
       dx: 0,
       dy: 10,
     },
@@ -140,7 +140,7 @@ describe("DomEditCropHandles clip lift", () => {
   it("commits where the pointer was released, even before its last move renders", () => {
     const onStyleCommit = vi.fn();
     render(makeEl("a", "inset(10px)"), onStyleCommit);
-    const handle = document.querySelector<HTMLButtonElement>('[aria-label="Crop right"]')!;
+    const handle = document.querySelector<HTMLButtonElement>('[aria-label="裁剪右边"]')!;
     dragCropRight(handle, 4, [
       [100, 1],
       [90, 1],
@@ -152,7 +152,7 @@ describe("DomEditCropHandles clip lift", () => {
   it("commits where the pointer let go, not at a buttonless move back at the press point", () => {
     const onStyleCommit = vi.fn();
     render(makeEl("a", "inset(10px)"), onStyleCommit);
-    const handle = document.querySelector<HTMLButtonElement>('[aria-label="Crop right"]')!;
+    const handle = document.querySelector<HTMLButtonElement>('[aria-label="裁剪右边"]')!;
     dragCropRight(handle, 6, [
       [100, 1],
       [80, 1],
@@ -164,7 +164,7 @@ describe("DomEditCropHandles clip lift", () => {
   it("keeps a first crop on deselect when the release beats the last render", async () => {
     const a = makeEl("a", "");
     const { root } = render(a, (property, value) => void a.style.setProperty(property, value));
-    const handle = document.querySelector<HTMLButtonElement>('[aria-label="Crop right"]')!;
+    const handle = document.querySelector<HTMLButtonElement>('[aria-label="裁剪右边"]')!;
     dragCropRight(handle, 5, [
       [100, 1],
       [90, 1],
@@ -182,7 +182,7 @@ describe("DomEditCropHandles clip lift", () => {
       return Promise.reject(new Error("persist failed"));
     });
     const { root } = render(a, onStyleCommit);
-    const handle = document.querySelector<HTMLButtonElement>('[aria-label="Crop right"]')!;
+    const handle = document.querySelector<HTMLButtonElement>('[aria-label="裁剪右边"]')!;
     const press = (type: string, clientX: number) =>
       act(() =>
         handle.dispatchEvent(
@@ -291,15 +291,15 @@ describe("DomEditCropHandles leaves the corner resize dots free", () => {
   it("keeps every handle where the edges have room, and drops only those with none", () => {
     render(makeEl("a", "inset(10px)"), undefined, rectOf(200, 100));
     expect(handles().map((h) => h.label)).toEqual([
-      "Reposition crop",
-      "Crop top",
-      "Crop right",
-      "Crop bottom",
-      "Crop left",
+      "重新定位裁剪",
+      "裁剪上边",
+      "裁剪右边",
+      "裁剪下边",
+      "裁剪左边",
     ]);
     document.body.innerHTML = "";
     render(makeEl("b", ""), undefined, rectOf(29, 14));
-    expect(handles().map((h) => h.label)).toEqual(["Crop top", "Crop bottom"]);
+    expect(handles().map((h) => h.label)).toEqual(["裁剪上边", "裁剪下边"]);
   });
 });
 
@@ -330,7 +330,7 @@ describe("DomEditCropHandles preset bar", () => {
     click("1:1");
     await act(async () => {});
     expect(commits[0]).toBe("inset(0px 50px 0px 50px)");
-    click("Reset");
+    click("重置");
     await act(async () => {});
     expect(commits[1]).toBe("");
     act(() => root.unmount());
@@ -341,7 +341,7 @@ describe("DomEditCropHandles preset bar", () => {
     const a = makeEl("a", "");
     useCropPresetBarStore.getState().open({ id: "a" });
     render(a);
-    click("Done");
+    click("完成");
     expect(useCropPresetBarStore.getState().openFor).toBeNull();
   });
 });
@@ -355,7 +355,7 @@ describe("crop usage", () => {
       vi.mocked(trackStudioEvent).mockClear();
       const saved = vi.fn(async () => ({ ok: true, changed }));
       const { root } = render(makeEl("private-target", "inset(10px)"), saved);
-      const handle = document.querySelector<HTMLElement>('[aria-label="Crop right"]')!;
+      const handle = document.querySelector<HTMLElement>('[aria-label="裁剪右边"]')!;
       dragCropRight(handle, 1, [
         [200, 1],
         [180, 1],

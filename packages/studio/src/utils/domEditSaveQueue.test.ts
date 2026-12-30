@@ -43,7 +43,7 @@ describe("dom edit save queue", () => {
       queue.enqueue(async () => {
         thirdRan = true;
       }),
-    ).rejects.toThrow("Auto-save is paused");
+    ).rejects.toThrow("自动保存已暂停");
     expect(thirdRan).toBe(false);
 
     queue.reset();
@@ -84,13 +84,13 @@ describe("dom edit save queue", () => {
     expect(rejectFirst).toBeTypeOf("function");
     rejectFirst?.(new StudioSaveHttpError("Server down", 503));
     await expect(first).rejects.toThrow("Server down");
-    await expect(second).rejects.toThrow("Auto-save is paused");
+    await expect(second).rejects.toThrow("自动保存已暂停");
     expect(secondSave).not.toHaveBeenCalled();
 
     expect(onOpen).toHaveBeenCalledOnce();
     expect(onReset).not.toHaveBeenCalled();
 
-    await expect(queue.enqueue(async () => {})).rejects.toThrow("Auto-save is paused");
+    await expect(queue.enqueue(async () => {})).rejects.toThrow("自动保存已暂停");
 
     queue.reset();
     expect(onReset).toHaveBeenCalledOnce();
@@ -159,7 +159,7 @@ describe("dom edit save queue", () => {
       },
       statusCode: 409,
     });
-    await expect(queue.enqueue(async () => {})).rejects.toThrow("Auto-save is paused");
+    await expect(queue.enqueue(async () => {})).rejects.toThrow("自动保存已暂停");
     queue.destroy();
   });
 

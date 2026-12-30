@@ -18,25 +18,25 @@ describe("audioFxSignalPath", () => {
   // Voiceover", not "vo-1, vo-2" / "to Voiceover".
   it("names what a group sums, and sends it to the mix", () => {
     expect(audioFxSignalPath("hf-audio-group", "voiceover", [group()])).toEqual({
-      inLabel: "vo-1 and vo-2, together",
-      outLabel: "to mix",
-      subject: "group",
+      inLabel: "vo-1 和 vo-2，一起",
+      outLabel: "到混音",
+      subject: "编组",
     });
   });
 
   it("names the group a member feeds, so routing reads from either end", () => {
     expect(audioFxSignalPath("audio", "vo-1", [group()])).toEqual({
-      inLabel: "this track",
-      outLabel: "into Voiceover",
-      subject: "track",
+      inLabel: "此轨道",
+      outLabel: "到 Voiceover",
+      subject: "轨道",
     });
   });
 
   it("leaves an ungrouped clip on the shipped clip labels", () => {
     expect(audioFxSignalPath("audio", "music-bed", [group()])).toEqual({
-      inLabel: "this track",
-      outLabel: "to mix",
-      subject: "track",
+      inLabel: "此轨道",
+      outLabel: "到混音",
+      subject: "轨道",
     });
   });
 
@@ -45,6 +45,6 @@ describe("audioFxSignalPath", () => {
   it("says a memberless group holds nothing yet", () => {
     expect(
       audioFxSignalPath("hf-audio-group", "empty", [group({ id: "empty", memberIds: [] })]),
-    ).toMatchObject({ inLabel: "nothing yet", subject: "group" });
+    ).toMatchObject({ inLabel: "暂无成员", subject: "编组" });
   });
 });

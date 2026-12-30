@@ -28,7 +28,15 @@ import {
   type HfAutomationPoint,
 } from "@hyperframes/core/audio-automation";
 import type { TimelineEditOutcome } from "../../hooks/timelineEditPermission";
-import { envelopePath, fromUnit, laneFor, PAD_X, toUnit, withLane } from "./automationLaneGeometry";
+import {
+  envelopePath,
+  fromUnit,
+  laneFor,
+  localizeAutomationLabel,
+  PAD_X,
+  toUnit,
+  withLane,
+} from "./automationLaneGeometry";
 import { useAutomationLaneGestures } from "./useAutomationLaneGestures";
 import { AutomationValueInput } from "./AutomationValueInput";
 import { AutomationSelectionMenu } from "./AutomationSelectionMenu";
@@ -97,8 +105,8 @@ function pointCircleStyle(
 /** The svg's tooltip: what this lane's gestures actually are. */
 function laneTitle(readOnly: boolean | undefined): string {
   return readOnly
-    ? "Drag a box to select points, which also selects this clip; then double-click to add a point"
-    : "Double-click to add a point, drag to shape, double-click a point to type a value, right-click or Shift+click to remove it. Drag a line segment to move both endpoints. Drag the background to draw a box around points, then Delete to remove them or drag one to move them all. Alt-drag the line to curve it. Shift locks an axis mid-drag; Alt ignores the grid.";
+    ? "拖框选择点（同时会选中此片段）；然后双击添加点"
+    : "双击添加点，拖动调整形状，双击点可输入数值，右键单击或 Shift+单击可移除。拖动线段可同时移动两个端点。拖动背景框选点，然后按 Delete 移除，或拖动其中一个点整体移动。Alt+拖动线条可使其弯曲。拖动时按 Shift 锁定轴向；按 Alt 忽略网格。";
 }
 
 /**
@@ -462,7 +470,7 @@ export function TimelineAutomationLane({
         onDoubleClick={gestures.onDoubleClick}
         onContextMenu={onSvgContextMenu}
         role="group"
-        aria-label={`${range.label} automation`}
+        aria-label={`${localizeAutomationLabel(range.label)} 自动化`}
       >
         <title>{laneTitle(readOnly)}</title>
         {/* No plate behind the envelope: the lane used to darken its clip's width,

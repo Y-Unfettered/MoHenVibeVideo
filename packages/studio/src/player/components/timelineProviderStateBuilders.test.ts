@@ -13,7 +13,7 @@ function inputs(overrides: Partial<TimelineMetaBuilderInputs> = {}): TimelineMet
     emptyState: {} as TimelineMetaBuilderInputs["emptyState"],
     container: {
       ref: vi.fn(),
-      "aria-label": "Timeline track view",
+      "aria-label": "时间线轨道视图",
       "data-timeline-element-count": 2,
       isDragOver: false,
       activeTool: "select",

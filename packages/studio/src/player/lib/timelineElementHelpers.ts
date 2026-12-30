@@ -304,7 +304,17 @@ export function getTimelineElementDisplayLabel(input: {
   const id = input.id?.trim();
   if (id) return id;
   const tag = input.tag?.trim().toLowerCase();
-  return tag ? `${tag} clip` : "Timeline clip";
+  if (!tag) return "时间线片段";
+  const tagLabels: Record<string, string> = {
+    video: "视频片段",
+    audio: "音频片段",
+    img: "图片片段",
+    image: "图片片段",
+    composition: "场景片段",
+    element: "元素片段",
+    text: "文本片段",
+  };
+  return tagLabels[tag] ?? `${tag} 片段`;
 }
 
 // ---------------------------------------------------------------------------

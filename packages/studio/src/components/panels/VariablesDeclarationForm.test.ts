@@ -171,7 +171,7 @@ describe("declarationFromDraft", () => {
   });
 
   it("requires a non-empty id", () => {
-    expect(declarationFromDraft({ ...EMPTY_DRAFT, id: "  " })).toBe("Variable id is required.");
+    expect(declarationFromDraft({ ...EMPTY_DRAFT, id: "  " })).toBe("变量 id 为必填项。");
   });
 
   it("parses a string variable verbatim and defaults label to id", () => {
@@ -182,7 +182,7 @@ describe("declarationFromDraft", () => {
   it("rejects a non-numeric number default", () => {
     expect(
       declarationFromDraft({ ...EMPTY_DRAFT, id: "n", type: "number", defaultRaw: "abc" }),
-    ).toBe("Default must be a number.");
+    ).toBe("默认值必须是数字。");
   });
 
   it("parses a number variable with min/max/step and drops blank constraints", () => {
@@ -200,7 +200,7 @@ describe("declarationFromDraft", () => {
 
   it("rejects an enum with no options and an off-list default", () => {
     expect(declarationFromDraft({ ...EMPTY_DRAFT, id: "e", type: "enum", optionsRaw: "" })).toBe(
-      "Enum needs at least one option (one per line, value:Label).",
+      "枚举至少需要一个选项（每行一个，格式 value:标签）。",
     );
     expect(
       declarationFromDraft({
@@ -210,7 +210,7 @@ describe("declarationFromDraft", () => {
         optionsRaw: "wide:Wide\ntall:Tall",
         defaultRaw: "square",
       }),
-    ).toBe("Default must be one of the options.");
+    ).toBe("默认值必须是选项之一。");
   });
 
   it("parses a boolean from the 'true' sentinel", () => {

@@ -18,11 +18,11 @@ import {
 describe("a file the server says is held or protected", () => {
   // fails without the fix: the person read 'Failed to read ... (423): {"error":"file in use",...}' or no status at all.
   it.each([
-    [423, "busy", "index.html is open in another program. Close it there, then try again."],
+    [423, "busy", "index.html 已在其他程序中打开。请在那里关闭它，然后重试。"],
     [
       403,
       "permission",
-      "index.html can't be changed: it is read-only or protected. Check its permissions, then try again.",
+      "index.html 无法修改：它是只读或受保护的。请检查其权限，然后重试。",
     ],
   ])("tells a %i %s in words naming the file, not the folder", async (status, why, words) => {
     const response = new Response(JSON.stringify({ error: "x", why }), { status });
@@ -36,7 +36,7 @@ describe("a file the server says is held or protected", () => {
   it("reads a refused answer's words from a copy, leaving its body for the caller", async () => {
     const response = new Response(JSON.stringify({ error: "x", why: "busy" }), { status: 423 });
     expect(await heldFileWordsOf(response, "a/index.html")).toBe(
-      "index.html is open in another program. Close it there, then try again.",
+      "index.html 已在其他程序中打开。请在那里关闭它，然后重试。",
     );
     expect(await response.json()).toEqual({ error: "x", why: "busy" });
     expect(await heldFileWordsOf(new Response("boom", { status: 500 }), "index.html")).toBeNull();

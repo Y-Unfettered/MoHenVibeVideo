@@ -120,7 +120,7 @@ describe("TimelineGroupRow", () => {
   it("routes the group title through the guarded selection path", () => {
     const { host } = renderRow();
     const title = host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Open Voiceover effects"]',
+      'button[aria-label="打开 旁白 的效果"]',
     );
 
     act(() => title?.click());
@@ -164,7 +164,7 @@ describe("TimelineGroupRow", () => {
   it("applies a preset to the group element only, never to its members", () => {
     const { host, onSetAudioGroupAttributeQuiet, onSetElementAttributeQuiet } = renderRow();
     const fx = Array.from(host.querySelectorAll("button")).find((b) =>
-      b.getAttribute("aria-label")?.startsWith("Effects"),
+      b.getAttribute("aria-label")?.startsWith("效果"),
     );
     act(() => fx?.click());
     const preset = document.querySelector<HTMLButtonElement>(".hf-fx-preset-item");
@@ -184,7 +184,7 @@ describe("TimelineGroupRow", () => {
   it("hides the lane toggle until the group actually automates something", () => {
     const laneToggle = (host: HTMLElement) =>
       Array.from(host.querySelectorAll("button")).find((b) =>
-        /lanes$/.test(b.getAttribute("aria-label") ?? ""),
+        /轨道行$/.test(b.getAttribute("aria-label") ?? ""),
       );
 
     expect(laneToggle(renderRow().host)).toBeUndefined();
@@ -206,7 +206,7 @@ describe("TimelineGroupRow", () => {
     // Both controls live in that group, so they share the right edge.
     expect(controls?.querySelectorAll("button")).toHaveLength(2);
     // The member count rides with the name, not out with the controls.
-    expect(controls?.querySelector('[title="2 tracks"]')).toBeNull();
+    expect(controls?.querySelector('[title="2 条轨道"]')).toBeNull();
     act(() => undefined);
   });
 });

@@ -31,7 +31,7 @@ const cases = [
     expected: "assets/logo.svg",
   },
   {
-    declaration: { id: "selected-font", label: "Font", type: "font", default: "serif" },
+    declaration: { id: "selected-font", label: "字体", type: "font", default: "serif" },
     expected: "serif",
   },
   {
@@ -84,14 +84,14 @@ describe("VariablesBindElement existing defaults", () => {
             <VariablesBindElement selection={selection} sdkSession={session} onBind={onBind} />,
           );
         });
-        const label = declaration.type === "font" ? "Font" : "Image source";
+        const label = declaration.type === "font" ? "字体" : "图片来源";
         const action = [...host.querySelectorAll("button")].find((button) =>
           button.textContent?.startsWith(label),
         );
         if (!action) throw new Error(`Missing ${label} bind action`);
         await act(async () => action.click());
         const warning = host.querySelector("p.text-warning-ink");
-        expect(warning?.textContent).toContain(`"${declaration.id}" already exists.`);
+        expect(warning?.textContent).toContain(`「${declaration.id}」已存在。`);
         expect(warning?.querySelector("span")?.textContent).toBe(` (${expected})`);
         expect(onBind).not.toHaveBeenCalled();
         expect(session.getVariableDeclarations()).toEqual([declaration]);

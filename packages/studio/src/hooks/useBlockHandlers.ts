@@ -92,11 +92,11 @@ export function useBlockHandlers({
   const runBlockInstall = useCallback(
     async <T>(blockName: string, install: () => Promise<T>): Promise<T | null> => {
       if (installingBlockRef.current) {
-        showToast("A block is already installing. One moment…", "info");
+        showToast("已有区块正在安装，请稍候…", "info");
         return null;
       }
       installingBlockRef.current = true;
-      const progress = showToast(`Adding ${blockName}…`, "info");
+      const progress = showToast(`正在添加 ${blockName}…`, "info");
       try {
         return await install();
       } finally {

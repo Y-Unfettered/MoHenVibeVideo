@@ -28,7 +28,6 @@ import {
   type MutableRef,
   type UseTimelineElementVisibilityEditingInput,
 } from "./timelineTrackVisibility";
-import { countOf } from "../utils/countOf";
 
 interface AudioGroupCarveInput extends UseTimelineElementVisibilityEditingInput {
   checkEditable?: (elements: readonly TimelineElement[]) => boolean;
@@ -39,7 +38,7 @@ function assertAudioGroupEditable(
   elements: readonly TimelineElement[],
 ): void {
   if (checkEditable && !checkEditable(elements)) {
-    throw new Error("Timeline edit blocked");
+    throw new Error("时间线编辑已阻止");
   }
 }
 
@@ -118,7 +117,7 @@ function insertGroupElement(html: string, groupId: string, label?: string): stri
     // every later group write (`buildPatchTarget({ domId })`) at that element,
     // stamping data-volume / data-hidden / data-fx-chain onto it.
     if (new RegExp(`^<\\s*${HF_AUDIO_GROUP_TAG}\\b`, "i").test(existing)) return html;
-    throw new Error(`Cannot create audio group: id ${groupId} is already used in this file`);
+    throw new Error(`无法创建音频组：此文件中已使用 id ${groupId}`);
   }
   // The author's name for the group, from the naming dialog (groups doc §5).
   // Without it the timeline falls back to the minted id, which is the one thing
@@ -240,10 +239,10 @@ export async function createAudioGroupAndAssignMembers({
   // then persists `sources: [groupId]` on success, so a quiet no-op leaves the
   // carve aimed at a group that does not exist.
   if (elements.length < 2) {
-    throw new Error(`Cannot group ${countOf(elements.length, "clip")}: a group needs at least two`);
+    throw new Error(`无法编组 ${elements.length} 个片段：编组至少需要两个片段`);
   }
   if (!GROUP_ID_PATTERN.test(groupId)) {
-    throw new Error(`Invalid audio group id ${JSON.stringify(groupId)}`);
+    throw new Error(`音频组 id 无效：${JSON.stringify(groupId)}`);
   }
 
   const unwindLive =
@@ -277,8 +276,8 @@ export async function createAudioGroupAndAssignMembers({
     const changedPaths = await saveProjectFilesWithHistory({
       projectId,
       label: groupLabel
-        ? `Group ${elements.length} clips as ${groupLabel}`
-        : `Group ${elements.length} voice clips`,
+        ? `将 ${elements.length} 个片段编组为 ${groupLabel}`
+        : `将 ${elements.length} 个语音片段编组`,
       // fallow-ignore-next-line code-duplication
       files,
       readFile: (path) => readFileContent(projectId, path),
@@ -324,7 +323,7 @@ export function useAudioGroupCarveAssignment({
   return useCallback(
     async (clipIds: readonly string[], groupId: string, groupLabel?: string) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return;
       }
       const pid = projectIdRef.current;
@@ -347,7 +346,7 @@ export function useAudioGroupCarveAssignment({
           const missing = [...wanted].filter(
             (id) => !elements.some((item) => runtimeAudioId(item) === id),
           );
-          throw new Error(`Cannot group: no timeline clip for ${missing.join(", ")}`);
+          throw new Error(`无法编组：找不到时间线片段：${missing.join(", ")}`);
         }
         await createAudioGroupAndAssignMembers({
           groupLabel,
@@ -362,7 +361,7 @@ export function useAudioGroupCarveAssignment({
         });
       } catch (error) {
         console.error("[Timeline] Failed to group voice clips", error);
-        const message = error instanceof Error ? error.message : "Failed to group voice clips";
+        const message = error instanceof Error ? error.message : "编组语音片段失败";
         showToast(message);
         // Rethrown, not just reported: the carve's auto-group chains
         // `.then(() => ({ ...next, sources: [groupId] }))` off this promise, so

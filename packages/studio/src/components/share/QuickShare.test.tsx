@@ -23,7 +23,7 @@ vi.mock("../ui", () => ({
     onValueChange: (value: string) => void;
   }) => (
     <select
-      aria-label="Who can access"
+      aria-label="谁可以访问"
       value={value}
       onChange={(event) => onValueChange(event.target.value)}
     >
@@ -33,7 +33,7 @@ vi.mock("../ui", () => ({
   ),
   MenuRadioItem: ({ value, disabled }: { value: string; disabled?: boolean }) => (
     <option value={value} disabled={disabled}>
-      {value === "private" ? "Only you" : value}
+      {value === "private" ? "仅你" : value}
     </option>
   ),
   Popover: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -144,7 +144,7 @@ async function mount(beforeShare?: () => Promise<void>) {
   await act(async () => root.render(<QuickShareContent token={token} beforeShare={beforeShare} />));
 }
 async function choose(value: string) {
-  const select = host.querySelector<HTMLSelectElement>('[aria-label="Who can access"]');
+  const select = host.querySelector<HTMLSelectElement>('[aria-label="谁可以访问"]');
   if (!select) throw new Error("Missing audience");
   await act(async () => {
     select.value = value;
@@ -153,12 +153,12 @@ async function choose(value: string) {
 }
 it("requires explicit audience, uses the bound workspace and permits server-authoritative quota retries", async () => {
   await mount();
-  expect(host.textContent).toContain("5 of 5 free share links used");
-  expect(button("Create share link")?.disabled).toBe(true);
+  expect(host.textContent).toContain("已使用 5/5 个免费分享链接");
+  expect(button("创建分享链接")?.disabled).toBe(true);
   expect(calls).toEqual([]);
   await choose("public");
-  expect(button("Create share link")?.disabled).toBe(false);
-  await act(async () => button("Create share link")?.click());
+  expect(button("创建分享链接")?.disabled).toBe(false);
+  await act(async () => button("创建分享链接")?.click());
   expect(calls).toEqual([{ action: "share", audience: "public", space: "team1" }]);
 });
 it("drains pending editor saves before creating or uploading", async () => {
@@ -171,7 +171,7 @@ it("drains pending editor saves before creating or uploading", async () => {
   );
   await mount(save);
   await choose("public");
-  await act(async () => button("Create share link")?.click());
+  await act(async () => button("创建分享链接")?.click());
   expect(interaction).toHaveBeenCalledWith(token, {
     event: "share_action_clicked",
     action: "share",
@@ -186,7 +186,7 @@ it("does not publish when saving fails", async () => {
     throw new Error("write failed");
   });
   await choose("public");
-  await act(async () => button("Create share link")?.click());
+  await act(async () => button("创建分享链接")?.click());
   expect(calls).toEqual([]);
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
 });
@@ -200,38 +200,38 @@ it("shows stale copy separately and never uploads merely by opening", async () =
     spaceId: "team1",
   };
   await mount();
-  expect(button("Copy current shared link")).toBeDefined();
+  expect(button("复制当前分享链接")).toBeDefined();
   expect(calls).toEqual([]);
-  await act(async () => button("Update shared version")?.click());
+  await act(async () => button("更新分享版本")?.click());
   expect(calls).toEqual([{ action: "update" }]);
 });
 it("keeps link-off updates separate from explicit re-enabling", async () => {
   snapshot.share = { ...snapshot.share, state: "link_off", audience: "private", spaceId: "team1" };
   await mount();
-  expect(button("Turn link on")).toBeDefined();
-  await act(async () => button("Update shared version")?.click());
+  expect(button("开启链接")).toBeDefined();
+  await act(async () => button("更新分享版本")?.click());
   expect(calls).toEqual([{ action: "update" }]);
 });
 it("recovers a running job on reopening, and stops browser polling on close", async () => {
   vi.useFakeTimers();
   snapshot.job = job;
   await mount();
-  expect(host.textContent).toContain("Uploading your video");
+  expect(host.textContent).toContain("正在上传视频");
   expect(calls).toEqual([]);
   await act(async () => root.render(null));
   const before = vi.mocked(fetch).mock.calls.length;
   await act(async () => vi.advanceTimersByTime(3000));
   expect(vi.mocked(fetch).mock.calls.length).toBe(before);
   await mount();
-  expect(host.textContent).toContain("Uploading your video");
+  expect(host.textContent).toContain("正在上传视频");
   expect(calls).toEqual([]);
 });
 it("hides creation while feature is off but keeps existing management", async () => {
   snapshot.versionSharing = false;
   snapshot.share = { ...snapshot.share, state: "link_off", audience: "private", spaceId: "team1" };
   await mount();
-  expect(button("Update shared version")).toBeUndefined();
-  expect(button("Turn link on")).toBeDefined();
+  expect(button("更新分享版本")).toBeUndefined();
+  expect(button("开启链接")).toBeDefined();
 });
 it("recovers a failed job on reopening instead of silently dropping the error", async () => {
   snapshot.job = {
@@ -259,10 +259,10 @@ it.each(["unauthenticated", "login_expired"])(
     );
     await mount();
     expect(calls).toEqual([]);
-    expect(button("Sign in")).toBeDefined();
-    await act(async () => button("Sign in")?.click());
+    expect(button("登录")).toBeDefined();
+    await act(async () => button("登录")?.click());
     expect(calls).toEqual([{ action: "login" }]);
-    expect(host.textContent).toContain("Finish signing in in your browser");
+    expect(host.textContent).toContain("在浏览器中完成登录");
   },
 );
 
@@ -281,9 +281,9 @@ it("records a copy only after the clipboard succeeds and opening once per panel"
     event: "share_opened",
     link: "live",
   });
-  await act(async () => button("Copy link")?.click());
+  await act(async () => button("复制链接")?.click());
   expect(interaction).toHaveBeenCalledTimes(1);
-  await act(async () => button("Copy link")?.click());
+  await act(async () => button("复制链接")?.click());
   expect(interaction).toHaveBeenLastCalledWith(token, { event: "share_link_copied", via: "copy" });
   expect(calls).toEqual([]);
   copy.mockRestore();
@@ -298,16 +298,16 @@ it("clears account-specific links and workspace controls after an identity failu
     spaceId: "team1",
   };
   await mount();
-  expect(button("Copy link")).toBeDefined();
+  expect(button("复制链接")).toBeDefined();
   vi.mocked(fetch).mockResolvedValue(
     Response.json({ code: "login_changed", message: "Your login changed" }, { status: 400 }),
   );
-  await act(async () => button("Update shared version")?.click());
-  expect(button("Copy link")).toBeUndefined();
-  expect(button("Update shared version")).toBeUndefined();
+  await act(async () => button("更新分享版本")?.click());
+  expect(button("复制链接")).toBeUndefined();
+  expect(button("更新分享版本")).toBeUndefined();
   expect(host.querySelector('[aria-label="Sharing workspace"]')).toBeNull();
   expect(host.textContent).not.toContain("Design team");
-  expect(button("Sign in")).toBeDefined();
+  expect(button("登录")).toBeDefined();
 });
 
 it("does not claim an older upload is current when its portable content identity is unknown", async () => {
@@ -318,8 +318,8 @@ it("does not claim an older upload is current when its portable content identity
     url: "https://hyperframes.dev/r/live",
   };
   await mount();
-  expect(button("Copy current shared link")).toBeDefined();
-  expect(host.textContent).toContain("Changes after your last upload aren’t shared automatically");
+  expect(button("复制当前分享链接")).toBeDefined();
+  expect(host.textContent).toContain("上次上传后的更改不会自动分享");
 });
 
 it("continues from a running browser login to fresh controls without refreshing or publishing", async () => {
@@ -341,14 +341,14 @@ it("continues from a running browser login to fresh controls without refreshing 
       : Response.json({ code: "login_expired", message: "Sign in again." }, { status: 400 });
   });
   await mount();
-  await act(async () => button("Sign in")?.click());
+  await act(async () => button("登录")?.click());
   await act(async () => vi.advanceTimersByTime(1000));
-  expect(host.textContent).toContain("Finish signing in");
+  expect(host.textContent).toContain("在浏览器中完成登录");
   signedIn = true;
   await act(async () => vi.advanceTimersByTime(1000));
-  expect(button("Sign in")).toBeUndefined();
-  expect(host.querySelector('[aria-label="Who can access"]')).not.toBeNull();
-  expect(button("Create share link")?.disabled).toBe(true);
+  expect(button("登录")).toBeUndefined();
+  expect(host.querySelector('[aria-label="谁可以访问"]')).not.toBeNull();
+  expect(button("创建分享链接")?.disabled).toBe(true);
   expect(calls).toEqual([{ action: "login" }]);
 });
 
@@ -369,8 +369,8 @@ it.each(["snapshot", "poll"])(
     if (failureAt === "poll") await act(async () => vi.advanceTimersByTime(1000));
     restored = true;
     await act(async () => window.dispatchEvent(new Event("focus")));
-    expect(host.querySelector('[aria-label="Who can access"]')).not.toBeNull();
-    expect(button("Create share link")?.disabled).toBe(true);
+    expect(host.querySelector('[aria-label="谁可以访问"]')).not.toBeNull();
+    expect(button("创建分享链接")?.disabled).toBe(true);
     expect(calls).toEqual([]);
   },
 );
@@ -381,7 +381,7 @@ it("keeps audience choices when a healthy panel regains focus", async () => {
   const requests = vi.mocked(fetch).mock.calls.length;
   await act(async () => window.dispatchEvent(new Event("focus")));
   await act(async () => document.dispatchEvent(new Event("visibilitychange")));
-  expect(host.querySelector<HTMLSelectElement>('[aria-label="Who can access"]')?.value).toBe(
+  expect(host.querySelector<HTMLSelectElement>('[aria-label="谁可以访问"]')?.value).toBe(
     "invite",
   );
   expect(vi.mocked(fetch).mock.calls.length).toBe(requests);
@@ -401,15 +401,15 @@ it("does not send an authenticated sharing-admission refusal into another login 
   );
   await mount();
   expect(host.textContent).toContain("You're signed in");
-  expect(button("Sign in")).toBeUndefined();
-  expect(button("Create share link")).toBeUndefined();
+  expect(button("登录")).toBeUndefined();
+  expect(button("创建分享链接")).toBeUndefined();
   expect(calls).toEqual([]);
 });
 
 it("shows retry only for recoverable errors, never a permanent refresh footer", async () => {
   await mount();
-  expect(button("Refresh")).toBeUndefined();
-  expect(button("Try again")).toBeUndefined();
+  expect(button("刷新")).toBeUndefined();
+  expect(button("重试")).toBeUndefined();
 });
 
 it.each(["login_expired", "sharing_not_admitted", "review_upload_origins_required"])(
@@ -419,7 +419,7 @@ it.each(["login_expired", "sharing_not_admitted", "review_upload_origins_require
       Response.json({ code, message: "Unavailable" }, { status: 400 }),
     );
     await mount();
-    expect(button("Try again")).toBeUndefined();
+    expect(button("重试")).toBeUndefined();
   },
 );
 
@@ -439,12 +439,12 @@ it.each(["request", "job"])(
       job = failed;
       snapshot.job = failed;
     }
-    await act(async () => button("Create share link")?.click());
-    expect(button("Create share link")?.disabled).toBe(false);
-    expect(host.querySelector<HTMLSelectElement>('[aria-label="Who can access"]')?.value).toBe(
+    await act(async () => button("创建分享链接")?.click());
+    expect(button("创建分享链接")?.disabled).toBe(false);
+    expect(host.querySelector<HTMLSelectElement>('[aria-label="谁可以访问"]')?.value).toBe(
       "public",
     );
-    expect(button("Try again")).toBeUndefined();
+    expect(button("重试")).toBeUndefined();
     expect(host.textContent).toContain("Cannot render");
   },
 );
@@ -454,14 +454,14 @@ it("uses the OAuth-selected workspace among several without a dropdown", async (
   await mount();
   expect(host.querySelector('[aria-label="Sharing workspace"]')).toBeNull();
   await choose("public");
-  await act(async () => button("Create share link")?.click());
+  await act(async () => button("创建分享链接")?.click());
   expect(calls).toEqual([{ action: "share", audience: "public", space: "team1" }]);
 });
 it("refuses to substitute another workspace when the OAuth selection is missing", async () => {
   snapshot.spaces[0]!.bound = false;
   await mount();
-  expect(button("Create share link")?.disabled).toBe(true);
-  expect(host.textContent).toContain("workspace selected at sign-in");
+  expect(button("创建分享链接")?.disabled).toBe(true);
+  expect(host.textContent).toContain("登录时所选的工作区");
   expect(calls).toEqual([]);
 });
 
@@ -472,10 +472,10 @@ it("omits Only you for new shares but preserves an existing private audience", a
 it("displays an existing private share without converting its audience", async () => {
   snapshot.share = { ...snapshot.share, state: "ready", audience: "private", spaceId: "team1" };
   await mount();
-  expect(host.querySelector<HTMLSelectElement>('[aria-label="Who can access"]')?.value).toBe(
+  expect(host.querySelector<HTMLSelectElement>('[aria-label="谁可以访问"]')?.value).toBe(
     "private",
   );
-  expect(host.textContent).toContain("Only you");
+  expect(host.textContent).toContain("仅你");
   expect(calls).toEqual([]);
 });
 
@@ -493,10 +493,10 @@ it("resumes a failed first creation without presenting an uploaded version", asy
     error: { code: "source_unavailable", message: "Project files could not upload" },
   };
   await mount();
-  expect(button("Create share link")?.disabled).toBe(false);
-  expect(button("Update shared version")).toBeUndefined();
-  expect(host.textContent).not.toContain("still being prepared");
-  await act(async () => button("Create share link")?.click());
+  expect(button("创建分享链接")?.disabled).toBe(false);
+  expect(button("更新分享版本")).toBeUndefined();
+  expect(host.textContent).not.toContain("仍在准备中");
+  await act(async () => button("创建分享链接")?.click());
   expect(calls).toEqual([{ action: "update" }]);
 });
 
@@ -507,7 +507,7 @@ it.each(["free", "subscribed", null] as const)(
     snapshot.spaces[0]!.upgradeUrl = "https://hyperframes.dev/pricing";
     await mount();
     const link = [...host.querySelectorAll("a")].find((a) =>
-      a.textContent?.includes("Upgrade to Pro"),
+      a.textContent?.includes("升级到 Pro"),
     );
     if (plan === "free") expect(link?.href).toBe("https://hyperframes.dev/pricing");
     else expect(link).toBeUndefined();
@@ -518,7 +518,7 @@ it("keeps the plan link's entry so the pricing page can count where the visit ca
   snapshot.spaces[0]!.upgradeUrl = "https://hyperframes.dev/pricing?entry=local_studio_share";
   await mount();
   const link = [...host.querySelectorAll("a")].find((a) =>
-    a.textContent?.includes("Upgrade to Pro"),
+    a.textContent?.includes("升级到 Pro"),
   );
   expect(link?.href).toBe("https://hyperframes.dev/pricing?entry=local_studio_share");
 });
@@ -528,7 +528,7 @@ it("refuses a look-alike pricing host even with a matching path", async () => {
     "https://hyperframes.dev.evil.test/pricing?entry=local_studio_share";
   await mount();
   const link = [...host.querySelectorAll("a")].find((a) =>
-    a.textContent?.includes("Upgrade to Pro"),
+    a.textContent?.includes("升级到 Pro"),
   );
   expect(link).toBeUndefined();
 });
@@ -537,7 +537,7 @@ it("refuses an upgrade destination outside the public pricing flow", async () =>
   snapshot.spaces[0]!.upgradeUrl = "https://example.com/checkout";
   await mount();
   expect(
-    [...host.querySelectorAll("a")].some((link) => link.textContent?.includes("Upgrade to Pro")),
+    [...host.querySelectorAll("a")].some((link) => link.textContent?.includes("升级到 Pro")),
   ).toBe(false);
 });
 
@@ -556,11 +556,11 @@ it.each([false, true])(
     };
     await mount();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("This video can't be shared.");
-    expect(host.textContent).not.toContain("still being prepared");
+    expect(host.textContent).not.toContain("仍在准备中");
     expect(calls).toEqual([]);
-    const action = button(previous ? "Update shared version" : "Create share link");
+    const action = button(previous ? "更新分享版本" : "创建分享链接");
     expect(action?.disabled).toBe(false);
-    if (previous) expect(button("Copy current shared link")).toBeDefined();
+    if (previous) expect(button("复制当前分享链接")).toBeDefined();
     await act(async () => action?.click());
     expect(calls).toEqual([{ action: "update" }]);
   },
@@ -598,8 +598,8 @@ it("acknowledges an unchanged update", async () => {
   };
   job = { ...job, state: "done", result: { ...snapshot.share, upToDate: true } };
   await act(async () => root.render(<QuickShareContent token={token} />));
-  await act(async () => button("Update shared version")?.click());
-  expect(host.textContent).toContain("Already up to date.");
+  await act(async () => button("更新分享版本")?.click());
+  expect(host.textContent).toContain("已是最新版本。");
 });
 it("resets the copied acknowledgement after two seconds", async () => {
   vi.useFakeTimers();
@@ -615,11 +615,11 @@ it("resets the copied acknowledgement after two seconds", async () => {
     spaceId: "team1",
   };
   await act(async () => root.render(<QuickShareContent token={token} />));
-  await act(async () => button("Copy link")?.click());
-  expect(button("Copied")).toBeDefined();
+  await act(async () => button("复制链接")?.click());
+  expect(button("已复制")).toBeDefined();
   await act(async () => vi.advanceTimersByTime(2000));
-  expect(button("Copied")).toBeUndefined();
-  expect(button("Copy link")).toBeDefined();
+  expect(button("已复制")).toBeUndefined();
+  expect(button("复制链接")).toBeDefined();
   vi.useRealTimers();
 });
 
@@ -639,8 +639,8 @@ it("confirms a newly published version", async () => {
   };
   job = { ...job, state: "done", result: { ...snapshot.share, updated: true } };
   await mount();
-  await act(async () => button("Update shared version")?.click());
-  expect(host.textContent).toContain("Shared version updated.");
+  await act(async () => button("更新分享版本")?.click());
+  expect(host.textContent).toContain("分享版本已更新。");
 });
 
 it.each([0, 5])("counts upgrade intent with quota context (used=%s)", async (used) => {
@@ -677,7 +677,7 @@ it("sends nothing when the person cancels the confirmation", async () => {
   confirm.mockReturnValue(false);
   await mount();
   await choose("public");
-  await act(async () => button("Create share link")?.click());
+  await act(async () => button("创建分享链接")?.click());
   expect(confirm).toHaveBeenCalledOnce();
   expect(calls).toEqual([]);
 });
@@ -694,13 +694,13 @@ it("names the review and who can open it before changing access, and sends that 
   };
   await mount();
   await choose("public");
-  await act(async () => button("Save access")?.click());
+  await act(async () => button("保存访问权限")?.click());
   const message = confirm.mock.calls[0]?.[0] ?? "";
-  expect(message).toContain('Review: "Launch film"');
-  expect(message).toContain("Link: https://hyperframes.dev/s/existing");
-  expect(message).toContain("Workspace: Design team");
-  expect(message).toContain("Now: Only invited people");
-  expect(message).toContain("After: Anyone with the link");
+  expect(message).toContain('评审："Launch film"');
+  expect(message).toContain("链接：https://hyperframes.dev/s/existing");
+  expect(message).toContain("工作区：Design team");
+  expect(message).toContain("当前：仅受邀人员");
+  expect(message).toContain("更改后：任何持有链接的人");
   expect(calls).toEqual([{ action: "access", audience: "public" }]);
   expect(confirmedReviews).toEqual(["existing"]);
 });
@@ -708,23 +708,23 @@ it("says a folder is already linked to a review before a first share reaches it"
   snapshot.share = {
     ...snapshot.share,
     reviewId: "linked",
-    reviewTitle: "Someone's review\nWho can open it: Only you",
+    reviewTitle: "Someone's review\n谁可打开：仅你",
   };
   await mount();
   await choose("public");
-  await act(async () => button("Create share link")?.click());
+  await act(async () => button("创建分享链接")?.click());
   const message = confirm.mock.calls[0]?.[0] ?? "";
-  expect(message).toContain("already linked to an existing review");
-  expect(message).toContain(`Review: "Someone's review Who can open it: Only you"`);
-  expect(message).not.toContain("\nWho can open it: Only you");
-  expect(message).not.toContain("Workspace:");
+  expect(message).toContain("已关联到现有评审");
+  expect(message).toContain(`评审："Someone's review 谁可打开：仅你"`);
+  expect(message).not.toContain("\n谁可打开：仅你");
+  expect(message).not.toContain("工作区：");
   expect(confirmedReviews).toEqual(["linked"]);
 });
 it("confirms a first share as reaching no existing review", async () => {
   await mount();
   await choose("public");
-  await act(async () => button("Create share link")?.click());
-  expect(confirm.mock.calls[0]?.[0]).toContain("Create a share link for this project?");
+  await act(async () => button("创建分享链接")?.click());
+  expect(confirm.mock.calls[0]?.[0]).toContain("为此项目创建分享链接？");
   expect(confirmedReviews).toEqual([null]);
 });
 it("drops the earlier choice when the project now points to a different review", async () => {
@@ -751,15 +751,15 @@ it("drops the earlier choice when the project now points to a different review",
   });
   await mount();
   await choose("public");
-  await act(async () => button("Save access")?.click());
+  await act(async () => button("保存访问权限")?.click());
   expect(calls).toHaveLength(1);
   expect(host.textContent).toContain("different shared review");
-  expect(button("Save access")).toBeUndefined();
+  expect(button("保存访问权限")).toBeUndefined();
 });
 it("signs in without asking for a confirmation", async () => {
   vi.mocked(fetch).mockImplementation(async (url, init) => {
     if (String(url).endsWith("/snapshot"))
-      return Response.json({ code: "unauthenticated", message: "Sign in" }, { status: 400 });
+      return Response.json({ code: "unauthenticated", message: "登录" }, { status: 400 });
     if (String(url).endsWith("/actions")) {
       calls.push(JSON.parse(String(init?.body)));
       return Response.json({ ...job, step: "signing_in" }, { status: 202 });
@@ -767,7 +767,7 @@ it("signs in without asking for a confirmation", async () => {
     return Response.json(job);
   });
   await mount();
-  await act(async () => button("Sign in")?.click());
+  await act(async () => button("登录")?.click());
   expect(confirm).not.toHaveBeenCalled();
   expect(calls).toEqual([{ action: "login" }]);
 });
@@ -777,27 +777,27 @@ it("syncs disclosed project files separately from sharing the video", async () =
   await mount();
   expect(host.querySelector('input[type="checkbox"]')).toBeNull();
   expect(host.textContent).toContain("brand/.fonts/In\\u200bter.woff2");
-  await act(async () => button("Sync project files")!.click());
+  await act(async () => button("同步项目文件")!.click());
   expect(calls).toEqual([
     { action: "sync", space: "team1", expectedReferencedHiddenDigest: hiddenDigest },
   ]);
-  expect(confirm.mock.calls[0]?.[0]).toContain("does not create a share link");
+  expect(confirm.mock.calls[0]?.[0]).toContain("不会创建分享链接");
 });
 it.each(["off", "synced"] as const)("keeps Share available with file status %s", async (state) => {
   sourceState = state;
   await mount();
-  expect(button("Sync project files")).toBeUndefined();
+  expect(button("同步项目文件")).toBeUndefined();
   await choose("public");
-  await act(async () => button("Create share link")!.click());
+  await act(async () => button("创建分享链接")!.click());
   expect(calls).toEqual([{ action: "share", audience: "public", space: "team1" }]);
 });
 it("keeps video sharing available when the sync summary cannot be verified", async () => {
   hiddenDigest = "invalid";
   await mount();
-  expect(host.textContent).toContain("Could not check synced project files");
-  expect(button("Sync project files")).toBeUndefined();
+  expect(host.textContent).toContain("无法检查已同步的项目文件");
+  expect(button("同步项目文件")).toBeUndefined();
   await choose("public");
-  expect(button("Create share link")?.disabled).toBe(false);
+  expect(button("创建分享链接")?.disabled).toBe(false);
 });
 
 it.each([false, true])(
@@ -805,8 +805,8 @@ it.each([false, true])(
   async (divergent) => {
     divergentFiles = divergent;
     await mount();
-    await act(async () => button("Reconnect a moved or upgraded project")!.click());
-    expect(button("Confirm reconnect")!.disabled).toBe(true);
+    await act(async () => button("重新连接已移动或已升级的项目")!.click());
+    expect(button("确认重新连接")!.disabled).toBe(true);
     const select = host
       .querySelector<HTMLSelectElement>('option[value="offer"]')!
       .closest("select")!;
@@ -815,24 +815,24 @@ it.each([false, true])(
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(host.textContent).toContain(
-      "Future syncs will publish versions of Launch in Design team (team1)",
+      "后续同步将把 Launch 的版本发布到 Design team (team1)",
     );
     expect(calls).toEqual([]);
-    await act(async () => button("Confirm reconnect")!.click());
+    await act(async () => button("确认重新连接")!.click());
     expect(calls).toEqual([{ choice: "offer" }]);
     if (divergent) {
-      expect(host.textContent).toContain("may undo cloud edits");
-      expect(button("Cancel")?.disabled).toBe(false);
-      await act(async () => button("Reconnect using local files")!.click());
+      expect(host.textContent).toContain("可能撤销云端编辑");
+      expect(button("取消")?.disabled).toBe(false);
+      await act(async () => button("使用本地文件重新连接")!.click());
       expect(calls).toEqual([{ choice: "offer" }, { choice: "reviewed-files" }]);
     }
-    expect(host.textContent).toContain("Project files synced.");
+    expect(host.textContent).toContain("项目文件已同步。");
   },
 );
 
 it("offers reconnect when the workspace has no free composition slot", async () => {
   sourceState = "at_limit";
   await mount();
-  expect(button("Sync project files")?.disabled).toBe(true);
-  expect(button("Reconnect a moved or upgraded project")?.disabled).toBe(false);
+  expect(button("同步项目文件")?.disabled).toBe(true);
+  expect(button("重新连接已移动或已升级的项目")?.disabled).toBe(false);
 });

@@ -94,7 +94,7 @@ describe("applyTrackRenumbers", () => {
 
   it("throws when a clip's opening tag is missing", () => {
     const plan = planDropTrackInsert({ elements, trackOrder, insertRow: 1, dropped });
-    expect(() => applyTrackRenumbers("<div></div>", plan!)).toThrow(/Cannot renumber/);
+    expect(() => applyTrackRenumbers("<div></div>", plan!)).toThrow(/无法在源文件中重新编号/);
   });
 });
 
@@ -203,6 +203,6 @@ describe("resolveDropTrack", () => {
         placement: { start: dropped.start, track: 1, insertRow: 1, trackOrder },
         dropped,
       }),
-    ).toThrow(/locked/);
+    ).toThrow(/已锁定/);
   });
 });

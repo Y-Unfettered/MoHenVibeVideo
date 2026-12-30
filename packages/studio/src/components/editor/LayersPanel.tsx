@@ -433,7 +433,7 @@ export const LayersPanel = memo(function LayersPanel({ host }: { host?: LayersPa
       const iframe = previewIframeRef.current;
       if (!moved.preview || !iframe) return commitReorder(siblingLayers, moved, desiredBottomToTop);
       void previewStackingFamily(iframe, moved.preview.handle, activeCompPath).then((family) => {
-        if (family?.locked) return showToast("This layer can't be reordered", "info");
+        if (family?.locked) return showToast("此图层无法重新排序", "info");
         if (family) commitReorder(siblingLayers, moved, desiredBottomToTop, family);
       });
     },
@@ -444,7 +444,7 @@ export const LayersPanel = memo(function LayersPanel({ host }: { host?: LayersPa
   const visibleLayers = getVisibleLayers(layers, collapsed);
 
   const handleSingleSibling = useCallback(() => {
-    showToast("Only one layer at this level", "info");
+    showToast("此层级只有一个图层", "info");
   }, [showToast]);
 
   const {
@@ -464,8 +464,8 @@ export const LayersPanel = memo(function LayersPanel({ host }: { host?: LayersPa
     return (
       <div className="flex h-full flex-col items-center justify-center bg-panel-bg px-6 text-center">
         <Layers size={18} className="mb-3 text-panel-text-5" />
-        <p className="text-sm font-medium text-panel-text-1">No layers</p>
-        <p className="mt-1 text-xs text-neutral-500">Load a composition to see its element tree</p>
+        <p className="text-sm font-medium text-panel-text-1">暂无图层</p>
+        <p className="mt-1 text-xs text-neutral-500">加载合成以查看其元素树</p>
       </div>
     );
   }
@@ -476,7 +476,7 @@ export const LayersPanel = memo(function LayersPanel({ host }: { host?: LayersPa
       onPointerLeave={() => handleLayerHover(null)}
     >
       <div className="border-b border-panel-border px-3 py-2 text-[11px] text-panel-text-3">
-        {layers.length} layer{layers.length === 1 ? "" : "s"}
+        {layers.length} 个图层
       </div>
       <div
         ref={scrollContainerRef}
@@ -493,7 +493,7 @@ export const LayersPanel = memo(function LayersPanel({ host }: { host?: LayersPa
           >
             <span aria-hidden="true">←</span>
             <span className="truncate">
-              {activeGroupElement.getAttribute("data-hf-group") || "Group"}
+              {activeGroupElement.getAttribute("data-hf-group") || "编组"}
             </span>
           </button>
         )}
@@ -509,12 +509,21 @@ export const LayersPanel = memo(function LayersPanel({ host }: { host?: LayersPa
             : isCompositionHost(layer.element);
           const kind = layer.preview?.kind ?? layerKindOf(layer.element, hasChildren);
           const KindIcon = KIND_ICON[kind];
-          const kindName = kind[0].toUpperCase() + kind.slice(1);
+          const kindName =
+            {
+              image: "图片",
+              video: "视频",
+              audio: "音频",
+              vector: "矢量",
+              group: "编组",
+              text: "文本",
+              shape: "形状",
+            }[kind] ?? kind;
           const hint = draggable
             ? layerDataAttribute(layer, "data-hf-group") !== null
-              ? "Double-click to enter group"
+              ? "双击进入编组"
               : undefined
-            : "This layer can't be reordered";
+            : "此图层无法重新排序";
 
           return (
             <div
@@ -547,7 +556,7 @@ export const LayersPanel = memo(function LayersPanel({ host }: { host?: LayersPa
                   type="button"
                   onClick={(e) => toggleCollapse(layer.key, e)}
                   aria-expanded={!isCollapsed}
-                  aria-label={isCollapsed ? "Expand children" : "Collapse children"}
+                  aria-label={isCollapsed ? "展开子项" : "收起子项"}
                   className="relative flex h-4 w-4 shrink-0 items-center justify-center rounded-sm text-neutral-500 hover:text-neutral-300 before:absolute before:-inset-1.5 before:content-['']"
                 >
                   <svg

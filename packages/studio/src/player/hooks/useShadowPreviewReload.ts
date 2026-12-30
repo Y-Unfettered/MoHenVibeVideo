@@ -80,7 +80,9 @@ function firstErrorFrom(iframe: HTMLIFrameElement | null): string {
   const origin = Array.isArray(kinds)
     ? (kinds[0] as { origin?: unknown } | undefined)?.origin
     : null;
-  return typeof origin === "string" ? ` Its first page error came from: ${origin}.` : "";
+  if (typeof origin !== "string") return "";
+  const originLabel = origin === "project" ? "项目" : origin === "runtime" ? "运行时" : origin;
+  return ` 其首个页面错误来源：${originLabel}。`;
 }
 
 function hyperframesPlayerOf(iframe: HTMLIFrameElement): Element | null {
@@ -213,15 +215,15 @@ export function useShadowPreviewReload({
       const sealed = shadow !== null && previewFrameOpaque(shadow);
       const waitingFor =
         !sealed && !shadowPlayerReachable(shadow)
-          ? "the page and its runtime to load"
+          ? "页面及其运行时加载"
           : pendingCommitRef.current?.gen === gen
-            ? "its loaders to clear"
+            ? "其加载器清除"
             : acceptedTimelineGenRef.current === gen
-              ? "its restore seek to paint"
+              ? "其恢复定位绘制完成"
               : sealed
-                ? "its runtime to report a timeline"
-                : "its timeline to be ready";
-      const got = sealed ? " Its page had got to: sealed." : pageGotTo(shadow);
+                ? "其运行时报告时间线"
+                : "其时间线就绪";
+      const got = sealed ? " 其页面已进行到：隔离预览。" : pageGotTo(shadow);
       const errorFrom = sealed ? "" : firstErrorFrom(shadow);
       const retryAfterMs = sealed ? undefined : pageRetryAfterMs(shadow);
       shadowGenRef.current += 1;
@@ -235,7 +237,7 @@ export function useShadowPreviewReload({
       if (held) restoreLive(held);
       else setPreviewSlots(planShadowDiscard);
       setPreviewReloading(false);
-      const message = `The preview did not reload (${cause}). It was still waiting for ${waitingFor}.${got} The previous preview is still showing.`;
+      const message = `预览未能重新加载（${cause}）。当时仍在等待${waitingFor}。${got} 之前的预览仍在显示。`;
       logReload("shadow-failed", { cause, waitingFor });
       const refused = refusedPreviewStatus(cause);
       const askingAgain = retry.afterFailure(cause, failedGen, retryAfterMs) === "asking-again";

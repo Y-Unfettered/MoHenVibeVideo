@@ -25,7 +25,7 @@ export const PreviewSeekBar = memo(function PreviewSeekBar({
     if (!input) return;
     const updateTime = (time: number) => {
       input.value = String(time);
-      const text = `${formatTime(time)} of ${formatTime(duration)}`;
+      const text = `${formatTime(time)} / ${formatTime(duration)}`;
       if (input.getAttribute("aria-valuetext") !== text) input.setAttribute("aria-valuetext", text);
     };
     updateTime(usePlayerStore.getState().currentTime);
@@ -45,7 +45,7 @@ export const PreviewSeekBar = memo(function PreviewSeekBar({
         step="any"
         defaultValue={0}
         disabled={disabled || duration <= 0}
-        aria-label="Seek preview"
+        aria-label="定位预览"
         onPointerDown={() => {
           settledRef.current = false;
         }}

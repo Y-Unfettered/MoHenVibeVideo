@@ -270,7 +270,7 @@ export function usePreviewInteraction({
       showToast(
         reason ??
           selection.capabilities.reasonIfDisabled ??
-          "This element can't be adjusted directly from the preview.",
+          "此元素无法直接在预览中调整。",
         "info",
       );
     },

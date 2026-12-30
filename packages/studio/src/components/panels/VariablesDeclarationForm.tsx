@@ -8,6 +8,16 @@ import { useState } from "react";
 import type { CompositionVariable, CompositionVariableType } from "@hyperframes/sdk";
 import { variableDefaultText, VARIABLES_INPUT_CLASS } from "./VariablesValueControls";
 
+export const VARIABLE_TYPE_LABELS: Record<CompositionVariableType, string> = {
+  string: "字符串",
+  number: "数字",
+  color: "颜色",
+  boolean: "布尔",
+  enum: "枚举",
+  font: "字体",
+  image: "图片",
+};
+
 const VARIABLE_TYPES: CompositionVariableType[] = [
   "string",
   "number",
@@ -68,7 +78,7 @@ function numberDeclFromDraft(
   draft: DeclarationDraft,
 ): CompositionVariable | string {
   const value = Number(draft.defaultRaw);
-  if (!Number.isFinite(value)) return "Default must be a number.";
+  if (!Number.isFinite(value)) return "默认值必须是数字。";
   const constraint = (key: "min" | "max" | "step") => {
     const raw = draft[key].trim();
     if (!raw) return {};
@@ -100,9 +110,9 @@ function enumDeclFromDraft(
       return { value: v, label: rest.join(":").trim() || v };
     })
     .filter((o) => o.value.length > 0);
-  if (options.length === 0) return "Enum needs at least one option (one per line, value:Label).";
+  if (options.length === 0) return "枚举至少需要一个选项（每行一个，格式 value:标签）。";
   const value = draft.defaultRaw.trim() || (options[0]?.value ?? "");
-  if (!options.some((o) => o.value === value)) return "Default must be one of the options.";
+  if (!options.some((o) => o.value === value)) return "默认值必须是选项之一。";
   return { ...base, type: "enum", default: value, options };
 }
 
@@ -144,7 +154,7 @@ export function mergeDeclarationEdit(
 // fallow-ignore-next-line complexity
 export function declarationFromDraft(draft: DeclarationDraft): CompositionVariable | string {
   const id = draft.id.trim();
-  if (!id) return "Variable id is required.";
+  if (!id) return "变量 id 为必填项。";
   const label = draft.label.trim() || id;
   const description = draft.description.trim() || undefined;
   const base = { id, label, ...(description ? { description } : {}) };
@@ -200,8 +210,8 @@ function DefaultField({
         onChange={(e) => onChange(e.target.value)}
         className={VARIABLES_INPUT_CLASS}
       >
-        <option value="false">false</option>
-        <option value="true">true</option>
+        <option value="false">否</option>
+        <option value="true">是</option>
       </select>
     );
   }
@@ -254,18 +264,18 @@ export function DeclarationForm({
             className={`${VARIABLES_INPUT_CLASS} font-mono disabled:opacity-50`}
           />
         </Field>
-        <Field label="Label">
+        <Field label="标签">
           <input
             type="text"
             value={draft.label}
             onChange={(e) => set({ label: e.target.value })}
-            placeholder="Title"
+            placeholder="标题"
             className={VARIABLES_INPUT_CLASS}
           />
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Type">
+        <Field label="类型">
           <select
             value={draft.type}
             onChange={(e) => {
@@ -276,19 +286,19 @@ export function DeclarationForm({
           >
             {VARIABLE_TYPES.map((t) => (
               <option key={t} value={t}>
-                {t}
+                {VARIABLE_TYPE_LABELS[t]}
               </option>
             ))}
           </select>
         </Field>
-        <Field label="Default">
+        <Field label="默认值">
           <DefaultField draft={draft} onChange={(defaultRaw) => set({ defaultRaw })} />
         </Field>
       </div>
       {draft.type === "number" && (
         <div className="grid grid-cols-3 gap-2">
           {(["min", "max", "step"] as const).map((key) => (
-            <Field key={key} label={key}>
+            <Field key={key} label={{ min: "最小值", max: "最大值", step: "步长" }[key]}>
               <input
                 type="text"
                 value={draft[key]}
@@ -300,7 +310,7 @@ export function DeclarationForm({
         </div>
       )}
       {draft.type === "enum" && (
-        <Field label="Options (one per line, value:Label)">
+        <Field label="选项（每行一个，格式 value:标签）">
           <textarea
             value={draft.optionsRaw}
             onChange={(e) => set({ optionsRaw: e.target.value })}
@@ -309,7 +319,7 @@ export function DeclarationForm({
           />
         </Field>
       )}
-      <Field label="Description (optional)">
+      <Field label="描述（可选）">
         <input
           type="text"
           value={draft.description}
@@ -324,7 +334,7 @@ export function DeclarationForm({
           onClick={onCancel}
           className="h-6 rounded-sm px-2 text-[10px] text-neutral-500 hover:text-neutral-300"
         >
-          Cancel
+          取消
         </button>
         <button
           type="button"

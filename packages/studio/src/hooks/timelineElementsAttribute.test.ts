@@ -111,7 +111,7 @@ describe("useSetElementsAttribute", () => {
       return (html: string) => String(fn(html));
     };
     expect(build(0)(onDisk).match(/data-volume="0\.3"/g)).toHaveLength(2);
-    expect(() => build(1)(onDisk)).toThrow("Unable to patch timeline element");
+    expect(() => build(1)(onDisk)).toThrow("无法修补");
   });
 
   it("refuses while recording, like the single-clip write", async () => {
@@ -136,6 +136,6 @@ describe("useSetElementsAttribute", () => {
     await write?.([{ element: clip("a"), value: "0.5" }], "data-volume", "Audio Gain");
     act(() => root.unmount());
     expect(saved.inputs).toHaveLength(0);
-    expect(showToast).toHaveBeenCalledWith("Cannot edit timeline while recording", "error");
+    expect(showToast).toHaveBeenCalledWith("录制期间无法编辑时间线", "error");
   });
 });

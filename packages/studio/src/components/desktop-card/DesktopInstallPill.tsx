@@ -172,10 +172,10 @@ export interface DesktopInstallPillProps {
   testId?: string;
 }
 
-/** The header's glowing "Make editing easier" liquid-glass aurora pill. */
+/** The header's glowing "让编辑更轻松" liquid-glass aurora pill. */
 export const DesktopInstallPill = forwardRef<HTMLButtonElement, DesktopInstallPillProps>(
   function DesktopInstallPill(
-    { label = "Make editing easier", open, onClick, testId = "header-open-in-desktop" },
+    { label = "让编辑更轻松", open, onClick, testId = "header-open-in-desktop" },
     forwardedRef,
   ) {
     const innerRef = useRef<HTMLButtonElement | null>(null);
@@ -295,7 +295,7 @@ export const DesktopInstallPill = forwardRef<HTMLButtonElement, DesktopInstallPi
         aria-label={label}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Get the free HyperFrames desktop app"
+        title="获取免费的 HyperFrames 桌面应用"
         onClick={onClick}
       >
         <span className="hf-trim-label">

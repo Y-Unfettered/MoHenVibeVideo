@@ -27,15 +27,15 @@ export function useCompositionContentLoader({
       setEditingFile({ path: comp, content: null });
       studioApiFetch(buildProjectApiPath(projectId, `/files/${encodeURIComponent(comp)}`))
         .then(async (r) => {
-          if (!r.ok) throw new Error(`Failed to load ${comp} (${r.status})`);
+          if (!r.ok) throw new Error(`加载 ${comp} 失败（${r.status}）`);
           return r.json();
         })
         .then((data: { content?: string }) => {
-          if (typeof data.content !== "string") throw new Error(`No content returned for ${comp}`);
+          if (typeof data.content !== "string") throw new Error(`未返回 ${comp} 的内容`);
           setEditingFile({ path: comp, content: data.content });
         })
         .catch((err) => {
-          showToast(err instanceof Error ? err.message : `Failed to load ${comp}`, "error");
+          showToast(err instanceof Error ? err.message : `加载 ${comp} 失败`, "error");
         });
     },
     [projectId, setEditingFile, setActiveCompPath, showToast],

@@ -130,14 +130,14 @@ export function useVariablePromoteChannel(channel: PromoteChannel): ChannelPromo
         // reuse one. Auto-binding to a colliding pre-existing variable here would
         // silently couple two unrelated elements.
         const id = uniqueId(action.suggestedId, declarations);
-        void persist(`Bind ${action.label.toLowerCase()} to variable "${id}"`, (s) =>
+        void persist(`将${action.label}绑定到变量“${id}”`, (s) =>
           applyBind(s, hfId, action, id),
         ).catch(onPersistError);
       },
       setDefault: (raw: string) => {
         if (!boundId || !declaration) return;
         const next = declaration.type === "color" ? rgbToHex(raw) : raw;
-        void persist(`Set default for "${boundId}"`, (s) =>
+        void persist(`为“${boundId}”设置默认值`, (s) =>
           s.setVariableValue(boundId, next),
         ).catch(onPersistError);
       },

@@ -1327,7 +1327,7 @@ describe("useTimelineEditing: canEdit gate", () => {
 
     await expect(
       hook.handleAutoGroupCarveSources(["voice-1", "voice-2"], "voiceover"),
-    ).rejects.toThrow("Timeline edit blocked");
+    ).rejects.toThrow("时间线编辑已阻止");
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(writeProjectFile).not.toHaveBeenCalled();

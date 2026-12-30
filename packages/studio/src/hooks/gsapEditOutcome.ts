@@ -72,28 +72,25 @@ export type GsapEditOutcome =
   | { status: "element-size" };
 
 export const GSAP_EDIT_BLOCK_COPY: Record<GsapEditBlockReason, string> = {
-  "no-selector": "This layer needs a stable selector before Studio can save the edit.",
-  "unroll-required":
-    "This motion comes from a helper or loop. Choose Unroll to edit it explicitly.",
-  "source-uneditable": "This animation is computed at runtime. Edit the animation in the Code tab.",
-  "keyframes-uneditable":
-    "Studio can't add this edit to the animation's keyframes. Edit this animation in the Code tab.",
-  "mixed-files":
-    "These layers are animated in different files. Move each file's layers separately.",
+  "no-selector": "Studio 保存编辑前，此图层需要一个稳定的选择器。",
+  "unroll-required": "此动效来自辅助函数或循环。请选择“展开”以显式编辑它。",
+  "source-uneditable": "此动画在运行时计算。请在代码标签页中编辑该动画。",
+  "keyframes-uneditable": "Studio 无法将此编辑加入该动画的关键帧。请在代码标签页中编辑该动画。",
+  "mixed-files": "这些图层的动画位于不同文件中。请分别移动每个文件中的图层。",
 };
 
-const STEP_LIST = "This animation's keyframes have a step";
-const IN_CODE = "Edit them in the Code tab.";
+const STEP_LIST = "此动画的关键帧中有一个步骤";
+const IN_CODE = "请在代码标签页中编辑它们。";
 /** A refusal a person can act on more precisely than its reason's message: what blocks it, then what to do. */
 const GSAP_EDIT_DETAIL_COPY: Partial<Record<GsapEditBlockDetail, string>> = {
-  "array-step-delay": `${STEP_LIST} with its own delay, which Studio can't keep while it edits them. ${IN_CODE}`,
-  "array-step-callback": `${STEP_LIST} that runs code as it plays (like onComplete), which an edit would run again. ${IN_CODE}`,
-  "array-step-config": `${STEP_LIST} with its own tween setting (like repeat or stagger), which Studio can't keep while it edits them. ${IN_CODE}`,
-  "array-step-computed": `${STEP_LIST} whose value comes from code, which Studio can't keep while it edits them. ${IN_CODE}`,
-  "array-step-relative": `${STEP_LIST} with a relative value (like "+=40"), which an edit would apply again. ${IN_CODE}`,
-  "array-step-random": `${STEP_LIST} with a random() value, which an edit would roll again. ${IN_CODE}`,
+  "array-step-delay": `${STEP_LIST}带有独立的延迟，Studio 编辑时无法保留它。${IN_CODE}`,
+  "array-step-callback": `${STEP_LIST}会在播放时运行代码（如 onComplete），编辑会使它再次运行。${IN_CODE}`,
+  "array-step-config": `${STEP_LIST}带有独立的补间设置（如 repeat 或 stagger），Studio 编辑时无法保留它。${IN_CODE}`,
+  "array-step-computed": `${STEP_LIST}的值来自代码，Studio 编辑时无法保留它。${IN_CODE}`,
+  "array-step-relative": `${STEP_LIST}带有相对值（如 "+=40"），编辑会使它再次生效。${IN_CODE}`,
+  "array-step-random": `${STEP_LIST}带有 random() 值，编辑会使它重新随机。${IN_CODE}`,
   "frame-tweens-unreadable":
-    "This preview couldn't read the layer's animation, so Studio can't save the move. Move it in the Code tab.",
+    "此预览无法读取该图层的动画，因此 Studio 无法保存此次移动。请在代码标签页中移动它。",
 };
 
 export function gsapEditBlockMessage(

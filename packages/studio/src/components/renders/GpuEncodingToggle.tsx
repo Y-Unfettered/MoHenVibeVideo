@@ -22,7 +22,7 @@ export function GpuEncodingToggle({
         onChange={onToggle}
         className="accent-studio-accent"
       />
-      <span>Use GPU encoding</span>
+      <span>使用 GPU 编码</span>
     </label>
   );
 }

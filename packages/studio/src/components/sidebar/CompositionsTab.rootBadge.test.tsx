@@ -13,15 +13,15 @@ describe("CompositionsTab root badge", () => {
     const host = mount(compositions, resolveMasterCompositionPath(compositions));
     const cards = host.querySelectorAll<HTMLElement>('[draggable="true"]');
     expect(cards).toHaveLength(2);
-    expect(cards[0]?.textContent).toContain("Root");
-    expect(cards[1]?.textContent).not.toContain("Root");
+    expect(cards[0]?.textContent).toContain("根");
+    expect(cards[1]?.textContent).not.toContain("根");
   });
 
   it("marks nothing as root when masterCompositionPath is null", () => {
     const compositions = ["compositions/hero.html", "compositions/outro.html"];
     const host = mount(compositions, null);
     const cards = host.querySelectorAll<HTMLElement>('[draggable="true"]');
-    expect(cards[0]?.textContent).not.toContain("Root");
-    expect(cards[1]?.textContent).not.toContain("Root");
+    expect(cards[0]?.textContent).not.toContain("根");
+    expect(cards[1]?.textContent).not.toContain("根");
   });
 });

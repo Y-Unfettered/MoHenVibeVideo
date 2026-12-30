@@ -20,7 +20,7 @@ export function clipHasSound(el: TimelineElement): boolean {
 }
 
 export const VOLUME_LANE_REFUSAL =
-  "This clip's volume is automated. Remove its volume automation to normalize it.";
+  "此片段的音量已设置自动化。请先移除其音量自动化，再进行归一化。";
 
 export function volumeLaneOwnsGain(el: TimelineElement): boolean {
   if (!el.automation) return false;
@@ -54,15 +54,15 @@ const signedDb = (db: number) => `${db >= 0 ? "+" : "−"}${Math.abs(db).toFixed
 const lufsText = (lufs: number) => `${lufs < 0 ? "−" : ""}${Math.abs(lufs).toFixed(0)} LUFS`;
 
 const LIMIT_SUFFIX = {
-  "gain-ceiling": "the most the +12 dB ceiling allows",
-  "true-peak": "held back to keep peaks under −1.5 dBTP",
+  "gain-ceiling": "已达 +12 dB 上限所允许的最大值",
+  "true-peak": "为使峰值低于 −1.5 dBTP 而有所保留",
 } satisfies Record<NonNullable<NormalizePlan["limitedBy"]>, string>;
 
 export function normalizeToastText(plan: NormalizePlan): string {
   if (!plan.limitedBy)
-    return `Normalized to ${lufsText(plan.targetLufs)} (${signedDb(plan.changeDb)})`;
+    return `已归一化至 ${lufsText(plan.targetLufs)}（${signedDb(plan.changeDb)}）`;
   const reached = `${lufsText(Math.round(plan.projectedLufs))}`;
-  return `Raised to ${reached} (${signedDb(plan.changeDb)}), ${LIMIT_SUFFIX[plan.limitedBy]}`;
+  return `已提升至 ${reached}（${signedDb(plan.changeDb)}），${LIMIT_SUFFIX[plan.limitedBy]}`;
 }
 
 function isNormalizePlan(value: unknown): value is NormalizePlan {
@@ -83,7 +83,7 @@ export async function requestNormalizePlan(
     projectId,
     origin,
   );
-  if (!relative) throw new Error("Only project media can be normalized");
+  if (!relative) throw new Error("只有项目媒体可以归一化");
   const res = await fetchImpl(buildProjectApiPath(projectId, "/loudness/normalize"), {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -93,5 +93,5 @@ export async function requestNormalizePlan(
   const plan = typeof body === "object" && body !== null ? Reflect.get(body, "plan") : null;
   if (res.ok && isNormalizePlan(plan)) return plan;
   const error = typeof body === "object" && body !== null ? Reflect.get(body, "error") : null;
-  throw new Error(typeof error === "string" ? error : "Could not measure this clip");
+  throw new Error(typeof error === "string" ? error : "无法测量此片段");
 }

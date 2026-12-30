@@ -20,7 +20,7 @@ export function useBlockedTimelineEditToast(
       const now = Date.now();
       if (now - lastAtRef.current < BLOCKED_TOAST_INTERVAL_MS) return;
       lastAtRef.current = now;
-      showToast("This clip can't be moved or resized from the timeline yet.", "info");
+      showToast("此片段尚无法从时间线移动或调整大小。", "info");
     },
     [showToast],
   );

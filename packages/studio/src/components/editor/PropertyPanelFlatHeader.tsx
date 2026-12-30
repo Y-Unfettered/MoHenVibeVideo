@@ -11,6 +11,14 @@ const ICON_COLOR_BY_KIND = {
 
 import { keyHint, useStudioKeys } from "../../player/components/studioShortcuts";
 
+// hiddenToggleVerb (player) returns English; translate at display only.
+const HIDDEN_VERB_LABEL: Record<string, string> = {
+  Show: "显示",
+  Hide: "隐藏",
+  Mute: "静音",
+  Unmute: "取消静音",
+};
+
 export function PropertyPanelFlatHeader({
   name,
   meta,
@@ -38,7 +46,7 @@ export function PropertyPanelFlatHeader({
 }) {
   const track = useTrackDesignInput();
   const Icon = ICON_BY_KIND[elementKind];
-  const visibilityLabel = `${hiddenToggleVerb(asMute, hidden)} element`;
+  const visibilityLabel = `${HIDDEN_VERB_LABEL[hiddenToggleVerb(asMute, hidden)] ?? hiddenToggleVerb(asMute, hidden)}元素`;
 
   return (
     <div className="flex items-center gap-2.5 border-b border-panel-hairline px-4 py-3">
@@ -55,8 +63,8 @@ export function PropertyPanelFlatHeader({
         {showUngroup && (
           <button
             type="button"
-            aria-label="Ungroup"
-            title={`Ungroup (${keyHint("ungroup", useStudioKeys())})`}
+            aria-label="取消编组"
+            title={`取消编组 (${keyHint("ungroup", useStudioKeys())})`}
             onClick={() => {
               track("button", "Ungroup");
               onUngroup?.();
@@ -90,8 +98,8 @@ export function PropertyPanelFlatHeader({
         )}
         <button
           type="button"
-          aria-label="Copy element info to clipboard"
-          title={copied ? "Copied!" : "Copy element info for any AI agent"}
+          aria-label="复制元素信息到剪贴板"
+          title={copied ? "已复制！" : "复制元素信息以供 AI 智能体使用"}
           onClick={() => {
             track("button", "Copy element info");
             onCopy();
@@ -102,7 +110,7 @@ export function PropertyPanelFlatHeader({
         </button>
         <button
           type="button"
-          aria-label="Clear selection"
+          aria-label="清除选择"
           onClick={() => {
             track("button", "Clear selection");
             onClear();

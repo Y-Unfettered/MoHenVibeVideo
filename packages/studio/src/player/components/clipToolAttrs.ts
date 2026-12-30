@@ -21,24 +21,24 @@ export interface ClipToolChoice {
 }
 
 export const VOICE_CHOICES: readonly ClipToolChoice[] = [
-  { id: "voice-clean", label: "Clean" },
-  { id: "voice-broadcast", label: "Broadcast" },
-  { id: "voice-warm", label: "Warm" },
+  { id: "voice-clean", label: "干净" },
+  { id: "voice-broadcast", label: "广播" },
+  { id: "voice-warm", label: "温暖" },
 ];
 
 export const CHARACTER_CHOICES: readonly ClipToolChoice[] = [
-  { id: "telephone", label: "Telephone" },
-  { id: "radio-am", label: "AM Radio" },
-  { id: "megaphone", label: "Megaphone" },
+  { id: "telephone", label: "电话" },
+  { id: "radio-am", label: "调幅广播" },
+  { id: "megaphone", label: "扩音器" },
 ];
 
 export const LOOK_CHOICES: readonly ClipToolChoice[] = [
-  { id: "warm-daylight", label: "Warm daylight" },
-  { id: "clean-studio", label: "Clean studio" },
-  { id: "vintage-wash", label: "Vintage wash" },
-  { id: "mono-clean", label: "Mono" },
-  { id: "deep-contrast", label: "Deep contrast" },
-  { id: "home-movie-8mm", label: "Home movie" },
+  { id: "warm-daylight", label: "暖阳" },
+  { id: "clean-studio", label: "干净影棚" },
+  { id: "vintage-wash", label: "复古色调" },
+  { id: "mono-clean", label: "黑白" },
+  { id: "deep-contrast", label: "高对比" },
+  { id: "home-movie-8mm", label: "家庭影像" },
 ];
 
 const VOICE_MENU_IDS = new Set([...VOICE_CHOICES, ...CHARACTER_CHOICES].map((c) => c.id));
@@ -124,7 +124,7 @@ export function clipSpeedSuffix(
   playbackRate: number | null | undefined,
   rawAutomation: string | null | undefined,
 ): string {
-  if (hasRateRamp(rawAutomation)) return " [ramp]";
+  if (hasRateRamp(rawAutomation)) return " [速度渐变]";
   const rate = playbackRate ?? 1;
   if (!Number.isFinite(rate) || Math.abs(rate - 1) < 0.005) return "";
   return ` [${Math.round(rate * 100)}%]`;
@@ -152,7 +152,7 @@ export interface ClipToolState {
 
 export function clipVolumeBadge(state: ClipToolState): string | null {
   if (state.tag !== "audio" && !state.hasSound) return null;
-  if (state.muted) return "Muted";
+  if (state.muted) return "已静音";
   const volume = state.volume ?? 1;
   if (Math.abs(volume - 1) < 0.005) return null;
   return `${Math.round(volume * 100)}%`;
@@ -162,19 +162,19 @@ function lookEffect(rawGrading: string | null): string | null {
   const grading = normalizeHfColorGrading(parseJson(rawGrading));
   if (!grading) return null;
   const label = lookLabel(grading.preset ?? null);
-  return label ? `Look: ${label}` : "Look";
+  return label ? `画面风格：${label}` : "画面风格";
 }
 
 function presetEffect(presetId: string): string {
   const voice = voicePresetLabel(presetId);
-  return voice ? `Voice: ${voice}` : (getAudioFxPreset(presetId)?.label ?? presetId);
+  return voice ? `人声：${voice}` : (getAudioFxPreset(presetId)?.label ?? presetId);
 }
 
 function chainNodeEffect(node: HfAudioFxNode): string | null {
   if (node.enabled === false || node.fromCarve) return null;
   if (node.fromPreset) return presetEffect(node.fromPreset);
   if (node.fromEq) return "EQ";
-  if (node.fromLeveller) return "Leveller";
+  if (node.fromLeveller) return "电平均衡器";
   return node.label ?? getAudioFxDef(node.type)?.label ?? node.type;
 }
 
@@ -183,8 +183,8 @@ export function readClipEffects(state: ClipToolState): string[] {
   const effects: Array<string | null> = [
     lookEffect(state.colorGrading),
     ...parseChainOrEmpty(state.fxChain).nodes.map(chainNodeEffect),
-    hasCrop(state.clipPath) ? "Crop" : null,
-    isDucked(state.carve) ? "Ducked" : null,
+    hasCrop(state.clipPath) ? "裁剪" : null,
+    isDucked(state.carve) ? "已闪避" : null,
   ];
   return [...new Set(effects.filter((effect): effect is string => effect !== null))];
 }

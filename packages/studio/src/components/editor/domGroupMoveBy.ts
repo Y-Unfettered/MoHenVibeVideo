@@ -22,7 +22,7 @@ export interface DomGroupMove {
 function toScreen(doc: Document, delta: { x: number; y: number }) {
   const origin = toTopScreenPoint(doc, { x: 0, y: 0 });
   const moved = toTopScreenPoint(doc, delta);
-  if (!origin || !moved) throw new Error("The preview has no measurable size.");
+  if (!origin || !moved) throw new Error("预览没有可测量的尺寸。");
   return { x: moved.x - origin.x, y: moved.y - origin.y };
 }
 
@@ -63,7 +63,7 @@ export async function moveDomGroupBy(
   const selections = moving.map(({ selection }) => selection);
   if (!canCanvasNudgeTargets(selections)) {
     const blocked = selections.find((s) => !s.capabilities.canApplyManualOffset);
-    throw new Error(blocked?.capabilities.reasonIfDisabled ?? `${blocked?.label} can't be moved.`);
+    throw new Error(blocked?.capabilities.reasonIfDisabled ?? `${blocked?.label} 无法移动。`);
   }
   const screens = moving.map(({ selection, delta }) =>
     toScreen(selection.element.ownerDocument, delta),

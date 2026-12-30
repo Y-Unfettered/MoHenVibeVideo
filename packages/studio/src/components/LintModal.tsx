@@ -14,8 +14,8 @@ export function LintModal({
   findings,
   projectId,
   projectDir,
-  title = "HyperFrame Lint Results",
-  promptIntro = "Fix these HyperFrames lint issues",
+  title = "HyperFrames 检查结果",
+  promptIntro = "修复这些 HyperFrames 检查问题",
   onClose,
 }: {
   findings: LintFinding[];
@@ -39,12 +39,12 @@ export function LintModal({
   const handleCopyToAgent = async () => {
     const lines = findings.map((f) => {
       let line = `[${f.severity}] ${f.message}`;
-      if (f.file) line += `\n  File: ${f.file}`;
-      if (f.fixHint) line += `\n  Fix: ${f.fixHint}`;
+      if (f.file) line += `\n  文件：${f.file}`;
+      if (f.fixHint) line += `\n  修复：${f.fixHint}`;
       return line;
     });
-    const pathLine = projectDir ? `Project path: ${projectDir}\n\n` : "";
-    const text = `${promptIntro} for project "${projectId}":\n\n${pathLine}${lines.join("\n\n")}`;
+    const pathLine = projectDir ? `项目路径：${projectDir}\n\n` : "";
+    const text = `${promptIntro}（项目「${projectId}」）：\n\n${pathLine}${lines.join("\n\n")}`;
     const copiedText = await copyTextToClipboard(text);
     if (copiedText) {
       setCopied(true);
@@ -85,15 +85,15 @@ export function LintModal({
             <div>
               <h2 className="text-sm font-semibold text-neutral-200">
                 {hasIssues
-                  ? `${errors.length} error${errors.length !== 1 ? "s" : ""}, ${warnings.length} warning${warnings.length !== 1 ? "s" : ""}`
-                  : "All checks passed"}
+                  ? `${errors.length} 个错误，${warnings.length} 个警告`
+                  : "全部检查通过"}
               </h2>
               <p className="text-xs text-neutral-500">{title}</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label="关闭"
             className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-200 hover:bg-neutral-800 transition-colors active:scale-[0.98]"
           >
             <XIcon size={16} />
@@ -113,14 +113,14 @@ export function LintModal({
                     : "bg-accent hover:bg-accent-hover text-on-accent"
               }`}
             >
-              {copied ? "Copied!" : copyFailed ? "Copy failed. Check permissions" : "Copy to Agent"}
+              {copied ? "已复制！" : copyFailed ? "复制失败，请检查权限" : "复制给智能体"}
             </button>
           </div>
         )}
         <div className="flex-1 overflow-y-auto px-5 py-3">
           {!hasIssues && (
             <div className="py-8 text-center text-neutral-500 text-sm">
-              No errors or warnings found. Your composition looks good!
+              未发现错误或警告。你的合成看起来不错！
             </div>
           )}
           {errors.map((f, i) => (

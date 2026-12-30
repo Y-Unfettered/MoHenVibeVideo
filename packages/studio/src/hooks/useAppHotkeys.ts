@@ -67,7 +67,7 @@ function tryApplyBeatHistory(
   const fileAt = fileStack[fileStack.length - 1]?.createdAt ?? null;
   if (fileAt !== null && (direction === "undo" ? beatAt < fileAt : beatAt > fileAt)) return false;
   const label = direction === "undo" ? ps.undoBeatEdits() : ps.redoBeatEdits();
-  if (label) showToast(`${direction === "undo" ? "Undid" : "Redid"} ${label}`, "info");
+  if (label) showToast(`${direction === "undo" ? "已撤销" : "已重做"}：${label}`, "info");
   return true;
 }
 
@@ -180,7 +180,7 @@ export function useAppHotkeys({
         const restored = direction === "undo" ? captionState.undo() : captionState.redo();
         if (restored) {
           applyCaptionModelToIframe(restored);
-          showToast(`${direction === "undo" ? "Undid" : "Redid"} caption edit`, "info");
+          showToast(`${direction === "undo" ? "已撤销" : "已重做"}字幕编辑`, "info");
           return;
         }
         // Empty caption stack: fall through to beat/file history as usual.

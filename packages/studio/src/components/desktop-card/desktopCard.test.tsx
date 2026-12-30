@@ -117,27 +117,27 @@ describe("agent-tailored Scene 0 copy and mark", () => {
     expect(resolveDesktopCardAgent("claude_code")).toEqual({
       name: "Claude Code",
       logo: "Claude Code",
-      headline: "Keep using your Claude Code subscription",
+      headline: "继续使用你的 Claude Code 订阅",
     });
     expect(resolveDesktopCardAgent("codex")).toEqual({
       name: "Codex",
       logo: "Codex",
-      headline: "Keep using your Codex subscription",
+      headline: "继续使用你的 Codex 订阅",
     });
     expect(resolveDesktopCardAgent("antigravity")).toEqual({
       name: "Antigravity",
       logo: "Antigravity",
-      headline: "Keep using your Antigravity subscription",
+      headline: "继续使用你的 Antigravity 订阅",
     });
     expect(resolveDesktopCardAgent("cursor")).toEqual({
       name: null,
       logo: null,
-      headline: "Keep using your coding agent",
+      headline: "继续使用你的编程智能体",
     });
     expect(resolveDesktopCardAgent("human")).toEqual({
       name: null,
       logo: null,
-      headline: "Keep using your coding agent",
+      headline: "继续使用你的编程智能体",
     });
   });
 });
@@ -152,16 +152,16 @@ describe("CatalogDesktopUpsell", () => {
     const card = host.querySelector('[data-testid="catalog-desktop-upsell"]');
     expect(card).not.toBeNull();
     expect(card!.textContent).toContain(
-      "Download the desktop app to give your agent access to thousands of videos.",
+      "下载桌面应用，让你的智能体访问数千个视频。",
     );
     expect(card!.querySelectorAll(".hf-up-tile video")).toHaveLength(3);
     const cta = host.querySelector<HTMLButtonElement>('[data-testid="catalog-desktop-upsell-cta"]');
-    expect(cta!.textContent).toBe("Download free for Windows");
+    expect(cta!.textContent).toBe("免费下载 Windows 版");
 
     act(() => cta!.click());
     expect(opened).toHaveLength(1);
     expect(opened[0]).toContain("hf_cta=");
-    expect(cta!.textContent).toBe("Download started");
+    expect(cta!.textContent).toBe("下载已开始");
   });
 
   it("stays hidden when Desktop is already installed or no preview server route exists", () => {
@@ -174,13 +174,13 @@ describe("CatalogDesktopUpsell", () => {
 });
 
 describe("PropertyPanelEmptyState Desktop-only options", () => {
-  it("shows the 5 Desktop-only rows (excluding Record a gesture) and opens each row's card scene", () => {
+  it("shows the 5 Desktop-only rows (excluding 记录手势) and opens each row's card scene", () => {
     setDesktopCardRoute(notInstalledRoute("darwin"));
     const host = renderInto(<PropertyPanelEmptyState flat multiSelectCount={0} />);
 
     const list = host.querySelector('[data-testid="empty-inspector-desktop-options"]');
     expect(list).not.toBeNull();
-    expect(list!.textContent).not.toContain("Record a gesture");
+    expect(list!.textContent).not.toContain("记录手势");
 
     const expected: readonly [string, number][] = [
       ["agent", 0],
@@ -226,7 +226,7 @@ describe("DesktopAppCard focusability, lazy stage, and install-close", () => {
           openSeq={0}
           anchorRef={anchorRef}
           osKey="mac"
-          osLabel="Download free for Mac"
+          osLabel="免费下载 Mac 版"
           downloaded={false}
           onDownload={() => {}}
           onClose={() => {}}
@@ -250,7 +250,7 @@ describe("DesktopAppCard focusability, lazy stage, and install-close", () => {
           openSeq={1}
           anchorRef={anchorRef}
           osKey="mac"
-          osLabel="Download free for Mac"
+          osLabel="免费下载 Mac 版"
           downloaded={false}
           onDownload={() => {}}
           onClose={() => {}}
@@ -270,7 +270,7 @@ describe("DesktopAppCard focusability, lazy stage, and install-close", () => {
           openSeq={1}
           anchorRef={anchorRef}
           osKey="mac"
-          osLabel="Download free for Mac"
+          osLabel="免费下载 Mac 版"
           downloaded={false}
           onDownload={() => {}}
           onClose={() => {}}

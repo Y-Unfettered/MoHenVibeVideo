@@ -13,12 +13,12 @@ export interface UseProjectFileWriterOptions {
 }
 
 async function fetchProjectFile(projectId: string | null, path: string, query: string) {
-  if (!projectId) throw new Error("No active project");
+  if (!projectId) throw new Error("没有活动项目");
   const response = await studioApiFetch(
     `/api/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(path)}${query}`,
   );
   if (!response.ok)
-    throw await createStudioSaveHttpError(response, `Failed to read ${path}`, { path });
+    throw await createStudioSaveHttpError(response, `读取 ${path} 失败`, { path });
   const data = (await response.json()) as { content?: string; version?: string };
   return { content: data.content, version: data.version ?? response.headers.get("etag") };
 }
@@ -43,7 +43,7 @@ export function useProjectFileWriter({ projectId }: UseProjectFileWriterOptions)
   const readProjectFile = useCallback(
     async (path: string): Promise<string> => {
       const { content, version } = await fetchProjectFile(projectId, path, "");
-      if (typeof content !== "string") throw new Error(`Missing file contents for ${path}`);
+      if (typeof content !== "string") throw new Error(`缺少 ${path} 的文件内容`);
       fileVersions.set(path, version);
       return content;
     },
@@ -61,7 +61,7 @@ export function useProjectFileWriter({ projectId }: UseProjectFileWriterOptions)
 
   const writeProjectFile = useCallback(
     async (path: string, content: string, expectedContent?: string): Promise<void> => {
-      if (!projectId) throw new Error("No active project");
+      if (!projectId) throw new Error("没有活动项目");
       const writeProjectId = projectId;
       let expectedVersion = await studioExpectedFileVersion(fileVersions, path, expectedContent);
       if (expectedVersion === undefined) {
@@ -79,7 +79,7 @@ export function useProjectFileWriter({ projectId }: UseProjectFileWriterOptions)
         } else if (preflight.status === 404) {
           expectedVersion = null;
         } else {
-          throw await createStudioSaveHttpError(preflight, `Failed to read ${path} before save`, {
+          throw await createStudioSaveHttpError(preflight, `保存前读取 ${path} 失败`, {
             path,
           });
         }
@@ -103,7 +103,7 @@ export function useProjectFileWriter({ projectId }: UseProjectFileWriterOptions)
             },
           );
         } catch (error) {
-          throw new StudioSaveNetworkError(`Failed to save ${path}: network error`, {
+          throw new StudioSaveNetworkError(`保存 ${path} 失败：网络错误`, {
             cause: error,
           });
         }
@@ -125,11 +125,11 @@ export function useProjectFileWriter({ projectId }: UseProjectFileWriterOptions)
           });
         }
         if (!response.ok)
-          throw await createStudioSaveHttpError(response, `Failed to save ${path}`, { path });
+          throw await createStudioSaveHttpError(response, `保存 ${path} 失败`, { path });
         const result = (await response.json()) as { version?: string };
         const version = result.version ?? response.headers.get("etag");
         if (!version)
-          throw new Error(`Save response for ${path} did not include a content version`);
+          throw new Error(`${path} 的保存响应未包含内容版本`);
         fileVersions.set(path, version);
       });
     },

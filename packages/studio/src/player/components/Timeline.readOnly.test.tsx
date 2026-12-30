@@ -157,7 +157,7 @@ function mount(props: TimelineProps, elements: TimelineElement[] = CLIPS, wired 
       const second = fire("dragover");
       // The shell rings itself while a drop would land (the drag-over preview).
       const preview = host
-        .querySelector('[aria-label="Timeline track view"]')!
+        .querySelector('[aria-label="时间线轨道视图"]')!
         .className.includes("ring-studio-accent");
       fire("drop");
       return { dropEffect: dataTransfer.dropEffect, accepted: second.defaultPrevented, preview };
@@ -204,7 +204,7 @@ describe("Timeline readOnly", () => {
     const onReadOnlyPress = vi.fn();
     const t = mount({ readOnly: true, onReadOnlyPress });
     t.contextMenu(t.clip("a")!, 20);
-    expect(document.querySelector('[role="menu"][aria-label="Clip actions"]')).toBeNull();
+    expect(document.querySelector('[role="menu"][aria-label="片段操作"]')).toBeNull();
     expect(onReadOnlyPress).toHaveBeenCalledTimes(1);
   });
 
@@ -212,7 +212,7 @@ describe("Timeline readOnly", () => {
     const onReadOnlyPress = vi.fn();
     const t = mount({ readOnly: true, onReadOnlyPress });
     t.laneMenu();
-    expect(document.body.textContent).not.toContain("Close gap");
+    expect(document.body.textContent).not.toContain("消除间隙");
     expect(onReadOnlyPress).toHaveBeenCalledTimes(1);
   });
 
@@ -230,14 +230,14 @@ describe("Timeline readOnly", () => {
     const latest = vi.fn();
     const t = mount({ readOnly: true, onReadOnlyPress: first });
     t.rerender({ readOnly: true, onReadOnlyPress: latest });
-    act(() => t.host.querySelector<HTMLElement>('button[aria-label^="Hide track"]')!.click());
+    act(() => t.host.querySelector<HTMLElement>('button[aria-label^="隐藏轨道"]')!.click());
     expect([first.mock.calls.length, latest.mock.calls.length]).toEqual([0, 1]);
   });
 
   it("reports the track eye instead of toggling it", () => {
     const onReadOnlyPress = vi.fn();
     const t = mount({ readOnly: true, onReadOnlyPress });
-    act(() => t.host.querySelector<HTMLElement>('button[aria-label^="Hide track"]')!.click());
+    act(() => t.host.querySelector<HTMLElement>('button[aria-label^="隐藏轨道"]')!.click());
     expect(t.edits.onToggleTrackHidden).not.toHaveBeenCalled();
     expect(onReadOnlyPress).toHaveBeenCalledTimes(1);
   });
@@ -326,14 +326,14 @@ function oneShotGestures(readOnly: boolean) {
   t.contextMenu(t.host.querySelector<HTMLElement>('button[title="50%"]')!, 60);
   const keyframeMenu = {
     reported: reported() - beforeMenu,
-    open: document.querySelector('[role="menu"][aria-label="Keyframe actions"]') !== null,
+    open: document.querySelector('[role="menu"][aria-label="关键帧操作"]') !== null,
   };
 
   usePlayerStore.setState({ selectedElementId: "card", gsapAnimations: KEYFRAMED_CARD });
   t = remount(CARD);
   const beforeToggle = reported();
   act(() =>
-    t.host.querySelector<HTMLElement>('button[aria-pressed][aria-label$=" keyframe"]')!.click(),
+    t.host.querySelector<HTMLElement>('button[aria-pressed][aria-label$=" 关键帧"]')!.click(),
   );
   const propertyToggle = {
     reported: reported() - beforeToggle,
@@ -433,7 +433,7 @@ describe("Timeline switched to readOnly mid-edit", () => {
         commitBeatEdits,
       }),
     );
-    pressOn(t.host.querySelector('[title^="Drag to move"]')!, 100);
+    pressOn(t.host.querySelector('[title^="拖动以移动"]')!, 100);
     expect(usePlayerStore.getState().beatDragging).toBe(true);
     onWindow("pointermove", 160);
     t.rerender(LOCKED);
@@ -455,18 +455,18 @@ describe("Timeline switched to readOnly mid-edit", () => {
     const t = mount({});
     t.contextMenu(t.clip("a")!, 20);
     t.rerender(LOCKED);
-    const clipMenu = document.querySelector('[role="menu"][aria-label="Clip actions"]');
+    const clipMenu = document.querySelector('[role="menu"][aria-label="片段操作"]');
     t.rerender({});
     t.laneMenu();
     t.rerender(LOCKED);
-    const gapMenu = document.body.textContent?.includes("Close gap");
+    const gapMenu = document.body.textContent?.includes("消除间隙");
     act(() => root!.unmount());
     root = null;
     usePlayerStore.setState({ gsapAnimations: new Map(), keyframeCache: CARD_KEYFRAMES });
     const k = mount({}, CARD);
     k.contextMenu(k.host.querySelector<HTMLElement>('button[title="50%"]')!, 60);
     k.rerender(LOCKED);
-    const keyframeMenu = document.querySelector('[role="menu"][aria-label="Keyframe actions"]');
+    const keyframeMenu = document.querySelector('[role="menu"][aria-label="关键帧操作"]');
     expect({ clipMenu, gapMenu, keyframeMenu }).toEqual({
       clipMenu: null,
       gapMenu: false,
@@ -486,7 +486,7 @@ describe("Timeline readOnly with a host edit context", () => {
 
   it("says nothing about dropping media on an empty timeline", () => {
     const t = mount({ readOnly: true, onReadOnlyPress: vi.fn() }, []);
-    expect(t.host.textContent).not.toContain("Drop media");
+    expect(t.host.textContent).not.toContain("将媒体拖到此处");
   });
 });
 
@@ -502,11 +502,11 @@ describe("Timeline without readOnly (unchanged)", () => {
     );
 
     t.contextMenu(t.clip("a")!, 20);
-    expect(document.querySelector('[role="menu"][aria-label="Clip actions"]')).not.toBeNull();
+    expect(document.querySelector('[role="menu"][aria-label="片段操作"]')).not.toBeNull();
     act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
 
     t.laneMenu();
-    expect(document.body.textContent).toContain("Close gap");
+    expect(document.body.textContent).toContain("消除间隙");
 
     const drag = t.dragFileOver();
     expect(drag.dropEffect).toBe("copy");
@@ -514,7 +514,7 @@ describe("Timeline without readOnly (unchanged)", () => {
     expect(drag.preview).toBe(true);
     expect(t.onFileDrop).toHaveBeenCalledTimes(1);
 
-    act(() => t.host.querySelector<HTMLElement>('button[aria-label^="Hide track"]')!.click());
+    act(() => t.host.querySelector<HTMLElement>('button[aria-label^="隐藏轨道"]')!.click());
     expect(t.edits.onToggleTrackHidden).toHaveBeenCalledTimes(1);
   });
 
@@ -524,7 +524,7 @@ describe("Timeline without readOnly (unchanged)", () => {
     expect(t.host.querySelector('[role="slider"]')).not.toBeNull();
     act(() => root!.unmount());
     root = null;
-    expect(mount({}, []).host.textContent).toContain("Drop media");
+    expect(mount({}, []).host.textContent).toContain("将媒体拖到此处");
   });
 
   it("draws the trim handles on a selected clip", () => {
@@ -582,7 +582,7 @@ describe("read-only children", () => {
       <BeatStrip beatTimes={[1, 3]} beatStrengths={[0.5, 0.8]} pps={100} />,
     );
     host.getBoundingClientRect = () => new DOMRect(0, 0, 1_000, 500);
-    const beat = host.querySelector<HTMLElement>('[title^="Drag to move"]')!;
+    const beat = host.querySelector<HTMLElement>('[title^="拖动以移动"]')!;
     const at = { bubbles: true, button: 0, pointerId: 1, clientX: 100, clientY: 5 };
     act(() => beat.dispatchEvent(new PointerEvent("pointerdown", at)));
     expect(usePlayerStore.getState().beatDragging).toBe(false);

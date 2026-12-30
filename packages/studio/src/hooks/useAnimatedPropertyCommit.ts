@@ -102,7 +102,7 @@ async function maybeAutoKeyframeSet(
       animationId: setAnim.id,
       duration: animatedTween.duration ?? 1,
     },
-    { label: "Keyframe 3D transform", softReload: true },
+    { label: "关键帧 3D 变换", softReload: true },
   );
 }
 
@@ -110,18 +110,18 @@ type Commit = CommitMutation;
 
 /** Undo-history label for a static-set commit, from the group it writes. */
 const STATIC_SET_LABELS: Partial<Record<ReturnType<typeof classifyPropertyGroup>, string>> = {
-  position: "Move layer",
-  scale: "Resize layer",
-  size: "Resize layer",
-  rotation: "Rotate layer",
-  visual: "Set opacity",
-  other: "Set 3D transform",
+  position: "移动图层",
+  scale: "调整图层大小",
+  size: "调整图层大小",
+  rotation: "旋转图层",
+  visual: "设置不透明度",
+  other: "设置 3D 变换",
 };
 
 function staticSetLabel(propEntries: [string, number | string][]): string {
   const groups = new Set(propEntries.map(([k]) => classifyPropertyGroup(k)));
   const only = groups.size === 1 ? [...groups][0] : undefined;
-  return (only && STATIC_SET_LABELS[only]) || "Set properties";
+  return (only && STATIC_SET_LABELS[only]) || "设置属性";
 }
 
 /** Merge ALL props into the static `set` in ONE commit (value-only, instant), then
@@ -194,7 +194,7 @@ async function commitStaticSet(
     return;
   }
   if (!commit.batch) {
-    throw new Error("Atomic GSAP property batch is unavailable");
+    throw new Error("GSAP 属性批量提交不可用");
   }
   await commit.batch(calls, {
     label: staticSetLabel(propEntries),
@@ -335,7 +335,7 @@ async function commitKeyframeProps(
     await commit(
       selection,
       { type: "convert-to-keyframes", animationId: anim.id },
-      { label: "Convert to keyframes", keyframeTelemetry: false, skipReload: true },
+      { label: "转换为关键帧", keyframeTelemetry: false, skipReload: true },
     );
   }
   const ct = usePlayerStore.getState().currentTime;
@@ -391,7 +391,7 @@ async function commitKeyframeProps(
         keyframes: remapped,
         ...keyframeEases(anim),
       },
-      { label: `Edit ${primaryProp} (extended keyframe)`, keyframeAction: "add", softReload: true },
+      { label: `编辑 ${primaryProp}（扩展关键帧）`, keyframeAction: "add", softReload: true },
     );
     return;
   }
@@ -420,7 +420,7 @@ async function commitKeyframeProps(
           backfillDefaults,
         },
     {
-      label: `Edit ${primaryProp} (keyframe ${pct}%)`,
+      label: `编辑 ${primaryProp}（关键帧 ${pct}%）`,
       softReload: true,
       ...(instantPatch ? { instantPatch } : {}),
     },
@@ -497,7 +497,7 @@ export function useAnimatedPropertyCommit(deps: CommitAnimatedPropertyDeps) {
               pct,
               iframe,
               { commitMutation: commit },
-              `Edit ${primaryProp} (whole animation)`,
+              `编辑 ${primaryProp}（整个动画）`,
             );
             return;
           }
@@ -575,7 +575,7 @@ export function useAnimatedPropertyCommit(deps: CommitAnimatedPropertyDeps) {
               duration: roundTo3(tDur),
               keyframes,
             },
-            { label: `Add ${primaryProp} keyframe`, softReload: true },
+            { label: `添加 ${primaryProp} 关键帧`, softReload: true },
           );
           return;
         }

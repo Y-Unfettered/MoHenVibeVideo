@@ -43,10 +43,10 @@ const pasteStart = (
 const pasteWords = (payload: ClipboardPayload) =>
   payload.kind === "timeline-clip"
     ? {
-        label: clipLabel("Paste", payload.clips.length),
-        toast: clipToast("Pasted", payload.clips.length),
+        label: clipLabel("粘贴", payload.clips.length),
+        toast: clipToast("粘贴", payload.clips.length),
       }
-    : { label: "Paste element", toast: "Pasted element" };
+    : { label: "粘贴元素", toast: "已粘贴元素" };
 
 interface RecordEditInput {
   label: string;
@@ -81,14 +81,14 @@ function elementKey(domId: string, sourceFile: string): string {
   return buildTimelineElementKey({ id: domId, fallbackIndex: 0, domId, sourceFile });
 }
 
-/** "Paste clip" / "Paste clips" — the edit-history label, no count shown. */
-function clipLabel(verb: string, clipCount: number): string {
-  return `${verb} ${clipCount > 1 ? "clips" : "clip"}`;
+/** 编辑历史标签，如“粘贴片段”，不显示数量。 */
+function clipLabel(verb: string, _clipCount: number): string {
+  return `${verb}片段`;
 }
 
-/** "Pasted clip" / "Pasted 3 clips" — the toast message, count shown once plural. */
-function clipToast(verbPast: string, clipCount: number): string {
-  return clipCount > 1 ? `${verbPast} ${clipCount} clips` : `${verbPast} clip`;
+/** Toast 文案，如“已粘贴片段”/“已粘贴 3 个片段”，复数时显示数量。 */
+function clipToast(verb: string, clipCount: number): string {
+  return clipCount > 1 ? `已${verb} ${clipCount} 个片段` : `已${verb}片段`;
 }
 
 /** A sealed frame's document is read off a copy of it, so it comes later. */
@@ -126,7 +126,7 @@ function copyFound<T>(
 ): Promise<ClipboardPayload> | null {
   if (found instanceof Promise)
     return found.then((target) => {
-      if (target === null) throw new Error("Nothing selected to copy.");
+      if (target === null) throw new Error("没有选中要复制的内容。");
       if (refusal(target)) throw new Error(target.refused);
       return copy(target);
     });
@@ -247,7 +247,7 @@ export function useClipboard({
   // After any save still in flight on the file, so a copy right after an edit takes the edit.
   const readSaved = useCallback(
     async (path: string, pid: string | null): Promise<string> => {
-      if (!pid) throw new Error("No project is open.");
+      if (!pid) throw new Error("没有打开的项目。");
       // Only the order matters here; a failed save already shows its own banner.
       await waitForPendingDomEditSaves().catch(() => {});
       return serializeStudioFileMutations(writeProjectFile, [path], () =>
@@ -269,7 +269,7 @@ export function useClipboard({
       const lives: Element[] = [];
       for (const element of selected) {
         const live = doc && findTimelineElementInDocument(doc, element, activeCompPath);
-        if (!live) return { refused: `Unable to copy "${element.label ?? element.id}".` };
+        if (!live) return { refused: `无法复制“${element.label ?? element.id}”。` };
         lives.push(live);
       }
       return { elements: selected, lives };
@@ -306,7 +306,7 @@ export function useClipboard({
     );
     const copy = (targets: { elements: TimelineElement[]; lives: Element[] }) => {
       return readClips(targets, pid).then((clips): ClipboardPayload => {
-        showToast(clips.length > 1 ? `Copied ${clips.length} clips` : "Copied clip", "info");
+        showToast(clips.length > 1 ? `已复制 ${clips.length} 个片段` : "已复制片段", "info");
         return {
           kind: "timeline-clip",
           clips,
@@ -324,12 +324,12 @@ export function useClipboard({
       const pid = projectIdRef.current;
       const found = inPreviewDocument(previewIframeRef.current, (doc) => {
         const live = doc && findElementForSelection(doc, domSelection, activeCompPath);
-        return live ?? { refused: "Unable to copy this element." };
+        return live ?? { refused: "无法复制此元素。" };
       });
       const copy = async (live: Element): Promise<ClipboardPayload> => {
         const sourceFile = copiedFile(domSelection.sourceFile, activeCompPath);
         const content = await readSaved(sourceFile, pid);
-        showToast("Copied element", "info");
+        showToast("已复制元素", "info");
         return {
           kind: "dom-element",
           ...savedMarkupElseLive(parseSavedSource(content), live, sourceFile),
@@ -350,12 +350,12 @@ export function useClipboard({
     if (usePlayerStore.getState().selectedElementId) pending = copyTimelineSelection();
     else if (domSelection) pending = copyDomSelection(domSelection);
     else {
-      showToast("Nothing selected to copy.", "info");
+      showToast("没有选中要复制的内容。", "info");
       return null;
     }
     if (!pending) return null;
     const own = pending.catch((error: unknown) => {
-      showToast(error instanceof Error ? error.message : "Failed to copy", "error");
+      showToast(error instanceof Error ? error.message : "复制失败", "error");
       return null;
     });
     const previous = clipboardRef.current;
@@ -375,7 +375,7 @@ export function useClipboard({
     async (options?: InPlace) => {
       const payload = await clipboardRef.current;
       if (!payload) {
-        showToast("Nothing to paste.", "info");
+        showToast("没有可粘贴的内容。", "info");
         return;
       }
       const pid = projectIdRef.current;
@@ -423,7 +423,7 @@ export function useClipboard({
         reloadPreview();
         showToast(toast, "info");
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to paste";
+        const message = error instanceof Error ? error.message : "粘贴失败";
         showToast(message);
       }
     },
@@ -477,7 +477,7 @@ export function useClipboard({
 
         await saveProjectFilesWithHistory({
           projectId: pid,
-          label: clipLabel("Duplicate", clips.length),
+          label: clipLabel("复制", clips.length),
           files: { [targetPath]: duplicate },
           readFile: (path) => readFileContent(pid, path),
           writeFile: writeProjectFile,
@@ -492,10 +492,10 @@ export function useClipboard({
           usePlayerStore.getState().setSelection(ids.map((id) => elementKey(id, targetPath)));
         }
         reloadPreview();
-        showToast(clipToast("Duplicated", clips.length), "info");
+        showToast(clipToast("复制", clips.length), "info");
         return true;
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to duplicate";
+        const message = error instanceof Error ? error.message : "复制失败";
         showToast(message);
         return false;
       }

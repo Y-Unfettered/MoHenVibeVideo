@@ -81,7 +81,7 @@ describe("useTimelineTrimRipple", () => {
     const { coalesceKey } = h.handleTimelineGroupResize.mock.calls[0]![1]!;
     expect(h.handleTimelineGroupMove).toHaveBeenCalledWith(
       [expect.objectContaining({ element: expect.objectContaining({ id: "b" }), start: 3 })],
-      expect.objectContaining({ coalesceKey, label: "Resize timeline clip" }),
+      expect.objectContaining({ coalesceKey, label: "调整时间线片段大小" }),
     );
     expect(startOf("b")).toBe(3);
   });

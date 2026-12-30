@@ -174,7 +174,7 @@ export function placeUnderCompositionRoot(
 ): { insertAt: number; written: string } {
   const match = COMPOSITION_ROOT_OPEN_TAG_RE.exec(source);
   if (!match || match.index == null) {
-    throw new Error("No composition root found in target source");
+    throw new Error("目标源文件中未找到合成根元素");
   }
   const insertAt = match.index + match[0].length;
   const lineStart = source.lastIndexOf("\n", match.index);

@@ -9,7 +9,6 @@ import { isLinkedSelectionOn } from "../utils/linkedClipPreferences";
 import { buildAtomicCutIntents, runAtomicCutTransaction } from "../utils/razorSplitTransaction";
 import type { RecordEditInput } from "./timelineEditingHelpers";
 import { useFreezeFrame } from "./useFreezeFrame";
-import { countOf } from "../utils/countOf";
 import { toastFailure, type StudioToastFailure } from "../utils/studioSaveDiagnostics";
 
 interface UseRazorSplitOptions {
@@ -62,8 +61,8 @@ export function useRazorSplit({
       const requestedCount = intents.reduce((count, file) => count + file.targets.length, 0);
       const label =
         mode === "single"
-          ? "Split timeline clip"
-          : `Split ${requestedCount} clips at ${splitTime.toFixed(2)}s`;
+          ? "拆分时间线片段"
+          : `在 ${splitTime.toFixed(2)}s 处拆分 ${requestedCount} 个片段`;
 
       const result = await runAtomicCutTransaction({
         projectId: pid,
@@ -77,13 +76,13 @@ export function useRazorSplit({
       trackStudioRazorSplit({ mode, count: result.splitCount });
       if (result.syncFailed) {
         showToast(
-          "Cut was saved, but Studio could not refresh it. Reload the preview to resynchronize.",
+          "剪切已保存，但 Studio 无法刷新，请重新加载预览以重新同步。",
           "error",
         );
       }
       if (result.skippedSelectors.length > 0) {
         showToast(
-          `Some animations use non-ID selectors (${result.skippedSelectors.join(", ")}) and were not retargeted`,
+          `部分动画使用非 ID 选择器（${result.skippedSelectors.join(", ")}），未重新指定目标`,
           "info",
         );
       }
@@ -102,7 +101,7 @@ export function useRazorSplit({
   const handleRazorSplit = useCallback(
     async (element: TimelineElement, splitTime: number) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return;
       }
       if (!canSplitElementAt(element, splitTime)) return;
@@ -119,9 +118,9 @@ export function useRazorSplit({
         );
         if (!result) return;
         if (result.syncFailed) return;
-        showToast(`Split ${getTimelineElementLabel(element)} at ${splitTime.toFixed(2)}s`, "info");
+        showToast(`在 ${splitTime.toFixed(2)}s 处拆分 ${getTimelineElementLabel(element)}`, "info");
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to split timeline clip";
+        const message = error instanceof Error ? error.message : "拆分时间线片段失败";
         showToast(message, "error", toastFailure("razor", error));
       }
     },
@@ -131,7 +130,7 @@ export function useRazorSplit({
   const handleRazorSplitAll = useCallback(
     async (splitTime: number) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return;
       }
       const splittable = selectSplittableElements(usePlayerStore.getState().elements, splitTime);
@@ -141,11 +140,11 @@ export function useRazorSplit({
         if (!result) return;
         if (result.syncFailed) return;
         showToast(
-          `Split ${countOf(result.splitCount, "clip")} at ${splitTime.toFixed(2)}s`,
+          `在 ${splitTime.toFixed(2)}s 处拆分 ${result.splitCount} 个片段`,
           "info",
         );
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to split clips";
+        const message = error instanceof Error ? error.message : "拆分片段失败";
         showToast(message, "error", toastFailure("razor", error));
       }
     },

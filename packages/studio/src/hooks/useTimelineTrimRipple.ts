@@ -89,7 +89,7 @@ export function useTimelineTrimRipple({
       } catch (error) {
         undoRipple();
         console.error("[Timeline] ripple-edit failed to persist after trim", error);
-        showToast("Clip trimmed, but the gap could not be closed.", "error");
+        showToast("片段已修剪，但无法闭合间隙。", "error");
       }
     },
     [handleTimelineGroupResize, handleTimelineGroupMove, showToast, reloadPreview, editQueueRef],
@@ -97,7 +97,7 @@ export function useTimelineTrimRipple({
 
   const handleTrimElement = useCallback(
     (element: TimelineElement, updates: ResizeUpdates) =>
-      persistWithRipple([{ element, ...updates }], "Resize timeline clip", () =>
+      persistWithRipple([{ element, ...updates }], "调整时间线片段大小", () =>
         handleTimelineElementResize(element, updates),
       ),
     [persistWithRipple, handleTimelineElementResize],
@@ -107,7 +107,7 @@ export function useTimelineTrimRipple({
     (changes: TimelineGroupResizeChange[], options?: TimelineGroupCommitOptions) =>
       persistWithRipple(
         changes,
-        "Resize timeline clips",
+        "调整时间线片段大小",
         () => handleTimelineGroupResize(changes, options),
         options,
       ),

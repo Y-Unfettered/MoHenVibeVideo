@@ -28,14 +28,14 @@ function parseProgressEvent(event: Event): BackgroundRemovalProgress | Error {
   try {
     return JSON.parse((event as MessageEvent).data) as BackgroundRemovalProgress;
   } catch {
-    return new Error("Invalid background-removal progress event");
+    return new Error("无效的去背景进度事件");
   }
 }
 
 function getCompleteProgressResult(
   progress: BackgroundRemovalProgress,
 ): BackgroundRemovalResult | Error {
-  if (!progress.outputPath) return new Error("Background removal finished without an output path");
+  if (!progress.outputPath) return new Error("去背景已完成但没有输出路径");
   return {
     outputPath: progress.outputPath,
     backgroundOutputPath: progress.backgroundOutputPath,
@@ -50,7 +50,7 @@ function getTerminalProgressResult(
     case "complete":
       return getCompleteProgressResult(progress);
     case "failed":
-      return new Error(progress.error || "Background removal failed");
+      return new Error(progress.error || "去背景失败");
     default:
       return null;
   }
@@ -63,7 +63,7 @@ export function waitForMediaJob(
 ): Promise<BackgroundRemovalResult> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new DOMException("Background removal was cancelled", "AbortError"));
+      reject(new DOMException("去背景已取消", "AbortError"));
       return;
     }
     const events = new EventSource(`/api/media-jobs/${encodeURIComponent(jobId)}/progress`);
@@ -86,7 +86,7 @@ export function waitForMediaJob(
     const finishReject = (error: Error) => finish(() => reject(error));
     const finishResolve = (result: BackgroundRemovalResult) => finish(() => resolve(result));
     const handleAbort = () => {
-      finishReject(new DOMException("Background removal was cancelled", "AbortError"));
+      finishReject(new DOMException("去背景已取消", "AbortError"));
     };
     signal?.addEventListener("abort", handleAbort, { once: true });
 
@@ -110,12 +110,12 @@ export function waitForMediaJob(
     events.onopen = clearReconnectTimer;
     events.onerror = () => {
       if (events.readyState === EventSource.CLOSED) {
-        finishReject(new Error("Lost connection to background-removal job"));
+        finishReject(new Error("与去背景任务的连接已断开"));
         return;
       }
       if (reconnectTimer === null) {
         reconnectTimer = window.setTimeout(() => {
-          finishReject(new Error("Lost connection to background-removal job"));
+          finishReject(new Error("与去背景任务的连接已断开"));
         }, MEDIA_JOB_RECONNECT_TIMEOUT_MS);
       }
     };

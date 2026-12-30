@@ -50,7 +50,7 @@ export function useSafeGsapCommitMutation(
       // than an unhandled rejection.
       commitMutation(selection, mutation, options).catch((error) => {
         trackGsapSaveFailure(error, selection, mutation, options.label);
-        showToast?.(`Couldn't save animation: ${getStudioSaveErrorMessage(error)}`, "error");
+        showToast?.(`无法保存动画：${getStudioSaveErrorMessage(error)}`, "error");
       }),
     [commitMutation, trackGsapSaveFailure, showToast],
   );

@@ -58,7 +58,7 @@ it("calls handleUndo once and tracks the event when Undo is enabled", () => {
   editHistory.canUndo = true;
   const host = mount(<TimelineHistoryButtons />);
 
-  click(button(host, "Undo"));
+  click(button(host, "撤销"));
 
   expect(handleUndo).toHaveBeenCalledTimes(1);
   expect(handleRedo).not.toHaveBeenCalled();
@@ -69,7 +69,7 @@ it("calls handleRedo once and tracks the event when Redo is enabled", () => {
   editHistory.canRedo = true;
   const host = mount(<TimelineHistoryButtons />);
 
-  click(button(host, "Redo"));
+  click(button(host, "重做"));
 
   expect(handleRedo).toHaveBeenCalledTimes(1);
   expect(trackStudioEvent).toHaveBeenCalledWith("toolbar_action", { action: "redo" });
@@ -78,7 +78,7 @@ it("calls handleRedo once and tracks the event when Redo is enabled", () => {
 it("disables both buttons and ignores clicks on an empty history", () => {
   const host = mount(<TimelineHistoryButtons />);
 
-  for (const label of ["Undo", "Redo"]) {
+  for (const label of ["撤销", "重做"]) {
     const el = button(host, label);
     expect(el.disabled).toBe(true);
     expect(el.className).toContain("cursor-not-allowed");
@@ -91,7 +91,7 @@ it("disables both buttons and ignores clicks on an empty history", () => {
 
 it("leaves enabled buttons without the disabled attribute", () => {
   editHistory.canUndo = true;
-  const el = button(mount(<TimelineHistoryButtons />), "Undo");
+  const el = button(mount(<TimelineHistoryButtons />), "撤销");
 
   expect(el.disabled).toBe(false);
   expect(el.className).not.toContain("cursor-not-allowed");
@@ -104,7 +104,7 @@ it("orders the toolbar Undo, Redo, then the tool picker showing the active tool"
     .filter((l) => l !== null)
     .slice(0, 3);
 
-  expect(labels).toEqual(["Undo", "Redo", "Timeline tool: Select"]);
+  expect(labels).toEqual(["撤销", "重做", "时间线工具：选择"]);
 });
 
 it("shows the Split tool on the picker while the razor is active", async () => {
@@ -112,7 +112,7 @@ it("shows the Split tool on the picker while the razor is active", async () => {
   usePlayerStore.setState({ activeTool: "razor" });
   try {
     const host = mount(<TimelineToolbar />);
-    expect(host.querySelector('button[aria-label="Timeline tool: Split"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="时间线工具：分割"]')).not.toBeNull();
   } finally {
     usePlayerStore.setState({ activeTool: "select" });
   }
@@ -124,7 +124,7 @@ it("classifies Undo and Redo for the hotkey filters at their new location (KTD13
   // playback filter, same as every other toolbar tool.
   const host = mount(<TimelineHistoryButtons />);
 
-  for (const label of ["Undo", "Redo"]) {
+  for (const label of ["撤销", "重做"]) {
     const el = button(host, label);
     expect(isTypingTarget(el), label).toBe(false);
     expect(shouldIgnorePlaybackShortcutTarget(el), label).toBe(true);
@@ -146,13 +146,13 @@ it("takes a host's history props over the shell's", async () => {
     />,
   );
 
-  expect(button(host, "Undo").disabled).toBe(true);
-  act(() => button(host, "Redo").focus());
+  expect(button(host, "撤销").disabled).toBe(true);
+  act(() => button(host, "重做").focus());
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toContain("Redo host trim");
-  click(button(host, "Redo"));
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toContain("重做：host trim");
+  click(button(host, "重做"));
 
   expect(onRedo).toHaveBeenCalledTimes(1);
   expect(handleRedo).not.toHaveBeenCalled();
@@ -164,14 +164,14 @@ it("shows the undo key a host has remapped, as key chips after the label", async
   setStudioKeys({ undo: "alt+u" });
   try {
     const host = mount(<TimelineHistoryButtons />);
-    act(() => button(host, "Undo").focus());
+    act(() => button(host, "撤销").focus());
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     const tip = document.querySelector('[role="tooltip"]');
     const keys = Array.from(tip?.querySelectorAll("kbd") ?? [], (k) => k.textContent);
 
-    expect(tip?.getAttribute("aria-label")).toBe(isMacPlatform() ? "Undo, ⌥U" : "Undo, Alt+U");
+    expect(tip?.getAttribute("aria-label")).toBe(isMacPlatform() ? "撤销, ⌥U" : "撤销, Alt+U");
     expect(keys).toEqual(isMacPlatform() ? ["⌥", "U"] : ["Alt", "U"]);
   } finally {
     setStudioKeys(null);
@@ -185,8 +185,8 @@ it("still shows the key on a disabled Undo or Redo", async () => {
   const host = mount(<TimelineHistoryButtons />);
 
   for (const [label, keys] of [
-    ["Undo", isMacPlatform() ? ["⌘", "Z"] : ["Ctrl", "Z"]],
-    ["Redo", isMacPlatform() ? ["⌘", "⇧", "Z"] : ["Ctrl", "Shift", "Z"]],
+    ["撤销", isMacPlatform() ? ["⌘", "Z"] : ["Ctrl", "Z"]],
+    ["重做", isMacPlatform() ? ["⌘", "⇧", "Z"] : ["Ctrl", "Shift", "Z"]],
   ] as const) {
     const wrapper = button(host, label).parentElement;
     if (!wrapper) throw new Error(`no hover wrapper: ${label}`);
@@ -216,5 +216,5 @@ it("keeps a button disabled when it has no handler, whatever canUndo/canRedo say
   shell = null;
   const host = mount(<TimelineHistoryButtons canUndo canRedo />);
 
-  for (const label of ["Undo", "Redo"]) expect(button(host, label).disabled).toBe(true);
+  for (const label of ["撤销", "重做"]) expect(button(host, label).disabled).toBe(true);
 });

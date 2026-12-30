@@ -51,8 +51,8 @@ export function GestureRecordPanelButton({
       >
         <GestureRecordIcon recording={recording} />
         {recording
-          ? `Stop recording ${(recordingDuration ?? 0).toFixed(1)}s -- press ${recordKey}`
-          : `Record gesture (${recordKey}) -- move pointer to capture motion`}
+          ? `停止录制 ${(recordingDuration ?? 0).toFixed(1)}s — 按 ${recordKey}`
+          : `录制手势（${recordKey}）— 移动指针以捕获运动`}
       </button>
     </div>
   );
@@ -71,9 +71,7 @@ export function GestureRecordBadge({
 }: GestureRecordBadgeProps) {
   const recordKey = keyHint("record", useStudioKeys());
   const recording = recordingState === "recording";
-  const label = recording
-    ? `Stop gesture recording (${recordKey})`
-    : `Record gesture (${recordKey})`;
+  const label = recording ? `停止录制手势（${recordKey}）` : `录制手势（${recordKey}）`;
 
   return (
     <button

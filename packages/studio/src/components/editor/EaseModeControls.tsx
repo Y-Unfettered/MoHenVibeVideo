@@ -18,7 +18,7 @@ export type EaseMode = (typeof EASE_MODES)[number];
 export type Pts = [number, number, number, number];
 export const DEFAULT_CURVE: Pts = EASE_CURVES["power2.out"];
 
-export const MODE_LABELS = { curve: "Curve", spring: "Spring", wiggle: "Wiggle" } satisfies Record<
+export const MODE_LABELS = { curve: "曲线", spring: "弹簧", wiggle: "摆动" } satisfies Record<
   EaseMode,
   string
 >;
@@ -82,7 +82,7 @@ export function EaseModeToggle({
     <div
       className="mb-2 grid grid-cols-3 rounded-md bg-press p-0.5"
       role="radiogroup"
-      aria-label="Ease editor mode"
+      aria-label="缓动编辑模式"
     >
       {EASE_MODES.map((candidateMode) => {
         const active = candidateMode === mode;

@@ -32,7 +32,7 @@ async function boldMiddleWord(mode: string) {
       getSelection()!.addRange(range);
     });
     const bold = await studio
-      .waitForSelector('[data-inline-text-toolbar] [aria-label="Bold"]', { timeout: 5_000 })
+      .waitForSelector('[data-inline-text-toolbar] [aria-label="加粗"]', { timeout: 5_000 })
       .catch(() => null);
     if (!bold) return { toolbar: false, saved: null };
     await bold.click();

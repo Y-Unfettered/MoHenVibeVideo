@@ -229,7 +229,7 @@ describe("useRazorSplit — undo integrity after split (Bug 1)", () => {
     });
     expect(h.disk[ROOT_FILE]).toContain("<!--split-->");
     expect(h.records).toHaveLength(1);
-    expect(h.records[0]).toMatchObject({ label: "Split timeline clip" });
+    expect(h.records[0]).toMatchObject({ label: "拆分时间线片段" });
     expect(h.records[0]!.files[ROOT_FILE]).toEqual({ before, after: h.disk[ROOT_FILE] });
   });
 });

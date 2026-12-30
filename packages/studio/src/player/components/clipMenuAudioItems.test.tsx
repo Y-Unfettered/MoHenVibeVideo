@@ -57,9 +57,9 @@ describe("ClipMenuAudioItems", () => {
     expect(host.textContent).toBe("");
   });
 
-  describe("Duck under voice", () => {
+  describe("人声下闪避", () => {
     const duckLabel = (host: HTMLElement) =>
-      [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Duck under voice"));
+      [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("人声下闪避"));
     const compose = (body: string) => {
       previewDoc = document.implementation.createHTMLDocument("c");
       previewDoc.body.innerHTML = body;
@@ -91,7 +91,7 @@ describe("ClipMenuAudioItems", () => {
       const host = render(music, "duck");
       const item = duckLabel(host);
       expect(item?.getAttribute("aria-checked")).toBe("true");
-      expect(item?.textContent).toBe("Duck under voice✓");
+      expect(item?.textContent).toBe("人声下闪避✓");
     });
   });
 
@@ -106,12 +106,12 @@ describe("ClipMenuAudioItems", () => {
     };
     const host = render(element);
     const button = [...host.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Audio Gain…"),
+      b.textContent?.includes("音频增益…"),
     );
-    expect(button?.textContent).toBe("Audio Gain…G");
+    expect(button?.textContent).toBe("音频增益…G");
     await act(async () => button?.click());
     expect(useAudioGainDialogStore.getState().targetKeys).toEqual(["a-roll"]);
-    expect(host.textContent).not.toContain("Normalize loudness");
+    expect(host.textContent).not.toContain("响度归一化");
   });
 
   it("stops ducking at the first refused save and says why", async () => {
@@ -123,7 +123,7 @@ describe("ClipMenuAudioItems", () => {
       reason: "Cannot edit timeline while recording",
     });
     const host = render({ ...base, id: "music", tag: "audio", src: "music.mp3" }, "duck");
-    await clickItem(host, "Duck under voice");
+    await clickItem(host, "人声下闪避");
     await vi.waitFor(() =>
       expect(showToast).toHaveBeenCalledWith("Cannot edit timeline while recording", "error"),
     );

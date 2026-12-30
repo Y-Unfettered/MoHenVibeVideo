@@ -86,7 +86,7 @@ export function useVolumeAutomation(
     void linkedSpeed.commitAttribute(
       HF_AUDIO_AUTOMATION_ATTR,
       (raw) => automationAttrValue(edit(readPanelAutomation(raw, undefined))) || null,
-      "Edit speed",
+      "编辑速度",
     );
   };
   const laneBinding = (

@@ -37,7 +37,7 @@ function renderHeader(
 /** The structural disclosure — the caret, not the `∿` lane toggle. */
 function caret(host: HTMLElement): HTMLButtonElement {
   const el = Array.from(host.querySelectorAll("button")).find((b) =>
-    b.getAttribute("aria-label")?.includes("tracks"),
+    b.getAttribute("aria-label")?.includes("轨道"),
   );
   if (!el) throw new Error("no disclosure caret");
   return el as HTMLButtonElement;

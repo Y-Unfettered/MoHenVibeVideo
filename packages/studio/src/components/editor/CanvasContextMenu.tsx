@@ -143,10 +143,10 @@ function ZActionIcon({ action }: { action: ZAction }) {
 }
 
 const Z_ACTIONS: Array<{ action: ZAction; label: string }> = [
-  { action: "bring-to-front", label: "Bring to front" },
-  { action: "bring-forward", label: "Bring forward" },
-  { action: "send-backward", label: "Send backward" },
-  { action: "send-to-back", label: "Send to back" },
+  { action: "bring-to-front", label: "置于顶层" },
+  { action: "bring-forward", label: "上移一层" },
+  { action: "send-backward", label: "下移一层" },
+  { action: "send-to-back", label: "置于底层" },
 ];
 
 export const CanvasContextMenu = memo(function CanvasContextMenu({
@@ -181,9 +181,23 @@ export const CanvasContextMenu = memo(function CanvasContextMenu({
     }
     await mohen.waitForPendingDomEditSaves();
     const time = usePlayerStore.getState().currentTime;
-    const found = await findSelectionElement(mohen.previewIframeRef.current, selection, mohen.activeCompPath);
-    const live = found && await actions.buildDomSelectionFromTarget(found, { exactTarget: true, skipSourceProbe: true, previous: selection });
-    if (!live || usePlayerStore.getState().isPlaying || time !== usePlayerStore.getState().currentTime) {
+    const found = await findSelectionElement(
+      mohen.previewIframeRef.current,
+      selection,
+      mohen.activeCompPath,
+    );
+    const live =
+      found &&
+      (await actions.buildDomSelectionFromTarget(found, {
+        exactTarget: true,
+        skipSourceProbe: true,
+        previous: selection,
+      }));
+    if (
+      !live ||
+      usePlayerStore.getState().isPlaying ||
+      time !== usePlayerStore.getState().currentTime
+    ) {
       mohen.showToast("画面正在刷新，请暂停后重新引用。", "info");
       onClose();
       return;
@@ -338,7 +352,7 @@ export const CanvasContextMenu = memo(function CanvasContextMenu({
             handleDelete();
           }}
         >
-          <span>Delete</span>
+          <span>删除</span>
           <span className="text-neutral-500 text-[10px] ml-3">
             {keyHint("deleteSelectedAlt", keys)}
           </span>

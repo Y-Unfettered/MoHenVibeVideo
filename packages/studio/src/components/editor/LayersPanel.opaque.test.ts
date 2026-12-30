@@ -118,14 +118,14 @@ it("lists an opaque frame's layers, selects a row, and drills into a group row",
   const rows = () => [...host.querySelectorAll<HTMLElement>("[data-layer-index]")];
   await vi.waitFor(() => expect(rows()).toHaveLength(5));
   const named = (label: string) => rows().find((r) => r.textContent?.includes(label))!;
-  expect(named("Title").querySelector("[data-layer-kind]")!.getAttribute("data-layer-kind")).toBe(
+  expect(named("标题").querySelector("[data-layer-kind]")!.getAttribute("data-layer-kind")).toBe(
     "text",
   );
-  expect(named("pair").title).toBe("Double-click to enter group");
-  const hostIcon = named("Intro").querySelector("[data-layer-kind]")!;
+  expect(named("pair").title).toBe("双击进入编组");
+  const hostIcon = named("开场").querySelector("[data-layer-kind]")!;
   expect(hostIcon.className).toContain("bg-on");
 
-  act(() => named("Title").click());
+  act(() => named("标题").click());
   await vi.waitFor(() => expect(mocks.applyDomSelection).toHaveBeenCalled());
   const picked = mocks.applyDomSelection.mock.calls[0]![0] as DomEditSelection;
   expect(picked).toMatchObject({ id: "title", selector: "#title" });
@@ -175,7 +175,7 @@ it("reads the layers once more when a refresh lands while a read is in flight", 
   document.querySelector("main")!.insertAdjacentHTML("beforeend", `<div id="late"></div>`);
   act(() => announcePreviewDocumentLoaded(iframe));
   act(() => release());
-  await vi.waitFor(() => expect(rows()).toEqual(["Late", "Card"]));
+  await vi.waitFor(() => expect(rows()).toEqual(["Late", "卡片"]));
 });
 
 /** The panel's rows once listed, and a drop of `label` to the top of its siblings. */
@@ -218,7 +218,7 @@ it("refuses to restack a sealed layer inside a locked clip, and saves nothing", 
   );
   drop("back");
   await vi.waitFor(() =>
-    expect(mocks.showToast).toHaveBeenCalledWith("This layer can't be reordered", "info"),
+    expect(mocks.showToast).toHaveBeenCalledWith("此图层无法重新排序", "info"),
   );
   expect(mocks.commitZ).not.toHaveBeenCalled();
 });

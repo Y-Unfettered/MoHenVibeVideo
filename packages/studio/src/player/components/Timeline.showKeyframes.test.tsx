@@ -65,7 +65,7 @@ async function mountKeyframed(showKeyframes?: boolean, withLanes = true) {
   const named = Array.from(host.querySelectorAll("[role=rowheader]")).some((h) =>
     h.textContent?.includes("Hero card"),
   );
-  const lanes = host.textContent?.includes("Position") ?? false;
+  const lanes = host.textContent?.includes("位置") ?? false;
   act(() => root.unmount());
   return { diamonds, named, lanes };
 }
@@ -97,7 +97,7 @@ describe("Timeline showKeyframes", () => {
       elements: [
         {
           id: "vo",
-          label: "Voice",
+          label: "人声",
           tag: "audio",
           start: 0,
           duration: 4,

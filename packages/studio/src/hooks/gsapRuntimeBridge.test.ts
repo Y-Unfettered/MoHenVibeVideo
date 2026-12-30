@@ -572,7 +572,7 @@ describe("tryGsapDragIntercept — motion paths", () => {
         ease: "none",
       },
       expect.objectContaining({
-        label: "Move layer (new keyframe)",
+        label: "移动图层（新建关键帧）",
         keyframeAction: "add",
         softReload: true,
       }),
@@ -613,7 +613,7 @@ describe("tryGsapDragIntercept — motion paths", () => {
           { percentage: 100, properties: { x: -50, y: 30 } },
         ],
       }),
-      expect.objectContaining({ label: "Move layer (new keyframe)", keyframeAction: "add" }),
+      expect.objectContaining({ label: "移动图层（新建关键帧）", keyframeAction: "add" }),
     );
   });
 
@@ -630,7 +630,7 @@ describe("tryGsapDragIntercept — motion paths", () => {
         x: -50,
         y: 30,
       },
-      expect.objectContaining({ label: "Move layer (waypoint)", softReload: true }),
+      expect.objectContaining({ label: "移动图层（路径点）", softReload: true }),
     );
     expect(commitMutation.mock.calls.map(([, mutation]) => mutation.type)).not.toContain(
       "replace-with-keyframes",

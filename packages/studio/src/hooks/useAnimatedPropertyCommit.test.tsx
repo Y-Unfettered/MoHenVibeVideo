@@ -302,7 +302,7 @@ describe("commitStaticSet group routing", () => {
     const adds = committed.filter((c) => c.mutation.type === "add");
     expect(adds).toHaveLength(1);
     expect(adds[0]!.mutation.properties).toEqual({ width: 500 });
-    expect(adds[0]!.label).toBe("Resize layer");
+    expect(adds[0]!.label).toBe("调整图层大小");
   });
 
   it("x edit updates the position set with a Move label", async () => {
@@ -315,7 +315,7 @@ describe("commitStaticSet group routing", () => {
     const update = committed.find((c) => c.mutation.type === "update-properties");
     expect(update).toBeDefined();
     expect(update!.mutation.animationId).toBe("#box-set-0-position");
-    expect(update!.label).toBe("Move layer");
+    expect(update!.label).toBe("移动图层");
   });
 
   it("width edit updates its duration-zero size hold instead of appending a set", async () => {
@@ -349,7 +349,7 @@ describe("commitStaticSet group routing", () => {
       animationId: instantSizeHold.id,
       properties: { width: 344 },
     });
-    expect(committed[0]!.label).toBe("Resize layer");
+    expect(committed[0]!.label).toBe("调整图层大小");
     expect(committed.some(({ mutation }) => mutation.type === "add")).toBe(false);
     expect(committed[0]!.mutation.animationId).not.toBe(positionSet.id);
   });
@@ -375,7 +375,7 @@ describe("commitStaticSet group routing", () => {
 
     expect(committed).toHaveLength(0);
     expect(batches).toHaveLength(1);
-    expect(batches[0]!.label).toBe("Set properties");
+    expect(batches[0]!.label).toBe("设置属性");
     expect(batches[0]!.calls.map(({ mutation }) => mutation)).toEqual([
       {
         type: "update-properties",
@@ -400,7 +400,7 @@ describe("commitStaticSet group routing", () => {
     const root = renderStaticHook(committed, (ready) => (commit = ready));
 
     await expect(commit(selection, { x: 400, width: 500 })).rejects.toThrow(
-      "Atomic GSAP property batch is unavailable",
+      "GSAP 属性批量提交不可用",
     );
     expect(committed).toHaveLength(0);
     act(() => root.unmount());

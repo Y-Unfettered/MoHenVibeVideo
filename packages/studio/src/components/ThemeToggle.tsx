@@ -53,7 +53,7 @@ const iconProps = {
 
 export function ThemeToggle() {
   const isDark = useShownStudioTheme() === "dark";
-  const label = `Switch to ${isDark ? "light" : "dark"} theme`;
+  const label = isDark ? "切换到浅色主题" : "切换到深色主题";
 
   function toggle(e: React.MouseEvent<HTMLButtonElement>) {
     const apply = () => setStudioTheme(isDark ? "light" : "dark");

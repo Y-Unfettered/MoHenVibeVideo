@@ -33,7 +33,7 @@ interface AnimationCardProps extends GsapAnimationEditCallbacks {
 }
 
 const easeDisplayName = (ease: string) =>
-  ease.startsWith("custom(") ? "Custom curve" : (EASE_LABELS[ease] ?? ease);
+  ease.startsWith("custom(") ? "自定义曲线" : (EASE_LABELS[ease] ?? ease);
 
 // fallow-ignore-next-line complexity
 export const AnimationCard = memo(function AnimationCard({
@@ -157,7 +157,7 @@ export const AnimationCard = memo(function AnimationCard({
   const easeName =
     (animation.keyframes ? animation.keyframes.easeEach : undefined) ?? animation.ease ?? "none";
   const headerEase = animation.keyframes ? uniformSegmentEase(animation) : easeName;
-  const easeLabel = headerEase === null ? "Mixed" : easeDisplayName(headerEase);
+  const easeLabel = headerEase === null ? "混合" : easeDisplayName(headerEase);
   const runEase = animation.keyframes ? keyframedTweenEases(animation).run : undefined;
   const endTime =
     typeof animation.position === "number"
@@ -177,13 +177,13 @@ export const AnimationCard = memo(function AnimationCard({
       <div className="border-b border-neutral-800 pb-2">
         <div className="flex items-center gap-2 py-1.5">
           <span className="rounded-sm bg-neutral-800 px-1.5 py-0.5 text-[10px] font-medium text-neutral-400">
-            Position
+            位置
           </span>
           <span className="text-[11px] text-neutral-500">
             x: {Math.round(Number(animation.properties.x ?? 0))}, y:{" "}
             {Math.round(Number(animation.properties.y ?? 0))}
           </span>
-          <span className="ml-auto text-[9px] text-neutral-600">drag to move</span>
+          <span className="ml-auto text-[9px] text-neutral-600">拖动移动</span>
         </div>
       </div>
     );
@@ -212,16 +212,16 @@ export const AnimationCard = memo(function AnimationCard({
         </span>
         <span
           className={`text-[11px] font-medium ${flat ? "text-panel-text-3" : "text-neutral-400"}`}
-          title="When this effect plays"
+          title="此效果的播放时间"
         >
           {typeof animation.position === "number"
             ? `${parseFloat(animation.position.toFixed(3))}s`
             : animation.position}{" "}
-          to {typeof endTime === "number" ? `${parseFloat(endTime.toFixed(3))}s` : endTime}
+          至 {typeof endTime === "number" ? `${parseFloat(endTime.toFixed(3))}s` : endTime}
         </span>
         <span
           className={`ml-auto text-[10px] ${flat ? "text-panel-text-3" : "text-neutral-500"}`}
-          title={headerEase ?? "Mixed"}
+          title={headerEase ?? "混合"}
           data-card-ease
         >
           {easeLabel}
@@ -256,12 +256,12 @@ export const AnimationCard = memo(function AnimationCard({
                         clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
                       }}
                     />
-                    Keyframed: click a segment below to edit its curve
+                    已设置关键帧：点击下方片段编辑其曲线
                   </p>
                 )}
                 {runEase && runEase !== "none" && (
                   <p className="mt-1 text-[9px] text-neutral-500" data-card-run-ease>
-                    Run ease: {easeDisplayName(runEase)}
+                    整体缓动：{easeDisplayName(runEase)}
                   </p>
                 )}
               </div>
@@ -273,30 +273,30 @@ export const AnimationCard = memo(function AnimationCard({
                   setTimeout(() => setCopied(false), 1500);
                 }}
                 className="shrink-0 rounded-sm px-1.5 py-0.5 text-[9px] font-medium text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-300"
-                title="Copy description for agent prompts"
+                title="复制描述（用于智能体提示词）"
               >
-                {copied ? "Copied" : "Copy"}
+                {copied ? "已复制" : "复制"}
               </button>
             </div>
             <div className={RESPONSIVE_GRID}>
               {animation.method !== "set" && (
                 <MetricField
-                  label="Length"
+                  label="时长"
                   value={String(Math.max(0, animation.duration ?? 0))}
                   suffix="s"
-                  tooltip="How long this effect lasts"
+                  tooltip="此效果持续多长时间"
                   onCommit={commitDuration}
                 />
               )}
               <MetricField
-                label="Starts at"
+                label="开始时间"
                 value={
                   typeof animation.position === "string"
                     ? animation.position
                     : String(parseFloat(Math.max(0, animation.position).toFixed(3)))
                 }
                 suffix={typeof animation.position === "number" ? "s" : undefined}
-                tooltip="When this effect begins on the timeline"
+                tooltip="此效果在时间线上的开始时间"
                 onCommit={commitPosition}
               />
             </div>
@@ -334,7 +334,7 @@ export const AnimationCard = memo(function AnimationCard({
                 ) : (
                   <>
                     <SelectField
-                      label="Speed"
+                      label="速度"
                       value={easeName.startsWith("custom(") ? "custom" : easeName}
                       options={[...SUPPORTED_EASES, "custom"]}
                       onChange={(next) => {
@@ -365,7 +365,7 @@ export const AnimationCard = memo(function AnimationCard({
             {animation.method === "fromTo" && (
               <div className="space-y-1">
                 <p className="text-[9px] font-semibold uppercase tracking-wider text-warning-ink">
-                  From
+                  起始
                 </p>
                 <div className="space-y-1.5">
                   {Object.entries(animation.fromProperties ?? {}).map(([prop, val]) => (
@@ -375,7 +375,7 @@ export const AnimationCard = memo(function AnimationCard({
                       val={val}
                       onCommit={(adjusted) => commitFromProperty(prop, adjusted)}
                       onRemove={() => onRemoveFromProperty?.(animation.id, prop)}
-                      removeTitle={`Remove from-${PROP_LABELS[prop] ?? prop}`}
+                      removeTitle={`移除起始属性：${PROP_LABELS[prop] ?? prop}`}
                     />
                   ))}
                 </div>
@@ -383,8 +383,8 @@ export const AnimationCard = memo(function AnimationCard({
                   <AddPropertyTrigger
                     adding={addingFromProp}
                     available={availableFromProps}
-                    addLabel="+ From property"
-                    addTitle="Add a from-state property"
+                    addLabel="+ 起始属性"
+                    addTitle="添加起始状态属性"
                     onAdd={(prop) => onAddFromProperty?.(animation.id, prop)}
                     onOpen={() => setAddingFromProp(true)}
                     onClose={() => setAddingFromProp(false)}
@@ -396,7 +396,7 @@ export const AnimationCard = memo(function AnimationCard({
 
             {animation.method === "fromTo" && Object.keys(animation.properties).length > 0 && (
               <p className="text-[9px] font-semibold uppercase tracking-wider text-accent-ink">
-                To
+                目标
               </p>
             )}
 
@@ -412,7 +412,7 @@ export const AnimationCard = memo(function AnimationCard({
                       commitProperty(prop, adjusted);
                     }}
                     onRemove={() => onRemoveProperty(animation.id, prop)}
-                    removeTitle={`Remove ${PROP_LABELS[prop] ?? prop}`}
+                    removeTitle={`移除${PROP_LABELS[prop] ?? prop}`}
                   />
                 ))}
               </div>
@@ -455,8 +455,8 @@ export const AnimationCard = memo(function AnimationCard({
               <AddPropertyTrigger
                 adding={addingProp}
                 available={availableProps}
-                addLabel="+ Effect"
-                addTitle="Add another animated property to this effect"
+                addLabel="+ 效果"
+                addTitle="为此效果添加另一个动画属性"
                 onAdd={(prop) => onAddProperty(animation.id, prop)}
                 onOpen={() => setAddingProp(true)}
                 onClose={() => setAddingProp(false)}
@@ -466,9 +466,9 @@ export const AnimationCard = memo(function AnimationCard({
                 type="button"
                 onClick={() => onDeleteAnimation(animation.id)}
                 className="ml-auto text-[11px] font-medium rounded-sm text-danger-ink transition-colors hover:bg-danger/15"
-                title="Remove this animation"
+                title="移除此动画"
               >
-                Remove
+                移除
               </button>
             </div>
           </div>

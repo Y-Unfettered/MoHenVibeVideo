@@ -41,7 +41,7 @@ async function readVersion(projectId: string, path: string): Promise<string> {
   const body: unknown = await response.json().catch(() => null);
   const version =
     typeof body === "object" && body !== null && "version" in body ? body.version : null;
-  if (!response.ok || typeof version !== "string") throw new Error(`Could not read ${path}`);
+  if (!response.ok || typeof version !== "string") throw new Error(`无法读取 ${path}`);
   return version;
 }
 
@@ -53,7 +53,7 @@ export async function requestFreezeFrame(input: {
   playhead: number;
 }): Promise<FreezeFrameResponse> {
   const target = buildPatchTarget(input.element);
-  if (!target) throw new Error("This clip has no id to freeze it by");
+  if (!target) throw new Error("此片段没有可用于冻结的 id");
   const expectedVersion = await readVersion(input.projectId, input.path);
   const transactionToken = `freeze:${crypto.randomUUID()}`;
   markStudioWriteToken(transactionToken);
@@ -77,7 +77,7 @@ export async function requestFreezeFrame(input: {
   const held = response.ok ? null : await heldFileWordsOf(response, input.path);
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok || !isFreezeFrameResponse(body)) {
-    throw new Error(held ?? withStatus(errorOf(body) ?? "Freeze frame failed", response));
+    throw new Error(held ?? withStatus(errorOf(body) ?? "冻结帧失败", response));
   }
   return body;
 }
@@ -101,7 +101,7 @@ export function useFreezeFrame(options: UseFreezeFrameOptions) {
   return useCallback(async (element: TimelineElement, playhead: number) => {
     const opts = optionsRef.current;
     if (opts.isRecordingRef?.current) {
-      opts.showToast("Cannot edit timeline while recording", "error");
+      opts.showToast("录制期间无法编辑时间线", "error");
       return;
     }
     const projectId = opts.projectId;
@@ -111,7 +111,7 @@ export function useFreezeFrame(options: UseFreezeFrameOptions) {
       await serializeStudioFileMutations(opts.writeProjectFile, [path], async () => {
         const result = await requestFreezeFrame({ projectId, path, element, playhead });
         await opts.recordEdit({
-          label: "Freeze frame",
+          label: "冻结帧",
           files: { [path]: { before: result.before, after: result.after } },
           created: [result.stillPath],
         });
@@ -119,9 +119,9 @@ export function useFreezeFrame(options: UseFreezeFrameOptions) {
       });
       opts.forceReloadSdkSession?.();
       opts.reloadPreview();
-      opts.showToast(`Froze a 2 s still at ${playhead.toFixed(2)}s`, "info");
+      opts.showToast(`已在 ${playhead.toFixed(2)}s 处冻结 2 秒静帧`, "info");
     } catch (error) {
-      opts.showToast(error instanceof Error ? error.message : "Freeze frame failed", "error");
+      opts.showToast(error instanceof Error ? error.message : "冻结帧失败", "error");
     }
   }, []);
 }

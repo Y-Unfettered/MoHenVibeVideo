@@ -50,7 +50,7 @@ interface Strip {
 type Bars = { mask: HTMLElement | null; peak: HTMLElement | null };
 type StripBars = [Bars, Bars];
 
-const MONITOR_LABEL = "Monitor";
+const MONITOR_LABEL = "监听";
 
 /** The CLIP light latches at the export ceiling, stricter than RED_AT. */
 export const CLIP_LATCH_PEAK = EXPORT_PEAK_CEILING;
@@ -118,7 +118,7 @@ function useVolumeHandlers(): {
           id,
           "data-volume",
           formatAudioGain(volume),
-          "Set volume",
+          "设置音量",
         );
     },
     [onSetAudioGroupAttributeQuiet, setAudioVolume],
@@ -311,7 +311,7 @@ function ClipLight({ clip }: { clip: RefObject<ClipLatch> }) {
       type="button"
       data-testid="meter-clip-light"
       data-lit="false"
-      title="Lights when the preview reaches −1 dBFS, the export ceiling. Click to reset."
+      title="预览达到 −1 dBFS（导出上限）时亮起。点击重置。"
       ref={(el) => {
         clip.current.light = el;
         paintClipLight(el, clip.current.lit);
@@ -483,11 +483,11 @@ function MeterStrip({
       {clipLight}
       <div
         className="flex min-h-0 flex-1 items-stretch gap-1.5"
-        aria-label={`${strip.label} level`}
+        aria-label={`${strip.label} 电平`}
       >
         <Fader
-          label={`${strip.label} volume`}
-          title={strip.id === null ? "Preview monitor volume" : `${strip.label} volume`}
+          label={`${strip.label} 音量`}
+          title={strip.id === null ? "预览监听音量" : `${strip.label} 音量`}
           volume={strip.volume}
           maxPosition={strip.id === null ? audioGainToFaderPosition(1) : AUDIO_GAIN_FADER_MAX}
           onLive={(v) => onLive(strip.id, v)}

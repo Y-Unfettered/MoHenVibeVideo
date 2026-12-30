@@ -65,7 +65,7 @@ describe("assignGsapTargetAutoIdIfNeeded", () => {
 
     await expect(result).resolves.toBeNull();
     expect(showToast).toHaveBeenCalledWith(
-      "Couldn't assign element id: element not found in index.html",
+      "无法分配元素 id：在 index.html 中找不到元素",
       "error",
     );
   });
@@ -80,7 +80,7 @@ describe("assignGsapTargetAutoIdIfNeeded", () => {
     const { result, showToast } = assign();
 
     await expect(result).resolves.toBeNull();
-    expect(showToast).toHaveBeenCalledWith("Couldn't save edit: target not found", "error");
+    expect(showToast).toHaveBeenCalledWith("无法保存编辑：target not found", "error");
   });
 
   it("names the file and why when the file is read-only", async () => {
@@ -94,7 +94,7 @@ describe("assignGsapTargetAutoIdIfNeeded", () => {
 
     await expect(result).resolves.toBeNull();
     expect(showToast).toHaveBeenCalledWith(
-      "index.html can't be changed: it is read-only or protected. Check its permissions, then try again.",
+      "index.html 无法修改：它是只读或受保护的。请检查其权限，然后重试。",
       "error",
     );
   });
@@ -104,7 +104,7 @@ describe("assignGsapTargetAutoIdIfNeeded", () => {
     const { result, showToast } = assign();
 
     await expect(result).resolves.toBeNull();
-    expect(showToast).toHaveBeenCalledWith("Couldn't save edit", "error");
+    expect(showToast).toHaveBeenCalledWith("无法保存编辑", "error");
   });
 
   it("refuses a non-finite target before any request", async () => {
@@ -116,7 +116,7 @@ describe("assignGsapTargetAutoIdIfNeeded", () => {
     await expect(result).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(showToast).toHaveBeenCalledWith(
-      "Couldn't assign element id because the patch contains invalid values",
+      "无法分配元素 id，因为补丁包含无效值",
       "error",
     );
   });

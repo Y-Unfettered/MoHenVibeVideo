@@ -14,6 +14,12 @@ const round2 = roundToCenti;
 const BEZIER_Y_MIN = -1;
 const BEZIER_Y_MAX = 2;
 const WIGGLE_TYPES = ["easeOut", "easeInOut", "anticipate", "uniform"] as const;
+const WIGGLE_TYPE_LABELS: Record<(typeof WIGGLE_TYPES)[number], string> = {
+  easeOut: "缓出",
+  easeInOut: "缓入缓出",
+  anticipate: "预备",
+  uniform: "均匀",
+};
 const WIGGLE_DEFAULT_AMPLITUDE = {
   easeOut: 0.16,
   easeInOut: 0.08,
@@ -57,12 +63,12 @@ export function EaseBezierField({
     const tokens = raw.trim().split(/[\s,]+/);
     const nums = tokens.map(Number);
     if (tokens.length !== 4 || nums.some((value) => !Number.isFinite(value))) {
-      setError("Enter four finite numbers");
+      setError("请输入四个有限数值");
       return;
     }
     const [x1, y1, x2, y2] = nums as [number, number, number, number];
     if (y1 < BEZIER_Y_MIN || y1 > BEZIER_Y_MAX || y2 < BEZIER_Y_MIN || y2 > BEZIER_Y_MAX) {
-      setError(`Y values must be between ${BEZIER_Y_MIN} and ${BEZIER_Y_MAX}`);
+      setError(`Y 值必须在 ${BEZIER_Y_MIN} 到 ${BEZIER_Y_MAX} 之间`);
       return;
     }
     const cx = (v: number) => Math.max(0, Math.min(1, v));
@@ -81,7 +87,7 @@ export function EaseBezierField({
           ref={inputRef}
           type="text"
           defaultValue={text}
-          aria-label="Cubic bezier control points"
+          aria-label="三次贝塞尔控制点"
           aria-invalid={error !== null}
           aria-describedby={error ? errorId : undefined}
           onInput={() => setError(null)}
@@ -105,7 +111,7 @@ export function EaseBezierField({
         aria-live="polite"
         className={`mt-1 text-[9px] text-danger-ink ${error ? "" : "sr-only"}`}
       >
-        {error ?? "Valid bezier values"}
+        {error ?? "贝塞尔值有效"}
       </p>
     </div>
   );
@@ -172,9 +178,9 @@ export function SpringBounceField({
 }) {
   return (
     <div className="mt-1.5 flex items-center gap-2 px-0.5 text-[10px] text-neutral-400">
-      <span aria-hidden="true">Bounce</span>
+      <span aria-hidden="true">回弹</span>
       <NumericCommitInput
-        label="Spring bounce"
+        label="弹簧回弹"
         value={springBounce}
         min={0}
         max={1}
@@ -200,9 +206,9 @@ export function WiggleField({
   return (
     <div className="mt-1.5 flex items-center gap-2 px-0.5 text-[10px] text-neutral-400">
       <div className="flex items-center gap-1">
-        <span aria-hidden="true">Count</span>
+        <span aria-hidden="true">次数</span>
         <NumericCommitInput
-          label="Wiggle count"
+          label="摆动次数"
           value={config.wiggles}
           min={1}
           step={1}
@@ -211,9 +217,9 @@ export function WiggleField({
         />
       </div>
       <div className="flex items-center gap-1">
-        <span aria-hidden="true">Type</span>
+        <span aria-hidden="true">类型</span>
         <select
-          aria-label="Wiggle type"
+          aria-label="摆动类型"
           value={config.type}
           onChange={(event) => {
             if (isWiggleType(event.currentTarget.value)) {
@@ -224,15 +230,15 @@ export function WiggleField({
         >
           {WIGGLE_TYPES.map((type) => (
             <option key={type} value={type}>
-              {type}
+              {WIGGLE_TYPE_LABELS[type]}
             </option>
           ))}
         </select>
       </div>
       <div className="flex items-center gap-1">
-        <span aria-hidden="true">Amplitude</span>
+        <span aria-hidden="true">幅度</span>
         <NumericCommitInput
-          label="Wiggle amplitude"
+          label="摆动幅度"
           value={amplitude}
           min={0}
           max={1}

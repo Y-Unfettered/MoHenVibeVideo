@@ -18,6 +18,7 @@ import { OutOfSyncBadge } from "./OutOfSyncBadge";
 import { clipSpeedSuffix } from "./clipToolAttrs";
 import { ClipPeakTooltip } from "./ClipPeakTooltip";
 import { timeLayerPercent } from "./TimelineTimeLayer";
+import { localizeDisplayName } from "./timelineTrackDisplay";
 
 interface TimelineClipProps {
   el: TimelineElement;
@@ -87,7 +88,7 @@ export const TimelineClip = memo(function TimelineClip({
 }: TimelineClipProps) {
   const widthPx = clipWidthPx(el, pps);
   const handleOpacity = getClipHandleOpacity({ isHovered, isSelected, isDragging });
-  const displayLabel = `${el.label || el.id || el.tag}${clipSpeedSuffix(el.playbackRate, el.automation)}`;
+  const displayLabel = `${localizeDisplayName(el.label || el.id || el.tag)}${clipSpeedSuffix(el.playbackRate, el.automation)}`;
   const isAudioClip = isAudioTimelineElement(el);
   const ladder = clipWidthLadder(widthPx);
   const showHandles = handleOpacity > 0.01 && (widthPx >= HANDLES_MIN_PX || isSelected);
@@ -171,20 +172,20 @@ export const TimelineClip = memo(function TimelineClip({
       data-active={isActive ? "" : undefined}
       aria-hidden={isGestureActor ? "true" : undefined}
       tabIndex={isGestureActor ? undefined : tabIndex}
-      aria-label={`${displayLabel}, ${startLabel} to ${endLabel} seconds`}
+      aria-label={`${displayLabel}，${startLabel} 至 ${endLabel} 秒`}
       aria-pressed={isGestureActor ? undefined : isSelected}
       aria-keyshortcuts={isGestureActor || !capabilities.canMove ? undefined : "Space"}
       aria-description={
         isGestureActor || !capabilities.canMove
           ? undefined
-          : "Space picks up. Up and Down choose a new track. Enter drops. Escape cancels."
+          : "按空格拾取。用上下方向键选择新轨道。按回车放下。按 Esc 取消。"
       }
       className={clipClassName}
       style={style}
       title={
         isComposition
-          ? `${el.compositionSrc} • Double-click to open`
-          : `${displayLabel} • ${startLabel}s to ${endLabel}s`
+          ? `${el.compositionSrc} • 双击打开`
+          : `${displayLabel} • ${startLabel}s 至 ${endLabel}s`
       }
       onPointerEnter={onHoverStart}
       onPointerLeave={onHoverEnd}

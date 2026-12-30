@@ -54,7 +54,7 @@ describe("normalizeToastText", () => {
         changeDb: 3.2,
         limitedBy: null,
       }),
-    ).toBe("Normalized to −16 LUFS (+3.2 dB)");
+    ).toBe("已归一化至 −16 LUFS（+3.2 dB）");
   });
 
   it("says so when a limit held it back", () => {
@@ -66,7 +66,7 @@ describe("normalizeToastText", () => {
         changeDb: 12,
         limitedBy: "gain-ceiling",
       }),
-    ).toBe("Raised to −18 LUFS (+12.0 dB), the most the +12 dB ceiling allows");
+    ).toBe("已提升至 −18 LUFS（+12.0 dB），已达 +12 dB 上限所允许的最大值");
   });
 });
 

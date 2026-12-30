@@ -24,7 +24,7 @@ const ROW1_MID = getTimelineRowTop(1) + TRACK_H / 2;
 describe("Timeline ghost lane", () => {
   it("draws one empty track below the last with a drop hint", async () => {
     const { root, ghost } = await mountThreeTracks({ onAssetDrop: vi.fn() });
-    expect(ghost()?.textContent).toBe("Drop media here");
+    expect(ghost()?.textContent).toBe("将媒体拖到此处");
     expect(ghost()?.getAttribute("aria-hidden")).toBe("true");
     expect(ghost()?.style.top).toBe(`${getTimelineRowTop(3) + CLIP_Y}px`);
     expect(ghost()?.dataset.active).toBeUndefined();

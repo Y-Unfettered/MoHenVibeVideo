@@ -201,12 +201,12 @@ export function useSetElementAttribute({
           pendingTimelineEditPathRef,
         });
         if (!written)
-          return unsaved(failedTimelineSave("This clip has no id to save it by", showToast));
+          return unsaved(failedTimelineSave("此片段没有可用于保存的 id", showToast));
         live.settle(value);
         return { status: "saved" };
       } catch (error) {
         console.error("[Timeline] Failed to set element attribute", error);
-        const message = error instanceof Error ? error.message : "Failed to update effect";
+        const message = error instanceof Error ? error.message : "更新效果失败";
         return unsaved(failedTimelineSave(message, showToast));
       }
     },

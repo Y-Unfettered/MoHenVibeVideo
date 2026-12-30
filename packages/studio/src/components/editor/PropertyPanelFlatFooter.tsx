@@ -16,8 +16,8 @@ export function PropertyPanelFlatFooter({
   const recording = recordingState === "recording";
   const recordKey = keyHint("record", useStudioKeys());
   const recordTitle = recording
-    ? `Stop recording ${(recordingDuration ?? 0).toFixed(1)}s`
-    : `Record gesture (${recordKey})`;
+    ? `停止录制 ${(recordingDuration ?? 0).toFixed(1)}s`
+    : `录制手势 (${recordKey})`;
 
   return (
     // No border-t here: every possible element immediately above this footer
@@ -46,7 +46,7 @@ export function PropertyPanelFlatFooter({
         >
           <path d="M8 1l1.4 4.6L14 7l-4.6 1.4L8 13l-1.4-4.6L2 7l4.6-1.4z" />
         </svg>
-        Ask agent about this element
+        向智能体询问此元素
       </button>
       {onToggleRecording && (
         <button

@@ -327,7 +327,7 @@ describe("useGsapAwareEditing refuses a group GSAP took over before writing any 
           { selection: box, next: { x: 1, y: 2 }, plainTranslate: true },
         ]),
       ),
-    ).rejects.toThrow(/animation took over/);
+    ).rejects.toThrow(/动画接管了此图层的位置/);
     expect(stageElementPositionOffset).not.toHaveBeenCalled();
     act(() => root.unmount());
   });
@@ -512,7 +512,7 @@ describe("useGsapAwareEditing anchored resize", () => {
     const restore = vi.fn();
     await expect(
       act(() => h.resize(h.selection, { width: 300, height: 200 }, undefined, restore)),
-    ).rejects.toThrow("no GSAP writer");
+    ).rejects.toThrow("没有可用的 GSAP 写入器");
     expect(h.fallback).not.toHaveBeenCalled();
     expect(restore).toHaveBeenCalledTimes(1);
     act(() => h.root.unmount());
@@ -748,7 +748,7 @@ describe("useGsapAwareEditing anchored resize", () => {
       h.selection,
       { type: "resize" },
       expect.objectContaining({
-        coalesceKey: expect.stringMatching(/^tx:Resize layer:\d+$/),
+        coalesceKey: expect.stringMatching(/^tx:调整图层大小:\d+$/),
         softReload: true,
       }),
     );
@@ -902,7 +902,7 @@ describe("useGsapAwareEditing anchored resize", () => {
       failures[0],
       updates[0]?.selection,
       "drag",
-      "Move animated layer (group)",
+      "移动动画图层（组）",
       true,
     );
     mocks.drag.mockReset();

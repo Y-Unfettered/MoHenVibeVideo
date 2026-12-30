@@ -49,7 +49,7 @@ async function start(): Promise<ReturnType<typeof mountRenderQueue>> {
 
 describe("useRenderQueue FFmpeg gate", () => {
   it("refuses to start a render, from any caller, when FFmpeg is missing", async () => {
-    ffmpegStatus = { ok: false, title: "FFmpeg not found", command: "brew install ffmpeg" };
+    ffmpegStatus = { ok: false, title: "未找到 FFmpeg", command: "brew install ffmpeg" };
 
     const mounted = await start();
 
@@ -58,7 +58,7 @@ describe("useRenderQueue FFmpeg gate", () => {
     expect(job?.status).toBe("failed");
     // The point of refusing here rather than letting the server 503: the row
     // carries the fix, not a status code.
-    expect(job?.error).toBe("FFmpeg not found. Install it with: brew install ffmpeg");
+    expect(job?.error).toBe("未找到 FFmpeg。安装命令：brew install ffmpeg");
   });
 
   it("starts the render when FFmpeg is present", async () => {

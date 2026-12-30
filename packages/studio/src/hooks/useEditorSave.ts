@@ -96,7 +96,7 @@ export function useEditorSave({
         lastFailureToastAtRef.current = now;
         showToast(
           heldFileWords(error) ??
-            `Couldn't save ${path}. Your latest edits are NOT persisted. Check the preview server; editing again retries the save.`,
+            `无法保存 ${path}，最新编辑尚未持久化。请检查预览服务器，再次编辑将重试保存。`,
           "error",
         );
       }
@@ -108,7 +108,7 @@ export function useEditorSave({
     (candidate: EditorSaveCandidate): Promise<EditorSaveDrainResult> => {
       const task = saveProjectFilesWithHistory({
         projectId: candidate.projectId,
-        label: "Edit source",
+        label: "编辑源代码",
         coalesceKey: `source:${candidate.path}`,
         files: { [candidate.path]: () => candidate.content },
         readFile: readProjectFile,

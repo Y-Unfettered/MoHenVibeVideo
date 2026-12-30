@@ -173,7 +173,7 @@ describe("runAtomicCutTransaction", () => {
         recordEdit,
         synchronize: vi.fn(),
       }),
-    ).rejects.toThrow("Cut conflict");
+    ).rejects.toThrow("分割冲突");
     expect(writeProjectFile).not.toHaveBeenCalled();
     expect(recordEdit).not.toHaveBeenCalled();
   });

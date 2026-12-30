@@ -109,7 +109,7 @@ export function compositionThumbnailRequest(
 
 async function loadCompositionImage(url: string, signal: AbortSignal) {
   const response = await studioApiFetch(url, { signal });
-  if (!response.ok) throw new Error(`Composition thumbnail failed (${response.status})`);
+  if (!response.ok) throw new Error(`合成缩略图加载失败（${response.status}）`);
   const blob = await response.blob();
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   const objectUrl = URL.createObjectURL(blob);

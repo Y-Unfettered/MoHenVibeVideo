@@ -33,7 +33,7 @@ export function ClipPeakMarks({
     : { runs: [], peakDbfs: null };
   const detail =
     runs.length > 0 && peakDbfs !== null
-      ? `Peaks ${dbText(peakDbfs)} at this volume; export lowers the whole mix`
+      ? `当前音量下峰值达 ${dbText(peakDbfs)}；导出时会降低整体混音音量`
       : null;
   const setDetail = useContext(ClipPeakDescriptionContext);
   useEffect(() => {
@@ -59,7 +59,7 @@ export function ClipPeakMarks({
             className="pointer-events-auto absolute right-4 bottom-1 font-mono text-[9px] leading-none text-red-400"
             data-peak-badge
           >
-            ▲<span data-peak-text> Too loud</span>
+            ▲<span data-peak-text> 音量过大</span>
           </span>
         </div>
       )}

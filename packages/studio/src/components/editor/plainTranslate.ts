@@ -130,8 +130,7 @@ export function readTranslatePxLeavingPercent(el: HTMLElement): Point {
   return { x: px(x), y: px(y) };
 }
 
-export const UNREADABLE_TRANSLATE =
-  "Studio can't read this layer's translate. Move it in the Code tab.";
+export const UNREADABLE_TRANSLATE = "Studio 无法读取此图层的平移，请在代码选项卡中移动它。";
 
 /** Plain px only: GSAP's CSSPlugin splits `translate` on spaces and drops a calc(). */
 function formatTranslatePx(p: Point): string {

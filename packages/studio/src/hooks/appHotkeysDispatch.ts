@@ -191,10 +191,7 @@ export function dispatchPlainKey(event: KeyboardEvent, _key: string, cb: HotkeyC
       // that isn't in the raw `elements` list, so the s-key can't resolve them.
       // Nudge toward the razor tool instead of failing silently.
       if (!el && selectedElementId.includes("#")) {
-        cb.showToast(
-          `Use the razor tool (${keyHint("razorTool", keys)}) to split clips inside a sub-composition`,
-          "info",
-        );
+        cb.showToast(`请使用剃刀工具（${keyHint("razorTool", keys)}）在子合成内拆分片段`, "info");
         return;
       }
     }

@@ -179,7 +179,7 @@ describe("useDomEditPersist", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(params.showToast).toHaveBeenCalledWith(
-      "Couldn't save edit because it contains invalid layout values",
+      "无法保存编辑，因为它包含无效的布局值",
       "error",
     );
   });
@@ -260,7 +260,7 @@ describe("useDomEditPersist", () => {
     );
     expect(params.reloadPreview).toHaveBeenCalledTimes(1);
     expect(params.showToast).toHaveBeenCalledWith(
-      "Saved, but couldn't finish updating index.html: disk full",
+      "已保存，但无法完成更新 index.html：disk full",
       "error",
     );
   });
@@ -336,7 +336,7 @@ describe("useDomEditPersist", () => {
     });
 
     await expect(persist(selection, OPERATIONS)).rejects.toThrow(
-      "Active project changed before the edit could be saved",
+      "活动项目已变更，无法保存此编辑",
     );
     expect(params.editHistory.recordEdit).not.toHaveBeenCalled();
   });

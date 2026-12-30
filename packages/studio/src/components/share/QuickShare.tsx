@@ -24,8 +24,8 @@ export function QuickShare({ beforeShare }: { beforeShare?: () => Promise<void> 
       open={open}
       onOpenChange={setOpen}
       align="end"
-      aria-label="Share project"
-      trigger={<Button variant="secondary">Share</Button>}
+      aria-label="分享项目"
+      trigger={<Button variant="secondary">分享</Button>}
       className="w-96 max-w-[calc(100vw-2rem)] rounded-2xl p-4"
     >
       {open ? <QuickShareContent token={token} beforeShare={beforeShare} /> : null}
@@ -47,8 +47,8 @@ export function QuickShareContent({
   return (
     <div className="flex flex-col gap-3 text-step-13">
       <div>
-        <h2 className="text-step-15 font-semibold">Share project</h2>
-        <p className="mt-1 text-step-11 text-text-3">Share the latest saved project.</p>
+        <h2 className="text-step-15 font-semibold">分享项目</h2>
+        <p className="mt-1 text-step-11 text-text-3">分享最新保存的项目。</p>
       </div>
       {snapshot ? (
         <>
@@ -69,9 +69,9 @@ export function QuickShareContent({
           <SharePlan model={model} snapshot={snapshot} />
         </>
       ) : null}
-      {!snapshot && !error ? <p role="status">Loading sharing…</p> : null}
+      {!snapshot && !error ? <p role="status">正在加载分享…</p> : null}
       {progress ? (
-        <p role="status">{progress} You can close this panel; keep Studio running.</p>
+        <p role="status">{progress} 你可以关闭此面板，但请保持 Studio 运行。</p>
       ) : null}
       {model.notice ? <p role="status">{model.notice}</p> : null}
       <ShareLogin model={model} />
@@ -91,7 +91,7 @@ export function QuickShareContent({
             rel="noreferrer"
             className="flex h-8 items-center rounded-full px-2 text-step-12 text-text-2 hover:bg-hover"
           >
-            Manage sharing
+            管理分享
           </a>
         ) : null}
         {url ? (
@@ -104,7 +104,7 @@ export function QuickShareContent({
             rel="noreferrer"
             className="flex h-8 items-center rounded-full px-2 text-step-12 text-text-2 hover:bg-hover"
           >
-            Open shared page
+            打开分享页
           </a>
         ) : null}
       </div>

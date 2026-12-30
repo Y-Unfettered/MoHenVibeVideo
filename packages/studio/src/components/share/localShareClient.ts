@@ -111,7 +111,7 @@ function responseError(body: unknown): LocalShareError {
   const message =
     record(body) && text(body.message)
       ? body.message
-      : "Sharing is unavailable. Try again from a local Studio preview.";
+      : "分享不可用。请从本地 Studio 预览重试。";
   const job = record(body) && isJob(body.job) ? body.job : null;
   return new LocalShareError(code, message, job);
 }
@@ -119,7 +119,7 @@ function responseError(body: unknown): LocalShareError {
 export async function shareBootstrap(signal: AbortSignal): Promise<string> {
   const value = await json("bootstrap", null, signal);
   if (!record(value) || !text(value.csrf) || !/^[A-Za-z0-9_-]{43}$/.test(value.csrf))
-    throw new LocalShareError("unavailable", "Sharing is not available in this Studio host.");
+    throw new LocalShareError("unavailable", "此 Studio 宿主不支持分享。");
   return value.csrf;
 }
 export async function projectFilesStatus(
@@ -144,7 +144,7 @@ export async function projectFilesStatus(
     !Array.isArray(value.paths) ||
     !value.paths.every(text)
   )
-    throw new LocalShareError("unavailable", "Could not read the hidden asset summary.");
+    throw new LocalShareError("unavailable", "无法读取隐藏素材摘要。");
   return {
     state: value.state,
     paths: value.paths,
@@ -160,7 +160,7 @@ export async function shareSnapshot(
   if (!isSnapshot(value))
     throw new LocalShareError(
       "unavailable",
-      "Sharing returned an unreadable response. Refresh Studio.",
+      "分享返回了无法读取的响应，请刷新 Studio。",
     );
   return value;
 }
@@ -173,7 +173,7 @@ export async function shareAction(
   if (!isJob(value))
     throw new LocalShareError(
       "unavailable",
-      "Could not start sharing. Refresh to check its status.",
+      "无法开始分享。刷新以查看状态。",
     );
   return value;
 }
@@ -186,7 +186,7 @@ export async function shareJob(
   if (!isJob(value))
     throw new LocalShareError(
       "unavailable",
-      "Could not read sharing progress. Refresh to check its status.",
+      "无法读取分享进度。刷新以查看状态。",
     );
   return value;
 }
@@ -232,13 +232,13 @@ export async function reconnectChoices(
         text(item.workspace.name),
     )
   )
-    throw new Error("Could not read cloud projects. Try again.");
+    throw new Error("无法读取云端项目，请重试。");
   return choices;
 }
 export async function confirmReconnect(token: string, choice: string, signal: AbortSignal) {
   const result = await json("reconnect", token, signal, { choice });
   if (record(result) && text(result.confirmLocalFiles)) return result.confirmLocalFiles;
   if (!record(result) || result.reconnected !== true)
-    throw new Error("Could not confirm the new connection.");
+    throw new Error("无法确认新连接。");
   return null;
 }

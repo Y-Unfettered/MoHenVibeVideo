@@ -173,7 +173,7 @@ export function LayoutGeometryRows({
         suffix={<KeyframeGutter property="height" displayValue={displayH} {...gutterProps} />}
       />
       <FlatRow
-        label="Angle"
+        label="角度"
         value={`${displayR}°`}
         tier="default"
         disabled={manualRotationEditingDisabled}
@@ -195,7 +195,7 @@ export function LayoutZIndexRow({
   const zIndex = String(parseInt(styles["z-index"] || "auto", 10) || 0);
   return (
     <FlatRow
-      label="Z-index"
+      label="层级"
       value={zIndex}
       tier="default"
       onCommit={(next) => void onSetStyle("z-index", next)}
@@ -218,42 +218,48 @@ export function LayoutFlexBlock({
   return (
     <div className="border-l-2 border-panel-border-input py-0.5 pl-[10px]">
       <div className="mb-[3px] text-[9px] font-semibold uppercase tracking-[0.12em] text-panel-text-5">
-        Flex
+        弹性布局
       </div>
       <FlatSegmentedRow
-        label="Direction"
+        label="方向"
         options={[
-          { key: "row", node: "→ Row", label: "Row", active: direction === "row" },
-          { key: "column", node: "Column", label: "Column", active: direction === "column" },
+          { key: "row", node: "→ 横排", label: "横排", active: direction === "row" },
+          { key: "column", node: "纵排", label: "纵排", active: direction === "column" },
         ]}
         disabled={disabled}
         onChange={(next) => void onSetStyle("flex-direction", next)}
       />
       <FlatSelectRow
-        label="Justify"
+        label="主轴对齐"
         value={styles["justify-content"] || "flex-start"}
         tier={resolveValueTier(styles["justify-content"], "flex-start")}
         disabled={disabled}
         options={[
-          "flex-start",
-          "center",
-          "space-between",
-          "space-around",
-          "space-evenly",
-          "flex-end",
+          { value: "flex-start", label: "起始" },
+          { value: "center", label: "居中" },
+          { value: "space-between", label: "两端分布" },
+          { value: "space-around", label: "环绕分布" },
+          { value: "space-evenly", label: "均匀分布" },
+          { value: "flex-end", label: "末尾" },
         ]}
         onChange={(next) => void onSetStyle("justify-content", next)}
       />
       <FlatSelectRow
-        label="Align"
+        label="对齐"
         value={styles["align-items"] || "stretch"}
         tier={resolveValueTier(styles["align-items"], "stretch")}
         disabled={disabled}
-        options={["stretch", "flex-start", "center", "flex-end", "baseline"]}
+        options={[
+          { value: "stretch", label: "拉伸" },
+          { value: "flex-start", label: "起始" },
+          { value: "center", label: "居中" },
+          { value: "flex-end", label: "末尾" },
+          { value: "baseline", label: "基线" },
+        ]}
         onChange={(next) => void onSetStyle("align-items", next)}
       />
       <FlatRow
-        label="Gap"
+        label="间距"
         value={styles.gap ?? "0px"}
         tier={resolveValueTier(styles.gap, "0px")}
         disabled={disabled}

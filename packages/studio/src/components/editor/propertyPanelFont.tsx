@@ -22,6 +22,16 @@ import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 import { runWhenInputIdle } from "./overlayFrameLoop";
 import { studioApiFetch } from "../../utils/studioApiFetch";
 
+// FontOption.source doubles as a grouping/logic key; translate at display only.
+const FONT_SOURCE_LABEL: Record<string, string> = {
+  Current: "当前",
+  Document: "文档",
+  Imported: "已导入",
+  Google: "Google",
+  Local: "本地",
+  System: "系统",
+};
+
 /* ------------------------------------------------------------------ */
 /*  Font helper functions                                              */
 /* ------------------------------------------------------------------ */
@@ -247,7 +257,7 @@ export function FontFamilyField({
 
   const loadBrowserLocalFonts = async () => {
     if (!canQueryLocalFonts || !window.queryLocalFonts) {
-      setFontNotice("This browser does not expose installed fonts. Import a font file instead.");
+      setFontNotice("此浏览器不提供已安装字体，请改为导入字体文件。");
       return;
     }
     setLoadingLocalFonts(true);
@@ -261,13 +271,13 @@ export function FontFamilyField({
         .map((name) => fontFamilyFromAssetPath(`${name}.ttf`));
       setLocalFontData(sorted);
       setLocalFonts((cur) => uniqueFontFamilies([...cur, ...families]));
-      setFontNotice(fonts.length === 0 ? "No browser-local fonts were returned." : null);
+      setFontNotice(fonts.length === 0 ? "未返回浏览器本地字体。" : null);
     } catch (error) {
       const name = error instanceof Error ? error.name : "";
       setFontNotice(
         name === "NotAllowedError"
-          ? "Local font access was denied. Import a font file instead."
-          : "Local font access is unavailable. Import a font file instead.",
+          ? "本地字体访问被拒绝，请改为导入字体文件。"
+          : "本地字体访问不可用，请改为导入字体文件。",
       );
     } finally {
       setLoadingLocalFonts(false);
@@ -287,10 +297,10 @@ export function FontFamilyField({
         setQuery("");
         setOpen(false);
       } else {
-        setFontNotice("No supported font files were imported.");
+        setFontNotice("未导入任何受支持的字体文件。");
       }
     } catch {
-      setFontNotice("Font import failed. The files were not added. Try again.");
+      setFontNotice("字体导入失败，文件未添加，请重试。");
     } finally {
       setImportingFonts(false);
     }
@@ -389,10 +399,10 @@ export function FontFamilyField({
         } else {
           // Committing an un-imported family would render a silent fallback,
           // so surface the failure and keep the current font instead.
-          setFontNotice(`Couldn't import "${option.family}", so the font was not applied.`);
+          setFontNotice(`无法导入 "${option.family}"，因此未应用该字体。`);
         }
       } catch {
-        setFontNotice(`Couldn't import "${option.family}", so the font was not applied.`);
+        setFontNotice(`无法导入 "${option.family}"，因此未应用该字体。`);
       } finally {
         setImportingFonts(false);
       }
@@ -416,7 +426,7 @@ export function FontFamilyField({
           type="text"
           value={query}
           disabled={disabled}
-          placeholder={lists.loaded ? "Search fonts" : "Loading Google Fonts..."}
+          placeholder={lists.loaded ? "搜索字体" : "正在加载 Google 字体…"}
           onChange={(e) => {
             setQuery(e.target.value);
             setActiveIndex(-1);
@@ -459,7 +469,7 @@ export function FontFamilyField({
             onClick={loadBrowserLocalFonts}
             className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 text-[10px] font-medium text-neutral-400 transition-colors hover:border-neutral-600 hover:text-neutral-100 disabled:cursor-not-allowed disabled:text-text-off"
           >
-            {loadingLocalFonts ? "..." : "Local"}
+            {loadingLocalFonts ? "..." : "本地"}
           </button>
         )}
         <button
@@ -468,14 +478,14 @@ export function FontFamilyField({
           onClick={() => fontInputRef.current?.click()}
           className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 text-[10px] font-medium text-neutral-400 transition-colors hover:border-neutral-600 hover:text-neutral-100 disabled:cursor-not-allowed disabled:text-text-off"
         >
-          {importingFonts ? "..." : "Import"}
+          {importingFonts ? "..." : "导入"}
         </button>
         <input
           ref={fontInputRef}
           type="file"
           accept=".ttf,.otf,.ttc,.woff,.woff2,.eot,font/*"
           multiple
-          aria-label="Import local font files"
+          aria-label="导入本地字体文件"
           disabled={disabled || importingFonts || !onImportFonts}
           className="hidden"
           onChange={async (event) => {
@@ -491,7 +501,7 @@ export function FontFamilyField({
       )}
       <div className="max-h-64 overflow-y-auto p-1">
         {filteredOptions.length === 0 ? (
-          <div className="px-2 py-3 text-[11px] text-neutral-500">No fonts found.</div>
+          <div className="px-2 py-3 text-[11px] text-neutral-500">未找到字体。</div>
         ) : (
           filteredOptions.map((option, index) => (
             <button
@@ -518,7 +528,7 @@ export function FontFamilyField({
                 )}
               </span>
               <span className="shrink-0 text-[9px] uppercase tracking-[0.14em] text-neutral-600">
-                {option.source}
+                {FONT_SOURCE_LABEL[option.source] ?? option.source}
               </span>
             </button>
           ))
@@ -530,7 +540,7 @@ export function FontFamilyField({
   if (flat) {
     return (
       <div ref={containerRef} className="relative flex min-h-[30px] items-center justify-between">
-        <span className="text-[11px] text-panel-text-2">Font</span>
+        <span className="text-[11px] text-panel-text-2">字体</span>
         <button
           type="button"
           data-flat-font-trigger="true"
@@ -561,7 +571,7 @@ export function FontFamilyField({
 
   return (
     <div ref={containerRef} className="relative grid min-w-0 gap-1.5">
-      <span className={LABEL}>Font family</span>
+      <span className={LABEL}>字体</span>
       <button
         type="button"
         disabled={disabled}
@@ -575,7 +585,7 @@ export function FontFamilyField({
           {currentFamily}
         </span>
         <span className="shrink-0 text-[10px] uppercase tracking-[0.14em] text-neutral-600">
-          Font
+          字体
         </span>
       </button>
       {dropdown}

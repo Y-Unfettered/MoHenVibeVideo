@@ -6,7 +6,7 @@ import { wasAlreadyToasted } from "./domEditPersistFailure";
 
 function failureToast(error: unknown, toast: boolean): string | null {
   if (!toast || wasAlreadyToasted(error)) return null;
-  return isGsapEditBlockedError(error) ? error.message : "Failed to save animated edit.";
+  return isGsapEditBlockedError(error) ? error.message : "保存动画编辑失败。";
 }
 
 export function useGsapInteractionFailureTelemetry(

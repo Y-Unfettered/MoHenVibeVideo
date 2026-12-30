@@ -130,7 +130,7 @@ describe("useGsapKeyframeOps — resizeKeyframedTween", () => {
     expect(errArg).toBe(error);
     expect(selArg).toBe(selection);
     expect((mutationArg as { type: string }).type).toBe("resize-keyframed-tween");
-    expect(labelArg).toBe("Retime keyframe (resize tween)");
+    expect(labelArg).toBe("重新设定关键帧时间（调整补间大小）");
     expect(committed).toBe(false);
   });
 });
@@ -169,7 +169,7 @@ describe("useGsapKeyframeOps — moveKeyframe settlement", () => {
         fromPercentage: 50,
         toPercentage: 75,
       },
-      "Move keyframe to 75%",
+      "将关键帧移动到 75%",
     );
   });
 });
@@ -191,7 +191,7 @@ describe("useGsapKeyframeOps — keyframe transaction options", () => {
         percentage: 50,
         properties: { x: 210 },
       },
-      { label: "Add keyframe at 50%", softReload: true },
+      { label: "在 50% 处添加关键帧", softReload: true },
     );
   });
 
@@ -209,7 +209,7 @@ describe("useGsapKeyframeOps — keyframe transaction options", () => {
         type: "convert-to-keyframes",
         animationId: "box-to-0-opacity",
       }),
-      { label: "Convert to keyframes", softReload: true },
+      { label: "转换为关键帧", softReload: true },
     );
   });
 
@@ -243,7 +243,7 @@ describe("useGsapKeyframeOps — keyframe transaction options", () => {
     expect(commitMutationSafely).toHaveBeenCalledWith(
       selection,
       { type: "remove-all-keyframes", animationId: "box-to-0-position" },
-      expect.objectContaining({ label: "Remove all keyframes", softReload: true }),
+      expect.objectContaining({ label: "移除全部关键帧", softReload: true }),
     );
     expect(usePlayerStore.getState().keyframeCache.get("index.html#box")).toBe(cached);
 
@@ -304,13 +304,13 @@ describe("useGsapKeyframeOps — keyframe transaction options", () => {
     });
 
     expect(commitMutation.mock.calls[0]?.[2]).toEqual({
-      label: "Convert to keyframes",
+      label: "转换为关键帧",
       skipReload: true,
       coalesceKey,
       coalesceMs: Infinity,
     });
     expect(commitMutation.mock.calls[1]?.[2]).toEqual({
-      label: "Add keyframe at 50%",
+      label: "在 50% 处添加关键帧",
       softReload: true,
       coalesceKey,
     });

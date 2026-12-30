@@ -70,7 +70,7 @@ function mount(
     ),
   );
   const image = Array.from(host.querySelectorAll("button")).find(
-    (button) => button.textContent === "Image",
+    (button) => button.textContent === "图片",
   );
   if (!image) throw new Error("Image control must exist");
   act(() => image.click());
@@ -105,7 +105,7 @@ describe.each([
   ])("shows an authored source containing a literal percent: %s", (src) => {
     const view = mount(Panel, "img", "index.html", src);
     const input = Array.from(view.host.querySelectorAll("label"))
-      .find((node) => node.querySelector("span")?.textContent === "External URL")
+      .find((node) => node.querySelector("span")?.textContent === "外部 URL")
       ?.querySelector("input");
     expect(input?.value).toBe(src);
     act(() => view.root.unmount());
@@ -122,7 +122,7 @@ describe.each([
     const view = mount(Panel);
     const row = Array.from(view.host.querySelectorAll("label")).find(
       (node) =>
-        node.querySelector("span")?.textContent === "External URL" && node.querySelector("input"),
+        node.querySelector("span")?.textContent === "外部 URL" && node.querySelector("input"),
     );
     const input = row?.querySelector("input");
     if (!input) throw new Error("External URL input must exist");

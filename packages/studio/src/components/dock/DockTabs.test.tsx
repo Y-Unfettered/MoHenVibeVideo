@@ -135,7 +135,7 @@ describe("dock tabs", () => {
 
   it("name the close control after the panel, and close only that panel", async () => {
     const close = tab("design")?.querySelector<HTMLElement>(".hf-dock-tab-close");
-    expect(close?.getAttribute("aria-label")).toBe("Close Design");
+    expect(close?.getAttribute("aria-label")).toBe("关闭 属性");
     await act(async () => close?.click());
     expect(useDockLayoutStore.getState().openPanels.has("design")).toBe(false);
     expect(useDockLayoutStore.getState().openPanels.has("layers")).toBe(true);
@@ -154,7 +154,7 @@ describe("dock strip actions", () => {
     const labels = [...host.querySelectorAll(".hf-dock-strip-actions button")].map((button) =>
       button.getAttribute("aria-label"),
     );
-    expect(labels).toEqual(["Panel menu", "Maximize panel", "Close group"]);
+    expect(labels).toEqual(["面板菜单", "最大化面板", "关闭分组"]);
     await activate("assets");
     expect(groupsWithActions()).toEqual([groupOf("assets")]);
   });

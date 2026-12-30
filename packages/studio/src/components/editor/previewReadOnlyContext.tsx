@@ -6,7 +6,7 @@ interface PreviewReadOnlyValue {
   reason: string;
 }
 
-const DEFAULT_REASON = "Preview is read-only.";
+const DEFAULT_REASON = "预览为只读。";
 
 // Real default (not a throwing required-provider context): most existing
 // mounts render with no wrapper at all and must stay editable, exactly as today.

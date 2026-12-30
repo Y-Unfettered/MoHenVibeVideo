@@ -63,7 +63,7 @@ export interface TimelineGroupCommitOptions {
   /** Runs before writing when an edit queued earlier was refused; throwing refuses this one. */
   ifEarlierRefused?: (error: unknown) => void;
   coalesceKey?: string;
-  /** Overrides the default "Move timeline clips" undo-history label. Coalescing
+  /** Overrides the default "移动时间线片段" undo-history label. Coalescing
    *  keeps the LAST entry's label (editHistory.ts), so a mechanical follow-up
    *  move folded into another gesture's coalesceKey (e.g. the ripple after a
    *  delete) should carry that gesture's own label, not its own. */
@@ -143,10 +143,10 @@ export function useTimelineGroupEditing({
       operation: (projectId: string) => Promise<void>,
     ): Promise<void> => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
-        return Promise.reject(new Error(`${label}: blocked while recording`));
+        showToast("录制期间无法编辑时间线", "error");
+        return Promise.reject(new Error(`${label}：录制期间已阻止`));
       }
-      if (!editQueueRef.projectId) return Promise.reject(new Error(`${label}: no active project`));
+      if (!editQueueRef.projectId) return Promise.reject(new Error(`${label}：没有活动项目`));
       // The raw (rejecting) promise lets the gesture owner roll back on a real failure.
       return enqueueTimelineEdit(editQueueRef, operation, {
         label,
@@ -298,7 +298,7 @@ export function useTimelineGroupEditing({
       // the just-patched live DOM. See syncPreviewContentDuration.
       syncPreviewContentDuration(previewIframeRef.current);
       const { coalesceKey, coalesceMs } = timingGestureStep("timeline-group-move", options);
-      const label = options?.label ?? "Move timeline clips";
+      const label = options?.label ?? "移动时间线片段";
       return enqueueGroupOperation(label, options?.ifEarlierRefused, async (projectId) => {
         await options?.beforeTiming;
         const sdk = await trySdkBatchPersist({
@@ -349,7 +349,7 @@ export function useTimelineGroupEditing({
             iframe: shown.iframe(),
             reloadPreview: shown.reload,
             label,
-            errorLabel: "Failed to shift GSAP positions",
+            errorLabel: "移动 GSAP 位置失败",
             coalesceKey,
             recordEdit,
             writeProjectFile,
@@ -421,7 +421,7 @@ export function useTimelineGroupEditing({
       syncPreviewContentDuration(previewIframeRef.current);
       const { coalesceKey, coalesceMs } = timingGestureStep("timeline-group-resize", options);
       const derivedStarts = refuseWithEarlier;
-      return enqueueGroupOperation("Resize timeline clips", derivedStarts, async (projectId) => {
+      return enqueueGroupOperation("调整时间线片段大小", derivedStarts, async (projectId) => {
         await options?.beforeTiming;
         const sdk = await trySdkBatchPersist({
           projectId,
@@ -432,14 +432,14 @@ export function useTimelineGroupEditing({
           })),
           eligible: changes.every((change) => !resizeHasPlaybackStartAdjustment(change)),
           needsExtension,
-          label: "Resize timeline clips",
+          label: "调整时间线片段大小",
           coalesceKey,
           coalesceMs,
         });
         if (!sdk) {
           await persistServerBatch(
             projectId,
-            "Resize timeline clips",
+            "调整时间线片段大小",
             changes.map((change) => ({
               element: change.element,
               buildPatches: (original, target) =>
@@ -460,8 +460,8 @@ export function useTimelineGroupEditing({
             projectId,
             iframe: shown.iframe(),
             reloadPreview: shown.reload,
-            label: "Resize timeline clips",
-            errorLabel: "Failed to scale GSAP positions",
+            label: "调整时间线片段大小",
+            errorLabel: "缩放 GSAP 位置失败",
             coalesceKey,
             recordEdit,
             writeProjectFile,

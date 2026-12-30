@@ -126,7 +126,7 @@ function renderPreview(
     });
   render();
 
-  const viewport = host.querySelector('[aria-label="Composition preview"]') as HTMLDivElement;
+  const viewport = host.querySelector('[aria-label="合成预览"]') as HTMLDivElement;
   const stage = host.querySelector('[data-testid="preview-zoom-stage"]') as HTMLDivElement;
   expect(viewport).toBeTruthy();
   expect(stage).toBeTruthy();
@@ -328,7 +328,7 @@ describe("NLEPreview", () => {
         );
       });
       act(() => vi.advanceTimersByTime(300));
-      expect(chip(view)?.textContent).toBe("Panned·Fit");
+      expect(chip(view)?.textContent).toBe("已平移·适应");
       view.cleanup();
     });
 
@@ -380,7 +380,7 @@ describe("NLEPreview", () => {
       expect([chip(view), navigator(view)]).toEqual([null, null]);
 
       pinchIn(view, 10);
-      expect(chip(view)?.textContent).toMatch(/^Zoomed 2\d\d%·Fit$/);
+      expect(chip(view)?.textContent).toMatch(/^已缩放 2\d\d%·适应$/);
       const region = view.host.querySelector<HTMLElement>(
         '[data-testid="preview-zoom-navigator-region"]',
       );
@@ -423,7 +423,7 @@ describe("NLEPreview", () => {
       pinchIn(view, 10);
       typeZoom(view, "350%", "Enter");
       expect(view.stage.style.transform).toContain("scale(3.5)");
-      expect(chip(view)?.textContent).toBe("Zoomed 350%·Fit");
+      expect(chip(view)?.textContent).toBe("已缩放 350%·适应");
 
       typeZoom(view, "99999", "Enter");
       expect(view.stage.style.transform).toContain("scale(16)");

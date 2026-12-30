@@ -193,11 +193,11 @@ describe("DomEditOverlay with the preview read-only", () => {
 
   it("offers no rotate handle", () => {
     const off = fixture();
-    expect(off.overlay.querySelector('[aria-label="Rotate selection"]')).not.toBeNull();
+    expect(off.overlay.querySelector('[aria-label="旋转所选元素"]')).not.toBeNull();
     act(() => root.unmount());
     document.body.innerHTML = "";
     const { spies, overlay } = fixture({}, true);
-    expect(overlay.querySelector('[aria-label="Rotate selection"]')).toBeNull();
+    expect(overlay.querySelector('[aria-label="旋转所选元素"]')).toBeNull();
     expect(spies.onRotationCommit).not.toHaveBeenCalled();
   });
 
@@ -269,7 +269,7 @@ describe("DomEditOverlay with the preview read-only", () => {
   it("control: with the flag off right-click offers delete and z-order", async () => {
     const { overlay } = fixture();
     await rightClick(overlay);
-    expect(document.body.textContent).toContain("Delete");
+    expect(document.body.textContent).toContain("删除");
   });
 
   it("offers no delete or z-order on right-click when read-only", async () => {
@@ -278,7 +278,7 @@ describe("DomEditOverlay with the preview read-only", () => {
     // useCanvasContextMenuState's own deselect effect, before read-only ever mattered.
     const { spies, overlay } = fixture({}, true);
     await rightClick(overlay);
-    expect(document.body.textContent).not.toContain("Delete");
+    expect(document.body.textContent).not.toContain("删除");
     expect(spies.onDeleteSelection).not.toHaveBeenCalled();
     expect(spies.onApplyZIndex).not.toHaveBeenCalled();
   });
@@ -345,7 +345,7 @@ describe("DomEditOverlay with canvasInput host", () => {
     expect(spies.onSelectionChange).not.toHaveBeenCalled();
     act(() => root.unmount());
     await rightClick(fixture(HOST).overlay);
-    expect(document.body.textContent).not.toContain("Delete");
+    expect(document.body.textContent).not.toContain("删除");
   });
 
   it("does not re-select on a click of the selection box", () => {
@@ -360,7 +360,7 @@ describe("DomEditOverlay with canvasInput host", () => {
   });
 
   it("offers no off-canvas indicator to press, so nothing re-selects from one", async () => {
-    const MARK = '[aria-label="Select off-canvas element stray"]';
+    const MARK = '[aria-label="选择画布外元素 stray"]';
     const offCanvas = (props = {}) => {
       layout.offCanvasElements.set("stray", textElement("stray"));
       layout.offCanvas = [{ key: "stray", left: 820, top: 10, width: 120, height: 40 }];
@@ -447,7 +447,7 @@ describe("DomEditOverlay with canvasInput host", () => {
     expect(spies.onManualDragStart).toHaveBeenCalledTimes(1);
     fire(overlay.querySelector(BOX)!, "pointerup");
     expect(overlay.querySelectorAll("div.h-4.w-4")).toHaveLength(4);
-    const rotate = overlay.querySelector('[aria-label="Rotate selection"]')!;
+    const rotate = overlay.querySelector('[aria-label="旋转所选元素"]')!;
     fire(rotate, "pointerdown", { clientX: 200, clientY: 250 });
     fire(rotate, "pointermove", { clientX: 300, clientY: 150 });
     fire(rotate, "pointerup", { clientX: 300, clientY: 150 });

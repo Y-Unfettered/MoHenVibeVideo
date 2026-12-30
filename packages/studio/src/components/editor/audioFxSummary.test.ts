@@ -13,7 +13,7 @@ describe("audioFxSummary", () => {
   // OUT does from the other end, and it outranks the effect count because a
   // member with no effects of its own is still in the group.
   it("names the group a clip belongs to, ahead of any effect count", () => {
-    expect(audioFxSummary(el({}), "Voiceover")).toBe("in Voiceover");
+    expect(audioFxSummary(el({}), "Voiceover")).toBe("在 Voiceover 中");
   });
 
   it("counts a carve as one module, not as the filters behind it", () => {
@@ -29,7 +29,7 @@ describe("audioFxSummary", () => {
         "fx-carve": JSON.stringify({ source: "vo", strength: 0.25 }),
       }),
     );
-    expect(summary).toBe("carve");
+    expect(summary).toBe("人声避让");
   });
 
   it("counts hand-built effects alongside the module", () => {
@@ -43,12 +43,12 @@ describe("audioFxSummary", () => {
           ]),
         }),
       ),
-    ).toBe("2 effects + carve");
+    ).toBe("2 个效果 + 人声避让");
   });
 
   it("says how many when there is no carve", () => {
     expect(audioFxSummary(el({ "fx-chain": chain([{ type: "lowpass", id: "n1" }]) }))).toBe(
-      "1 effect",
+      "1 个效果",
     );
   });
 
@@ -56,7 +56,7 @@ describe("audioFxSummary", () => {
     // Switching it on with no voice chosen leaves the control in this section with
     // nothing behind it; the summary should still say the section holds one.
     expect(audioFxSummary(el({ "fx-carve": JSON.stringify({ source: "", strength: 0.25 }) }))).toBe(
-      "carve",
+      "人声避让",
     );
   });
 
@@ -70,14 +70,14 @@ describe("audioFxSummary", () => {
           ]),
         }),
       ),
-    ).toBe("1 effect");
+    ).toBe("1 个效果");
   });
 
   it("says none for a track with neither", () => {
-    expect(audioFxSummary(el({}))).toBe("none");
+    expect(audioFxSummary(el({}))).toBe("无");
   });
 
   it("says so when the chain cannot be read", () => {
-    expect(audioFxSummary(el({ "fx-chain": "{not json" }))).toBe("unreadable");
+    expect(audioFxSummary(el({ "fx-chain": "{not json" }))).toBe("无法读取");
   });
 });

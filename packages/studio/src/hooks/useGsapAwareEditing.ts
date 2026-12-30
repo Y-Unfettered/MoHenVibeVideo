@@ -182,7 +182,7 @@ export function useGsapAwareEditing({
           });
           return writes.finish();
         } catch (error) {
-          trackGsapInteractionFailure(error, selection, "drag", "Move animated layer");
+          trackGsapInteractionFailure(error, selection, "drag", "移动动画图层");
           throw error;
         }
       });
@@ -232,7 +232,7 @@ export function useGsapAwareEditing({
             : await ownedAnimations;
         } catch (error) {
           restore();
-          trackGsapInteractionFailure(error, selection, "resize", "Resize animated layer");
+          trackGsapInteractionFailure(error, selection, "resize", "调整动画图层大小");
           throw error;
         }
         const scaleRoute = targetAnimations.some((anim) => anim.propertyGroup === "scale");
@@ -282,7 +282,7 @@ export function useGsapAwareEditing({
         };
         await runGestureTransaction({
           element: selection.element,
-          label: "Resize layer",
+          label: "调整图层大小",
           draw: writes.drawKeepingUndone,
           settle: () => {
             // Scale resize settles its center-scale residual after the scale commit
@@ -346,11 +346,11 @@ export function useGsapAwareEditing({
                 logResizeSettle(selection.element, ownsDragOffset ? "gsap-scale" : "gsap-size");
                 return;
               } catch (error) {
-                trackGsapInteractionFailure(error, selection, "resize", "Resize animated layer");
+                trackGsapInteractionFailure(error, selection, "resize", "调整动画图层大小");
                 throw error;
               }
             }
-            throw new Error("Resize of a GSAP-owned box has no GSAP writer");
+            throw new Error("GSAP 管理的框没有可用的 GSAP 写入器，无法调整大小");
           },
           afterBufferedCommitsSaved: async () => {
             const anchorResult = await anchorMove?.save();
@@ -420,7 +420,7 @@ export function useGsapAwareEditing({
           assertGsapEditPersisted(outcome);
           return writes.finish();
         } catch (error) {
-          trackGsapInteractionFailure(error, selection, "rotation", "Rotate animated layer");
+          trackGsapInteractionFailure(error, selection, "rotation", "旋转动画图层");
           throw error;
         }
       });
@@ -457,7 +457,7 @@ export function useGsapAwareEditing({
           (keyed) => commitAnimatedPropertiesRaw(selection, properties, keyed),
         );
       } catch (error) {
-        trackGsapInteractionFailure(error, selection, "property", "Edit animated property");
+        trackGsapInteractionFailure(error, selection, "property", "编辑动画属性");
         throw error;
       }
     },
@@ -526,7 +526,7 @@ export function useGsapAwareEditing({
   const handleUnroll = useCallback(() => {
     void commitMutation(
       { type: "unroll-timeline" },
-      { label: "Unroll to literal tweens", softReload: true },
+      { label: "展开为字面补间", softReload: true },
     );
   }, [commitMutation]);
 

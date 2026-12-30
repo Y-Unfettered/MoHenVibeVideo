@@ -89,6 +89,6 @@ export function withLinkedPlaybackRate(
   if (!linked) return onSetAttribute;
   return async (attr, value) => {
     if (attr !== "playback-rate") return onSetAttribute(attr, value);
-    await linked.commitAttribute("data-playback-rate", () => value, "Edit speed");
+    await linked.commitAttribute("data-playback-rate", () => value, "编辑速度");
   };
 }

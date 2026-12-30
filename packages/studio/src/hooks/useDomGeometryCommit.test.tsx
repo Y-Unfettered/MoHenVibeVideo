@@ -241,7 +241,7 @@ describe("useDomGeometryCommit, from the package entry", () => {
         { x: 1, y: 2 },
         { plainTranslate: true },
       ),
-    ).rejects.toThrow(/animation took over/);
+    ).rejects.toThrow(/动画接管了此图层的位置/);
     delete (element.ownerDocument.defaultView as { gsap?: unknown }).gsap;
     expect(calls.patches).toEqual([]);
     expect(set).toHaveBeenCalledWith(element, { x: 0, y: 0, xPercent: 0, yPercent: 0 });
@@ -341,9 +341,9 @@ describe("useDomGeometryCommit, from the package entry", () => {
         undefined,
         restore,
       ),
-    ).rejects.toThrow("has not loaded yet");
+    ).rejects.toThrow("预览尚未加载");
     expect(restore).toHaveBeenCalledTimes(1);
-    expect(showToast).toHaveBeenCalledWith(expect.stringContaining("not loaded"), "error");
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining("尚未加载"), "error");
     expect(mutations).toHaveLength(0);
     unmount();
   });
@@ -368,7 +368,7 @@ describe("useDomGeometryCommit, from the package entry", () => {
 
     await expect(
       hook().commitRotation(makeSelection("card", element), { angle: 15 }),
-    ).rejects.toThrow("No project is open");
+    ).rejects.toThrow("没有打开的项目");
     expect(mutations).toHaveLength(0);
     unmount();
   });
@@ -473,7 +473,7 @@ describe("useDomGeometryCommit, one word of a staggered phrase", () => {
 
     await expect(hook().commitPathOffset(selection, { x: 40, y: 20 })).rejects.toThrow();
     expect(showToast.mock.calls.map((call) => call[0])).toEqual([
-      "Couldn't save edit: the file changed on disk",
+      "无法保存编辑：the file changed on disk",
     ]);
     await expect(hook().commitPathOffset(selection, { x: 40, y: 20 })).resolves.toEqual({
       ok: true,

@@ -63,6 +63,32 @@ const EASE_PRESETS = [
 
 import { Section, Row, inputCls, NumberField } from "./shared";
 
+/** 预设枚举值的中文显示名（option 的 value 保持原枚举不变）。 */
+const PRESET_LABELS: Record<string, string> = {
+  none: "无",
+  fade: "淡入淡出",
+  "slide-up": "上滑",
+  "slide-down": "下滑",
+  "slide-left": "左滑",
+  "slide-right": "右滑",
+  pop: "弹出",
+  slam: "重击落下",
+  bounce: "弹跳",
+  typewriter: "打字机",
+  "blur-in": "模糊进入",
+  flip: "翻转",
+  drop: "掉落",
+  "color-change": "变色",
+  "scale-pop": "缩放弹出",
+  "glow-pulse": "发光脉冲",
+  "underline-sweep": "下划线扫过",
+  "background-fill": "背景填充",
+  scatter: "散开",
+  collapse: "收拢",
+  "blur-out": "模糊退出",
+  shrink: "缩小",
+};
+
 // Animation edits currently mutate only the in-memory model: they are not
 // applied to the preview and not serialized by buildOverrides, so tuning them
 // would be editing blind. Controls stay visible (so the capability is
@@ -98,39 +124,39 @@ function AnimationPhase({
 
   return (
     <Section label={label}>
-      <Row label="Preset">
+      <Row label="预设">
         <select
           value={preset}
           disabled={disabled}
-          aria-label={`${label} preset`}
+          aria-label={`${label}预设`}
           onChange={(e) => onChange({ preset: e.target.value })}
           className={inputCls}
         >
           {presets.map((p) => (
             <option key={p} value={p}>
-              {p}
+              {PRESET_LABELS[p] ?? p}
             </option>
           ))}
         </select>
       </Row>
 
-      <Row label="Duration">
+      <Row label="时长">
         <NumberField
           value={duration}
           step={0.05}
           min={0}
           max={2}
           disabled={disabled}
-          ariaLabel={`${label} duration`}
+          ariaLabel={`${label}时长`}
           onCommit={(v) => onChange({ duration: v })}
         />
       </Row>
 
-      <Row label="Ease">
+      <Row label="缓动">
         <select
           value={ease}
           disabled={disabled}
-          aria-label={`${label} ease`}
+          aria-label={`${label}缓动`}
           onChange={(e) => onChange({ ease: e.target.value })}
           className={inputCls}
         >
@@ -142,20 +168,20 @@ function AnimationPhase({
         </select>
       </Row>
 
-      <Row label="Stagger">
+      <Row label="交错延迟">
         <NumberField
           value={stagger}
           step={0.02}
           min={0}
           max={0.5}
           disabled={disabled}
-          ariaLabel={`${label} stagger`}
+          ariaLabel={`${label}交错延迟`}
           onCommit={(v) => onChange({ stagger: v })}
         />
       </Row>
 
       {showIntensity && (
-        <Row label="Intensity">
+        <Row label="强度">
           <div className="flex items-center gap-2">
             <input
               type="range"
@@ -164,7 +190,7 @@ function AnimationPhase({
               step={0.01}
               value={intensity}
               disabled={disabled}
-              aria-label={`${label} intensity`}
+              aria-label={`${label}强度`}
               onChange={(e) => {
                 const v = Number(e.target.value);
                 if (Number.isFinite(v)) onChange({ intensity: v });
@@ -239,7 +265,7 @@ export const CaptionAnimationPanel = memo(function CaptionAnimationPanel() {
   if (!group || !resolvedGroupId || !animation) {
     return (
       <div className="flex items-center justify-center h-full px-4 text-center">
-        <p className="text-xs text-neutral-500">Select a caption word to edit animations</p>
+        <p className="text-xs text-neutral-500">选择一个字幕词以编辑动画</p>
       </div>
     );
   }
@@ -251,8 +277,7 @@ export const CaptionAnimationPanel = memo(function CaptionAnimationPanel() {
       {gated && (
         <div className="shrink-0 mx-3 mt-2 px-2 py-1.5 rounded-sm border border-amber-500/30 bg-amber-500/10">
           <p className="text-2xs text-warning-ink leading-snug">
-            Animation editing isn&apos;t applied to playback or saved yet, so these controls are
-            disabled.
+            动画编辑尚未应用于播放，也未保存，因此这些控件已禁用。
           </p>
         </div>
       )}
@@ -260,7 +285,7 @@ export const CaptionAnimationPanel = memo(function CaptionAnimationPanel() {
       {/* Scrollable content */}
       <div className="flex-1 overflow-y-auto px-3 py-2">
         <AnimationPhase
-          label="Entrance"
+          label="入场"
           presets={ENTRANCE_PRESETS}
           animation={animation.entrance}
           disabled={gated}
@@ -268,7 +293,7 @@ export const CaptionAnimationPanel = memo(function CaptionAnimationPanel() {
         />
 
         <AnimationPhase
-          label="Highlight"
+          label="高亮"
           presets={HIGHLIGHT_PRESETS}
           animation={animation.highlight}
           showIntensity
@@ -277,7 +302,7 @@ export const CaptionAnimationPanel = memo(function CaptionAnimationPanel() {
         />
 
         <AnimationPhase
-          label="Exit"
+          label="出场"
           presets={EXIT_PRESETS}
           animation={animation.exit}
           disabled={gated}
@@ -291,10 +316,10 @@ export const CaptionAnimationPanel = memo(function CaptionAnimationPanel() {
           type="button"
           onClick={handleApplyToAll}
           disabled={gated}
-          title={gated ? "Disabled until animation editing is applied to playback" : undefined}
+          title={gated ? "动画编辑应用于播放前不可用" : undefined}
           className="w-full py-1.5 rounded-sm border border-neutral-700 text-2xs text-neutral-300 hover:border-studio-accent/50 hover:text-accent-ink transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-neutral-700 disabled:hover:text-neutral-300"
         >
-          Apply to all groups
+          应用到所有组
         </button>
       </div>
     </div>

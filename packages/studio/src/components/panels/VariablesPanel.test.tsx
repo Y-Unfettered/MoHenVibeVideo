@@ -95,7 +95,7 @@ async function renderOtherCompositions(sessionPath: string): Promise<string> {
     );
   });
   const other = () =>
-    [...host.querySelectorAll("p")].find((p) => p.textContent === "Other compositions")
+    [...host.querySelectorAll("p")].find((p) => p.textContent === "其他合成")
       ?.parentElement?.textContent ?? "";
   await vi.waitFor(() => expect(other()).toContain("scene.html"));
   return other();
@@ -119,7 +119,7 @@ describe("VariablesPanel other compositions", () => {
 const HOSTILE = `x'; calc.exe; '" & calc.exe | calc.exe \\ $(id) %PATH%`;
 const withHostileDefault = `<!DOCTYPE html>
 <html data-composition-variables='${JSON.stringify([
-  { id: "title", type: "string", label: "Title", default: HOSTILE },
+  { id: "title", type: "string", label: "标题", default: HOSTILE },
 ]).replace(/'/g, "&#39;")}'>
 <body><div data-composition-id="main" data-hf-id="hf-stage" data-hf-root data-duration="5"></div></body>
 </html>`;
@@ -137,10 +137,10 @@ describe("VariablesPanel render command", () => {
       "npx hyperframes render -c compositions/intro.html --variables-file .hyperframes/render-variables.json";
 
     expect(host.querySelector("code")?.textContent).toBe(expected);
-    await act(async () => button(host, "Copy render command")?.click());
+    await act(async () => button(host, "复制渲染命令")?.click());
 
     expect(copyTextToClipboard).toHaveBeenCalledWith(expected);
-    await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith("Render command copied", "info"));
+    await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith("渲染命令已复制", "info"));
     const [url, init] = fetch.mock.calls[0]!;
     expect(url).toBe("/api/projects/demo/render-variables");
     expect(JSON.parse(String(init?.body))).toEqual({ title: HOSTILE });
@@ -154,11 +154,11 @@ describe("VariablesPanel render command", () => {
     );
     const host = await renderPanel(withHostileDefault);
 
-    await act(async () => button(host, "Copy render command")?.click());
+    await act(async () => button(host, "复制渲染命令")?.click());
 
     await vi.waitFor(() =>
       expect(showToast).toHaveBeenCalledWith(
-        "Couldn't save the values to .hyperframes/render-variables.json",
+        "无法将数值保存到 .hyperframes/render-variables.json",
         "error",
       ),
     );
@@ -168,8 +168,8 @@ describe("VariablesPanel render command", () => {
     shell.activeCompPath = "x';calc;'.html";
     const host = await renderPanel(withHostileDefault);
 
-    expect(button(host, "Copy render command")).toBeUndefined();
-    expect(button(host, "Copy values JSON")).toBeDefined();
+    expect(button(host, "复制渲染命令")).toBeUndefined();
+    expect(button(host, "复制数值 JSON")).toBeDefined();
     expect(host.textContent).not.toContain("npx hyperframes render");
   });
 });

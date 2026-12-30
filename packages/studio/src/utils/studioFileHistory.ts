@@ -75,11 +75,11 @@ export async function readProjectFileContent(pid: string, path: string): Promise
     buildProjectApiPath(pid, `/files/${encodeURIComponent(path)}`),
   );
   if (!response.ok) {
-    throw await createStudioSaveHttpError(response, `Failed to read ${path}`, { path });
+    throw await createStudioSaveHttpError(response, `读取 ${path} 失败`, { path });
   }
   const data = (await response.json()) as { content?: string };
   if (typeof data.content !== "string") {
-    throw new Error(`Missing file contents for ${path}`);
+    throw new Error(`${path} 缺少文件内容`);
   }
   return data.content;
 }
@@ -166,7 +166,7 @@ export async function writeProjectFilesWithHistoryInQueue({
     } catch (rollbackError) {
       throw new AggregateError(
         [error, rollbackError],
-        "Failed to save project files and rollback did not complete",
+        "保存项目文件失败，且回滚未完成",
       );
     }
     throw error;

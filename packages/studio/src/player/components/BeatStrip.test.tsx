@@ -74,7 +74,7 @@ function mountBeatStrip(renderTimeRange?: { start: number; end: number }) {
 }
 
 function firstBeat(): HTMLDivElement {
-  const beat = document.querySelector<HTMLDivElement>('[title^="Drag to move"]');
+  const beat = document.querySelector<HTMLDivElement>('[title^="拖动以移动"]');
   if (!beat) throw new Error("Expected a beat handle");
   return beat;
 }
@@ -102,7 +102,7 @@ function expectCancelledBeatDrag(): void {
 }
 
 function expectCommittedBeatAt(time: number): void {
-  expect(commitBeatEditsSpy).toHaveBeenCalledExactlyOnceWith(expect.anything(), "move beat");
+  expect(commitBeatEditsSpy).toHaveBeenCalledExactlyOnceWith(expect.anything(), "移动节拍点");
   expect(usePlayerStore.getState().beatEdits?.added[0]?.time).toBe(time);
 }
 
@@ -277,7 +277,7 @@ describe("BeatStrip gesture ownership", () => {
       );
     });
 
-    expect(document.querySelectorAll('[title^="Drag to move"]')).toHaveLength(2);
+    expect(document.querySelectorAll('[title^="拖动以移动"]')).toHaveLength(2);
     expect(commitBeatEditsSpy).not.toHaveBeenCalled();
 
     act(() => {
@@ -316,7 +316,7 @@ describe("BeatStrip gesture ownership", () => {
     });
 
     const lefts = Array.from(
-      document.querySelectorAll<HTMLDivElement>('[title^="Drag to move"]'),
+      document.querySelectorAll<HTMLDivElement>('[title^="拖动以移动"]'),
       (beat) => beat.style.left,
     );
     expect(lefts).toContain("128px");
@@ -328,7 +328,7 @@ describe("BeatStrip gesture ownership", () => {
   it("keeps the first pointer in control when a second touch starts", () => {
     mountBeatStrip();
     startBeatDrag();
-    const beats = document.querySelectorAll<HTMLDivElement>('[title^="Drag to move"]');
+    const beats = document.querySelectorAll<HTMLDivElement>('[title^="拖动以移动"]');
     act(() => {
       beats[1]?.dispatchEvent(
         pointerEvent("pointerdown", {

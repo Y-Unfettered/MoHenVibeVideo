@@ -192,7 +192,7 @@ function ChoiceSubmenu({
           style={{ width: SUBMENU_WIDTH, ...anchor }}
           onKeyDown={onSubmenuKeyDown}
         >
-          {choiceRow(null, "None")}
+          {choiceRow(null, "无")}
           {sections.map((section, index) => (
             <div key={section.heading ?? index}>
               {section.heading && (
@@ -214,7 +214,7 @@ function ChoiceSubmenu({
 
 const VOICE_SECTIONS: readonly ChoiceSection[] = [
   { choices: VOICE_CHOICES },
-  { heading: "Character", choices: CHARACTER_CHOICES },
+  { heading: "特殊音色", choices: CHARACTER_CHOICES },
 ];
 const LOOK_SECTIONS: readonly ChoiceSection[] = [{ choices: LOOK_CHOICES }];
 
@@ -237,7 +237,7 @@ function FreezeFrameItem({ element, currentTime, onClose }: Omit<ClipMenuToolIte
         onClose();
       }}
     >
-      <span>{inside ? "Freeze frame" : "Freeze frame (move playhead inside clip)"}</span>
+      <span>{inside ? "定格帧" : "定格帧（将播放头移入片段内）"}</span>
     </button>
   );
 }
@@ -265,11 +265,11 @@ function ClipMenuAttributeItems({ group, element, onClose }: ClipMenuToolItemsPr
     return (
       <>
         <ChoiceSubmenu
-          label="Voice"
+          label="人声"
           sections={VOICE_SECTIONS}
           activeId={activeVoicePreset(state.fxChain)}
           onPick={(id) =>
-            write(HF_AUDIO_FX_ATTR, chainWithVoicePreset(state.fxChain, id), "Voice preset")
+            write(HF_AUDIO_FX_ATTR, chainWithVoicePreset(state.fxChain, id), "人声预设")
           }
         />
       </>
@@ -288,10 +288,10 @@ function ClipMenuAttributeItems({ group, element, onClose }: ClipMenuToolItemsPr
   return (
     <>
       <ChoiceSubmenu
-        label="Look"
+        label="画面风格"
         sections={LOOK_SECTIONS}
         activeId={activeLook(state.colorGrading)}
-        onPick={(id) => write(HF_COLOR_GRADING_ATTR, lookAttrValue(id), "Look")}
+        onPick={(id) => write(HF_COLOR_GRADING_ATTR, lookAttrValue(id), "画面风格")}
         preview={lookPreview}
       />
       <button
@@ -303,7 +303,7 @@ function ClipMenuAttributeItems({ group, element, onClose }: ClipMenuToolItemsPr
           onClose();
         }}
       >
-        <span>Crop</span>
+        <span>裁剪</span>
       </button>
     </>
   );

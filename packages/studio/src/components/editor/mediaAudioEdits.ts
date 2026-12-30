@@ -28,10 +28,10 @@ import {
   SYNC_ORIGIN_ATTR,
   mintLinkId as mintLinkIdFrom,
 } from "@hyperframes/core/media-link";
-const SOUND_KEPT_ON_LINKED_AUDIO_STAGE = "Background removed. Sound kept on a linked audio track.";
+const SOUND_KEPT_ON_LINKED_AUDIO_STAGE = "已移除背景，声音保留在关联的音频轨道上。";
 
 const SOUND_NOT_KEPT_MESSAGE =
-  "Background removed, but the sound could not be kept on a linked audio track. Undo to restore the original clip.";
+  "已移除背景，但无法将声音保留在关联的音频轨道上。撤销可恢复原始片段。";
 
 export const MOVED_SOUND_ATTRS = [
   "data-volume",
@@ -249,12 +249,12 @@ export async function commitMutedToggle(ctx: MediaEditContext, nextMuted: boolea
       ? await resolveAssetHasAudio(ctx.projectId, ctx.projectSrc)
       : null;
   await ctx.commit(ctx.element, mutedToggleOps({ isVideo, nextMuted, probedHasAudio }), {
-    label: "Edit muted",
+    label: "编辑静音状态",
   });
 }
 
 export async function commitHasAudioToggle(ctx: MediaEditContext, next: boolean): Promise<void> {
-  await ctx.commit(ctx.element, hasAudioToggleOps(next), { label: "Edit has audio" });
+  await ctx.commit(ctx.element, hasAudioToggleOps(next), { label: "编辑音频状态" });
 }
 
 export async function commitCutout(
@@ -263,15 +263,15 @@ export async function commitCutout(
   keepSound: boolean,
 ): Promise<string> {
   const isVideo = isVideoSelection(ctx.element);
-  const label = "Remove background";
+  const label = "移除背景";
   const keep = isVideo && keepSound;
   if (!keep) {
     const applied = await ctx.commit(ctx.element, cutoutOps({ isVideo, cutoutSrc }), { label });
-    if (!applied) throw new Error("Couldn't apply the cutout");
-    return "Applied cutout";
+    if (!applied) throw new Error("无法应用抠图");
+    return "已应用抠图";
   }
   const { landed, soundKept } = await commitKeepSoundCutout(ctx, cutoutSrc, label);
-  if (!landed) throw new Error("Couldn't apply the cutout");
+  if (!landed) throw new Error("无法应用抠图");
   if (!soundKept) throw new Error(SOUND_NOT_KEPT_MESSAGE);
   return SOUND_KEPT_ON_LINKED_AUDIO_STAGE;
 }

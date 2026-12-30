@@ -76,8 +76,8 @@ export function useGsapAwareGroupMove({
             return;
           }
           await writer.batch(calls, {
-            ...(calls.at(-1)?.options ?? { label: "Move animated layer (group)" }),
-            label: "Move animated layer (group)",
+            ...(calls.at(-1)?.options ?? { label: "移动动画图层（组）" }),
+            label: "移动动画图层（组）",
           });
         };
         const coalescedCommit: typeof gsapCommitMutation = (selection, mutation, options) => {
@@ -122,7 +122,7 @@ export function useGsapAwareGroupMove({
             preflightFailure.error,
             preflightFailure.selection,
             "drag",
-            "Move animated layer (group)",
+            "移动动画图层（组）",
             toastRefusal,
           );
           throw preflightFailure.error;
@@ -159,7 +159,7 @@ export function useGsapAwareGroupMove({
             );
             assertGsapEditPersisted(outcome);
           } catch (error) {
-            trackGsapInteractionFailure(error, selection, "drag", "Move animated layer (group)");
+            trackGsapInteractionFailure(error, selection, "drag", "移动动画图层（组）");
             throw error;
           }
         }
@@ -169,7 +169,7 @@ export function useGsapAwareGroupMove({
         } catch (error) {
           // The aggregate write has no uniquely failing member; do not misattribute
           // its telemetry to whichever member happened to be last in the array.
-          trackGsapInteractionFailure(error, null, "drag", "Move animated layer (group)");
+          trackGsapInteractionFailure(error, null, "drag", "移动动画图层（组）");
           throw error;
         }
       };

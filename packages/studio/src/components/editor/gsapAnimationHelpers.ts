@@ -9,7 +9,7 @@ function formatPropValue(prop: string, v: number | string): string {
 }
 
 const easeLabel = (ease: string) =>
-  ease.startsWith("custom(") ? "custom" : (EASE_LABELS[ease] ?? ease);
+  ease.startsWith("custom(") ? "自定义" : (EASE_LABELS[ease] ?? ease);
 
 export function uniformSegmentEase(animation: GsapAnimation): string | null {
   const eases = keyframedTweenEases(animation);
@@ -26,18 +26,18 @@ function keyframedTweenSummary(
 ): string {
   const steps = animation.keyframes?.keyframes ?? [];
   const props = [...new Set(steps.flatMap((kf) => Object.keys(kf.properties)))];
-  const propText = props.map((p) => (PROP_LABELS[p] ?? p).toLowerCase()).join(", ");
+  const propText = props.map((p) => (PROP_LABELS[p] ?? p).toLowerCase()).join("、");
   const segmentEase = uniformSegmentEase(animation);
   const segmentText =
     steps.length < 2
       ? ""
       : segmentEase
-        ? `, each segment eased ${easeLabel(segmentEase)}`
-        : ", with per-keyframe easing";
+        ? `，每段缓动为 ${easeLabel(segmentEase)}`
+        : "，逐关键帧缓动";
   const run = keyframedTweenEases(animation).run;
-  const runText = run && run !== "none" ? `, across a ${easeLabel(run)} run` : "";
-  const count = `${steps.length} keyframe${steps.length === 1 ? "" : "s"}`;
-  return `Starting at ${pos}s, over ${dur}s, animate ${animation.targetSelector}'s ${propText || "no properties yet"} through ${count}${segmentText}${runText}.`;
+  const runText = run && run !== "none" ? `，整体缓动为 ${easeLabel(run)}` : "";
+  const count = `${steps.length} 个关键帧`;
+  return `从 ${pos}s 开始，时长 ${dur}s，将 ${animation.targetSelector} 的 ${propText || "暂无属性"} 经过 ${count} 进行动画${segmentText}${runText}。`;
 }
 
 // fallow-ignore-next-line complexity
@@ -52,20 +52,20 @@ export function buildTweenSummary(animation: GsapAnimation): string {
   if (animation.keyframes) return keyframedTweenSummary(animation, pos, dur);
   const propDescs = props.map(([p, v]) => {
     const label = (PROP_LABELS[p] ?? p).toLowerCase();
-    return `${label} to ${formatPropValue(p, v)}`;
+    return `${label}：${formatPropValue(p, v)}`;
   });
-  const propText = propDescs.length > 0 ? propDescs.join(", ") : "no properties yet";
-  if (animation.method === "set") return `At ${pos}s, instantly set ${target}'s ${propText}.`;
+  const propText = propDescs.length > 0 ? propDescs.join("，") : "暂无属性";
+  if (animation.method === "set") return `在 ${pos}s 立即设置 ${target} 的 ${propText}。`;
   if (animation.method === "from")
-    return `Starting at ${pos}s, over ${dur}s, ${target} enters from ${propText} using a ${ease.toLowerCase()} curve.`;
+    return `从 ${pos}s 开始，时长 ${dur}s，${target} 以 ${propText} 入场，使用 ${ease.toLowerCase()} 曲线。`;
   if (animation.method === "fromTo") {
     const fromProps = Object.entries(animation.fromProperties ?? {});
     const fromDescs = fromProps.map(([p, v]) => {
       const label = (PROP_LABELS[p] ?? p).toLowerCase();
-      return `${label} ${formatPropValue(p, v)}`;
+      return `${label}：${formatPropValue(p, v)}`;
     });
-    const fromText = fromDescs.length > 0 ? fromDescs.join(", ") : "none";
-    return `Starting at ${pos}s, over ${dur}s, ${target} animates from [${fromText}] to [${propText}] using a ${ease.toLowerCase()} curve.`;
+    const fromText = fromDescs.length > 0 ? fromDescs.join("，") : "无";
+    return `从 ${pos}s 开始，时长 ${dur}s，${target} 从 [${fromText}] 动画至 [${propText}]，使用 ${ease.toLowerCase()} 曲线。`;
   }
-  return `Starting at ${pos}s, over ${dur}s, animate ${target}'s ${propText} using a ${ease.toLowerCase()} curve.`;
+  return `从 ${pos}s 开始，时长 ${dur}s，对 ${target} 的 ${propText} 进行动画，使用 ${ease.toLowerCase()} 曲线。`;
 }

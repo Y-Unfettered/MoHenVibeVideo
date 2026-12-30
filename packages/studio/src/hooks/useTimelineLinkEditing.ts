@@ -69,7 +69,7 @@ export function useTimelineLinkEditing({
   const handleLinkEdit = useCallback(
     async (edit: TimelineLinkEdit) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return;
       }
       const pid = projectIdRef.current;
@@ -86,7 +86,7 @@ export function useTimelineLinkEditing({
             [path]: (current) => {
               const next = plan.transform(current);
               if (next === null || next === current) {
-                throw new Error(`Couldn't ${plan.label.toLowerCase()}`);
+                throw new Error(`无法${plan.label}`);
               }
               return next;
             },

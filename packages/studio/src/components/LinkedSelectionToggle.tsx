@@ -18,7 +18,7 @@ function SyncIndicatorMenu({ x, y, onClose }: { x: number; y: number; onClose: (
     <div
       ref={menuRef}
       role="menu"
-      aria-label="Linked clips"
+      aria-label="关联片段"
       className={`${menuClasses.panel} fixed z-200 min-w-[200px]`}
       style={{ left: x, top: y }}
     >
@@ -33,7 +33,7 @@ function SyncIndicatorMenu({ x, y, onClose }: { x: number; y: number; onClose: (
         }}
       >
         <span className="w-3 text-studio-accent">{visible ? "✓" : ""}</span>
-        Show out-of-sync indicators
+        显示不同步指示器
       </button>
     </div>,
     document.body,
@@ -51,8 +51,8 @@ export function LinkedSelectionToggle() {
       <Tooltip
         label={
           linkedSelection
-            ? `Linked Selection on: a click selects both halves (${heldHint({ alt: true }, "click", "-")} for one)`
-            : "Linked Selection off: a click selects one clip"
+            ? `关联选择已开：点击同时选中两半（${heldHint({ alt: true }, "单击", "-")} 只选一个）`
+            : "关联选择已关：点击只选一个片段"
         }
       >
         <button
@@ -62,7 +62,7 @@ export function LinkedSelectionToggle() {
             e.preventDefault();
             setMenuAt({ x: e.clientX, y: e.clientY });
           }}
-          aria-label="Linked Selection"
+          aria-label="关联选择"
           aria-pressed={linkedSelection}
           className={linkedSelection ? flatActive : flatIdle}
         >

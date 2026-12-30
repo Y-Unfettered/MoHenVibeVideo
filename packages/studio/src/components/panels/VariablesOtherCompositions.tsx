@@ -16,6 +16,7 @@ import {
 } from "../../hooks/useProjectCompositionVariables";
 import {
   DeclarationForm,
+  VARIABLE_TYPE_LABELS,
   draftFromDeclaration,
   mergeDeclarationEdit,
 } from "./VariablesDeclarationForm";
@@ -52,17 +53,17 @@ function CompositionSection({
                 {decl.label}
               </span>
               <span className="rounded-sm bg-neutral-800 px-1 py-px font-mono text-[8px] text-neutral-500">
-                {decl.type}
+                {VARIABLE_TYPE_LABELS[decl.type]}
               </span>
               <span className="ml-auto flex items-center gap-1">
                 <RowAction
-                  label="Edit"
-                  title="Edit declaration"
+                  label="编辑"
+                  title="编辑声明"
                   onClick={() => onToggleEdit(editing ? null : key)}
                 />
                 <RowAction
                   label="✕"
-                  title="Remove declaration"
+                  title="移除声明"
                   danger
                   onClick={() => onRemove(group.path, decl.id)}
                 />
@@ -72,7 +73,7 @@ function CompositionSection({
             {editing && (
               <DeclarationForm
                 initial={draftFromDeclaration(decl)}
-                submitLabel="Save"
+                submitLabel="保存"
                 onSubmit={(edited) => onSave(group.path, mergeDeclarationEdit(decl, edited))}
                 onCancel={() => onToggleEdit(null)}
               />
@@ -119,7 +120,7 @@ export function VariablesOtherCompositions({
   const onSave = useCallback(
     (path: string, decl: CompositionVariable) => {
       setEditingKey(null);
-      void editInFile(path, `Update variable "${decl.id}"`, (s: Composition) =>
+      void editInFile(path, `更新变量「${decl.id}」`, (s: Composition) =>
         s.updateVariableDeclaration(decl.id, decl),
       ).then(() => setSelfRefresh((r) => r + 1));
     },
@@ -127,7 +128,7 @@ export function VariablesOtherCompositions({
   );
   const onRemove = useCallback(
     (path: string, id: string) => {
-      void editInFile(path, `Remove variable "${id}"`, (s: Composition) =>
+      void editInFile(path, `移除变量「${id}」`, (s: Composition) =>
         s.removeVariableDeclaration(id),
       ).then(() => setSelfRefresh((r) => r + 1));
     },
@@ -139,7 +140,7 @@ export function VariablesOtherCompositions({
   return (
     <div className="space-y-3 border-t border-neutral-800 pt-3">
       <p className="text-[9px] font-medium uppercase tracking-wider text-neutral-600">
-        Other compositions
+        其他合成
       </p>
       {groups.map((group) => (
         <CompositionSection

@@ -488,10 +488,10 @@ describe("AudioFxGroup dynamic carve", () => {
     );
     const { host, onSetAttributeQuiet } = mount({ "fx-chain": CHAIN, ...dataAttributes });
     document.getElementById("bed")?.setAttribute("src", "bed.wav");
-    act(() => byTextButton(host, "Audio FX")?.click());
-    act(() => byTextButton(host, "+ effect")?.click());
+    act(() => byTextButton(host, "音频效果")?.click());
+    act(() => byTextButton(host, "+ 效果")?.click());
     await act(async () => {
-      byTextButton(host, "Even Out Levels")?.click();
+      byTextButton(host, "均衡电平")?.click();
       await new Promise((r) => setTimeout(r, 0));
       await new Promise((r) => setTimeout(r, 0));
     });
@@ -511,10 +511,10 @@ describe("AudioFxGroup dynamic carve", () => {
     vi.stubGlobal("mediaHeaderSeconds", () => 3600);
     const { host, onSetAttributeQuiet } = mount({ "fx-chain": CHAIN });
     document.getElementById("bed")?.setAttribute("src", "bed.wav");
-    act(() => byTextButton(host, "Audio FX")?.click());
-    act(() => byTextButton(host, "+ effect")?.click());
+    act(() => byTextButton(host, "音频效果")?.click());
+    act(() => byTextButton(host, "+ 效果")?.click());
     await act(async () => {
-      byTextButton(host, "Even Out Levels")?.click();
+      byTextButton(host, "均衡电平")?.click();
       await new Promise((r) => setTimeout(r, 0));
       await new Promise((r) => setTimeout(r, 0));
     });
@@ -566,10 +566,10 @@ describe("AudioFxGroup dynamic carve", () => {
     );
 
   async function runLeveller(host: HTMLElement): Promise<void> {
-    act(() => byTextButton(host, "Audio FX")?.click());
-    act(() => byTextButton(host, "+ effect")?.click());
+    act(() => byTextButton(host, "音频效果")?.click());
+    act(() => byTextButton(host, "+ 效果")?.click());
     await act(async () => {
-      byTextButton(host, "Even Out Levels")?.click();
+      byTextButton(host, "均衡电平")?.click();
       await new Promise((r) => setTimeout(r, 0));
       await new Promise((r) => setTimeout(r, 0));
     });
@@ -685,7 +685,7 @@ describe("AudioFxGroup dynamic carve", () => {
       "fx-chain": JSON.stringify(chain),
       automation: JSON.stringify(automation),
     });
-    act(() => byTextButton(host, "Audio FX")?.click());
+    act(() => byTextButton(host, "音频效果")?.click());
     act(() => host.querySelector<HTMLElement>(".hf-fx-preset-run-remove")?.click());
 
     const write = onSetAttributeQuiet.mock.calls.filter((c) => c[0] === "data-automation").at(-1);
@@ -703,7 +703,7 @@ describe("AudioFxGroup dynamic carve", () => {
     const store = () => usePlayerStore.getState();
 
     const hoverPreset = (host: HTMLElement) => {
-      act(() => byTextButton(host, "Presets")?.click());
+      act(() => byTextButton(host, "预设")?.click());
       act(() => host.querySelector<HTMLElement>(".hf-fx-preset-item")?.focus());
     };
     const leaveShelf = (host: HTMLElement) =>
@@ -766,8 +766,8 @@ describe("AudioFxGroup dynamic carve", () => {
     const { release, decoded } = stubGatedDecode();
     const { host, onSetAttributeLive } = mount({ "fx-chain": CHAIN });
     document.getElementById("bed")?.setAttribute("src", "bed.wav");
-    act(() => byTextButton(host, "+ effect")?.click());
-    const level = byTextButton(host, "Even Out Levels");
+    act(() => byTextButton(host, "+ 效果")?.click());
+    const level = byTextButton(host, "均衡电平");
     expect(level, "the levelling button was not offered").toBeTruthy();
     act(() => level?.focus());
     // Gone again before the decode finishes.
@@ -796,8 +796,8 @@ describe("AudioFxGroup dynamic carve", () => {
     const { release, decoded } = stubGatedDecode();
     const { host, onSetAttributeLive } = mount({ "fx-chain": CHAIN });
     document.getElementById("bed")?.setAttribute("src", "bed.wav");
-    act(() => byTextButton(host, "+ effect")?.click());
-    act(() => byTextButton(host, "Even Out Levels")?.focus());
+    act(() => byTextButton(host, "+ 效果")?.click());
+    act(() => byTextButton(host, "均衡电平")?.focus());
     // Straight to a neighbour, without ever leaving the shelf.
     act(() =>
       byTextButton(host, EFFECT_COPY.reverb?.title ?? "")?.dispatchEvent(

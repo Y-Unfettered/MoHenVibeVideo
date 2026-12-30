@@ -129,7 +129,7 @@ describe("readClipEffects", () => {
         clipPath: "inset(0px 20px)",
         carve: "{}",
       }),
-    ).toEqual(["Look: Warm daylight", "Voice: Clean", "Crop", "Ducked"]);
+    ).toEqual(["画面风格：暖阳", "人声：干净", "裁剪", "已闪避"]);
   });
 
   it("names a hand-added effect and skips disabled and carve-generated nodes", () => {
@@ -148,7 +148,7 @@ describe("readClipEffects", () => {
 
   it("reads a hand-made grading without a menu preset as a Look", () => {
     expect(readClipEffects({ ...baseState, colorGrading: '{"adjust":{"contrast":0.2}}' })).toEqual([
-      "Look",
+      "画面风格",
     ]);
   });
 });
@@ -157,7 +157,7 @@ describe("clipVolumeBadge", () => {
   it("shows volume off 100% and Muted only on a clip with sound", () => {
     expect(clipVolumeBadge({ ...baseState, volume: 1.8 })).toBe("180%");
     expect(clipVolumeBadge(baseState)).toBeNull();
-    expect(clipVolumeBadge({ ...baseState, tag: "audio", muted: true })).toBe("Muted");
+    expect(clipVolumeBadge({ ...baseState, tag: "audio", muted: true })).toBe("已静音");
     expect(clipVolumeBadge({ ...baseState, hasSound: false, muted: true })).toBeNull();
   });
 });
@@ -171,7 +171,7 @@ describe("clipSpeedSuffix", () => {
   });
 
   it("shows a rate lane as a ramp, whatever the base rate", () => {
-    expect(clipSpeedSuffix(2, rampAutomation)).toBe(" [ramp]");
-    expect(clipSpeedSuffix(1, rampAutomation)).toBe(" [ramp]");
+    expect(clipSpeedSuffix(2, rampAutomation)).toBe(" [速度渐变]");
+    expect(clipSpeedSuffix(1, rampAutomation)).toBe(" [速度渐变]");
   });
 });

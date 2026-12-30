@@ -69,7 +69,7 @@ export function useDomEditPersist({
       expectedProjectId: string,
     ) => {
       if (projectIdRef.current !== expectedProjectId) {
-        throw new Error("Active project changed before the edit could be saved");
+        throw new Error("活动项目已变更，无法保存此编辑");
       }
       const pid = expectedProjectId;
       if (options?.shouldSave && !options.shouldSave()) return;
@@ -84,7 +84,7 @@ export function useDomEditPersist({
       const readTarget = async (): Promise<string | null> => {
         const content = await readProjectFileContent(pid, targetPath);
         if (projectIdRef.current !== expectedProjectId) {
-          throw new Error("Active project changed before the edit could be saved");
+          throw new Error("活动项目已变更，无法保存此编辑");
         }
         return options?.shouldSave && !options.shouldSave() ? null : content;
       };
@@ -103,8 +103,8 @@ export function useDomEditPersist({
       const unsafeFields = findUnsafeDomPatchValues(patchBody);
       if (unsafeFields.length > 0) {
         const fields = formatUnsafeFieldList(unsafeFields);
-        showToast("Couldn't save edit because it contains invalid layout values", "error");
-        throw new DomEditPersistUnsafeValueError(`DOM patch contains unsafe values: ${fields}`, {
+        showToast("无法保存编辑，因为它包含无效的布局值", "error");
+        throw new DomEditPersistUnsafeValueError(`DOM 补丁包含不安全的值：${fields}`, {
           alreadyToasted: true,
         });
       }
@@ -131,7 +131,7 @@ export function useDomEditPersist({
       }
 
       const history = {
-        label: options?.label ?? "Edit layer",
+        label: options?.label ?? "编辑图层",
         coalesceKey: options?.coalesceKey,
         coalesceMs: options?.coalesceMs,
       };
@@ -222,7 +222,7 @@ export function useDomEditPersist({
   const persistDomEditOperations: PersistDomEditOperations = useCallback(
     (selection, operations, options) => {
       const expectedProjectId = projectIdRef.current;
-      if (!expectedProjectId) return Promise.reject(new Error("No active project"));
+      if (!expectedProjectId) return Promise.reject(new Error("没有活动项目"));
       // Counted, so a preview reload requested before this save settles is not shown over it.
       const save = () =>
         queueDomEditSave(() =>

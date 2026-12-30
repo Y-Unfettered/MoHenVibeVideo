@@ -28,7 +28,6 @@ import type {
   TimelineGroupMoveChange,
 } from "./useTimelineGroupEditing";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { countOf } from "../utils/countOf";
 import {
   enqueueTimelineEdit,
   isClosed,
@@ -141,13 +140,13 @@ export function useTimelineDeleteOps({
       onSettled?: (ok: boolean) => void,
     ) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         onSettled?.(false);
         return;
       }
       if (!editQueueRef.projectId) {
         onSettled?.(false);
-        throw new Error("No active project");
+        throw new Error("没有活动项目");
       }
       const [element] = selection;
       if (!element) {
@@ -155,7 +154,7 @@ export function useTimelineDeleteOps({
         return;
       }
       const label =
-        selection.length === 1 ? getTimelineElementLabel(element) : `${selection.length} clips`;
+        selection.length === 1 ? getTimelineElementLabel(element) : `${selection.length} 个片段`;
 
       // One file per delete pass. Every element in a marquee selection lives in
       // the composition being edited, so they share a target; anything that
@@ -167,7 +166,7 @@ export function useTimelineDeleteOps({
       try {
         // Shared with the ripple move below so a folded ripple is one undo step with the delete.
         const step = timingGestureStep("main-track-ripple-delete");
-        const deleteHistoryLabel = "Delete timeline clip";
+        const deleteHistoryLabel = "删除时间线片段";
         const deletedKeys = new Set(sameFile.map((te) => te.key ?? te.id));
         const { elements } = usePlayerStore.getState();
         const survivors = elements.filter((te) => !deletedKeys.has(te.key ?? te.id));
@@ -215,7 +214,7 @@ export function useTimelineDeleteOps({
               const patchTargets = sameFile.map((target) => {
                 const patchTarget = buildPatchTarget(target);
                 if (!patchTarget) {
-                  throw new Error(`Timeline element ${target.id} is missing a patchable target`);
+                  throw new Error(`时间线元素 ${target.id} 缺少可修补的目标`);
                 }
                 return patchTarget;
               });
@@ -233,7 +232,7 @@ export function useTimelineDeleteOps({
               if (!removeResponse.ok) {
                 throw await createStudioSaveHttpError(
                   removeResponse,
-                  `Failed to delete ${countOf(sameFile.length, "clip")} from ${targetPath}`,
+                  `从 ${targetPath} 删除 ${sameFile.length} 个片段失败`,
                   { path: targetPath },
                 );
               }
@@ -292,7 +291,7 @@ export function useTimelineDeleteOps({
             rippleFailed = true;
             whileShown(editQueueRef, () => undoRippleShift(rippleChanges, []));
             console.error("[Timeline] ripple-edit failed to persist after delete", error);
-            showToast("Clip deleted, but the gap could not be closed.", "error");
+            showToast("片段已删除，但无法闭合间隙。", "error");
           }
         }
 
@@ -313,14 +312,14 @@ export function useTimelineDeleteOps({
         if (rippleChanges && !rippleFailed && !rippleNoticeShownRef.current) {
           rippleNoticeShownRef.current = true;
           showToast(
-            `Ripple closed the gap on the main track. Undo (${keyHint("undo")}) restores it, or turn off ` +
-              "Ripple in the timeline toolbar.",
+            `波纹编辑已闭合主轨道上的间隙。撤销（${keyHint("undo")}）可恢复，或关闭` +
+              "时间线工具栏中的波纹编辑。",
             "info",
           );
         }
       } catch (error) {
         onSettled?.(false);
-        const message = error instanceof Error ? error.message : "Failed to delete timeline clip";
+        const message = error instanceof Error ? error.message : "删除时间线片段失败";
         showToast(message);
       }
     },

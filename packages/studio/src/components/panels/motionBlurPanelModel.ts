@@ -101,9 +101,9 @@ export const sameAttributes = (a: RootAttributes | null, b: RootAttributes | nul
 export type BlurLevel = "off" | "subtle" | "strong";
 
 export const BLUR_LEVELS: ReadonlyArray<{ level: BlurLevel; label: string }> = [
-  { level: "off", label: "Off" },
-  { level: "subtle", label: "Subtle" },
-  { level: "strong", label: "Strong" },
+  { level: "off", label: "关" },
+  { level: "subtle", label: "轻微" },
+  { level: "strong", label: "强" },
 ];
 
 /** Subtle is the default blur; Strong opens the shutter and the samples as far as they go. */

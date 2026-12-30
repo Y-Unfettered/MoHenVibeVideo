@@ -42,7 +42,7 @@ export function FlatEffectsAccessory({
     <button
       type="button"
       data-flat-effects-reset="true"
-      title="Reset effects"
+      title="重置效果"
       onClick={(event) => {
         event.stopPropagation();
         track("button", "Reset effects");
@@ -78,7 +78,7 @@ export function FlatEffectsSection({
   const track = useTrackDesignInput();
   const activeEffects = EFFECT_SPECS.filter((effect) => grading.effects[effect.key] > 0.0001);
   const [catalogOpen, setCatalogOpen] = useState(activeEffects.length === 0);
-  const [catalogGroup, setCatalogGroup] = useState(EFFECT_GROUPS[0].label);
+  const [catalogGroup, setCatalogGroup] = useState(EFFECT_GROUPS[0].id);
   const [selectedKey, setSelectedKey] = useState<HfColorGradingActiveEffectKey | null>(
     activeEffects[0]?.key ?? null,
   );
@@ -87,7 +87,7 @@ export function FlatEffectsSection({
 
   useEffect(() => {
     if (!catalogOpen) return;
-    const group = EFFECT_GROUPS.find((candidate) => candidate.label === catalogGroup);
+    const group = EFFECT_GROUPS.find((candidate) => candidate.id === catalogGroup);
     if (!group) return;
     const effectKeys = group.effects.map((effect) => effect.key);
     if (previews.status !== "loading" && effectKeys.some((effect) => !previews.images[effect])) {
@@ -193,10 +193,10 @@ export function FlatEffectsSection({
         ) : (
           <>
             <div className="flex items-center justify-between">
-              <span className="text-[11px] text-panel-text-3">Custom palette</span>
+              <span className="text-[11px] text-panel-text-3">自定义调色板</span>
               <button
                 type="button"
-                title="Use default palette"
+                title="使用默认调色板"
                 onClick={() => onCommitColorGrading({ ...grading, palette: null })}
                 className="text-panel-text-4 hover:text-panel-text-1"
               >
@@ -208,7 +208,7 @@ export function FlatEffectsSection({
                 <span key={`${index}-${color}`} className="group/swatch relative">
                   <input
                     type="color"
-                    aria-label={`Palette color ${index + 1}`}
+                    aria-label={`调色板颜色 ${index + 1}`}
                     value={color}
                     onChange={(event) => {
                       const nextPalette = [...palette];
@@ -220,7 +220,7 @@ export function FlatEffectsSection({
                   {palette.length > 2 && (
                     <button
                       type="button"
-                      aria-label={`Remove palette color ${index + 1}`}
+                      aria-label={`移除调色板颜色 ${index + 1}`}
                       onClick={() =>
                         onCommitColorGrading({
                           ...grading,
@@ -237,7 +237,7 @@ export function FlatEffectsSection({
               {palette.length < 6 && (
                 <button
                   type="button"
-                  aria-label="Add palette color"
+                  aria-label="添加调色板颜色"
                   onClick={() =>
                     onCommitColorGrading({
                       ...grading,
@@ -277,7 +277,7 @@ export function FlatEffectsSection({
               >
                 <span>{effect.label}</span>
                 <span className="text-[9px] text-panel-text-5">
-                  {selected ? "Editing" : "Active"}
+                  {selected ? "编辑中" : "已启用"}
                 </span>
               </button>
             );
@@ -297,7 +297,7 @@ export function FlatEffectsSection({
             <span className="flex items-center gap-2">
               <button
                 type="button"
-                title={`Reset ${selectedEffect.label}`}
+                title={`重置${selectedEffect.label}`}
                 onClick={() => applyEffect(selectedEffect)}
                 className="text-panel-text-4 hover:text-panel-text-1"
               >
@@ -305,7 +305,7 @@ export function FlatEffectsSection({
               </button>
               <button
                 type="button"
-                title={`Remove ${selectedEffect.label}`}
+                title={`移除${selectedEffect.label}`}
                 onClick={() => removeEffect(selectedEffect)}
                 className="text-panel-text-4 hover:text-danger-ink"
               >
@@ -315,7 +315,7 @@ export function FlatEffectsSection({
           </div>
           {selectedEffect.showMaster !== false && (
             <FlatSlider
-              label={selectedEffect.masterLabel ?? "Mix"}
+              label={selectedEffect.masterLabel ?? "混合量"}
               value={grading.effects[selectedEffect.key] * 100}
               min={0}
               max={selectedEffect.max ?? 100}
@@ -361,19 +361,19 @@ export function FlatEffectsSection({
         <div data-flat-effects-catalog="true" className="space-y-2">
           <div
             role="tablist"
-            aria-label="Effect families"
+            aria-label="效果分类"
             className="grid grid-cols-4 gap-px overflow-hidden border border-panel-hairline bg-panel-hairline"
           >
             {EFFECT_GROUPS.map((group) => (
               <button
-                key={group.label}
+                key={group.id}
                 type="button"
                 role="tab"
-                aria-selected={catalogGroup === group.label}
-                data-flat-effect-group={group.label}
-                onClick={() => setCatalogGroup(group.label)}
+                aria-selected={catalogGroup === group.id}
+                data-flat-effect-group={group.id}
+                onClick={() => setCatalogGroup(group.id)}
                 className={`min-h-[25px] min-w-0 truncate bg-panel-bg px-2 text-[9px] ${
-                  catalogGroup === group.label
+                  catalogGroup === group.id
                     ? "font-medium text-accent-ink"
                     : "text-panel-text-4 hover:text-panel-text-1"
                 }`}
@@ -382,8 +382,8 @@ export function FlatEffectsSection({
               </button>
             ))}
           </div>
-          {EFFECT_GROUPS.filter((group) => group.label === catalogGroup).map((group) => (
-            <section key={group.label} className="space-y-1" role="tabpanel">
+          {EFFECT_GROUPS.filter((group) => group.id === catalogGroup).map((group) => (
+            <section key={group.id} className="space-y-1" role="tabpanel">
               <div className={FLAT_PREVIEW_GRID}>
                 {group.presets?.map((presetId) => {
                   const preset = HF_COLOR_GRADING_EFFECT_PRESETS.find(
@@ -446,7 +446,7 @@ export function FlatEffectsSection({
                       type="button"
                       data-flat-effect-option={effect.key}
                       aria-pressed={active}
-                      title={`Preview ${effect.label}`}
+                      title={`预览${effect.label}`}
                       onPointerEnter={() =>
                         onPreviewColorGrading(resolveEffect(effect), {
                           animatedPreview: { kind: "effects", id: effect.key },

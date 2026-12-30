@@ -127,9 +127,9 @@ function isKeyframeable(element: TimelineElement | undefined): boolean {
 }
 
 function splitTooltip(canSplit: boolean, splittable: boolean, shortcut: string) {
-  if (canSplit) return { label: "Split at playhead", shortcut };
+  if (canSplit) return { label: "在播放头处分割", shortcut };
   return {
-    label: splittable ? "Move the playhead inside the clip to split" : "Select a clip to split",
+    label: splittable ? "将播放头移入片段内再分割" : "选择要分割的片段",
   };
 }
 
@@ -239,13 +239,13 @@ export const TimelineToolbar = memo(function TimelineToolbar({
           <div aria-hidden="true" className="mx-1 h-4 w-px bg-neutral-800" />
           <LinkedSelectionToggle />
           <Tooltip
-            label={timelineSnapEnabled ? "Snapping on" : "Snapping off"}
+            label={timelineSnapEnabled ? "吸附已开" : "吸附已关"}
             shortcut={keyHint("timelineSnap", keys)}
           >
             <button
               type="button"
               onClick={() => setTimelineSnapEnabled(!timelineSnapEnabled)}
-              aria-label="Toggle timeline snapping"
+              aria-label="切换时间线吸附"
               aria-pressed={timelineSnapEnabled}
               className={timelineSnapEnabled ? flatActive : flatIdle}
             >
@@ -255,14 +255,14 @@ export const TimelineToolbar = memo(function TimelineToolbar({
           <Tooltip
             label={
               rippleEditEnabled
-                ? "Ripple on: keeps the main track gapless"
-                : "Ripple off: deleting a main-track clip leaves a gap"
+                ? "波纹编辑已开：主轨道保持无间隙"
+                : "波纹编辑已关：删除主轨道片段会留下间隙"
             }
           >
             <button
               type="button"
               onClick={() => setRippleEditEnabled(!rippleEditEnabled)}
-              aria-label="Toggle ripple edit"
+              aria-label="切换波纹编辑"
               aria-pressed={rippleEditEnabled}
               className={rippleEditEnabled ? flatActive : flatIdle}
             >
@@ -270,11 +270,11 @@ export const TimelineToolbar = memo(function TimelineToolbar({
             </button>
           </Tooltip>
           {projectHasAudio && (
-            <Tooltip label={audioMetersVisible ? "Hide audio meters" : "Show audio meters"}>
+            <Tooltip label={audioMetersVisible ? "隐藏音频表" : "显示音频表"}>
               <button
                 type="button"
                 onClick={() => setAudioMetersVisible(!audioMetersVisible)}
-                aria-label="Toggle audio meters"
+                aria-label="切换音频表"
                 aria-pressed={audioMetersVisible}
                 className={audioMetersVisible ? flatActive : flatIdle}
               >
@@ -289,22 +289,22 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <Tooltip
                 label={
                   keyframePathEndpoint
-                    ? "Motion path endpoints cannot be removed"
+                    ? "运动路径端点无法移除"
                     : !onToggleKeyframe
-                      ? "Select an animated element to add keyframes"
+                      ? "选择带动画的元素以添加关键帧"
                       : keyframeIsMotionPath
                         ? keyframeWillExtend
-                          ? "Extend motion path to playhead"
+                          ? "将运动路径延伸至播放头"
                           : keyframeState === "active"
-                            ? "Remove waypoint from motion path"
-                            : "Add waypoint to motion path"
+                            ? "从运动路径移除途径点"
+                            : "向运动路径添加途径点"
                         : keyframeState === "active"
-                          ? "Remove keyframe at playhead"
+                          ? "移除播放头处关键帧"
                           : keyframeState === "inactive"
                             ? keyframeWillExtend
-                              ? "Add keyframe at playhead, extends animation"
-                              : "Add keyframe at playhead"
-                            : "Add keyframe"
+                              ? "在播放头处添加关键帧并延伸动画"
+                              : "在播放头处添加关键帧"
+                            : "添加关键帧"
                 }
                 shortcut={keyframePathEndpoint || !onToggleKeyframe ? undefined : kf}
               >
@@ -314,16 +314,16 @@ export const TimelineToolbar = memo(function TimelineToolbar({
                   onClick={onToggleKeyframe}
                   aria-label={
                     keyframePathEndpoint
-                      ? "Motion path endpoint"
+                      ? "运动路径端点"
                       : keyframeIsMotionPath
                         ? keyframeState === "active"
-                          ? "Remove motion path waypoint"
+                          ? "移除运动路径途径点"
                           : keyframeWillExtend
-                            ? "Extend motion path to playhead"
-                            : "Add motion path waypoint"
+                            ? "将运动路径延伸至播放头"
+                            : "添加运动路径途径点"
                         : keyframeState === "active"
-                          ? "Remove keyframe at playhead"
-                          : "Add keyframe at playhead"
+                          ? "移除播放头处关键帧"
+                          : "在播放头处添加关键帧"
                   }
                   className={
                     !onToggleKeyframe
@@ -354,14 +354,14 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <Tooltip
                 label={
                   autoKeyframeEnabled
-                    ? "Auto-record manual edits as keyframes (click to turn off)"
-                    : "Manual edits will not be recorded as keyframes (click to turn on)"
+                    ? "自动将手动编辑记录为关键帧（点击关闭）"
+                    : "手动编辑不会记录为关键帧（点击开启）"
                 }
               >
                 <button
                   type="button"
                   onClick={() => setAutoKeyframeEnabled(!autoKeyframeEnabled)}
-                  aria-label="Auto-record manual edits as keyframes"
+                  aria-label="自动将手动编辑记录为关键帧"
                   aria-pressed={autoKeyframeEnabled}
                   className={`${flatBtn} active:scale-[0.98] hover:bg-hover ${
                     autoKeyframeEnabled
@@ -405,7 +405,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
                   <button
                     type="button"
                     disabled={!canSplit}
-                    aria-label="Split at playhead"
+                    aria-label="在播放头处分割"
                     onClick={() => {
                       if (canSplit && el) onSplitElement(el, currentTime);
                     }}
@@ -442,16 +442,16 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <Tooltip
                 label={
                   !beatAnalysisReady
-                    ? "Add a music track with beat analysis to place beats"
+                    ? "添加带节拍分析的音乐轨道以放置节拍点"
                     : canAdd
-                      ? "Add beat at playhead"
-                      : "A beat already exists at the playhead"
+                      ? "在播放头处添加节拍点"
+                      : "播放头处已有节拍点"
                 }
               >
                 <button
                   type="button"
                   disabled={!canAdd}
-                  aria-label="Add beat at playhead"
+                  aria-label="在播放头处添加节拍点"
                   onClick={() => {
                     if (canAdd) addBeatAtCompositionTime(currentTime);
                   }}
@@ -480,16 +480,16 @@ export const TimelineToolbar = memo(function TimelineToolbar({
           <Tooltip
             label={
               thumbnailsVisible
-                ? "Hide thumbnails: labels only"
-                : "Show thumbnails: posters stay visible; richer previews appear on interaction"
+                ? "隐藏缩略图：仅显示标签"
+                : "显示缩略图：海报保持可见，交互时显示更丰富的预览"
             }
           >
             <button
               type="button"
               aria-label={
                 thumbnailsVisible
-                  ? "Hide thumbnails: labels only"
-                  : "Show thumbnails: posters stay visible; richer previews appear on interaction"
+                  ? "隐藏缩略图：仅显示标签"
+                  : "显示缩略图：海报保持可见，交互时显示更丰富的预览"
               }
               aria-pressed={thumbnailsVisible}
               onClick={() => setThumbnailMode(thumbnailsVisible ? "hidden" : "adaptive")}
@@ -504,7 +504,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
           </Tooltip>
           <Tooltip
             label={
-              canZoomSelection ? "Zoom to selected clips" : "Select a clip to zoom the timeline"
+              canZoomSelection ? "缩放至所选片段" : "选择片段以缩放时间线"
             }
             shortcut={canZoomSelection ? keyHint("zoomSelection", keys) : undefined}
           >
@@ -512,7 +512,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               type="button"
               disabled={!canZoomSelection}
               aria-label={
-                canZoomSelection ? "Zoom to selected clips" : "Select a clip to zoom the timeline"
+                canZoomSelection ? "缩放至所选片段" : "选择片段以缩放时间线"
               }
               onClick={() => zoomTimelineToSelectedClips()}
               className={canZoomSelection ? flatIdle : flatDisabled}
@@ -520,11 +520,11 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <FrameCorners size={16} aria-hidden="true" />
             </button>
           </Tooltip>
-          <Tooltip label="Fit timeline to width">
+          <Tooltip label="时间线适应宽度">
             <button
               type="button"
               onClick={() => setZoomMode("fit")}
-              aria-label="Fit timeline to width"
+              aria-label="时间线适应宽度"
               aria-pressed={zoomMode === "fit"}
               className={`h-7 px-2 rounded-md text-[11px] font-medium transition-colors ${
                 zoomMode === "fit"
@@ -535,10 +535,10 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <ArrowsOutLineHorizontal size={16} aria-hidden="true" />
             </button>
           </Tooltip>
-          <Tooltip label="Zoom out">
+          <Tooltip label="缩小">
             <button
               type="button"
-              aria-label="Zoom out"
+              aria-label="缩小"
               onClick={() => zoomTimelineStep("out")}
               className={flatIdle}
             >
@@ -551,7 +551,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
             max="100"
             value={timelineZoomPercentToSlider(displayedTimelineZoomPercent, timelineFitPps)}
             title={`${displayedTimelineZoomPercent}%`}
-            aria-label="Timeline zoom"
+            aria-label="时间线缩放"
             onChange={(e) =>
               setManualZoomPercent(
                 timelineSliderToZoomPercent(Number(e.target.value), timelineFitPps),
@@ -561,22 +561,22 @@ export const TimelineToolbar = memo(function TimelineToolbar({
             // track stays 2px and the thumb 10px, only the pointer box grows.
             className="mx-1 h-6 w-[96px] cursor-pointer appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-[2px] [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-neutral-700 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-[10px] [&::-webkit-slider-thumb]:h-[10px] [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-text-0 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:shadow-[0_0_0_2px_#0a0a0a,0_1px_3px_rgba(0,0,0,0.5)] [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb:active]:cursor-grabbing"
           />
-          <Tooltip label="Zoom in">
+          <Tooltip label="放大">
             <button
               type="button"
-              aria-label="Zoom in"
+              aria-label="放大"
               onClick={() => zoomTimelineStep("in")}
               className={flatIdle}
             >
               <MagnifyingGlassPlus size={16} aria-hidden="true" />
             </button>
           </Tooltip>
-          {/* Numeric zoom readout (main-parity): "Fit" in fit mode, N% in manual. */}
+          {/* Numeric zoom readout (main-parity): "适应" in fit mode, N% in manual. */}
           <span
             className="ml-1 w-[38px] text-right font-mono text-[11px] tabular-nums text-neutral-500 select-none"
-            aria-label="Timeline zoom level"
+            aria-label="时间线缩放级别"
           >
-            {showsFit ? "Fit" : `${displayedTimelineZoomPercent}%`}
+            {showsFit ? "适应" : `${displayedTimelineZoomPercent}%`}
           </span>
         </div>
       </div>

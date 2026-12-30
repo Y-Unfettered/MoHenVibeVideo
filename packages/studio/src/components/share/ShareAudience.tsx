@@ -5,18 +5,18 @@ import { isAudience } from "./localShareClient";
 import type { QuickShareModel } from "./useQuickShare";
 
 const AUDIENCES = {
-  public: { label: "Anyone with the link", detail: "Anyone you send the link to", icon: Globe },
+  public: { label: "任何持有链接的人", detail: "你发送链接给的任何人", icon: Globe },
   team: {
-    label: "Anyone in this workspace",
-    detail: "People in your signed-in workspace",
+    label: "此工作区中的任何人",
+    detail: "你已登录工作区中的成员",
     icon: Users,
   },
   invite: {
-    label: "Only invited people",
-    detail: "People you add in Manage sharing",
+    label: "仅受邀人员",
+    detail: "你在「管理分享」中添加的人员",
     icon: UserPlus,
   },
-  private: { label: "Only you", detail: "Only you can access this share", icon: Lock },
+  private: { label: "仅你", detail: "只有你能访问此分享", icon: Lock },
 };
 export const audienceLabel = (audience: LocalShareAudience) => AUDIENCES[audience].label;
 
@@ -34,12 +34,12 @@ export function ShareAudience({
   if (snapshot.share.state !== "not_shared") choices.push("private");
   return (
     <Menu
-      aria-label="Who can access"
+      aria-label="谁可以访问"
       className="w-80 max-w-[calc(100vw-2rem)] rounded-xl p-1.5"
       trigger={
         <button
           type="button"
-          aria-label="Who can access"
+          aria-label="谁可以访问"
           disabled={model.busy || snapshot.share.state === "unavailable"}
           className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-left text-step-13 hover:bg-hover disabled:opacity-40"
         >
@@ -47,7 +47,7 @@ export function ShareAudience({
             <Icon size={16} aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1 font-semibold">
-            {selected?.label ?? "Choose who can access"}
+            {selected?.label ?? "选择谁可以访问"}
           </span>
           <CaretDown size={14} aria-hidden="true" />
         </button>
@@ -88,7 +88,7 @@ export function ShareAudience({
                     ) : null}
                   </span>
                   <span className="block whitespace-normal text-step-11 text-text-3">
-                    {needsPro ? "Upgrade to Pro to use this option" : option.detail}
+                    {needsPro ? "升级到 Pro 以使用此选项" : option.detail}
                   </span>
                 </span>
               </span>
@@ -99,8 +99,7 @@ export function ShareAudience({
       {space?.plan === "free" &&
       (!space.audiences.includes("team") || !space.audiences.includes("invite")) ? (
         <p className="mx-2 mt-1 border-t border-border px-1 py-2 text-step-11 text-text-2">
-          Free includes anyone-with-the-link sharing. Upgrade to Pro for workspace and invite-only
-          sharing.
+          免费版包含链接分享。升级到 Pro 可使用工作区分享与仅邀请分享。
         </p>
       ) : null}
     </Menu>

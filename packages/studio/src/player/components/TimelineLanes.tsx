@@ -17,7 +17,7 @@ import {
   resolveTrackKeyframeClip,
   trackShowsBeatStrip,
 } from "./useTimelineTrackLayout";
-import { trackDisplayNumber, trackDisplaySuffix } from "./timelineTrackDisplay";
+import { localizeDisplayName, trackDisplayNumber, trackDisplaySuffix } from "./timelineTrackDisplay";
 import { clipTimingStart } from "../../hooks/gsapShared";
 import { useTimelineClipCapabilities } from "./timelineReadOnly";
 import { CLIP_Y, TRACK_H } from "./timelineLayout";
@@ -171,7 +171,7 @@ export function TimelineLanes({
   return (
     <div
       role="treegrid"
-      aria-label="Timeline tracks"
+      aria-label="时间线轨道"
       aria-rowcount={logicalRows.length}
       aria-colcount={2}
       onFocus={keyboard.onFocus}
@@ -323,12 +323,12 @@ export function TimelineLanes({
                 // What gets announced. `trackNum` is a fractional z-order sort
                 // key, so it stays out of every label and in every callback.
                 trackDisplayNumber={displayNumber}
-                trackLabel={
+                trackLabel={localizeDisplayName(
                   els[0]?.label ??
-                  els[0]?.domId ??
-                  els[0]?.id ??
-                  `Track${trackDisplaySuffix(displayNumber)}`
-                }
+                    els[0]?.domId ??
+                    els[0]?.id ??
+                    `轨道${trackDisplaySuffix(displayNumber)}`,
+                )}
                 lanesId={`${lanesId} ${automationLanesId}`}
                 contentOrigin={contentOrigin}
                 keyframeClip={keyframeClip}

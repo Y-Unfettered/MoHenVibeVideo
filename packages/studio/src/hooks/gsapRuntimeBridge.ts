@@ -306,7 +306,7 @@ export async function tryGsapDragIntercept(
           targetSelector: selector,
           keepAnimationId: keeper.id,
         },
-        { label: "Consolidate position writes", skipReload: true },
+        { label: "合并位置写入", skipReload: true },
       );
       workingAnimations = await fetchFallbackAnimations();
     } else {
@@ -499,7 +499,7 @@ export async function tryGsapRotationIntercept(
       pct,
       iframe,
       { commitMutation, fetchAnimations: fetchFallbackAnimations },
-      "Rotate animation",
+      "旋转动画",
     );
     return { status: "persisted" };
   }
@@ -510,7 +510,7 @@ export async function tryGsapRotationIntercept(
     { rotation: newRotation },
     iframe,
     { commitMutation, fetchAnimations: fetchFallbackAnimations, stamp },
-    { label: "Rotate", backfill: { rotation: newRotation }, holdFromStart: true },
+    { label: "旋转", backfill: { rotation: newRotation }, holdFromStart: true },
   );
 }
 

@@ -23,10 +23,10 @@ import type { HfAudioNameKind } from "@hyperframes/core/audio-carve";
  * Telephone is filters and saturation — nobody looks for it under either.
  */
 const FAMILY_LABEL: Record<HfAudioFxPresetFamily, string> = {
-  voice: "Voice",
-  repair: "Fix",
-  character: "Character",
-  space: "Space",
+  voice: "人声",
+  repair: "修复",
+  character: "特性",
+  space: "空间",
 };
 
 export interface FxPresetMenuProps {
@@ -115,9 +115,7 @@ export function FxPresetMenu({
               // The description says what it does; the count is doing real work
               // — it tells the author a preset IS a chain they can open and
               // edit, rather than an opaque setting they cannot follow.
-              title={`${preset.description} (${preset.nodes.length} effect${
-                preset.nodes.length === 1 ? "" : "s"
-              })`}
+              title={`${preset.description}（${preset.nodes.length} 个效果）`}
               onClick={() => onPick(preset.id)}
               onMouseEnter={() => {
                 reportAudition(preset.id);
@@ -143,7 +141,7 @@ export function FxPresetMenu({
                 <span className="hf-fx-preset-name">{preset.label}</span>
                 <span className="hf-fx-preset-count">
                   {" · "}
-                  {preset.nodes.length} effect{preset.nodes.length === 1 ? "" : "s"}
+                  {preset.nodes.length} 个效果
                 </span>
               </span>
               {/* Hovering a preset plays it, and playing is otherwise invisible:

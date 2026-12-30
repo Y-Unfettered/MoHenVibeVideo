@@ -39,6 +39,6 @@ describe("CompositionsPanel root badge source", () => {
     });
     const cards = host.querySelectorAll<HTMLElement>('[draggable="true"]');
     expect(cards).toHaveLength(1);
-    expect(cards[0]?.textContent).toContain("Root");
+    expect(cards[0]?.textContent).toContain("根");
   });
 });

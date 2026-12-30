@@ -58,7 +58,7 @@ describe("OutOfSyncBadge", () => {
     const { badge, onLinkEdit } = render(lateAudio);
     act(() => badge()?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const items = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-    expect(items.map((item) => item.textContent)).toEqual(["Move into Sync", "Slip into Sync"]);
+    expect(items.map((item) => item.textContent)).toEqual(["移动以同步", "滑动以同步"]);
     act(() => items[0]?.click());
     expect(onLinkEdit).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "move-into-sync", element: lateAudio, start: 1 }),

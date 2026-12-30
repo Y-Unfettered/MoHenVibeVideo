@@ -308,7 +308,7 @@ function readStaticValue(node: Expression | SpreadElement | null): unknown {
     case "ObjectExpression":
       return Object.fromEntries(node.properties.map(readStaticProperty));
   }
-  throw new SyntaxError("Transcript values must be static literals");
+  throw new SyntaxError("转录文本值必须是静态字面量");
 }
 
 function readSignedNumber(node: UnaryExpression): number {
@@ -317,7 +317,7 @@ function readSignedNumber(node: UnaryExpression): number {
     node.argument.type !== "Literal" ||
     typeof node.argument.value !== "number"
   ) {
-    throw new SyntaxError("Transcript unary expressions must be signed numeric literals");
+    throw new SyntaxError("转录文本一元表达式必须是带符号的数字字面量");
   }
   return node.operator === "-" ? -node.argument.value : node.argument.value;
 }
@@ -330,12 +330,12 @@ function readStaticProperty(property: Property | SpreadElement): [string | numbe
     property.shorthand ||
     property.computed
   ) {
-    throw new SyntaxError("Transcript properties must be static data");
+    throw new SyntaxError("转录文本属性必须是静态数据");
   }
   const key =
     property.key.type === "Identifier" ? property.key.name : readStaticValue(property.key);
   if (typeof key !== "string" && typeof key !== "number") {
-    throw new SyntaxError("Transcript property keys must be names or literals");
+    throw new SyntaxError("转录文本属性键必须是名称或字面量");
   }
   return [key, readStaticValue(property.value)];
 }

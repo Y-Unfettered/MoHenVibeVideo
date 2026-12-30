@@ -108,7 +108,7 @@ export function useCaptionSync(files: CaptionFiles) {
           error: String(error),
         });
         const held = error instanceof StudioSaveHttpError && error.heldFile ? error.message : null;
-        useCaptionStore.getState().setSyncError(held ?? "Caption changes couldn't be saved");
+        useCaptionStore.getState().setSyncError(held ?? "字幕更改无法保存");
       });
   }, []);
 
@@ -222,7 +222,7 @@ export function useCaptionSync(files: CaptionFiles) {
       // File exists but is unreadable — previous edits would silently not load.
       useCaptionStore
         .getState()
-        .setSyncError("caption-overrides.json is corrupt, so earlier caption edits didn't load");
+        .setSyncError("caption-overrides.json 已损坏，早先的字幕编辑未能加载");
     }
   }, []);
 

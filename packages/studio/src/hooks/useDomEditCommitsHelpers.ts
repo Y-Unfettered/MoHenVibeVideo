@@ -30,8 +30,8 @@ async function readErrorResponseBody(
 }
 
 function formatPatchRejectionMessage(body: { error?: string; fields?: string[] } | null): string {
-  if (!body?.error) return "Couldn't save edit";
-  return `Couldn't save edit: ${body.error}${formatFieldsSuffix(body.fields)}`;
+  if (!body?.error) return "无法保存编辑";
+  return `无法保存编辑：${body.error}${formatFieldsSuffix(body.fields)}`;
 }
 
 /** Human-readable identifier for a batch patch target (for the unmatched warning). */
@@ -56,7 +56,7 @@ function reportUnmatchedBatchPatches(batch: DomEditPatchBatch, matched: boolean[
   );
   trackStudioSaveFailure({
     source: "dom_edit",
-    error: new Error(`Batch patch target(s) unmatched: ${unmatchedIds.join(", ")}`),
+    error: new Error(`批量补丁目标未匹配：${unmatchedIds.join(", ")}`),
     filePath: batch.sourceFile,
     mutationType: "z-reorder-unmatched",
   });
@@ -141,7 +141,7 @@ export async function patchElementBatches(projectId: string, batches: DomEditPat
       !result.files.every(isAtomicElementPatchFile) ||
       (!result.durable && result.files.some((file) => file.changed))
     ) {
-      throw new StudioSaveHttpError("Invalid atomic element patch response", 502);
+      throw new StudioSaveHttpError("原子元素补丁响应无效", 502);
     }
     const files = result.files.map((file, index) => {
       const batch = batches[index];
@@ -151,7 +151,7 @@ export async function patchElementBatches(projectId: string, batches: DomEditPat
         file.sourceFile !== batch.sourceFile ||
         (matched.length !== 0 && matched.length !== batch.patches.length)
       ) {
-        throw new StudioSaveHttpError("Invalid atomic element patch response", 502);
+        throw new StudioSaveHttpError("原子元素补丁响应无效", 502);
       }
       reportUnmatchedBatchPatches(batch, matched);
       return {
@@ -208,7 +208,7 @@ export async function postPatchElement(
   if (!response.ok) {
     const held = await heldFileWordsOf(response, targetPath);
     showToast(held ?? formatPatchRejectionMessage(await readErrorResponseBody(response)), "error");
-    throw await createStudioSaveHttpError(response, `Failed to patch ${targetPath}`, {
+    throw await createStudioSaveHttpError(response, `修补 ${targetPath} 失败`, {
       alreadyToasted: true,
     });
   }
@@ -241,13 +241,13 @@ export async function assignGsapTargetAutoIdIfNeeded({
     operations: [{ type: "ensure-id", property: "id", value: autoId }],
   };
   if (findUnsafeDomPatchValues(patchBody).length > 0) {
-    showToast("Couldn't assign element id because the patch contains invalid values", "error");
+    showToast("无法分配元素 id，因为补丁包含无效值", "error");
     return null;
   }
   try {
     const { elementId } = await postPatchElement(projectId, targetPath, patchBody, showToast);
     if (elementId) return elementId;
-    showToast(`Couldn't assign element id: element not found in ${targetPath}`, "error");
+    showToast(`无法分配元素 id：在 ${targetPath} 中找不到元素`, "error");
     return null;
   } catch (error) {
     if (error instanceof StudioSaveHttpError && error.alreadyToasted) return null;
@@ -269,7 +269,7 @@ export async function writePreparedContent(
     return { content: preparedContent, failed: false };
   } catch (error) {
     showToast(
-      `Saved, but couldn't finish updating ${targetPath}: ${getErrorDetail(error)}`,
+      `已保存，但无法完成更新 ${targetPath}：${getErrorDetail(error)}`,
       "error",
     );
     return { content: patchedContent, failed: true };

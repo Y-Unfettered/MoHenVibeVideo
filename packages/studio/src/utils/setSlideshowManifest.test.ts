@@ -83,7 +83,7 @@ describe("persistSlideshowManifest — op construction", () => {
     expect(writeProjectFile).toHaveBeenCalledOnce();
     const written: string = writeProjectFile.mock.calls[0]?.[1] as string;
     expect(written).toContain('"sceneId": "scene-2"');
-    expect(recordEdit).toHaveBeenCalledWith(expect.objectContaining({ label: "Edit slideshow" }));
+    expect(recordEdit).toHaveBeenCalledWith(expect.objectContaining({ label: "编辑幻灯片" }));
   });
 
   it("inserts the island when none exists in the serialized HTML", async () => {

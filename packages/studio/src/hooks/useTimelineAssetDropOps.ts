@@ -100,7 +100,7 @@ export function useTimelineAssetDropOps({
       gesture: DropGesture = { placed: [], onNewTrack: false },
     ): Promise<TimelineElement | undefined> => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return undefined;
       }
       const targetPath = activeCompPath || "index.html";
@@ -108,11 +108,11 @@ export function useTimelineAssetDropOps({
         return undefined;
       }
       const pid = projectIdRef.current;
-      if (!pid) throw new Error("No active project");
+      if (!pid) throw new Error("没有活动项目");
 
       const kind = getTimelineAssetKind(assetPath);
       if (!kind) {
-        showToast("Only image, video, and audio assets can be dropped onto the timeline.");
+        showToast("只能将图片、视频和音频素材拖放到时间线上。");
         return undefined;
       }
 
@@ -180,7 +180,7 @@ export function useTimelineAssetDropOps({
 
         await saveProjectFilesWithHistory({
           projectId: pid,
-          label: "Add timeline asset",
+          label: "添加时间线素材",
           files: { [targetPath]: insertAsset },
           readFile: (path) => readFileContent(pid, path),
           writeFile: writeProjectFile,
@@ -201,7 +201,7 @@ export function useTimelineAssetDropOps({
         };
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : "Failed to drop asset onto timeline";
+          error instanceof Error ? error.message : "将素材拖放到时间线失败";
         showToast(message);
         return undefined;
       }
@@ -232,7 +232,7 @@ export function useTimelineAssetDropOps({
     // fallow-ignore-next-line complexity
     async (files: File[], placement?: TimelineDropPlacement) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return;
       }
       const targetPath = activeCompPath || "index.html";
@@ -282,7 +282,7 @@ export function useTimelineAssetDropOps({
   const handleTimelineCompositionDrop = useCallback(
     async (sourcePath: string, placement: Pick<TimelineElement, "start" | "track">) => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return;
       }
       const targetPath = activeCompPath || "index.html";
@@ -290,7 +290,7 @@ export function useTimelineAssetDropOps({
         return;
       }
       const pid = projectIdRef.current;
-      if (!pid) throw new Error("No active project");
+      if (!pid) throw new Error("没有活动项目");
       try {
         await commitTimelineCompositionInsertion({
           projectId: pid,
@@ -305,10 +305,10 @@ export function useTimelineAssetDropOps({
           resync: forceReloadSdkSession,
           refresh: reloadPreview,
         });
-        showToast("Composition added to the timeline.", "info");
+        showToast("已将合成添加到时间线。", "info");
       } catch (error) {
         showToast(
-          error instanceof Error ? error.message : "Failed to add composition to timeline",
+          error instanceof Error ? error.message : "将合成添加到时间线失败",
           "error",
         );
       }

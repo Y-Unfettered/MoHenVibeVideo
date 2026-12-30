@@ -59,8 +59,8 @@ describe("ClipMenuAudioItems in a host without Studio's shell", () => {
   it("offers Audio Gain and Duck from the timeline session and the live preview", () => {
     usePlayerStore.getState().beginTimelineSession("p1");
     mountPreview();
-    expect(render("gain").textContent).toContain("Audio Gain…");
-    expect(render("duck").textContent).toContain("Duck under voice");
+    expect(render("gain").textContent).toContain("音频增益…");
+    expect(render("duck").textContent).toContain("人声下闪避");
   });
 
   it("the dialog's loudness row normalizes through the session's project and onNotice", async () => {
@@ -75,12 +75,12 @@ describe("ClipMenuAudioItems in a host without Studio's shell", () => {
       l.textContent?.includes("−16 LUFS"),
     );
     act(() => loudness?.querySelector("input")?.click());
-    const ok = [...document.querySelectorAll("button")].find((b) => b.textContent === "OK");
+    const ok = [...document.querySelectorAll("button")].find((b) => b.textContent === "确定");
     await act(async () => ok?.click());
     await vi.waitFor(() => expect(onNotice).toHaveBeenCalled());
     const urls = fetchSpy.mock.calls.map((call) => String(call[0]));
     expect(urls).toContain("/api/projects/p1/loudness/normalize");
-    expect(setQuiet).toHaveBeenCalledWith(tour, "data-volume", "2", "Normalize loudness");
-    expect(onNotice).toHaveBeenCalledWith("Normalized to −16 LUFS (+6.0 dB)", "info");
+    expect(setQuiet).toHaveBeenCalledWith(tour, "data-volume", "2", "响度归一化");
+    expect(onNotice).toHaveBeenCalledWith("已归一化至 −16 LUFS（+6.0 dB）", "info");
   });
 });

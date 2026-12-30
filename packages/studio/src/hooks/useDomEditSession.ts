@@ -320,7 +320,7 @@ export function useDomEditSession({
     ) => {
       // Same structural edit the timeline delete refuses mid-recording.
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         options?.onSettled?.(false);
         return;
       }
@@ -353,7 +353,7 @@ export function useDomEditSession({
     const single = domEditSelectionRef.current;
     const members = group.length > 0 ? group : single ? [single] : [];
     if (members.length < 2) {
-      showToast("Select at least 2 elements to group", "info");
+      showToast("选择至少 2 个元素进行编组", "info");
       return;
     }
     // A layout group takes the members' bounding box; audio has no box (0x0),
@@ -361,8 +361,8 @@ export function useDomEditSession({
     if (members.some((m) => isAudioDomElement(m.element))) {
       showToast(
         members.every((m) => isAudioDomElement(m.element))
-          ? "Audio clips group into a bus. Use FX on the track header"
-          : "Can't group audio clips with layout elements",
+          ? "音频片段会编组为总线，请在轨道标题上使用效果"
+          : "无法将音频片段与布局元素编组",
         "info",
       );
       return;
@@ -374,7 +374,7 @@ export function useDomEditSession({
   const handleUngroupSelection = useCallback(() => {
     const sel = domEditSelectionRef.current;
     if (!sel || selectionDataAttribute(sel, "data-hf-group") === null) {
-      showToast("Select a group to ungroup", "info");
+      showToast("选择一个组以取消编组", "info");
       return;
     }
     // Dissolving the group exits any drill-in (the wrapper is about to vanish).

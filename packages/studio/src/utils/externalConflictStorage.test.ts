@@ -141,7 +141,7 @@ describe("external conflict snapshots", () => {
     });
 
     await expect(persistExternalConflictSnapshot("demo", conflict)).rejects.toThrow(
-      "Recovery draft storage failed (500)",
+      "恢复草稿存储失败（500）",
     );
   });
 });

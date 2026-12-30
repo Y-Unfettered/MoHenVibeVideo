@@ -138,7 +138,7 @@ export function TimelineFxPopover({
     <div
       ref={rootRef}
       role="dialog"
-      aria-label="Effects"
+      aria-label="效果"
       className="z-200 flex flex-col overflow-hidden rounded-md border border-border bg-raised p-2 shadow-xl"
       style={clampedStyle(anchorRect)}
       onKeyDown={onKeyDown}

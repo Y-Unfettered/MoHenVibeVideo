@@ -47,7 +47,7 @@ function holdToCompare() {
       />,
     ),
   );
-  const button = host.querySelector<HTMLButtonElement>('[aria-label="Hold to show original"]');
+  const button = host.querySelector<HTMLButtonElement>('[aria-label="按住查看原图"]');
   if (!button) throw new Error("expected a compare button");
   act(() => button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
   expect(commitCompare).toHaveBeenCalledExactlyOnceWith(true);

@@ -45,8 +45,8 @@ export function formatTimelineBlock(elements: readonly TimelineElement[]): strin
   const shown = clips.slice(0, PROMPT_CLIP_CAP).map(formatClipLine);
   const more = clips.length - shown.length;
   return [
-    "Timeline (composition seconds; lane points are seconds from the clip start):",
+    "时间线（合成秒数；自动化轨道点为距片段开始的秒数）：",
     ...shown,
-    ...(more > 0 ? [`(${more} more clips not listed)`] : []),
+    ...(more > 0 ? [`（另有 ${more} 个片段未列出）`] : []),
   ].join("\n");
 }

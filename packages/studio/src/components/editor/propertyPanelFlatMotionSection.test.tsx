@@ -62,9 +62,9 @@ describe("FlatTimingRow", () => {
     const { host, root } = renderInto(
       <FlatTimingRow element={baseElement()} onSetAttribute={vi.fn()} />,
     );
-    expect(host.textContent).toContain("Start");
-    expect(host.textContent).toContain("End");
-    expect(host.textContent).toContain("Duration");
+    expect(host.textContent).toContain("开始");
+    expect(host.textContent).toContain("结束");
+    expect(host.textContent).toContain("时长");
     // Values render inside <input>s (CommitField), not as text nodes, so they
     // don't show up in textContent — assert on the rendered input values,
     // in the same Start/End/Duration order the row is built in.
@@ -85,7 +85,7 @@ describe("FlatTimingRow", () => {
         onSetAttribute={onSetAttribute}
       />,
     );
-    expect(host.textContent).toContain("Inferred");
+    expect(host.textContent).toContain("推断");
     act(() => root.unmount());
   });
 
@@ -186,7 +186,7 @@ describe("FlatMotionSection", () => {
         onRemoveProperty={vi.fn()}
       />,
     );
-    expect(host.textContent).toContain("Start");
+    expect(host.textContent).toContain("开始");
     expect(host.textContent).toContain("power2.out");
     act(() => root.unmount());
   });
@@ -207,7 +207,7 @@ describe("FlatMotionSection", () => {
         onRemoveProperty={vi.fn()}
       />,
     );
-    expect(host.textContent).not.toContain("Start");
+    expect(host.textContent).not.toContain("开始");
     act(() => root.unmount());
   });
 
@@ -258,19 +258,19 @@ describe("FlatMotionSection", () => {
       />,
     );
     const buttons = () => Array.from(host.querySelectorAll("button"));
-    const addTrigger = buttons().find((b) => b.textContent === "+ Add effect");
+    const addTrigger = buttons().find((b) => b.textContent === "+ 添加效果");
     if (!addTrigger) throw new Error("expected an '+ Add effect' trigger button");
     act(() => {
       addTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
-    const animateButton = buttons().find((b) => b.textContent === "Animate");
+    const animateButton = buttons().find((b) => b.textContent === "动画");
     if (!animateButton) throw new Error("expected an 'Animate' method button");
     act(() => {
       animateButton.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(onAddAnimation).toHaveBeenCalledWith("to");
     // The menu closes back to the trigger after a selection.
-    expect(buttons().some((b) => b.textContent === "+ Add effect")).toBe(true);
+    expect(buttons().some((b) => b.textContent === "+ 添加效果")).toBe(true);
     act(() => root.unmount());
   });
 

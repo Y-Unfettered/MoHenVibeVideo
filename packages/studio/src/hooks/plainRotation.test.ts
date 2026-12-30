@@ -40,7 +40,7 @@ describe("savePlainRotation", () => {
     expect(commitPositionPatchToHtml).toHaveBeenCalledWith(
       selection,
       [{ type: "inline-style", property: "rotate", value: "45deg" }],
-      expect.objectContaining({ label: "Rotate layer" }),
+      expect.objectContaining({ label: "旋转图层" }),
     );
     expect(element.hasAttribute(STUDIO_ROTATION_ATTR)).toBe(false);
   });

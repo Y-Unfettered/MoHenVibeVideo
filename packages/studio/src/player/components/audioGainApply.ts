@@ -9,7 +9,7 @@ import {
   volumeLaneOwnsGain,
 } from "./clipMenuNormalize";
 
-export const AUDIO_GAIN_LABEL = "Audio Gain";
+export const AUDIO_GAIN_LABEL = "音频增益";
 
 type VolumeWriters = Pick<
   TimelineEditCallbacks,
@@ -45,10 +45,10 @@ export async function normalizeClipsLoudness(
   await writeClipGains(
     elements.map((element, index) => ({ element, gain: plans[index]?.volume ?? 1 })),
     writers,
-    "Normalize loudness",
+    "响度归一化",
   );
   const [only] = plans;
   return plans.length === 1 && only
     ? normalizeToastText(only)
-    : `Normalized ${plans.length} clips to −16 LUFS`;
+    : `已将 ${plans.length} 个片段归一化至 −16 LUFS`;
 }

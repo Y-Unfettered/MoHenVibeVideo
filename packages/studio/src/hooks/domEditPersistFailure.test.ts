@@ -27,7 +27,7 @@ describe("reportDomEditPersistFailure", () => {
     reportDomEditPersistFailure(selection, operations, new Error("network down"), showToast);
 
     expect(showToast).toHaveBeenCalledWith(
-      'Couldn\'t save "Hero title": network down',
+      "无法保存“Hero title”：network down",
       "error",
       expect.objectContaining({ operation: "element", error_key: "unknown" }),
     );
@@ -95,7 +95,7 @@ describe("reportDomEditPersistFailure", () => {
     );
 
     expect(showToast).toHaveBeenCalledWith(
-      "Couldn't save \"Hero title\": Couldn't find this element in the source file (index.html)",
+      "无法保存“Hero title”：在源文件中找不到此元素（index.html）",
       "error",
       expect.objectContaining({ operation: "element", error_key: "unresolvable" }),
     );

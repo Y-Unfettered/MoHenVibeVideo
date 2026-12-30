@@ -22,8 +22,8 @@ export type DesktopRoute = {
 
 /** The OS for the download, and what "this …" calls the machine. */
 const platformName = (os: string): string =>
-  os === "darwin" ? "Mac" : os === "linux" ? "Linux" : os === "win32" ? "Windows" : "your computer";
-const deviceName = (os: string): string => (os === "darwin" ? "Mac" : "computer");
+  os === "darwin" ? "Mac" : os === "linux" ? "Linux" : os === "win32" ? "Windows" : "你的电脑";
+const deviceName = (os: string): string => (os === "darwin" ? "Mac" : "电脑");
 
 const NOTE = "mt-0.5 text-step-12 text-text-2 text-pretty";
 
@@ -114,7 +114,7 @@ function FolderPath({ dir }: { dir: string }) {
       </span>
       <Button
         variant="secondary"
-        aria-label={copied ? "Copied" : "Copy folder path"}
+        aria-label={copied ? "已复制" : "复制文件夹路径"}
         className="w-ctl px-0"
         onClick={() => void copyTextToClipboard(dir).then((ok) => ok && setCopied(true))}
       >
@@ -146,23 +146,23 @@ export function moodOf(p: Progress): FrameyMood {
 }
 
 export function labelOf(p: Progress): string {
-  if (p.opening) return "Opening in the app…";
-  if (p.failed) return "Couldn't open";
-  if (p.route.handoff) return "Open in desktop app";
-  return isWaiting(p) ? "Finish installing" : "Install the desktop app";
+  if (p.opening) return "正在应用中打开…";
+  if (p.failed) return "无法打开";
+  if (p.route.handoff) return "在桌面应用中打开";
+  return isWaiting(p) ? "完成安装" : "安装桌面应用";
 }
 
 const boardFirst = (p: Progress) => p.route.context.placement === "storyboard";
 
 function subtitleOf(p: Progress): string {
-  if (p.failed) return "Almost there: the last step needs another try.";
+  if (p.failed) return "就快好了：最后一步需要再试一次。";
   if (!isInstalled(p))
     return boardFirst(p)
-      ? "Comment on a frame, draw on it, then press Build. Three steps, about two minutes."
-      : "Watch it, click a frame, tell Framey what to change. Three steps, about two minutes.";
+      ? "在画面上评论、绘制，然后点击构建。三步，约两分钟。"
+      : "观看、点击画面，告诉 Framey 要改什么。三步，约两分钟。";
   return p.route.handoff
-    ? "Everything is ready. One press and you're in."
-    : "Almost there: one last step.";
+    ? "一切就绪，点击即可进入。"
+    : "就快好了：还差最后一步。";
 }
 
 type CardProps = {
@@ -178,29 +178,29 @@ function DownloadStep({ progress, onDownload }: CardProps) {
   const installed = isInstalled(progress);
   if (!progress.downloaded && !installed)
     return (
-      <Step n={1} state={NOW} title={`Download HyperFrames for ${where}`}>
-        <p className={NOTE}>Free. Opens hyperframes.studio in a new tab.</p>
+      <Step n={1} state={NOW} title={`下载 ${where} 版 HyperFrames`}>
+        <p className={NOTE}>免费。将在新标签页打开 hyperframes.studio。</p>
         <Button
           variant="primary"
           className="mt-2"
           icon={<ArrowSquareOut size={14} />}
           onClick={onDownload}
         >
-          Download for {where}
+          下载 {where} 版
         </Button>
       </Step>
     );
   return (
-    <Step n={1} state={DONE} title={`Download HyperFrames for ${where}`}>
+    <Step n={1} state={DONE} title={`下载 ${where} 版 HyperFrames`}>
       <p className={NOTE}>
-        {installed ? `Already on this ${deviceName(context.os)}.` : "Started in your browser."}
+        {installed ? `已在此${deviceName(context.os)}上。` : "已在浏览器中开始下载。"}
         {!installed && downloadUrl && (
           <button
             type="button"
             className="ml-1.5 cursor-pointer font-medium text-accent-ink hover:underline"
             onClick={onDownload}
           >
-            Download again
+            重新下载
           </button>
         )}
       </p>
@@ -212,24 +212,24 @@ function InstallStep({ progress }: CardProps) {
   const { os } = progress.route.context;
   if (isInstalled(progress))
     return (
-      <Step n={2} state={DONE} title="Install it">
+      <Step n={2} state={DONE} title="安装应用">
         <p className={NOTE}>
-          <Swap value="found">Found HyperFrames on this {deviceName(os)}.</Swap>
+          <Swap value="found">已在此{deviceName(os)}上找到 HyperFrames。</Swap>
         </p>
       </Step>
     );
   return (
-    <Step n={2} state={progress.downloaded ? NOW : TODO} title="Install it">
+    <Step n={2} state={progress.downloaded ? NOW : TODO} title="安装应用">
       <p className={NOTE}>
         {os === "darwin"
-          ? "Open the download and drag HyperFrames into Applications."
-          : "Open the download to install HyperFrames."}
+          ? "打开下载文件，将 HyperFrames 拖入「应用程序」。"
+          : "打开下载文件以安装 HyperFrames。"}
       </p>
       {progress.downloaded && (
         <p className="mt-1.5 flex items-center gap-2 text-step-12 text-text-2" role="status">
           <Spinner />
           <Swap value={String(progress.slow)}>
-            {progress.slow ? "Still looking. Did the download finish?" : "Looking for the app…"}
+            {progress.slow ? "仍在查找，下载完成了吗？" : "正在查找应用…"}
           </Swap>
         </p>
       )}
@@ -238,17 +238,17 @@ function InstallStep({ progress }: CardProps) {
 }
 
 function OpenStep({ progress, projectDir, onOpen }: CardProps) {
-  const title = `Open ${projectDir?.split(/[\\/]/).filter(Boolean).pop() ?? "this project"}`;
+  const title = `打开 ${projectDir?.split(/[\\/]/).filter(Boolean).pop() ?? "此项目"}`;
   const folder = projectDir && <FolderPath dir={projectDir} />;
   if (progress.failed)
     return (
       <Step n={3} state={BAD} title={title}>
         <p className={NOTE}>
-          The app didn't start. Try again, or open HyperFrames and drop this folder in:
+          应用未能启动。请重试，或打开 HyperFrames 并将此文件夹拖入：
         </p>
         {folder}
         <Button variant="primary" className="mt-2" loading={progress.opening} onClick={onOpen}>
-          Try again
+          重试
         </Button>
       </Step>
     );
@@ -257,7 +257,7 @@ function OpenStep({ progress, projectDir, onOpen }: CardProps) {
   if (installed && !progress.route.handoff)
     return (
       <Step n={3} state={NOW} title={title}>
-        <p className={NOTE}>Open HyperFrames and drop this folder in:</p>
+        <p className={NOTE}>打开 HyperFrames 并将此文件夹拖入：</p>
         {folder}
       </Step>
     );
@@ -265,8 +265,8 @@ function OpenStep({ progress, projectDir, onOpen }: CardProps) {
     <Step n={3} state={installed ? NOW : TODO} title={title}>
       <p className={NOTE}>
         {boardFirst(progress)
-          ? "Same project, same files. It opens on this storyboard."
-          : "Same project, same files, in the desktop app."}
+          ? "同一项目、同一批文件，将在此分镜打开。"
+          : "同一项目、同一批文件，在桌面应用中打开。"}
       </p>
       <Button
         variant="primary"
@@ -275,7 +275,7 @@ function OpenStep({ progress, projectDir, onOpen }: CardProps) {
         loading={progress.opening}
         onClick={onOpen}
       >
-        Open in desktop app
+        在桌面应用中打开
       </Button>
     </Step>
   );
@@ -291,8 +291,8 @@ export function GuideCard(props: CardProps) {
         <div className="min-w-0">
           <p className="text-step-14 font-semibold text-balance text-text-0">
             {boardFirst(progress)
-              ? "Comment on this storyboard in the desktop app"
-              : "Edit this video in the desktop app"}
+              ? "在桌面应用中评论此分镜"
+              : "在桌面应用中编辑此视频"}
           </p>
           <p className={NOTE}>
             <Swap value={subtitle}>{subtitle}</Swap>

@@ -50,7 +50,7 @@ async function draftRequest(
   init?: RequestInit,
 ): Promise<Response> {
   const res = await studioApiFetch(draftUrl(projectId, filePath), init);
-  if (!res.ok) throw new Error(`Recovery draft storage failed (${res.status})`);
+  if (!res.ok) throw new Error(`恢复草稿存储失败（${res.status}）`);
   return res;
 }
 

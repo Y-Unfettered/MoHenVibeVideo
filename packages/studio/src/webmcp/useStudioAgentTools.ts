@@ -142,7 +142,7 @@ export function buildStudioTools(depsRef: {
   return [
     {
       name: "studio_look",
-      title: "Look at the composition",
+      title: "查看合成",
       description: STUDIO_LOOK_DESCRIPTION,
       inputSchema: STUDIO_LOOK_INPUT_SCHEMA,
       annotations: {
@@ -158,7 +158,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_select",
-      title: "Select an element",
+      title: "选择元素",
       description: STUDIO_SELECT_DESCRIPTION,
       inputSchema: STUDIO_SELECT_INPUT_SCHEMA,
       annotations: { readOnlyHint: false, untrustedContentHint: true },
@@ -169,7 +169,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_seek",
-      title: "Move the playhead",
+      title: "移动播放头",
       description: STUDIO_SEEK_DESCRIPTION,
       inputSchema: STUDIO_SEEK_INPUT_SCHEMA,
       annotations: { readOnlyHint: false },
@@ -180,7 +180,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_frame",
-      title: "See the composition",
+      title: "查看合成画面",
       description: STUDIO_FRAME_DESCRIPTION,
       inputSchema: STUDIO_FRAME_INPUT_SCHEMA,
       annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -189,7 +189,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_inspect",
-      title: "Inspect one element",
+      title: "检查单个元素",
       description: STUDIO_INSPECT_DESCRIPTION,
       inputSchema: STUDIO_INSPECT_INPUT_SCHEMA,
       annotations: { readOnlyHint: true, untrustedContentHint: true },
@@ -200,7 +200,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_set_text",
-      title: "Set an element's text",
+      title: "设置元素文本",
       description: STUDIO_SET_TEXT_DESCRIPTION,
       inputSchema: STUDIO_SET_TEXT_INPUT_SCHEMA,
       annotations: { readOnlyHint: false, untrustedContentHint: true },
@@ -210,7 +210,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_set_style",
-      title: "Set an element's styles",
+      title: "设置元素样式",
       description: STUDIO_SET_STYLE_DESCRIPTION,
       inputSchema: STUDIO_SET_STYLE_INPUT_SCHEMA,
       annotations: { readOnlyHint: false },
@@ -220,7 +220,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_transform",
-      title: "Move, resize or rotate",
+      title: "移动、调整大小或旋转",
       description: STUDIO_TRANSFORM_DESCRIPTION,
       inputSchema: STUDIO_TRANSFORM_INPUT_SCHEMA,
       annotations: { readOnlyHint: false },
@@ -230,7 +230,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_add_animation",
-      title: "Add an animation",
+      title: "添加动画",
       description: STUDIO_ADD_ANIMATION_DESCRIPTION,
       inputSchema: STUDIO_ADD_ANIMATION_INPUT_SCHEMA,
       annotations: { readOnlyHint: false },
@@ -240,7 +240,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_update_animation",
-      title: "Change an animation",
+      title: "修改动画",
       description: STUDIO_UPDATE_ANIMATION_DESCRIPTION,
       inputSchema: STUDIO_UPDATE_ANIMATION_INPUT_SCHEMA,
       annotations: { readOnlyHint: false },
@@ -251,7 +251,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_add_keyframe",
-      title: "Add a keyframe",
+      title: "添加关键帧",
       description: STUDIO_ADD_KEYFRAME_DESCRIPTION,
       inputSchema: STUDIO_ADD_KEYFRAME_INPUT_SCHEMA,
       annotations: { readOnlyHint: false },
@@ -261,7 +261,7 @@ export function buildStudioTools(depsRef: {
     },
     {
       name: "studio_delete_animation",
-      title: "Remove an animation",
+      title: "移除动画",
       description: STUDIO_DELETE_ANIMATION_DESCRIPTION,
       inputSchema: STUDIO_DELETE_ANIMATION_INPUT_SCHEMA,
       annotations: { readOnlyHint: false },

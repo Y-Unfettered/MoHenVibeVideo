@@ -39,7 +39,8 @@ export function getTimelineElementLabel(element: TimelineElement): string {
 }
 
 export function deletedNotice(label: string, count: number): string {
-  return `Deleted ${label}. Undo (${keyHint("undo")}) restores ${count === 1 ? "it" : "them"}.`;
+  void count;
+  return `已删除 ${label}。按撤销（${keyHint("undo")}）可恢复。`;
 }
 
 function normalizeProjectAssetPath(value: string): string {
@@ -120,8 +121,8 @@ export function historyTooltipLabel(
   action: "undo" | "redo",
   lastAction: string | null | undefined,
 ): string {
-  const verb = action === "undo" ? "Undo" : "Redo";
-  return lastAction ? `${verb} ${lastAction}` : verb;
+  const verb = action === "undo" ? "撤销" : "重做";
+  return lastAction ? `${verb}：${lastAction}` : verb;
 }
 
 export type ElementMatchSelection = Pick<

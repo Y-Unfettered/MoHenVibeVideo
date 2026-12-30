@@ -281,7 +281,7 @@ describe("applyArcKeyframeAtPlayhead", () => {
         ],
         ease: "none",
       },
-      { label: "Remove keyframe", softReload: true },
+      { label: "移除关键帧", softReload: true },
     );
   });
 
@@ -309,7 +309,7 @@ describe("applyArcKeyframeAtPlayhead", () => {
         ],
         ease: "none",
       },
-      { label: "Add keyframe", softReload: true, keyframeAction: "add" },
+      { label: "添加关键帧", softReload: true, keyframeAction: "add" },
     );
   });
 
@@ -341,7 +341,7 @@ describe("applyArcKeyframeAtPlayhead", () => {
         ],
         ease: "none",
       },
-      { label: "Add keyframe", softReload: true, keyframeAction: "add" },
+      { label: "添加关键帧", softReload: true, keyframeAction: "add" },
     );
   });
 });

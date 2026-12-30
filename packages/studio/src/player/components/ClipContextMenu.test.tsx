@@ -55,7 +55,7 @@ describe("ClipContextMenu host items", () => {
       [{ id: "ask", label: "Ask", icon: <svg data-testid="ask-icon" />, shortcut: "A", onSelect }],
       onClose,
     );
-    expect(items().map((item) => item.textContent)).toEqual(["AskA", "Copy⌘C", "Delete⌫"]);
+    expect(items().map((item) => item.textContent)).toEqual(["AskA", "复制⌘C", "删除⌫"]);
     expect(items()[0]!.querySelector("[data-testid=ask-icon]")).not.toBeNull();
     act(() => items()[0]!.click());
     expect(onSelect).toHaveBeenCalledOnce();
@@ -117,13 +117,13 @@ describe("ClipContextMenu host items", () => {
   it("names the keys a person on Linux has", () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const { items, unmount } = renderMenu([]);
-    expect(items().map((item) => item.textContent)).toEqual(["CopyCtrl+C", "DeleteBackspace"]);
+    expect(items().map((item) => item.textContent)).toEqual(["复制Ctrl+C", "删除Backspace"]);
     unmount();
   });
 
   it("shows only Studio's items when the host adds none", () => {
     const { items, unmount } = renderMenu([]);
-    expect(items().map((item) => item.textContent)).toEqual(["Copy⌘C", "Delete⌫"]);
+    expect(items().map((item) => item.textContent)).toEqual(["复制⌘C", "删除⌫"]);
     expect(document.body.querySelector("[role=group][aria-label=Host]")).toBeNull();
     unmount();
   });
@@ -187,7 +187,7 @@ describe("ClipContextMenu tools", () => {
       ),
     );
     const row = Array.from(document.body.querySelectorAll("[role=menuitem]")).find((item) =>
-      item.textContent?.startsWith("Split"),
+      item.textContent?.startsWith("在 "),
     );
     const text = row?.textContent;
     act(() => root.unmount());
@@ -196,25 +196,25 @@ describe("ClipContextMenu tools", () => {
   }
 
   it("hints Split with Studio's own S, or with the key the host binds Split to", () => {
-    expect(splitRow()).toBe("Split at 1.00sS");
-    expect(splitRow("⌥S")).toBe("Split at 1.00s⌥S");
+    expect(splitRow()).toBe("在 1.00 秒处分割S");
+    expect(splitRow("⌥S")).toBe("在 1.00 秒处分割⌥S");
   });
 
   it("offers Freeze frame and the attribute tools by default", () => {
     const { labels, unmount } = menuWith(undefined);
-    expect(labels().some((label) => label?.startsWith("Freeze frame"))).toBe(true);
-    expect(labels().some((label) => label?.startsWith("Look"))).toBe(true);
-    expect(labels().some((label) => label?.startsWith("Voice"))).toBe(true);
+    expect(labels().some((label) => label?.startsWith("定格帧"))).toBe(true);
+    expect(labels().some((label) => label?.startsWith("画面风格"))).toBe(true);
+    expect(labels().some((label) => label?.startsWith("人声"))).toBe(true);
     unmount();
   });
 
   it("hides every tool when the host turns them off, keeping Split and Delete", () => {
     const { labels, unmount } = menuWith(false);
-    expect(labels().some((label) => label?.startsWith("Freeze frame"))).toBe(false);
-    expect(labels().some((label) => label?.startsWith("Look"))).toBe(false);
-    expect(labels().some((label) => label?.startsWith("Voice"))).toBe(false);
-    expect(labels().some((label) => label?.startsWith("Split"))).toBe(true);
-    expect(labels().some((label) => label?.startsWith("Delete"))).toBe(true);
+    expect(labels().some((label) => label?.startsWith("定格帧"))).toBe(false);
+    expect(labels().some((label) => label?.startsWith("画面风格"))).toBe(false);
+    expect(labels().some((label) => label?.startsWith("人声"))).toBe(false);
+    expect(labels().some((label) => label?.startsWith("在 "))).toBe(true);
+    expect(labels().some((label) => label?.startsWith("删除"))).toBe(true);
     unmount();
   });
 });

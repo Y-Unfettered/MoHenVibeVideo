@@ -46,8 +46,8 @@ describe("ProjectUnreachableBanner", () => {
 
     expect(text).toContain("out-video1");
     expect(text).toContain("out-fb1");
-    expect(text).toContain("This Studio is serving");
-    expect(text).not.toContain("renamed");
+    expect(text).toContain("此 Studio 正在服务");
+    expect(text).not.toContain("重命名");
   });
 
   // With several projects a 404 cannot be told apart from a rename or a
@@ -60,8 +60,8 @@ describe("ProjectUnreachableBanner", () => {
     ]);
     const text = await renderBanner("out-fb1");
 
-    expect(text).toContain("renamed, moved, or deleted");
-    expect(text).not.toContain("This Studio is serving");
+    expect(text).toContain("已被重命名、移动或删除");
+    expect(text).not.toContain("此 Studio 正在服务");
   });
 
   // A server that answers with this tab's own project while the read 404s is
@@ -70,8 +70,8 @@ describe("ProjectUnreachableBanner", () => {
     stubProjects([{ id: "out-fb1", title: "out-fb1" }]);
     const text = await renderBanner("out-fb1");
 
-    expect(text).toContain("renamed, moved, or deleted");
-    expect(text).not.toContain("This Studio is serving");
+    expect(text).toContain("已被重命名、移动或删除");
+    expect(text).not.toContain("此 Studio 正在服务");
   });
 
   it("says nothing it cannot back up when the project list cannot be read", async () => {
@@ -81,8 +81,8 @@ describe("ProjectUnreachableBanner", () => {
     );
     const text = await renderBanner("out-fb1");
 
-    expect(text).toContain("renamed, moved, or deleted");
-    expect(text).not.toContain("This Studio is serving");
+    expect(text).toContain("已被重命名、移动或删除");
+    expect(text).not.toContain("此 Studio 正在服务");
   });
 
   it("renders nothing until the project list resolves", async () => {
@@ -108,6 +108,6 @@ describe("ProjectUnreachableBanner", () => {
       resolveList?.(new Response(JSON.stringify({ projects: [{ id: "other" }] }), { status: 200 }));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(host.textContent).toContain("This Studio is serving");
+    expect(host.textContent).toContain("此 Studio 正在服务");
   });
 });

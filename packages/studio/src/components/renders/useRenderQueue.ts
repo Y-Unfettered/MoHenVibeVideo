@@ -131,7 +131,7 @@ export function useRenderQueue(
     try {
       const res = await studioApiFetch(buildProjectApiPath(projectId, `/renders`));
       if (!res.ok) {
-        setLoadError(`Couldn't load render history (server error ${res.status}).`);
+        setLoadError(`无法加载渲染记录（服务器错误 ${res.status}）。`);
         return;
       }
       const data = await res.json();
@@ -163,7 +163,7 @@ export function useRenderQueue(
         });
       }
     } catch {
-      setLoadError("Couldn't load render history. Is the studio server running?");
+      setLoadError("无法加载渲染记录。Studio 服务器正在运行吗？");
     }
   }, [projectId]);
 
@@ -187,7 +187,7 @@ export function useRenderQueue(
             status: "failed",
             progress: 0,
             error: ffmpegInstallMessage(ffmpeg),
-            filename: "Export blocked",
+            filename: "导出受阻",
             createdAt: Date.now(),
           },
           {},
@@ -286,8 +286,8 @@ export function useRenderQueue(
           id: generateId(),
           status: "failed",
           progress: 0,
-          error: `Could not reach render server: ${cause}. Use \`hyperframes render\` from the CLI instead.`,
-          filename: "Export failed",
+          error: `无法连接渲染服务器：${cause}。请改用 CLI 的 \`hyperframes render\`。`,
+          filename: "导出失败",
           createdAt: startTime,
         };
         addSessionJob(failedJob, settings);
@@ -299,7 +299,7 @@ export function useRenderQueue(
           status: "failed",
           progress: 0,
           error: await readServerError(res),
-          filename: "Export failed",
+          filename: "导出失败",
           createdAt: startTime,
         };
         addSessionJob(failedJob, settings);
@@ -363,7 +363,7 @@ export function useRenderQueue(
               ? {
                   ...j,
                   status: "failed" as const,
-                  error: "Connection lost. Is the render server running?",
+                  error: "连接已断开。渲染服务器正在运行吗？",
                 }
               : j,
           ),
@@ -390,7 +390,7 @@ export function useRenderQueue(
       try {
         const res = await studioApiFetch(`/api/render/${jobId}/cancel`, { method: "POST" });
         if (!res.ok && res.status !== 404) {
-          setActionError("Couldn't cancel on the server. The render may still be running.");
+          setActionError("无法在服务器上取消，渲染可能仍在进行。");
           return;
         }
         // Reconcile with the status the route reports: if the render actually
@@ -404,7 +404,7 @@ export function useRenderQueue(
           }
         }
       } catch {
-        setActionError("Couldn't reach the server to cancel. The render may still be running.");
+        setActionError("无法连接服务器以取消，渲染可能仍在进行。");
       }
     },
     [closeActiveEventSource, loadRenders],
@@ -417,11 +417,11 @@ export function useRenderQueue(
       try {
         const res = await studioApiFetch(`/api/render/${jobId}`, { method: "DELETE" });
         if (!res.ok) {
-          setActionError("Couldn't delete the render. It's still on disk.");
+          setActionError("无法删除该渲染，它仍在磁盘上。");
           return;
         }
       } catch {
-        setActionError("Couldn't reach the server to delete the render.");
+        setActionError("无法连接服务器以删除该渲染。");
         return;
       }
       setJobs((prev) => prev.filter((j) => j.id !== jobId));

@@ -72,9 +72,9 @@ export function FlatRow({
           <button
             type="button"
             data-flat-row-reset="true"
-            title="Remove and fall back to default"
+            title="移除并恢复默认"
             onClick={() => {
-              track("button", `Reset ${label}`);
+              track("button", `重置${label}`);
               onReset();
             }}
             className="shrink-0 text-panel-text-3 opacity-0 transition-opacity hover:text-panel-text-1 group-hover:opacity-100"
@@ -230,7 +230,7 @@ export function FlatGroupHeader({
       <span className="text-[12px] font-semibold text-panel-text-0">{title}</span>
       <span className="flex items-center gap-2.5 text-panel-text-5">
         {accessory}
-        <button type="button" onClick={onToggleOpen} title="Collapse" className="text-panel-text-3">
+        <button type="button" onClick={onToggleOpen} title="收起" className="text-panel-text-3">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
             <path d="M2 4l4 4 4-4z" />
           </svg>
@@ -556,10 +556,10 @@ export function FlatSlider({
             <button
               type="button"
               data-flat-slider-reset="true"
-              title="Remove and fall back to default"
+              title="移除并恢复默认"
               disabled={disabled}
               onClick={() => {
-                track("button", `Reset ${label}`);
+                track("button", `重置${label}`);
                 onReset();
               }}
               className="text-panel-text-3 hover:text-panel-text-1 disabled:cursor-not-allowed disabled:opacity-40"

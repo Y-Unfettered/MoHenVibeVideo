@@ -63,8 +63,8 @@ async function installRegistryItem({
     body: JSON.stringify({ blockName }),
   });
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: "Install failed" }));
-    showToast((error as { error?: string }).error || "Failed to install block");
+    const error = await response.json().catch(() => ({ error: "安装失败" }));
+    showToast((error as { error?: string }).error || "安装区块失败");
     return null;
   }
   const { written, block } = (await response.json()) as {
@@ -73,7 +73,7 @@ async function installRegistryItem({
   };
   const compositionFile = written.find((file) => file.endsWith(".html")) ?? written[0];
   if (!compositionFile) {
-    showToast("Installed but no composition file was written");
+    showToast("已安装，但未写入合成文件");
     return null;
   }
   return { block, compositionFile };
@@ -229,7 +229,7 @@ export async function addBlockToProject(
     };
     await saveProjectFilesWithHistory({
       projectId,
-      label: `Add ${isBlock ? "block" : "component"}: ${block.title}`,
+      label: `添加${isBlock ? "区块" : "组件"}：${block.title}`,
       files: { [targetPath]: insertHost },
       readFile: readProjectFile,
       writeFile: writeProjectFile,
@@ -245,7 +245,7 @@ export async function addBlockToProject(
       hostKey: deriveTimelineStoreKeyForDomId(hostId, targetPath),
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to add block";
+    const message = error instanceof Error ? error.message : "添加区块失败";
     showToast(message);
     return null;
   }

@@ -122,7 +122,7 @@ export const PropertyPanel = memo(function PropertyPanel(props: PropertyPanelPro
   const timelineElements = usePlayerStore((s) => s.elements);
   const selectedElementId = usePlayerStore((s) => s.selectedElementId);
   const selectedElementHidden = isSelectedElementHidden(timelineElements, selectedElementId);
-  const visibilityToggleLabel = selectedElementHidden ? "Show element" : "Hide element";
+  const visibilityToggleLabel = selectedElementHidden ? "显示元素" : "隐藏元素";
   // Audio gets no visibility toggle in this classic panel; the timeline and the flat panel offer it as a mute.
   const audioSelection = isAudioDomElement(element?.element);
   // Live during playback, the store's when paused — see the hook. Shared with the
@@ -250,13 +250,13 @@ export const PropertyPanel = memo(function PropertyPanel(props: PropertyPanelPro
     void readElementInfoText(element, sourceLabel, gsapAnimations, previewIframeRef?.current)
       .then((text) => navigator.clipboard.writeText(text))
       .then(() => {
-        showToast(`Copied element info for ${element.label}. Paste it into any AI agent`, "info");
+        showToast(`已复制 ${element.label} 的元素信息，可将其粘贴到任意 AI 智能体`, "info");
         setClipboardCopied(true);
         clearTimeout(clipboardTimerRef.current);
         clipboardTimerRef.current = setTimeout(() => setClipboardCopied(false), 1500);
       })
       .catch(() => {
-        showToast("Couldn't copy to the clipboard. Check browser permissions", "error");
+        showToast("无法复制到剪贴板，请检查浏览器权限", "error");
       });
   };
 
@@ -373,7 +373,7 @@ export const PropertyPanel = memo(function PropertyPanel(props: PropertyPanelPro
         {sections.media && <MediaSection {...props} element={element} styles={styles} />}
 
         {sections.layout && (
-          <Section title="Layout" icon={<Move size={15} />}>
+          <Section title="布局" icon={<Move size={15} />}>
             <div className={RESPONSIVE_GRID}>
               <div className="flex items-center gap-1">
                 <div className="flex-1">
@@ -528,10 +528,10 @@ export const PropertyPanel = memo(function PropertyPanel(props: PropertyPanelPro
             />
             <div className="mt-3">
               <div className="mb-2 text-[10px] font-medium uppercase tracking-wider text-neutral-600">
-                Stacking
+                堆叠顺序
               </div>
               <MetricField
-                label="Z-index"
+                label="层级"
                 value={String(parseInt(styles["z-index"] || "auto", 10) || 0)}
                 scrub
                 onCommit={(next) => onSetStyle("z-index", next)}

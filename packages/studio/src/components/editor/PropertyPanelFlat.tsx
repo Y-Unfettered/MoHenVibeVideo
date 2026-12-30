@@ -2,7 +2,6 @@ import { scopedElementKey } from "../../hooks/gsapKeyframeCacheHelpers";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { DesignPanelInputProvider } from "../../contexts/DesignPanelInputContext";
-import { slugifyDesignInput } from "../../utils/designInputTracking";
 import { isTextEditableSelection } from "./domEditing";
 import type { PropertyPanelFlatProps } from "./propertyPanelFlatProps";
 import { useLinkedSpeedCommit, withLinkedPlaybackRate } from "./linkedSpeedEdits";
@@ -320,7 +319,7 @@ export function PropertyPanelFlat({
   if (isTextEditable) {
     groups.push({
       id: "text",
-      title: "Text",
+      title: "文本",
       summary: formatTextFieldPreview(element.textFields[0]?.value ?? ""),
       content: (
         <FlatTextSection
@@ -342,8 +341,8 @@ export function PropertyPanelFlat({
     const opacityPct = Math.round((Number.isFinite(opacityValue) ? opacityValue : 1) * 100);
     groups.push({
       id: "style",
-      title: "Style",
-      summary: `fill ${styles["background-image"] && styles["background-image"] !== "none" ? "image/gradient" : styles["background-color"] ? "set" : "none"} · ${opacityPct}%`,
+      title: "样式",
+      summary: `填充${styles["background-image"] && styles["background-image"] !== "none" ? "图片/渐变" : styles["background-color"] ? "已设置" : "无"} · ${opacityPct}%`,
       content: (
         <FlatStyleSection
           projectId={projectId}
@@ -362,7 +361,7 @@ export function PropertyPanelFlat({
   if (sections.layout) {
     groups.push({
       id: "layout",
-      title: "Layout",
+      title: "布局",
       summary: `${formatPxMetricValue(displayX)},${formatPxMetricValue(displayY)} · ${Math.round(displayW)}×${Math.round(displayH)}`,
       content: (
         <FlatLayoutSection
@@ -428,9 +427,9 @@ export function PropertyPanelFlat({
   if (sections.colorGrading) {
     groups.push({
       id: "grade",
-      title: "Grade",
+      title: "调色",
       accessory: <FlatColorGradingAccessory state={colorGradingController} />,
-      summary: `${colorGradingController.grading.preset ?? "neutral"} · ${Math.round(colorGradingController.grading.intensity * 100)}%`,
+      summary: `${colorGradingController.grading.preset ?? "中性"} · ${Math.round(colorGradingController.grading.intensity * 100)}%`,
       content: (
         <FlatColorGradingSection
           grading={colorGradingController.grading}
@@ -457,9 +456,9 @@ export function PropertyPanelFlat({
     };
     groups.push({
       id: "effects",
-      title: "Effects",
+      title: "效果",
       accessory: <FlatEffectsAccessory {...effectsProps} />,
-      summary: activeEffects ? `${activeEffects} active` : "none",
+      summary: activeEffects ? `${activeEffects} 个已启用` : "无",
       content: (
         <FlatEffectsSection
           {...effectsProps}
@@ -474,8 +473,8 @@ export function PropertyPanelFlat({
     if (onAddMediaOverlay) {
       groups.push({
         id: "overlays",
-        title: "Overlays",
-        summary: "add layer",
+        title: "叠加层",
+        summary: "添加图层",
         content: (
           <FlatOverlaysSection
             onAddOverlay={(blockName) =>
@@ -492,7 +491,7 @@ export function PropertyPanelFlat({
   if (sections.audioFx) {
     groups.push({
       id: "audio-fx",
-      title: "Audio FX",
+      title: "音频效果",
       summary: audioFxSummary(element, audioGroupLabel),
       content: (
         <AudioFxGroup
@@ -507,7 +506,7 @@ export function PropertyPanelFlat({
   if (sections.media) {
     groups.push({
       id: "media",
-      title: "Media",
+      title: "媒体",
       summary: element.tagName,
       content: (
         <FlatMediaSection
@@ -555,7 +554,7 @@ export function PropertyPanelFlat({
         >
           {beforeOpen.map(renderClosedGroup)}
           {openGroup && (
-            <DesignPanelInputProvider section={slugifyDesignInput(openGroup.title)}>
+            <DesignPanelInputProvider section={openGroup.id}>
               <div data-flat-group-open="true" className="flex min-h-[180px] flex-none flex-col">
                 <FlatGroupHeader
                   title={openGroup.title}

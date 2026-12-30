@@ -133,8 +133,8 @@ describe("AudioMeterStrip", () => {
     const { host } = mount();
     expect(host.textContent).toContain("Music");
     expect(host.textContent).toContain("vo");
-    expect(host.textContent).toContain("Monitor");
-    expect(host.textContent).not.toContain("Master");
+    expect(host.textContent).toContain("监听");
+    expect(host.textContent).not.toContain("主合成");
     act(() => useAudioMetersVisible.getState().setVisible(false));
     expect(host.querySelector("[data-testid=audio-meter-strip]")).toBeNull();
   });
@@ -205,7 +205,7 @@ describe("AudioMeterStrip", () => {
   it("keeps authored gain 2 above unity and writes exactly 1 at the midpoint", () => {
     usePlayerStore.setState({ elements: [clip({ audioGroup: "vo", audioGroupVolume: 2 })] });
     const { host } = mount();
-    const fader = host.querySelector<HTMLElement>('[aria-label="vo volume"]')!;
+    const fader = host.querySelector<HTMLElement>('[aria-label="vo 音量"]')!;
     expect(Number(fader.getAttribute("aria-valuenow"))).toBeGreaterThan(0);
     expect(Number(fader.getAttribute("aria-valuenow"))).toBeLessThan(100);
     expect(fader.getAttribute("aria-valuetext")).toBe("+6.0 dB");
@@ -216,13 +216,13 @@ describe("AudioMeterStrip", () => {
       "vo",
       "data-volume",
       "1",
-      "Set volume",
+      "设置音量",
     );
   });
 
   it("drags a group to the shared +12 dB ceiling", () => {
     usePlayerStore.setState({ elements: [clip({ audioGroup: "vo" })] });
-    const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo volume"]')!;
+    const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo 音量"]')!;
     drag(fader, 0);
     expect(Number(onSetAudioGroupAttributeQuiet.mock.calls[0]![2])).toBeCloseTo(MAX_AUDIO_GAIN, 6);
     expect(onSetAudioGroupAttributeLive).toHaveBeenCalledWith("vo", "data-volume", "3.981072");
@@ -232,7 +232,7 @@ describe("AudioMeterStrip", () => {
     "round-trips authored group gain %s through its displayed thumb",
     (gain) => {
       usePlayerStore.setState({ elements: [clip({ audioGroup: "vo", audioGroupVolume: gain })] });
-      const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo volume"]')!;
+      const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo 音量"]')!;
       const thumb = fader.firstElementChild as HTMLElement;
       drag(fader, 100 - parseFloat(thumb.style.bottom));
       expect(Number(onSetAudioGroupAttributeQuiet.mock.calls[0]![2])).toBeCloseTo(gain, 6);
@@ -241,19 +241,19 @@ describe("AudioMeterStrip", () => {
 
   it("preserves low authored gain instead of rounding it to mute", () => {
     usePlayerStore.setState({ elements: [clip({ audioGroup: "vo" })] });
-    const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo volume"]')!;
+    const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo 音量"]')!;
     drag(fader, 85);
     expect(onSetAudioGroupAttributeQuiet).toHaveBeenCalledExactlyOnceWith(
       "vo",
       "data-volume",
       "0.007943",
-      "Set volume",
+      "设置音量",
     );
   });
 
   it("keeps the Monitor fader within the player store range", () => {
     usePlayerStore.setState({ elements: [clip({})] });
-    const fader = mount().host.querySelector<HTMLElement>('[aria-label="Monitor volume"]')!;
+    const fader = mount().host.querySelector<HTMLElement>('[aria-label="监听 音量"]')!;
     expect(fader.getAttribute("aria-valuemin")).toBe("-100");
     expect(fader.getAttribute("aria-valuemax")).toBe("0");
     drag(fader, 100);
@@ -274,7 +274,7 @@ describe("AudioMeterStrip", () => {
       Element.prototype.setPointerCapture = vi.fn();
       try {
         usePlayerStore.setState({ elements: [clip({ audioGroup: "vo" })] });
-        const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo volume"]')!;
+        const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo 音量"]')!;
         for (const [type, clientY] of [
           ["pointerdown", 50],
           [event, 0],
@@ -294,7 +294,7 @@ describe("AudioMeterStrip", () => {
           "vo",
           "data-volume",
           "1",
-          "Set volume",
+          "设置音量",
         );
       } finally {
         Element.prototype.setPointerCapture = original;
@@ -310,19 +310,19 @@ describe("AudioMeterStrip", () => {
     ["PageDown", "0.251189"],
   ])("supports the %s slider key", (key, gain) => {
     usePlayerStore.setState({ elements: [clip({ audioGroup: "vo" })] });
-    const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo volume"]')!;
+    const fader = mount().host.querySelector<HTMLElement>('[aria-label="vo 音量"]')!;
     act(() => fader.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
     expect(onSetAudioGroupAttributeQuiet).toHaveBeenCalledExactlyOnceWith(
       "vo",
       "data-volume",
       gain,
-      "Set volume",
+      "设置音量",
     );
   });
 
   it("nudges by an equal visual step and exposes the gain readout", () => {
     usePlayerStore.setState({ elements: [clip({})], audioVolume: 1 });
-    const fader = mount().host.querySelector<HTMLElement>('[aria-label="Monitor volume"]')!;
+    const fader = mount().host.querySelector<HTMLElement>('[aria-label="监听 音量"]')!;
     act(() =>
       fader.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })),
     );

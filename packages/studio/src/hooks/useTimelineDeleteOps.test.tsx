@@ -133,8 +133,8 @@ describe("useTimelineDeleteOps: ripple undo label", () => {
     });
 
     const undo = keyHint("undo");
-    expect(showToast.mock.calls[0]).toEqual([`Deleted hf-b. Undo (${undo}) restores it.`, "info"]);
-    expect(showToast.mock.calls[1]?.[0]).toContain(`Undo (${undo}) restores it`);
+    expect(showToast.mock.calls[0]).toEqual([`已删除 hf-b。按撤销（${undo}）可恢复。`, "info"]);
+    expect(showToast.mock.calls[1]?.[0]).toContain(`撤销（${undo}）可恢复`);
   });
 
   // editHistory.ts's coalescing keeps the LAST recordEdit call's label, so the
@@ -149,7 +149,7 @@ describe("useTimelineDeleteOps: ripple undo label", () => {
 
     expect(handleTimelineGroupMove).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ label: "Delete timeline clip" }),
+      expect.objectContaining({ label: "删除时间线片段" }),
     );
   });
 
@@ -406,8 +406,8 @@ describe("useTimelineDeleteOps: ripple undo label", () => {
     });
 
     expect(showToast.mock.calls.map(([message]) => message)).toEqual([
-      "Failed to delete 1 clip from index.html (500): {}",
-      "Failed to delete 2 clips from index.html (500): {}",
+      "从 index.html 删除 1 个片段失败 (500): {}",
+      "从 index.html 删除 2 个片段失败 (500): {}",
     ]);
   });
 
@@ -415,9 +415,9 @@ describe("useTimelineDeleteOps: ripple undo label", () => {
     [
       403,
       "permission",
-      "index.html can't be changed: it is read-only or protected. Check its permissions, then try again.",
+      "index.html 无法修改：它是只读或受保护的。请检查其权限，然后重试。",
     ],
-    [423, "busy", "index.html is open in another program. Close it there, then try again."],
+    [423, "busy", "index.html 已在其他程序中打开。请在那里关闭它，然后重试。"],
   ])("a delete the server refuses with %i names the file and why", async (status, why, words) => {
     vi.stubGlobal(
       "fetch",
@@ -450,7 +450,7 @@ describe("useTimelineDeleteOps: ripple undo label", () => {
     // suppressed on this call so only the specific message reaches them.
     expect(showToast).toHaveBeenCalledTimes(1);
     expect(showToast).toHaveBeenCalledWith(
-      "Clip deleted, but the gap could not be closed.",
+      "片段已删除，但无法闭合间隙。",
       "error",
     );
     expect(handleTimelineGroupMove).toHaveBeenCalledWith(

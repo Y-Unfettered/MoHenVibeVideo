@@ -93,7 +93,7 @@ export function enqueueTimelineEdit<T>(
   const task = queue.current.then(async () => {
     if (ifEarlierRefused)
       await earlier.catch(isClosed(queue) ? refuseWithEarlier : ifEarlierRefused);
-    if (!projectId) throw new Error("No project to save this edit to");
+    if (!projectId) throw new Error("没有可保存此编辑的项目");
     return run(projectId);
   });
   const placed = Promise.allSettled([earlier, task]).then((settled) => {

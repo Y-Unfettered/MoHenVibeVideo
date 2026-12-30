@@ -14,8 +14,8 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const MISSING: FfmpegStatus = {
   ok: false,
-  title: "FFmpeg not found",
-  detail: "FFmpeg is required to encode video.",
+  title: "未找到 FFmpeg",
+  detail: "编码视频需要 FFmpeg。",
   hint: "brew install ffmpeg",
   command: "brew install ffmpeg",
 };
@@ -58,31 +58,31 @@ describe("FfmpegRequiredNotice", () => {
     render({});
 
     expect(host.querySelector("code")?.textContent).toBe("brew install ffmpeg");
-    expect(host.textContent).toContain("FFmpeg not found");
+    expect(host.textContent).toContain("未找到 FFmpeg");
   });
 
   it("says so when a recheck still finds nothing", () => {
     render({ checking: false });
-    expect(host.textContent).not.toContain("Still not found");
+    expect(host.textContent).not.toContain("仍未找到");
 
     render({ checking: true });
-    expect(host.textContent).toContain("Checking…");
+    expect(host.textContent).toContain("检查中…");
 
     render({ checking: false });
-    expect(host.textContent).toContain("Still not found");
+    expect(host.textContent).toContain("仍未找到");
   });
 
   it("retires the cue so it cannot be mistaken for the card's steady state", () => {
     render({ checking: false });
     render({ checking: true });
     render({ checking: false });
-    expect(host.textContent).toContain("Still not found");
+    expect(host.textContent).toContain("仍未找到");
 
     act(() => {
       vi.advanceTimersByTime(2000);
     });
 
-    expect(host.textContent).not.toContain("Still not found");
+    expect(host.textContent).not.toContain("仍未找到");
   });
 
   it("shows no cue before the user has ever asked for a recheck", () => {
@@ -91,12 +91,12 @@ describe("FfmpegRequiredNotice", () => {
       vi.advanceTimersByTime(2000);
     });
 
-    expect(host.textContent).not.toContain("Still not found");
+    expect(host.textContent).not.toContain("仍未找到");
   });
 
   it("falls back to the prose hint on a platform with no single command", () => {
     render({
-      status: { ok: false, title: "FFmpeg not found", hint: "See the download page." },
+      status: { ok: false, title: "未找到 FFmpeg", hint: "See the download page." },
     });
 
     expect(host.querySelector("code")).toBeNull();

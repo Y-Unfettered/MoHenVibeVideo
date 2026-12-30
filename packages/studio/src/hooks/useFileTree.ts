@@ -29,7 +29,7 @@ type TreeListing = { files?: string[]; compositions?: string[] };
 
 async function readTreeListing(projectId: string, signal: AbortSignal): Promise<TreeListing> {
   const res = await studioApiFetch(buildProjectApiPath(projectId), { signal });
-  if (!res.ok) throw new Error(`tree fetch failed: ${res.status}`);
+  if (!res.ok) throw new Error(`获取文件树失败：${res.status}`);
   return res.json();
 }
 
@@ -61,7 +61,7 @@ export function useFileTree({ projectId, projectIdRef }: UseFileTreeOptions) {
       // empty tree — and an empty provenance snapshot — for a project that was
       // never read. Throwing hands it to the catch instead.
       .then((r) => {
-        if (!r.ok) throw new Error(`tree fetch failed: ${r.status}`);
+        if (!r.ok) throw new Error(`获取文件树失败：${r.status}`);
         return r.json();
       })
       .then((data: { files?: string[]; dir?: string; compositions?: string[] }) => {

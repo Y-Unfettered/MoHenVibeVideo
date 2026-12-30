@@ -24,8 +24,8 @@ afterEach(() => {
 describe("deletedNotice", () => {
   it("names what went and the undo key, as the ripple toast does", () => {
     const undo = keyHint("undo");
-    expect(deletedNotice("Title", 1)).toBe(`Deleted Title. Undo (${undo}) restores it.`);
-    expect(deletedNotice("3 clips", 3)).toBe(`Deleted 3 clips. Undo (${undo}) restores them.`);
+    expect(deletedNotice("Title", 1)).toBe(`已删除 Title。按撤销（${undo}）可恢复。`);
+    expect(deletedNotice("3 个片段", 3)).toBe(`已删除 3 个片段。按撤销（${undo}）可恢复。`);
     expect(undo).not.toBe("");
   });
 });
@@ -271,16 +271,16 @@ describe("historyTooltipLabel", () => {
   // A disabled control gets no pointer events, so its tooltip cannot be opened
   // to read. The wording is checked here instead of through the DOM.
   it("names the action that would be undone", () => {
-    expect(historyTooltipLabel("undo", "Move layer")).toBe("Undo Move layer");
+    expect(historyTooltipLabel("undo", "移动图层")).toBe("撤销：移动图层");
   });
 
   it("names the action that would be redone", () => {
-    expect(historyTooltipLabel("redo", "Move layer")).toBe("Redo Move layer");
+    expect(historyTooltipLabel("redo", "移动图层")).toBe("重做：移动图层");
   });
 
   it("is just the verb when the history is empty", () => {
-    expect(historyTooltipLabel("undo", undefined)).toBe("Undo");
-    expect(historyTooltipLabel("redo", null)).toBe("Redo");
+    expect(historyTooltipLabel("undo", undefined)).toBe("撤销");
+    expect(historyTooltipLabel("redo", null)).toBe("重做");
   });
 });
 

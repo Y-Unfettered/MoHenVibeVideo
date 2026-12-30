@@ -121,7 +121,7 @@ describe("RenderQueue controls", () => {
     document.body.append(reference);
     await settle();
 
-    const trigger = triggerFor(host, "Format");
+    const trigger = triggerFor(host, "格式");
 
     // Both true, not merely equal: two falses would agree and prove nothing.
     expect(isTypingTarget(reference)).toBe(true);
@@ -137,7 +137,7 @@ describe("RenderQueue controls", () => {
     const host = mountRenderQueue(onStartRender);
 
     // Auto, 1080p, 4K: two steps down from the default.
-    await chooseByArrowing(triggerFor(host, "Resolution"), 2);
+    await chooseByArrowing(triggerFor(host, "分辨率"), 2);
     act(() => {
       exportButtonIn(host).dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
@@ -149,7 +149,7 @@ describe("RenderQueue controls", () => {
     const onStartRender: Mock<StartRenderHandler> = vi.fn();
     const host = mountRenderQueue(onStartRender, { width: 1280, height: 720 });
 
-    const trigger = triggerFor(host, "Resolution");
+    const trigger = triggerFor(host, "分辨率");
 
     fire(trigger, "keydown", " ");
     fire(trigger, "keyup", " ");
@@ -173,7 +173,7 @@ describe("RenderQueue controls", () => {
     // listed (their labels explain why) but the keyboard skips them.
     const onStartRender: Mock<StartRenderHandler> = vi.fn();
     const host = mountRenderQueue(onStartRender, { width: 1000, height: 800 });
-    const trigger = triggerFor(host, "Resolution");
+    const trigger = triggerFor(host, "分辨率");
 
     fire(trigger, "keydown", " ");
     fire(trigger, "keyup", " ");
@@ -183,7 +183,7 @@ describe("RenderQueue controls", () => {
       option.hasAttribute("data-disabled"),
     );
     expect(blocked).toHaveLength(2);
-    expect(blocked[0]?.textContent).toContain("not the shape of 1000×800");
+    expect(blocked[0]?.textContent).toContain("与 1000×800 形状不符");
 
     fire(document.activeElement ?? document.body, "keydown", "ArrowDown");
     await settle();
@@ -202,7 +202,7 @@ describe("RenderQueue controls", () => {
     const onStartRender: Mock<StartRenderHandler> = vi.fn();
     const host = mountRenderQueue(onStartRender);
     const gpu = [...host.querySelectorAll("label")].find((label) =>
-      label.textContent?.includes("Use GPU encoding"),
+      label.textContent?.includes("使用 GPU 编码"),
     );
 
     act(() => gpu?.querySelector("input")?.click());
@@ -218,7 +218,7 @@ describe("RenderQueue controls", () => {
     const host = mountRenderQueue(vi.fn());
 
     // MP4, MOV, WebM: one step down commits "mov", not the label "MOV (ProRes)".
-    await chooseByArrowing(triggerFor(host, "Format"), 1);
+    await chooseByArrowing(triggerFor(host, "格式"), 1);
 
     expect(getPersistedRenderSettings()).toEqual({
       format: "mov",
@@ -226,7 +226,7 @@ describe("RenderQueue controls", () => {
       fps: 30,
       gpu: false,
     });
-    expect(host.textContent).not.toContain("Use GPU encoding");
+    expect(host.textContent).not.toContain("使用 GPU 编码");
   });
 });
 
@@ -241,15 +241,15 @@ describe("RenderQueue FFmpeg gate", () => {
   it("refuses Export and shows the install command when the server reports no FFmpeg", () => {
     ffmpegStatus = {
       ok: false,
-      title: "FFmpeg not found",
-      detail: "FFmpeg is required to encode video.",
+      title: "未找到 FFmpeg",
+      detail: "编码视频需要 FFmpeg。",
       hint: "brew install ffmpeg",
       command: "brew install ffmpeg",
     };
     const onStartRender: Mock<StartRenderHandler> = vi.fn();
     const host = mountRenderQueue(onStartRender);
 
-    expect(host.textContent).toContain("FFmpeg not found");
+    expect(host.textContent).toContain("未找到 FFmpeg");
     expect(host.querySelector("code")?.textContent).toBe("brew install ffmpeg");
 
     const exportButton = exportButtonIn(host);
@@ -261,11 +261,11 @@ describe("RenderQueue FFmpeg gate", () => {
   });
 
   it("offers a recheck so installing FFmpeg does not require restarting Studio", () => {
-    ffmpegStatus = { ok: false, title: "FFmpeg not found", command: "brew install ffmpeg" };
+    ffmpegStatus = { ok: false, title: "未找到 FFmpeg", command: "brew install ffmpeg" };
     const host = mountRenderQueue(vi.fn());
 
     const recheckButton = [...host.querySelectorAll("button")].find(
-      (b) => b.textContent === "Recheck",
+      (b) => b.textContent === "重新检查",
     );
     if (!recheckButton) throw new Error("recheck button did not render");
     act(() => {
@@ -282,7 +282,7 @@ describe("RenderQueue FFmpeg gate", () => {
     const onStartRender: Mock<StartRenderHandler> = vi.fn();
     const host = mountRenderQueue(onStartRender);
 
-    expect(host.textContent).not.toContain("FFmpeg not found");
+    expect(host.textContent).not.toContain("未找到 FFmpeg");
     const exportButton = exportButtonIn(host);
     expect(exportButton.disabled).toBe(false);
     act(() => {
@@ -294,7 +294,7 @@ describe("RenderQueue FFmpeg gate", () => {
   it("says nothing when FFmpeg is present", () => {
     const host = mountRenderQueue(vi.fn());
 
-    expect(host.textContent).not.toContain("FFmpeg not found");
+    expect(host.textContent).not.toContain("未找到 FFmpeg");
     expect(exportButtonIn(host).disabled).toBe(false);
   });
 });
@@ -320,7 +320,7 @@ describe("GIF export controls", () => {
   it("offers GIF, persists the selection, and exports with infinite looping", async () => {
     const onStartRender: Mock<StartRenderHandler> = vi.fn();
     const host = mountRenderQueue(onStartRender);
-    await chooseByArrowing(triggerFor(host, "Format"), 3);
+    await chooseByArrowing(triggerFor(host, "格式"), 3);
     expect(getPersistedRenderSettings().format).toBe("gif");
     const input = host.querySelector<HTMLInputElement>('input[type="number"]');
     expect(input?.value).toBe("0");
@@ -350,7 +350,7 @@ describe("GIF frame-rate controls", () => {
     localStorage.setItem("hf-studio-render-settings", JSON.stringify({ format: "gif", fps: 60 }));
     const onStartRender: Mock<StartRenderHandler> = vi.fn();
     const host = mountRenderQueue(onStartRender);
-    const fps = triggerFor(host, "Frame rate");
+    const fps = triggerFor(host, "帧率");
     expect(fps.textContent).toContain("30 fps");
     act(() => exportButtonIn(host).click());
     expect(onStartRender).toHaveBeenCalledWith("gif", "standard", "auto", 30, false, 0);
@@ -368,8 +368,8 @@ describe("GIF frame-rate controls", () => {
     const host = mountRenderQueue(onStartRender);
     act(() => exportButtonIn(host).click());
     expect(onStartRender).toHaveBeenLastCalledWith("mp4", "standard", "auto", 60, false);
-    await chooseByArrowing(triggerFor(host, "Format"), 3);
-    expect(triggerFor(host, "Frame rate").textContent).toContain("30 fps");
+    await chooseByArrowing(triggerFor(host, "格式"), 3);
+    expect(triggerFor(host, "帧率").textContent).toContain("30 fps");
     expect(getPersistedRenderSettings()).toMatchObject({ format: "gif", fps: 30 });
     act(() => exportButtonIn(host).click());
     expect(onStartRender).toHaveBeenLastCalledWith("gif", "standard", "auto", 30, false, 0);

@@ -164,7 +164,7 @@ describe("TimelineClipFades", () => {
     );
     act(() => handle.dispatchEvent(pointer("pointerup", 250)));
     expect(onSetElementAttributeQuiet).toHaveBeenCalledTimes(1);
-    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", "2.5", "Fade in");
+    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", "2.5", "淡入");
     act(() => root.unmount());
   });
 
@@ -178,7 +178,7 @@ describe("TimelineClipFades", () => {
     act(() => handle.dispatchEvent(pointer("pointermove", 0)));
     expect(onSetElementAttributeLive).toHaveBeenLastCalledWith(clip, "data-fade-out", "9");
     act(() => handle.dispatchEvent(pointer("pointerup", 0)));
-    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-out", "9", "Fade out");
+    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-out", "9", "淡出");
     act(() => root.unmount());
   });
 
@@ -187,7 +187,7 @@ describe("TimelineClipFades", () => {
     const handle = armedHandle(host, "in");
     press(handle, [200], [0]);
     act(() => handle.dispatchEvent(pointer("pointerup", 0)));
-    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", null, "Fade in");
+    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", null, "淡入");
     act(() => root.unmount());
   });
 
@@ -249,8 +249,8 @@ describe("TimelineClipFades", () => {
   });
 
   it.each([
-    ["in", "Fade in 0.25 s"],
-    ["out", "Fade out 0.4 s"],
+    ["in", "淡入 0.25 秒"],
+    ["out", "淡出 0.4 秒"],
   ])(
     "gives the fade-%s handle a 24 px target and a tooltip naming its length",
     async (edge, text) => {
@@ -365,7 +365,7 @@ describe("TimelineClipFades", () => {
       { ...clip, fadeIn },
       "data-fade-in",
       saved,
-      "Fade in",
+      "淡入",
     );
   });
 
@@ -392,7 +392,7 @@ describe("TimelineClipFades", () => {
     expect(onSetElementAttributeQuiet).not.toHaveBeenCalled();
     key(handle, "keyup", init);
     expect(onSetElementAttributeQuiet).toHaveBeenCalledTimes(1);
-    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", saved, "Fade in");
+    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", saved, "淡入");
     // The timeline's own arrow-key handling never sees a key the handle used.
     expect(outer).not.toHaveBeenCalled();
   });
@@ -419,7 +419,7 @@ describe("TimelineClipFades", () => {
     ]);
     key(handle, "keyup", { key: "ArrowRight" });
     expect(onSetElementAttributeQuiet).toHaveBeenCalledTimes(1);
-    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", "1.3", "Fade in");
+    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", "1.3", "淡入");
   });
 
   it("ignores keys while the handle is being dragged", () => {
@@ -463,7 +463,7 @@ describe("TimelineClipFades", () => {
     const handle = armedHandle(host, "in");
     key(handle, "keydown", { key: "ArrowRight" });
     press(handle, [100]);
-    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", "1.1", "Fade in");
+    expect(onSetElementAttributeQuiet).toHaveBeenCalledWith(clip, "data-fade-in", "1.1", "淡入");
   });
 
   it("keeps a handle drawn while it is dragged to where it can no longer move", () => {
@@ -478,7 +478,7 @@ describe("TimelineClipFades", () => {
       trimmed,
       "data-fade-out",
       null,
-      "Fade out",
+      "淡出",
     );
   });
 
@@ -531,7 +531,7 @@ describe("TimelineClipFades", () => {
       trimmed,
       "data-fade-out",
       null,
-      "Fade out",
+      "淡出",
     );
   });
 

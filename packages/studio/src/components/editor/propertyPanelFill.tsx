@@ -135,7 +135,7 @@ export function ImageFillField({
         commitImage(toProjectRootAssetPath(nextImage), true);
       }
     } catch {
-      setUploadError("Upload failed. Check the file and try again.");
+      setUploadError("上传失败，请检查文件后重试。");
     } finally {
       setUploading(false);
     }
@@ -145,7 +145,7 @@ export function ImageFillField({
     <div className="space-y-4">
       <div className="grid min-w-0 gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <span className={LABEL}>Project asset</span>
+          <span className={LABEL}>项目素材</span>
           <button
             type="button"
             disabled={disabled || uploading}
@@ -157,13 +157,13 @@ export function ImageFillField({
             }`}
           >
             <Plus size={12} className="shrink-0" />
-            <span className="truncate">{uploading ? "Uploading…" : "Upload image"}</span>
+            <span className="truncate">{uploading ? "上传中…" : "上传图片"}</span>
           </button>
           <input
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            aria-label="Upload image asset"
+            aria-label="上传图片素材"
             disabled={disabled || uploading}
             className="hidden"
             onChange={async (event) => {
@@ -204,7 +204,7 @@ export function ImageFillField({
                 className="min-w-0 w-full appearance-none bg-transparent text-[11px] font-medium text-neutral-100 outline-hidden disabled:cursor-not-allowed disabled:text-neutral-600"
               >
                 <option value="" disabled={isImage}>
-                  None
+                  无
                 </option>
                 {imageAssets.map((asset) => (
                   <option key={asset} value={asset}>
@@ -222,7 +222,7 @@ export function ImageFillField({
       </div>
 
       <DetailField
-        label="External URL"
+        label="外部 URL"
         value={externalUrlValue}
         disabled={disabled}
         onCommit={(next) => commitImage(next.trim())}
@@ -299,7 +299,7 @@ export function GradientField({
               key={`stop-preview-${index}`}
               role="slider"
               tabIndex={disabled ? -1 : 0}
-              aria-label={`Stop ${index + 1} position`}
+              aria-label={`色标 ${index + 1} 位置`}
               aria-valuenow={Math.round(stop.position)}
               aria-valuemin={0}
               aria-valuemax={100}
@@ -345,14 +345,14 @@ export function GradientField({
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <SegmentedControl
-            trackName="Gradient type"
+            trackName="渐变类型"
             disabled={disabled}
             value={parsed.kind}
             onChange={(next) => patch({ kind: next as GradientModel["kind"] })}
             options={[
-              { label: "Linear", value: "linear" },
-              { label: "Radial", value: "radial" },
-              { label: "Conic", value: "conic" },
+              { label: "线性", value: "linear" },
+              { label: "径向", value: "radial" },
+              { label: "锥形", value: "conic" },
             ]}
           />
           <label className="flex items-center gap-2 text-[11px] font-medium text-neutral-400">
@@ -366,7 +366,7 @@ export function GradientField({
               }}
               className="h-4 w-4 rounded-sm border-neutral-700 bg-neutral-950 text-accent-ink focus:ring-panel-accent"
             />
-            Repeat
+            重复
           </label>
           <button
             type="button"
@@ -384,16 +384,16 @@ export function GradientField({
             className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 text-[11px] font-medium text-neutral-300 transition-colors hover:border-neutral-600 hover:text-text-0 disabled:cursor-not-allowed disabled:text-neutral-600"
           >
             <ReverseGradientIcon size={16} />
-            Reverse
+            反向
           </button>
         </div>
       </div>
 
       {(parsed.kind === "linear" || parsed.kind === "conic") && (
         <div className="grid gap-1.5">
-          <span className={LABEL}>{parsed.kind === "linear" ? "Angle" : "Start angle"}</span>
+          <span className={LABEL}>{parsed.kind === "linear" ? "角度" : "起始角度"}</span>
           <SliderControl
-            trackName={parsed.kind === "linear" ? "Angle" : "Start angle"}
+            trackName={parsed.kind === "linear" ? "角度" : "起始角度"}
             value={parsed.angle}
             min={0}
             max={360}
@@ -409,18 +409,26 @@ export function GradientField({
       {parsed.kind === "radial" && (
         <div className={RESPONSIVE_GRID}>
           <SelectField
-            label="Shape"
+            label="形状"
             value={parsed.shape}
             disabled={disabled}
             onChange={(next) => patch({ shape: next as GradientModel["shape"] })}
-            options={["ellipse", "circle"]}
+            options={[
+              { value: "ellipse", label: "椭圆" },
+              { value: "circle", label: "圆形" },
+            ]}
           />
           <SelectField
-            label="Size"
+            label="尺寸"
             value={parsed.radialSize}
             disabled={disabled}
             onChange={(next) => patch({ radialSize: next as GradientModel["radialSize"] })}
-            options={["closest-side", "closest-corner", "farthest-side", "farthest-corner"]}
+            options={[
+              { value: "closest-side", label: "最近边" },
+              { value: "closest-corner", label: "最近角" },
+              { value: "farthest-side", label: "最远边" },
+              { value: "farthest-corner", label: "最远角" },
+            ]}
           />
         </div>
       )}
@@ -428,9 +436,9 @@ export function GradientField({
       {(parsed.kind === "radial" || parsed.kind === "conic") && (
         <div className={RESPONSIVE_GRID}>
           <div className="grid min-w-0 gap-1.5">
-            <span className={LABEL}>Center X</span>
+            <span className={LABEL}>中心 X</span>
             <SliderControl
-              trackName="Center X"
+              trackName="中心 X"
               value={parsed.centerX}
               min={0}
               max={100}
@@ -442,9 +450,9 @@ export function GradientField({
             />
           </div>
           <div className="grid min-w-0 gap-1.5">
-            <span className={LABEL}>Center Y</span>
+            <span className={LABEL}>中心 Y</span>
             <SliderControl
-              trackName="Center Y"
+              trackName="中心 Y"
               value={parsed.centerY}
               min={0}
               max={100}
@@ -460,16 +468,16 @@ export function GradientField({
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className={LABEL}>Stops</span>
+          <span className={LABEL}>色标</span>
           <button
             type="button"
             disabled={disabled || parsed.stops.length >= 6}
             onClick={() => addStop()}
-            title={parsed.stops.length >= 6 ? "Maximum 6 stops" : "Add a gradient stop"}
+            title={parsed.stops.length >= 6 ? "最多 6 个色标" : "添加渐变色标"}
             className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 text-[11px] font-medium text-neutral-300 transition-colors hover:border-neutral-600 hover:text-text-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:text-neutral-600"
           >
             <Plus size={12} />
-            Add stop
+            添加色标
           </button>
         </div>
         <div className="space-y-3">
@@ -479,13 +487,13 @@ export function GradientField({
               className="grid min-w-0 grid-cols-[minmax(0,1fr)_68px_28px] gap-2"
             >
               <ColorField
-                label={`Stop ${index + 1}`}
+                label={`色标 ${index + 1}`}
                 value={stop.color}
                 disabled={disabled}
                 onCommit={(next) => updateStop(index, { color: next })}
               />
               <DetailField
-                label="Pos"
+                label="位置"
                 value={`${Math.round(stop.position)}%`}
                 disabled={disabled}
                 onCommit={(next) =>
@@ -499,7 +507,7 @@ export function GradientField({
                 disabled={disabled || parsed.stops.length <= 2}
                 onClick={() => removeStop(index)}
                 className="mt-[22px] flex h-10 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-950 text-neutral-400 transition-colors hover:border-neutral-600 hover:text-text-0 disabled:cursor-not-allowed disabled:text-text-off"
-                aria-label={`Remove stop ${index + 1}`}
+                aria-label={`移除色标 ${index + 1}`}
               >
                 <X size={12} />
               </button>

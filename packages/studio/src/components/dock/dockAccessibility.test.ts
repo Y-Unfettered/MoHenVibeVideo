@@ -50,7 +50,7 @@ describe("dock sashes", () => {
       expect(sash.tabIndex).toBe(0);
       const label = sash.getAttribute("aria-label");
       const orientation = sash.getAttribute("aria-orientation");
-      expect(label).toBe(orientation === "vertical" ? "Resize columns" : "Resize rows");
+      expect(label).toBe(orientation === "vertical" ? "调整列宽" : "调整行高");
     }
     expect(
       sashes()

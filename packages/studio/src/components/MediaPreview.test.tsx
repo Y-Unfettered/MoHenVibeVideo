@@ -37,7 +37,7 @@ describe("MediaPreview", () => {
     await act(async () => {
       failedImage?.dispatchEvent(new Event("error"));
     });
-    expect(host.textContent).toContain("Couldn't load this file");
+    expect(host.textContent).toContain("无法加载此文件");
 
     await renderPreview("test", "healthy.png");
     expect(host.querySelector("img")?.getAttribute("src")).toContain("healthy.png");
@@ -52,7 +52,7 @@ describe("MediaPreview", () => {
     await act(async () => {
       image?.dispatchEvent(new Event("error"));
     });
-    expect(host.textContent).toContain("Couldn't load this file");
+    expect(host.textContent).toContain("无法加载此文件");
 
     await renderPreview("second", "broken.png");
     expect(host.querySelector("img")?.getAttribute("src")).toContain("/second/preview/broken.png");
@@ -61,7 +61,7 @@ describe("MediaPreview", () => {
     await act(async () => {
       secondImage?.dispatchEvent(new Event("error"));
     });
-    expect(host.textContent).toContain("Couldn't load this file");
+    expect(host.textContent).toContain("无法加载此文件");
 
     await renderPreview("second", "broken.png");
     expect(host.querySelector("img")).toBeNull();

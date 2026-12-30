@@ -173,11 +173,11 @@ function disposeCandidate(candidate: Composition | undefined, live: Composition)
 export async function listStudioProjectFiles(projectId: string): Promise<string[]> {
   const res = await studioApiFetch(`/api/projects/${encodeURIComponent(projectId)}`);
   if (!res.ok) {
-    throw new Error(`Cannot read project files for ${projectId} (HTTP ${res.status})`);
+    throw new Error(`无法读取项目 ${projectId} 的文件（HTTP ${res.status}）`);
   }
   const body = (await res.json()) as { files?: unknown };
   if (!Array.isArray(body.files)) {
-    throw new Error(`Invalid project file listing for ${projectId}`);
+    throw new Error(`项目 ${projectId} 的文件列表无效`);
   }
   return body.files
     .map((entry) =>
@@ -257,7 +257,7 @@ async function buildCandidateEdit(
     }
     if (!candidatePublisherAvailable(candidate, live, deps)) {
       disposeCandidate(candidate, live);
-      return { status: "failed", error: new Error("SDK candidate publisher is unavailable") };
+      return { status: "failed", error: new Error("SDK 候选发布器不可用") };
     }
     return { live, candidate, serializedBefore, after };
   } catch (error) {
@@ -284,14 +284,14 @@ async function rollbackWrite(
   } catch (rollbackError) {
     return new AggregateError(
       [cause, asCutoverError(rollbackError)],
-      `SDK edit failed and rollback could not restore ${targetPath}`,
+      `SDK 编辑失败，且回滚无法恢复 ${targetPath}`,
     );
   }
 }
 
 function historyEntryOptions(options?: CutoverOptions) {
   return {
-    label: options?.label ?? "Edit layer",
+    label: options?.label ?? "编辑图层",
     ...(options?.targets && { targets: options.targets }),
     ...(options?.coalesceKey ? { coalesceKey: options.coalesceKey } : {}),
     ...(options?.coalesceMs != null ? { coalesceMs: options.coalesceMs } : {}),

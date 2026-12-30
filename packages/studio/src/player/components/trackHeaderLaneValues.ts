@@ -133,13 +133,38 @@ export function valuesBefore(
   return values;
 }
 
+const PROPERTY_GROUP_LABELS: Record<string, string> = {
+  position: "位置",
+  scale: "缩放",
+  size: "尺寸",
+  rotation: "旋转",
+  visual: "视觉",
+  other: "其他",
+  motion: "运动",
+};
+
+const PROPERTY_LABELS: Record<string, string> = {
+  opacity: "不透明度",
+  autoAlpha: "不透明度",
+  rotation: "旋转",
+  scale: "缩放",
+  width: "宽度",
+  height: "高度",
+};
+
+/** A property group's display name; the raw group key stays in data/logic. */
+export function propertyGroupDisplayLabel(group: string | undefined): string {
+  return (group && PROPERTY_GROUP_LABELS[group]) || "运动";
+}
+
 export function groupLabel(group: PropertyGroupName, properties: LaneValues): string {
   if (group === "visual" && ("opacity" in properties || "autoAlpha" in properties)) {
-    return "Opacity";
+    return "不透明度";
   }
-  if (group !== "other") return `${group[0]?.toUpperCase() ?? ""}${group.slice(1)}`;
+  if (group !== "other") return propertyGroupDisplayLabel(group);
   const property = Object.keys(properties)[0];
-  return property ? `${property[0]?.toUpperCase() ?? ""}${property.slice(1)}` : "Other";
+  if (!property) return "其他";
+  return PROPERTY_LABELS[property] ?? `${property[0]?.toUpperCase() ?? ""}${property.slice(1)}`;
 }
 
 function defaultValueReadout(values: LaneValues): string {

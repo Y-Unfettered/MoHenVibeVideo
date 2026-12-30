@@ -64,7 +64,7 @@ describe("requestFreezeFrame", () => {
     await expect(
       requestFreezeFrame({ projectId: "p", path: "scenes/intro.html", element, playhead: 7 }),
     ).rejects.toThrow(
-      "intro.html can't be changed: it is read-only or protected. Check its permissions, then try again.",
+      "intro.html 无法修改：它是只读或受保护的。请检查其权限，然后重试。",
     );
   });
 });
@@ -93,7 +93,7 @@ describe("useFreezeFrame", () => {
     await act(async () => root.render(createElement(Harness)));
     await act(() => freeze({ ...element, sourceFile: "index.html" }, 7.5));
     expect(recordEdit).toHaveBeenCalledWith({
-      label: "Freeze frame",
+      label: "冻结帧",
       files: { "index.html": { before: "a", after: "b" } },
       created: ["assets/freeze/talk.png"],
     });

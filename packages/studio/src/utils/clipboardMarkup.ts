@@ -3,7 +3,7 @@ import { markupOutsideAllowlist } from "@hyperframes/core/html-attr-safety";
 import { EXCLUDED_TAGS, mintHfId, walkCompositionDescendants } from "@hyperframes/parsers/hf-ids";
 import { knownCompositionFile } from "../components/editor/domEditingDom";
 
-const REFUSED = "Couldn't paste: the copied element holds markup that can't be pasted here.";
+const REFUSED = "无法粘贴：复制的元素包含无法粘贴到这里的标记。";
 
 export function copiedFile(
   claimed: string | undefined,
@@ -11,7 +11,7 @@ export function copiedFile(
 ): string {
   const file = knownCompositionFile(claimed, activeCompositionPath);
   if (file) return file;
-  throw new Error("Couldn't use this element: its file isn't one of this project's compositions.");
+  throw new Error("无法使用此元素：它的文件不属于本项目的合成。");
 }
 
 export interface PreparedCopy {

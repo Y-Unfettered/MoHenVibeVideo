@@ -79,7 +79,7 @@ describe("formatTimelineBlock", () => {
   it("is empty for an empty timeline and caps long ones", () => {
     expect(formatTimelineBlock([])).toBe("");
     const many = Array.from({ length: 250 }, (_, i) => audio(`a${i}`, i, 1));
-    expect(formatTimelineBlock(many)).toContain("(50 more clips not listed)");
+    expect(formatTimelineBlock(many)).toContain("（另有 50 个片段未列出）");
   });
 });
 

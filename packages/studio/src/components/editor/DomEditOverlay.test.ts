@@ -225,7 +225,7 @@ function makeDomEditSelection(
 
 /** Query the composition-canvas overlay and assert it mounted. */
 function getOverlay(host: HTMLElement): HTMLDivElement {
-  const overlay = host.querySelector<HTMLDivElement>('[aria-label="Composition canvas"]');
+  const overlay = host.querySelector<HTMLDivElement>('[aria-label="合成画布"]');
   expect(overlay).toBeTruthy();
   if (!overlay) throw new Error("Expected composition canvas overlay");
   return overlay;

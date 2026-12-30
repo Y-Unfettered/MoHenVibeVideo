@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 /**
- * "Make editing easier" / "Open in desktop app": shown where the preview server has the app or its download to offer.
+ * "让编辑更轻松" / "在桌面应用中打开": shown where the preview server has the app or its download to offer.
  * With the app ready a press opens the project in it; otherwise in the header it shows the glowing aurora pill and
  * 5-scene Desktop card (with install detection while open).
  */
@@ -158,17 +158,17 @@ it("opens the project in an installed app that has no download (FreeBSD)", async
   expect(posts).toBe(1);
 });
 
-it("reads 'Make editing easier' when not installed, and 'Open in desktop app' once the app takes projects", async () => {
+it("reads '让编辑更轻松' when not installed, and '在桌面应用中打开' once the app takes projects", async () => {
   serve(Response.json(routeBody()));
   await mount();
-  expect(button()!.getAttribute("aria-label")).toBe("Make editing easier");
+  expect(button()!.getAttribute("aria-label")).toBe("让编辑更轻松");
   expect(button()!.className).toContain("hf-trim");
   act(() => mounted!.root.unmount());
   mounted = null;
 
   serve(Response.json(routeBody({ handoff: true, installed: true, app_installed: true })));
   await mount();
-  expect(button()!.textContent).toBe("Open in desktop app");
+  expect(button()!.textContent).toBe("在桌面应用中打开");
 });
 
 it("without the app, a press opens the 5-scene Desktop card and hands nothing over", async () => {
@@ -177,13 +177,13 @@ it("without the app, a press opens the 5-scene Desktop card and hands nothing ov
   expect(showcaseCard()!.dataset.open).toBe("false");
   await act(async () => button()!.click());
   expect(showcaseCard()!.dataset.open).toBe("true");
-  expect(showcaseCta()!.textContent).toBe("Download free for Mac");
+  expect(showcaseCta()!.textContent).toBe("免费下载 Mac 版");
   expect(document.querySelectorAll('[data-testid="desktop-app-card-segs"] button')).toHaveLength(5);
   expect(posts).toBe(0);
   expect(events("desktop_cta_guide")).toEqual([{ step: "opened", ...noApp, source: "header" }]);
 });
 
-it("card CTA opens the tagged download in a new tab and switches to 'Download started'", async () => {
+it("card CTA opens the tagged download in a new tab and switches to '下载已开始'", async () => {
   const opened: string[] = [];
   const tab = { opener: {} as unknown };
   vi.stubGlobal("open", (url: string) => (opened.push(url), tab));
@@ -193,7 +193,7 @@ it("card CTA opens the tagged download in a new tab and switches to 'Download st
   await act(async () => showcaseCta()!.click());
   expect(opened).toEqual([tagged(DOWNLOAD)]);
   expect(tab.opener).toBeNull();
-  expect(showcaseCta()!.textContent).toBe("Download started");
+  expect(showcaseCta()!.textContent).toBe("下载已开始");
   expect(events("desktop_cta_outcome")).toEqual([
     { outcome: "sent_to_download", ...noApp, source: "header" },
   ]);
@@ -209,8 +209,8 @@ it("names the download when the browser blocks the new tab and leaves the CTA la
   await mount();
   await act(async () => button()!.click());
   await act(async () => showcaseCta()!.click());
-  expect(showToast).toHaveBeenCalledWith(`Get the HyperFrames desktop app at ${DOWNLOAD}`, "info");
-  expect(showcaseCta()!.textContent).toBe("Download free for Mac");
+  expect(showToast).toHaveBeenCalledWith(`在 ${DOWNLOAD} 获取 HyperFrames 桌面应用`, "info");
+  expect(showcaseCta()!.textContent).toBe("免费下载 Mac 版");
   expect(events("desktop_cta_outcome")).toEqual([
     { outcome: "failed", reason: "download_tab_blocked", ...noApp, source: "header" },
   ]);
@@ -245,7 +245,7 @@ it("finds the install only from the preview server, asking only while the card i
 
     answer = routeBody({ handoff: true, installed: true });
     await act(async () => vi.advanceTimersByTime(2000));
-    expect(button()!.textContent).toBe("Open in desktop app");
+    expect(button()!.textContent).toBe("在桌面应用中打开");
     const detected = events("desktop_cta_guide").filter(
       (e) => (e as { step: string }).step === "install_detected",
     );
@@ -278,7 +278,7 @@ it("records the install once per page, even when the app goes and comes back", (
     await act(async () => button()!.click());
     answer = routeBody({ handoff: true, installed: true });
     await act(async () => vi.advanceTimersByTime(2000));
-    expect(button()!.textContent).toBe("Open in desktop app");
+    expect(button()!.textContent).toBe("在桌面应用中打开");
 
     // The app is removed: hand-off finds it gone and reopens the showcase card.
     answer = routeBody();
@@ -287,7 +287,7 @@ it("records the install once per page, even when the app goes and comes back", (
     // Installed again: detected without double-counting install_detected.
     answer = routeBody({ handoff: true, installed: true });
     await act(async () => vi.advanceTimersByTime(2000));
-    expect(button()!.textContent).toBe("Open in desktop app");
+    expect(button()!.textContent).toBe("在桌面应用中打开");
 
     const detected = events("desktop_cta_guide").filter(
       (e) => (e as { step: string }).step === "install_detected",
@@ -328,7 +328,7 @@ it("opens the project in the app and says so", async () => {
   expect(postBodies).toEqual([{ cta: resolveTabId() }]);
   expect(guide()).toBeNull();
   expect(showToast).toHaveBeenCalledWith(
-    "Opening this project in the HyperFrames desktop app",
+    "正在 HyperFrames 桌面应用中打开此项目",
     "info",
   );
   expect(button()!.dataset.opening).toBe("true");
@@ -346,16 +346,16 @@ it("a failed hand-off opens the card at step 3 with the folder to copy and Try a
   await mount();
   await act(async () => button()!.click());
   expect(opened).toEqual([]);
-  expect(button()!.textContent).toBe("Couldn't open");
+  expect(button()!.textContent).toBe("无法打开");
   expect(stepState(3)).toBe("bad");
-  expect(guide()!.textContent).toContain("Almost there: the last step needs another try.");
-  expect(guide()!.textContent).not.toContain("Everything is ready");
+  expect(guide()!.textContent).toContain("就快好了：最后一步需要再试一次。");
+  expect(guide()!.textContent).not.toContain("一切就绪");
   expect(guide()!.querySelector('[data-testid="desktop-guide-folder"]')!.textContent).toBe(FOLDER);
   await act(async () =>
-    guide()!.querySelector<HTMLButtonElement>('[aria-label="Copy folder path"]')!.click(),
+    guide()!.querySelector<HTMLButtonElement>('[aria-label="复制文件夹路径"]')!.click(),
   );
   expect(copied).toEqual([FOLDER]);
-  await act(async () => cardButton("Try again")!.click());
+  await act(async () => cardButton("重试")!.click());
   expect(posts).toBe(2);
 });
 
@@ -367,7 +367,7 @@ it("a hand-off that finds the app gone falls back to the Make editing easier pil
   });
   await mount();
   await act(async () => button()!.click());
-  expect(button()!.getAttribute("aria-label")).toBe("Make editing easier");
+  expect(button()!.getAttribute("aria-label")).toBe("让编辑更轻松");
   expect(showcaseCard()!.dataset.open).toBe("true");
 });
 
@@ -386,14 +386,14 @@ it("where the app is installed but cannot take a project (Linux), step 3 shows t
   await mount();
   await act(async () => button()!.click());
   expect([stepState(1), stepState(2), stepState(3)]).toEqual(["done", "done", "now"]);
-  expect(guide()!.textContent).toContain("Found HyperFrames on this computer.");
-  expect(guide()!.textContent).toContain("Open HyperFrames and drop this folder in:");
+  expect(guide()!.textContent).toContain("已在此电脑上找到 HyperFrames。");
+  expect(guide()!.textContent).toContain("打开 HyperFrames 并将此文件夹拖入：");
   expect(guide()!.querySelector('[data-testid="desktop-guide-folder"]')!.textContent).toBe(FOLDER);
-  expect(cardButton("Open in desktop app")).toBeNull();
+  expect(cardButton("在桌面应用中打开")).toBeNull();
   expect(posts).toBe(0);
 });
 
-it("on Windows, the card names 'Download free for Windows' and opens it tagged", async () => {
+it("on Windows, the card names '免费下载 Windows 版' and opens it tagged", async () => {
   const opened: string[] = [];
   vi.stubGlobal("open", (url: string) => (opened.push(url), { opener: {} }));
   serve(
@@ -408,7 +408,7 @@ it("on Windows, the card names 'Download free for Windows' and opens it tagged",
   await mount();
   expect(button()).not.toBeNull();
   await act(async () => button()!.click());
-  expect(showcaseCta()!.textContent).toBe("Download free for Windows");
+  expect(showcaseCta()!.textContent).toBe("免费下载 Windows 版");
   await act(async () => showcaseCta()!.click());
   expect(opened).toEqual([tagged(`${DOWNLOAD}?os=windows`)]);
   expect(events("desktop_cta_eligibility")).toEqual([
@@ -494,9 +494,9 @@ it("asks the storyboard's visitor to comment on the board in the app, not to edi
       .querySelector<HTMLButtonElement>('[data-testid="storyboard-open-in-desktop"]')!
       .click(),
   );
-  expect(guide()!.textContent).toContain("Comment on this storyboard in the desktop app");
-  expect(guide()!.textContent).toContain("then press Build");
-  expect(guide()!.textContent).not.toContain("Edit this video");
+  expect(guide()!.textContent).toContain("在桌面应用中评论此分镜");
+  expect(guide()!.textContent).toContain("然后点击构建");
+  expect(guide()!.textContent).not.toContain("编辑此视频");
 });
 
 it("records one impression, only once the button is on screen", async () => {
@@ -588,7 +588,7 @@ it("records the download press as sent to the download, never as an install", as
   );
   await mount();
   await act(async () => button()!.click());
-  expect(showcaseCta()!.textContent).toBe("Download free for Linux");
+  expect(showcaseCta()!.textContent).toBe("免费下载 Linux 版");
   await act(async () => showcaseCta()!.click());
   expect(events("toolbar_action")).toEqual([
     { action: "get_desktop_app", ...linux, source: "header" },

@@ -41,7 +41,7 @@ describe("SidebarLintButton badge", () => {
     expect(badge?.dataset.lintBadge).toBe("error");
     expect(badge?.className).toContain("animate-pulse");
     expect(badge?.className).toContain("motion-reduce:animate-none");
-    expect(badge?.textContent).toContain("including errors");
+    expect(badge?.textContent).toContain("含错误");
   });
 
   it("pulses a few times and then holds still, so an idle Studio paints nothing", () => {
@@ -73,10 +73,10 @@ describe("SidebarLintButton badge", () => {
     expect(host.querySelector("[data-lint-badge]")).not.toBe(first);
   });
 
-  it("stays still when the findings are warnings only", () => {
+  it("stays still when the findings are 仅警告", () => {
     const badge = renderBadge(false);
     expect(badge?.dataset.lintBadge).toBe("warning");
     expect(badge?.className).not.toContain("animate-pulse");
-    expect(badge?.textContent).toContain("warnings only");
+    expect(badge?.textContent).toContain("仅警告");
   });
 });

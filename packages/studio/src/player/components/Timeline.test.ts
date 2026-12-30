@@ -469,7 +469,7 @@ describe("Timeline provider boundary", () => {
 
     // "1", not "0": the label carries the 1-based display row, while the
     // callback below still routes by the track's own key.
-    const button = host.querySelector<HTMLButtonElement>('button[aria-label="Show track 1"]');
+    const button = host.querySelector<HTMLButtonElement>('button[aria-label="显示轨道 1"]');
     expect(button).not.toBeNull();
     if (!button) throw new Error("Expected a track visibility toggle");
 
@@ -539,10 +539,10 @@ describe("Timeline provider boundary", () => {
       if (!button) throw new Error(`Expected a "${label}" button`);
       act(() => button.click());
     };
-    press("Unmute track 1");
-    press("Mute track 1");
-    press("Unmute track 1");
-    press("Mute track 1");
+    press("取消静音轨道 1");
+    press("静音轨道 1");
+    press("取消静音轨道 1");
+    press("静音轨道 1");
 
     expect(onToggleTrackHidden.mock.calls.map((call) => call[1])).toEqual([
       false,
@@ -708,11 +708,11 @@ describe("Timeline provider boundary", () => {
     // Keyframed clip-1 is expanded by default (AE/Figma default); its disclosure
     // lives in the left column. clip-2 has no keyframes so it never shows one.
     const collapseButton = host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Hide clip-1 lanes"]',
+      'button[aria-label="隐藏 clip-1 轨道行"]',
     );
     expect(collapseButton).not.toBeNull();
-    expect(host.querySelector('button[aria-label="Show clip-2 lanes"]')).toBeNull();
-    expect(host.querySelector('button[aria-label="Hide clip-2 lanes"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="显示 clip-2 轨道行"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="隐藏 clip-2 轨道行"]')).toBeNull();
 
     const clip = host.querySelector<HTMLElement>('[data-el-id="clip-1"]');
     const row = trackContentOf(clip)?.parentElement;
@@ -723,7 +723,7 @@ describe("Timeline provider boundary", () => {
     expectTrackExpansion(row, [], TRACK_H);
 
     const expandButton = host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Show clip-1 lanes"]',
+      'button[aria-label="显示 clip-1 轨道行"]',
     );
     expect(expandButton).not.toBeNull();
     act(() => expandButton?.click());
@@ -742,8 +742,8 @@ describe("Timeline provider boundary", () => {
       host.querySelector<HTMLElement>('[data-el-id="narration-1"]'),
     )?.parentElement;
     // A row of several clips is named for the track, so the caret is too.
-    const caret = () => host.querySelector<HTMLButtonElement>('button[aria-label$=" lanes"]');
-    expect(caret()?.getAttribute("aria-label")).toBe("Show Track 1 lanes");
+    const caret = () => host.querySelector<HTMLButtonElement>('button[aria-label$=" 轨道行"]');
+    expect(caret()?.getAttribute("aria-label")).toBe("显示 轨道 1 轨道行");
 
     act(() => caret()?.click());
     // One shared volume row, and BOTH clips hold it open.
@@ -771,7 +771,7 @@ describe("Timeline provider boundary", () => {
   // pointer, which is the one gesture the read-only lane exists to support.
   it("keeps the automation lanes mounted when the selection moves along the row", () => {
     const { host, root } = renderSharedAutomationTimeline("narration-2");
-    act(() => host.querySelector<HTMLButtonElement>('button[aria-label$=" lanes"]')?.click());
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label$=" 轨道行"]')?.click());
 
     const before = [...host.querySelectorAll(".hf-automation-lane")];
     expect(before).toHaveLength(2);

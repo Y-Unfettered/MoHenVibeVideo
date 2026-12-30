@@ -53,7 +53,7 @@ const slideshowUndoTitle = () =>
     />,
     async () => {
       await click('input[type="checkbox"]');
-      return document.querySelector<HTMLElement>('[title^="Undo"]')?.title;
+      return document.querySelector<HTMLElement>('[title^="撤销"]')?.title;
     },
   );
 
@@ -67,37 +67,37 @@ const linkedSelectionLabel = () =>
 const mouseRows = () =>
   getShortcutSections()
     .flatMap((section) => section.hints)
-    .filter((hint) => /Click|Drag|Scroll/.test(hint.key))
+    .filter((hint) => /单击|拖动|滚动/.test(hint.key))
     .map((hint) => hint.key);
 
 describe.each([
-  ["MacIntel", "⌥-click", "⌘Z", "⇧Click", ["⇧ Drag", "⌥ Drag", "⌘ Drag↕", "⌘ Scroll"]],
+  ["MacIntel", "⌥-单击", "⌘Z", "⇧单击", ["⇧ 拖动", "⌥ 拖动", "⌘ 拖动↕", "⌘ 滚动"]],
   [
     "Linux x86_64",
-    "Alt+click",
+    "Alt+单击",
     "Ctrl+Z",
-    "Shift+Click",
-    ["Shift+Drag", "Alt+Drag", "Ctrl+Drag↕", "Ctrl+Scroll"],
+    "Shift+单击",
+    ["Shift+拖动", "Alt+拖动", "Ctrl+拖动↕", "Ctrl+滚动"],
   ],
   [
     "Win32",
-    "Alt+click",
+    "Alt+单击",
     "Ctrl+Z",
-    "Shift+Click",
-    ["Shift+Drag", "Alt+Drag", "Ctrl+Drag↕", "Ctrl+Scroll"],
+    "Shift+单击",
+    ["Shift+拖动", "Alt+拖动", "Ctrl+拖动↕", "Ctrl+滚动"],
   ],
 ])("key labels on %s", (platform, altClick, undo, shiftClick, [shift, alt, mod, scroll]) => {
   it("names the keys that platform has", async () => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
-    expect(await beatTitle()).toBe(`Drag to move · ${altClick} to delete`);
-    expect(await slideshowUndoTitle()).toBe(`Undo last slideshow edit (${undo})`);
+    expect(await beatTitle()).toBe(`拖动以移动 · ${altClick}删除`);
+    expect(await slideshowUndoTitle()).toBe(`撤销上次幻灯片编辑（${undo}）`);
     expect(await linkedSelectionLabel()).toBe(
-      `Linked Selection on: a click selects both halves (${altClick} for one)`,
+      `关联选择已开：点击同时选中两半（${altClick} 只选一个）`,
     );
     expect(mouseRows()).toEqual([
       shiftClick,
-      ...["Drag", "Scroll", shift, alt, mod, scroll],
-      ...["Drag", alt, shift, "Drag edge", "Drag center"],
+      ...["拖动", "滚动", shift, alt, mod, scroll],
+      ...["拖动", alt, shift, "拖动边缘", "拖动中心"],
     ]);
   });
 });

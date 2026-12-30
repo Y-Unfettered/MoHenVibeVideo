@@ -61,6 +61,69 @@ export const DRAW_SAMPLES = 64;
  */
 export const PAD_X = GRAB_PX + 2;
 
+/**
+ * Display-only Chinese mapping for the core registry's automation labels
+ * ("Peaking EQ · Gain", "Volume", …). Unknown labels pass through unchanged,
+ * so a registry rename degrades to English rather than breaking the lane.
+ */
+const AUTOMATION_LABEL_WORDS: Record<string, string> = {
+  Volume: "音量",
+  Speed: "速度",
+  Amount: "量",
+  Gain: "增益",
+  Slope: "斜率",
+  "Peaking EQ": "峰值 EQ",
+  "Low Shelf": "低频搁架",
+  "High Shelf": "高频搁架",
+  "High-pass": "高通",
+  "Low-pass": "低通",
+  Compressor: "压缩器",
+  Threshold: "阈值",
+  Ratio: "比率",
+  Attack: "启动",
+  Release: "释放",
+  Knee: "拐点",
+  Makeup: "补偿增益",
+  Mix: "混合",
+  Limiter: "限幅器",
+  Ceiling: "上限",
+  "True-peak limiter": "真峰值限幅器",
+  Lookahead: "前视",
+  "Noise Gate": "噪声门",
+  Range: "范围",
+  Saturation: "饱和",
+  Curve: "曲线",
+  Output: "输出",
+  Oversample: "过采样",
+  Bitcrush: "比特粉碎",
+  "Bit depth": "位深",
+  "Sample hold": "采样保持",
+  "Pitch shift": "音高偏移",
+  Semitones: "半音",
+  Delay: "延迟",
+  Time: "时间",
+  Feedback: "反馈",
+  Chorus: "合唱",
+  Depth: "深度",
+  Rate: "速率",
+  Phaser: "移相器",
+  Input: "输入",
+  Decay: "衰减",
+  Waveform: "波形",
+  Reverb: "混响",
+  "Room size": "房间大小",
+  Damping: "阻尼",
+  Wet: "湿声",
+  Dry: "干声",
+};
+
+export function localizeAutomationLabel(label: string): string {
+  return label
+    .split(" · ")
+    .map((part) => AUTOMATION_LABEL_WORDS[part] ?? part)
+    .join(" · ");
+}
+
 export interface AutomationTargetOption {
   target: string;
   label: string;
@@ -74,7 +137,7 @@ export interface AutomationTargetOption {
  */
 export function automationTargets(chain: HfAudioFxChain | null): AutomationTargetOption[] {
   const out: AutomationTargetOption[] = [
-    { target: VOLUME_TARGET, label: "Volume", range: VOLUME_RANGE },
+    { target: VOLUME_TARGET, label: "音量", range: VOLUME_RANGE },
   ];
   for (const node of chain?.nodes ?? []) {
     out.push(...nodeTargets(node, chain));
@@ -95,7 +158,7 @@ function nodeTargets(
     if (param.kind !== "number" || !param.automatable) continue;
     const target = fxAutomationTarget(nodeId, param.key);
     const range = resolveAutomationRange(target, chain ?? undefined);
-    if (range) out.push({ target, label: range.label, range });
+    if (range) out.push({ target, label: localizeAutomationLabel(range.label), range });
   }
   return out;
 }

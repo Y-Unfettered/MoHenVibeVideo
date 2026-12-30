@@ -11,14 +11,14 @@ export function ReconnectProject({ token, space, onCancel, onConnected }: Props)
   const [selected, setSelected] = useState("");
   const [confirmLocalFiles, setConfirmLocalFiles] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("Loading cloud projects…");
+  const [status, setStatus] = useState("正在加载云端项目…");
   useMountEffect(() => {
     const controller = new AbortController();
     void reconnectChoices(token, space, controller.signal)
       .then((items) => {
         if (controller.signal.aborted) return;
         setChoices(items);
-        setStatus(items.length ? "" : "No cloud projects in this workspace.");
+        setStatus(items.length ? "" : "此工作区中没有云端项目。");
       })
       .catch((error) => {
         if (!controller.signal.aborted) setStatus(messageOf(error));
@@ -52,13 +52,13 @@ export function ReconnectProject({ token, space, onCancel, onConnected }: Props)
         <p role="status">{status}</p>
       ) : (
         <label>
-          Existing cloud project in <bdi>{choices[0]!.workspace.name}</bdi>
+          <bdi>{choices[0]!.workspace.name}</bdi> 中的现有云端项目
           <select
             value={selected}
             disabled={busy || Boolean(confirmLocalFiles)}
             onChange={(event) => setSelected(event.target.value)}
           >
-            <option value="">Choose a project</option>
+            <option value="">选择项目</option>
             {choices.map((item) => (
               <option key={item.token} value={item.token}>
                 {item.title} ({item.id})
@@ -69,29 +69,27 @@ export function ReconnectProject({ token, space, onCancel, onConnected }: Props)
       )}
       {choice && (
         <p>
-          Future syncs will publish versions of <bdi>{choice.title}</bdi> in{" "}
+          后续同步将把 <bdi>{choice.title}</bdi> 的版本发布到{" "}
           <bdi>
             {choice.workspace.name} ({choice.workspace.id})
           </bdi>
-          .
+          。
         </p>
       )}
       {confirmLocalFiles && (
         <p role="alert">
-          This folder differs from the latest cloud version. Its next sync will publish the local
-          files as the new version, which may undo cloud edits. Cancel to keep this folder
-          disconnected.
+          此文件夹与最新云端版本不同。下次同步会将本地文件发布为新版本，可能撤销云端编辑。取消可保持此文件夹断开连接。
         </p>
       )}
       <Button disabled={!choice || busy} onClick={() => void confirm()}>
-        {confirmLocalFiles ? "Reconnect using local files" : "Confirm reconnect"}
+        {confirmLocalFiles ? "使用本地文件重新连接" : "确认重新连接"}
       </Button>
       <Button variant="ghost" disabled={busy} onClick={onCancel}>
-        Cancel
+        取消
       </Button>
     </div>
   );
 }
 function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : "Could not reconnect. Try again.";
+  return error instanceof Error ? error.message : "无法重新连接，请重试。";
 }

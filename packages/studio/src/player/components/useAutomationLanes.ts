@@ -63,7 +63,7 @@ export interface UseAutomationLanesResult {
   bind(element: TimelineElement, isSelected: boolean): AutomationLaneBinding;
 }
 
-const AUTOMATION_LABEL = "Edit automation";
+const AUTOMATION_LABEL = "编辑自动化";
 
 /** A group's lanes save on the group, gated by its members; a clip's on the clip. */
 function automationWriters(edit: TimelineEditCallbacks, element: TimelineElement) {

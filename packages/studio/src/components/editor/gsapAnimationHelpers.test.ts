@@ -21,8 +21,8 @@ describe("buildTweenSummary", () => {
   it("describes a to tween", () => {
     const s = buildTweenSummary(anim({ properties: { opacity: 1, x: 100 } }));
     expect(s).toContain("#box");
-    expect(s).toContain("opacity");
-    expect(s).toContain("move x");
+    expect(s).toContain("不透明度");
+    expect(s).toContain("x 轴移动");
   });
 
   it("describes 3D transform tweens with labels and units", () => {
@@ -38,18 +38,18 @@ describe("buildTweenSummary", () => {
         },
       }),
     );
-    expect(s).toContain("move z to 120px");
-    expect(s).toContain("rotate x to 45°");
-    expect(s).toContain("rotate y to -30°");
-    expect(s).toContain("rotate z to 90°");
-    expect(s).toContain("perspective to 800px");
-    expect(s).toContain("transform origin to 50% 50%");
+    expect(s).toContain("z 轴移动：120px");
+    expect(s).toContain("绕 x 轴旋转：45°");
+    expect(s).toContain("绕 y 轴旋转：-30°");
+    expect(s).toContain("绕 z 轴旋转：90°");
+    expect(s).toContain("透视：800px");
+    expect(s).toContain("变换原点：50% 50%");
   });
 
   it("describes a from tween", () => {
     const s = buildTweenSummary(anim({ method: "from", properties: { opacity: 0 } }));
-    expect(s).toContain("enters from");
-    expect(s).toContain("opacity");
+    expect(s).toContain("入场");
+    expect(s).toContain("不透明度");
   });
 
   it("describes a keyframed tween by its keyframes and the segment ease it plays", () => {
@@ -62,7 +62,7 @@ describe("buildTweenSummary", () => {
       ],
     };
     expect(buildTweenSummary(anim({ ease: undefined, keyframes } as Partial<GsapAnimation>))).toBe(
-      "Starting at 0s, over 1s, animate #box's move x, opacity through 3 keyframes, each segment eased power3.out.",
+      "从 0s 开始，时长 1s，将 #box 的 x 轴移动、不透明度 经过 3 个关键帧 进行动画，每段缓动为 power3.out。",
     );
   });
 
@@ -77,14 +77,14 @@ describe("buildTweenSummary", () => {
     expect(
       buildTweenSummary(anim({ ease: "sine.inOut", keyframes } as Partial<GsapAnimation>)),
     ).toBe(
-      "Starting at 0s, over 1s, animate #box's move x through 3 keyframes, with per-keyframe easing, across a sine.inOut run.",
+      "从 0s 开始，时长 1s，将 #box 的 x 轴移动 经过 3 个关键帧 进行动画，逐关键帧缓动，整体缓动为 sine.inOut。",
     );
   });
 
   it("describes a set tween", () => {
     const s = buildTweenSummary(anim({ method: "set", properties: { opacity: 0 } }));
-    expect(s).toMatch(/^At 0s, instantly set/);
-    expect(s).toContain("opacity");
+    expect(s).toMatch(/^在 0s 立即设置/);
+    expect(s).toContain("不透明度");
   });
 
   it("describes a fromTo tween with both from and to sections", () => {
@@ -98,10 +98,10 @@ describe("buildTweenSummary", () => {
         ease: "expo.out",
       }),
     );
-    expect(s).toContain("animates from");
-    expect(s).toContain("[opacity 0%");
-    expect(s).toContain("move x -50px");
-    expect(s).toContain("opacity to 100%");
+    expect(s).toContain("动画至");
+    expect(s).toContain("[不透明度：0%");
+    expect(s).toContain("x 轴移动：-50px");
+    expect(s).toContain("不透明度：100%");
     expect(s).toContain("expo.out");
   });
 
@@ -109,12 +109,12 @@ describe("buildTweenSummary", () => {
     const s = buildTweenSummary(
       anim({ method: "fromTo", fromProperties: {}, properties: { scale: 2 } }),
     );
-    expect(s).toContain("from [none]");
+    expect(s).toContain("从 [无]");
   });
 
   it("handles no properties", () => {
     const s = buildTweenSummary(anim({ properties: {} }));
-    expect(s).toContain("no properties yet");
+    expect(s).toContain("暂无属性");
   });
 });
 

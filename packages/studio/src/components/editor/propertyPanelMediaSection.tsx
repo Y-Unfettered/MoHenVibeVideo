@@ -104,7 +104,7 @@ export function MediaSection({
       : "";
   const absoluteSrc = projectDir && projectSrc ? `${projectDir}/${projectSrc}` : srcAttr;
   const canRemoveBackground = Boolean(onRemoveBackground && isVisualMedia && projectSrc);
-  const panelTitle = isImage ? "Image" : isVideo ? "Video" : "Audio";
+  const panelTitle = isImage ? "图片" : isVideo ? "视频" : "音频";
 
   useEffect(() => {
     setRemoveProgress(null);
@@ -117,7 +117,7 @@ export function MediaSection({
     if (!onRemoveBackground || !projectSrc || removeBusy) return;
     track("button", "Remove background");
     setRemoveBusy(true);
-    setRemoveProgress({ status: "processing", progress: 0, stage: "Preparing" });
+    setRemoveProgress({ status: "processing", progress: 0, stage: "准备中" });
     try {
       const result = await onRemoveBackground(projectSrc, {
         createBackgroundPlate: isVideo && createPlate,
@@ -130,7 +130,7 @@ export function MediaSection({
       setRemoveProgress({
         status: "failed",
         progress: 0,
-        stage: "Failed",
+        stage: "失败",
         error: error instanceof Error ? error.message : String(error),
       });
     } finally {
@@ -144,7 +144,7 @@ export function MediaSection({
         {srcAttr && (
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-medium text-neutral-500">Source</div>
+              <div className="text-[11px] font-medium text-neutral-500">来源</div>
               <button
                 type="button"
                 onClick={() => {
@@ -156,7 +156,7 @@ export function MediaSection({
                 className="flex h-6 items-center gap-1 rounded-lg border border-neutral-700 bg-neutral-950 px-2 text-[10px] font-medium text-neutral-400 transition-colors hover:border-neutral-600 hover:text-neutral-200"
               >
                 {copied ? <Check size={11} /> : <ClipboardList size={11} />}
-                <span>{copied ? "Copied" : "Copy"}</span>
+                <span>{copied ? "已复制" : "复制"}</span>
               </button>
             </div>
             <div
@@ -172,9 +172,9 @@ export function MediaSection({
           <div className="grid min-w-0 max-w-full gap-2 overflow-hidden rounded-md bg-panel-input/30 p-2">
             <div className="flex min-w-0 items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className={LABEL}>Cutout</div>
+                <div className={LABEL}>抠图</div>
                 <div className="mt-0.5 truncate text-[10px] text-panel-text-4">
-                  Create transparent {isVideo ? "WebM video" : "PNG image"}
+                  生成透明 {isVideo ? "WebM 视频" : "PNG 图片"}
                 </div>
               </div>
               <button
@@ -186,37 +186,39 @@ export function MediaSection({
                 }}
                 className="flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-panel-input px-2.5 text-[11px] font-medium text-panel-text-2 transition-colors hover:bg-panel-hover hover:text-panel-text-1 disabled:cursor-not-allowed disabled:opacity-50"
                 title={
-                  canRemoveBackground
-                    ? "Remove background and save a transparent asset"
-                    : "Select a project-local image or video asset"
+                  canRemoveBackground ? "移除背景并保存为透明素材" : "请选择项目内的图片或视频素材"
                 }
               >
                 <Scissors size={13} />
-                <span>{removeBusy ? "Working" : "Remove BG"}</span>
+                <span>{removeBusy ? "处理中" : "移除背景"}</span>
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <SelectField
-                label="Quality"
+                label="质量"
                 value={quality}
                 onChange={(next) => setQuality(next as typeof quality)}
-                options={["fast", "balanced", "best"]}
+                options={[
+                  { value: "fast", label: "快速" },
+                  { value: "balanced", label: "均衡" },
+                  { value: "best", label: "最佳" },
+                ]}
               />
               {isVideo ? (
                 <div className="grid min-w-0 gap-1.5">
-                  <span className={LABEL}>BG plate</span>
+                  <span className={LABEL}>背景底板</span>
                   <SegmentedControl
-                    trackName="BG plate"
+                    trackName="背景底板"
                     value={createPlate ? "on" : "off"}
                     onChange={(next) => setCreatePlate(next === "on")}
                     options={[
-                      { label: "On", value: "on" },
-                      { label: "Off", value: "off" },
+                      { label: "开", value: "on" },
+                      { label: "关", value: "off" },
                     ]}
                   />
                   <span className="text-[10px] leading-tight text-panel-text-4">
-                    Optional hole-cut background copy.
+                    可选的镂空背景副本。
                   </span>
                 </div>
               ) : (
@@ -228,7 +230,7 @@ export function MediaSection({
               <div className="space-y-1">
                 <div className="flex min-w-0 items-center justify-between gap-2 text-[10px] text-panel-text-4">
                   <span className="min-w-0 flex-1 truncate">
-                    {removeProgress.error ?? removeProgress.stage ?? "Processing"}
+                    {removeProgress.error ?? removeProgress.stage ?? "处理中"}
                   </span>
                   <span>{Math.round(removeProgress.progress)}%</span>
                 </div>
@@ -248,7 +250,7 @@ export function MediaSection({
                 className="truncate text-[10px] font-medium text-panel-text-3"
                 title={removeProgress.outputPath}
               >
-                Applied {removeProgress.outputPath}
+                已应用 {removeProgress.outputPath}
               </div>
             )}
           </div>
@@ -257,9 +259,9 @@ export function MediaSection({
         {(isVideo || isAudio) && (
           <>
             <div className="grid min-w-0 gap-1.5">
-              <span className={LABEL}>Volume</span>
+              <span className={LABEL}>音量</span>
               <SliderControl
-                trackName="Volume"
+                trackName="音量"
                 value={volumeFaderPosition}
                 min={AUDIO_GAIN_FADER_MIN}
                 max={AUDIO_GAIN_FADER_MAX}
@@ -273,9 +275,9 @@ export function MediaSection({
             </div>
 
             <div className="grid min-w-0 gap-1.5">
-              <span className={LABEL}>Playback rate</span>
+              <span className={LABEL}>播放速度</span>
               <SliderControl
-                trackName="Playback rate"
+                trackName="播放速度"
                 value={playbackRate * 100}
                 min={25}
                 max={300}
@@ -289,9 +291,9 @@ export function MediaSection({
             </div>
 
             <div className="grid min-w-0 gap-1.5">
-              <span className={LABEL}>Media start</span>
+              <span className={LABEL}>媒体起始点</span>
               <SliderControl
-                trackName="Media start"
+                trackName="媒体起始点"
                 value={Math.round(mediaStart * 100)}
                 min={0}
                 max={mediaStartMax * 100}
@@ -306,28 +308,28 @@ export function MediaSection({
 
             <div className={RESPONSIVE_GRID}>
               <div className="grid min-w-0 gap-1.5">
-                <span className={LABEL}>Loop</span>
+                <span className={LABEL}>循环</span>
                 <SegmentedControl
-                  trackName="Loop"
+                  trackName="循环"
                   value={hasLoop ? "on" : "off"}
                   onChange={(next) => {
                     void onSetHtmlAttribute("loop", next === "on" ? "true" : null);
                   }}
                   options={[
-                    { label: "On", value: "on" },
-                    { label: "Off", value: "off" },
+                    { label: "开", value: "on" },
+                    { label: "关", value: "off" },
                   ]}
                 />
               </div>
               <div className="grid min-w-0 gap-1.5">
-                <span className={LABEL}>Muted</span>
+                <span className={LABEL}>静音</span>
                 <SegmentedControl
-                  trackName="Muted"
+                  trackName="静音"
                   value={hasMuted ? "on" : "off"}
                   onChange={(next) => void commitMutedToggle(mediaEdit, next === "on")}
                   options={[
-                    { label: "On", value: "on" },
-                    { label: "Off", value: "off" },
+                    { label: "开", value: "on" },
+                    { label: "关", value: "off" },
                   ]}
                 />
               </div>
@@ -335,14 +337,14 @@ export function MediaSection({
 
             {isVideo && (
               <div className="grid min-w-0 gap-1.5">
-                <span className={LABEL}>Has audio track</span>
+                <span className={LABEL}>含音频轨道</span>
                 <SegmentedControl
-                  trackName="Has audio track"
+                  trackName="含音频轨道"
                   value={hasAudio ? "yes" : "no"}
                   onChange={(next) => void commitHasAudioToggle(mediaEdit, next === "yes")}
                   options={[
-                    { label: "Yes", value: "yes" },
-                    { label: "No", value: "no" },
+                    { label: "是", value: "yes" },
+                    { label: "否", value: "no" },
                   ]}
                 />
               </div>
@@ -354,29 +356,35 @@ export function MediaSection({
           <>
             <div className={RESPONSIVE_GRID}>
               <SelectField
-                label="Fit"
+                label="适应"
                 value={objectFit}
                 onChange={(next) => {
                   void onSetStyle("object-fit", next);
                 }}
-                options={["contain", "cover", "fill", "none", "scale-down"]}
+                options={[
+                  { value: "contain", label: "完整显示" },
+                  { value: "cover", label: "填满裁剪" },
+                  { value: "fill", label: "拉伸填满" },
+                  { value: "none", label: "原始尺寸" },
+                  { value: "scale-down", label: "缩小适应" },
+                ]}
               />
               <SelectField
-                label="Position"
+                label="位置"
                 value={objectPosition}
                 onChange={(next) => {
                   void onSetStyle("object-position", next);
                 }}
                 options={[
-                  "center",
-                  "top",
-                  "bottom",
-                  "left",
-                  "right",
-                  "left top",
-                  "right top",
-                  "left bottom",
-                  "right bottom",
+                  { value: "center", label: "居中" },
+                  { value: "top", label: "上" },
+                  { value: "bottom", label: "下" },
+                  { value: "left", label: "左" },
+                  { value: "right", label: "右" },
+                  { value: "left top", label: "左上" },
+                  { value: "right top", label: "右上" },
+                  { value: "left bottom", label: "左下" },
+                  { value: "right bottom", label: "右下" },
                 ]}
               />
             </div>

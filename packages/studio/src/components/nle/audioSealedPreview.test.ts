@@ -127,7 +127,7 @@ it("meter moves + group volume sealed", async () => {
   await vi.waitFor(() => expect(groupEl.getAttribute("data-volume")).toBe("0.4"));
   expect(usePlayerStore.getState().elements[0]?.audioGroupVolume).toBeCloseTo(0.4, 6);
 
-  await expect(setter.setQuiet("vo", "data-volume", "0.25", "Set volume")).resolves.toEqual({
+  await expect(setter.setQuiet("vo", "data-volume", "0.25", "设置音量")).resolves.toEqual({
     status: "saved",
   });
   expect([...writes.keys()]).toEqual(["compositions/voices.html"]);
@@ -154,7 +154,7 @@ it("groups clips in a sealed preview, and unwinds the preview when the save fail
     activeCompPath: "index.html",
     elements,
     groupId: "vo",
-    groupLabel: "Voice",
+    groupLabel: "人声",
     previewIframe: iframe,
     recordEdit: async () => {},
     pendingTimelineEditPathRef: { current: new Set<string>() },
@@ -167,7 +167,7 @@ it("groups clips in a sealed preview, and unwinds the preview when the save fail
       writeProjectFile: async () => {
         expect([groupOf("voice-1"), groupOf("voice-2")]).toEqual(["vo", "vo"]);
         expect(document.querySelector("hf-audio-group#vo")?.getAttribute("data-label")).toBe(
-          "Voice",
+          "人声",
         );
         throw new Error("disk full");
       },
@@ -217,7 +217,7 @@ it("ends a sealed group's undo cleanly when the frame's reply is not the shape i
       activeCompPath: "index.html",
       elements,
       groupId: "vo",
-      groupLabel: "Voice",
+      groupLabel: "人声",
       previewIframe: iframe,
       recordEdit: async () => {},
       pendingTimelineEditPathRef: { current: new Set<string>() },
@@ -237,7 +237,7 @@ it("reads a sealed preview's groups and ids off an inert copy", async () => {
   expect(copy!.baseURI).toBe(document.baseURI);
 });
 
-it("offers Duck under voice for a bed in a sealed preview", async () => {
+it("offers 人声下闪避 for a bed in a sealed preview", async () => {
   document.body.innerHTML = `<main data-composition-id="root">
     <audio id="music" src="bed.wav" data-start="0" data-duration="10"></audio>
     <audio id="voiceover" src="vo.wav" data-start="1" data-duration="2"></audio>
@@ -270,5 +270,5 @@ it("offers Duck under voice for a bed in a sealed preview", async () => {
       ),
     ),
   );
-  await vi.waitFor(() => expect(host.textContent).toContain("Duck under voice"));
+  await vi.waitFor(() => expect(host.textContent).toContain("人声下闪避"));
 });

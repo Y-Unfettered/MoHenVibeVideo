@@ -162,7 +162,7 @@ export async function commitGsapPositionFromDrag(
           ease: "none",
         },
         {
-          label: "Move layer (new keyframe)",
+          label: "移动图层（新建关键帧）",
           keyframeAction: "add",
           softReload: true,
           beforeReload: restoreOffset,
@@ -186,7 +186,7 @@ export async function commitGsapPositionFromDrag(
           x: newX,
           y: newY,
         },
-        { label: "Move layer (waypoint)", softReload: true, beforeReload: restoreOffset },
+        { label: "移动图层（路径点）", softReload: true, beforeReload: restoreOffset },
       );
       setActiveKeyframePct(null);
       parkPlayheadOnKeyframe(anim, pct);
@@ -209,7 +209,7 @@ export async function commitGsapPositionFromDrag(
         ease: "none",
       },
       {
-        label: "Move layer (new keyframe)",
+        label: "移动图层（新建关键帧）",
         keyframeAction: "add",
         softReload: true,
         beforeReload: restoreOffset,
@@ -224,7 +224,7 @@ export async function commitGsapPositionFromDrag(
     iframe,
     { ...callbacks, stamp },
     {
-      label: "Move layer",
+      label: "移动图层",
       backfill: { x: baseGsapX, y: baseGsapY },
       beforeReload: restoreOffset,
     },

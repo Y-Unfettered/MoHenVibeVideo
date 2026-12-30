@@ -152,7 +152,7 @@ export async function readSealedColorGradingStatus(
   const { state, message } = (reply?.status ?? {}) as Partial<Record<string, unknown>>;
   return STATUS_STATES.has(state as string) && typeof message === "string"
     ? { state: state as ColorGradingStatus["state"], message }
-    : { state: "pending", message: "Waiting for runtime" };
+    : { state: "pending", message: "等待运行时" };
 }
 
 function previewMaxDimension(): number {

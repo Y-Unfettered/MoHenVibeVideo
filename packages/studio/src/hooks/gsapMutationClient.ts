@@ -11,11 +11,11 @@ export async function requireGsapOwnershipProtocol(projectId: string): Promise<v
     `/api/projects/${encodeURIComponent(projectId)}/gsap-mutation-capabilities`,
   );
   if (!response.ok) {
-    throw new GsapOwnershipProtocolError("Server does not support owned GSAP mutations");
+    throw new GsapOwnershipProtocolError("服务器不支持带所有权校验的 GSAP 变更");
   }
   const body = await response.json().catch(() => null);
   if (!isRecord(body) || body.atomicOwnershipPairs !== true) {
-    throw new GsapOwnershipProtocolError("Invalid GSAP mutation capability response");
+    throw new GsapOwnershipProtocolError("GSAP 变更能力响应无效");
   }
 }
 
@@ -29,7 +29,7 @@ export async function rollbackOwnedMutation(
   restore: string,
 ): Promise<"restored" | "conflict"> {
   if (targetPath.includes("\0") || targetPath.includes("..")) {
-    throw new Error(`Unsafe path: ${targetPath}`);
+    throw new Error(`路径不安全：${targetPath}`);
   }
   const response = await studioApiFetch(
     `/api/projects/${encodeURIComponent(projectId)}/gsap-mutation-rollback/${encodeURIComponent(targetPath)}`,
@@ -44,13 +44,13 @@ export async function rollbackOwnedMutation(
   if (!response.ok) {
     throw new Error(
       (await heldFileWordsOf(response, targetPath)) ??
-        withStatus(`Failed to restore ${targetPath}`, response),
+        withStatus(`恢复 ${targetPath} 失败`, response),
     );
   }
   const result = (await response.json()) as { restored?: unknown; conflict?: unknown };
   if (result.restored === true && result.conflict === false) return "restored";
   if (result.restored === false && result.conflict === true) return "conflict";
-  throw new Error(`Invalid restore response for ${targetPath}`);
+  throw new Error(`${targetPath} 的恢复响应无效`);
 }
 
 /** The server's GSAP-mutation response. `scriptText` is the rewritten root script for a soft
@@ -78,7 +78,7 @@ function readMutationStatus(value: unknown): GsapMutationStatus {
     value.mutated !== (value.before !== value.after) ||
     ("changed" in value && value.changed !== value.mutated)
   ) {
-    throw new GsapOwnershipProtocolError("Invalid owned GSAP mutation response");
+    throw new GsapOwnershipProtocolError("带所有权校验的 GSAP 变更响应无效");
   }
   return {
     mutated: value.mutated,
@@ -125,7 +125,7 @@ async function postOwnedGsapMutation(
     revision = studioFileRevision();
     response = await pending;
   } catch (error) {
-    throw new GsapPreviewConvergenceError(`${fallback}: mutation outcome unknown`, {
+    throw new GsapPreviewConvergenceError(`${fallback}：变更结果未知`, {
       cause: error,
     });
   }

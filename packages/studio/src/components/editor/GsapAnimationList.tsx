@@ -63,7 +63,7 @@ export function GsapAnimationList({
     <div className="space-y-2">
       {animations.length === 0 && (
         <p className="text-[11px] leading-4 text-neutral-500">
-          No animations on this element yet. Add an effect below to animate it.
+          此元素暂无动画。在下方添加效果即可为其设置动画。
         </p>
       )}
       {animations.map((animation, index) => (

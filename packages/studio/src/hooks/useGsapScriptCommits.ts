@@ -71,7 +71,7 @@ async function mutateGsapScript(
   const res = await pending;
   if (!res.ok) throw new GsapMutationHttpError(res.status, await readJsonResponseBody(res));
   const result = (await res.json()) as MutationResult;
-  if (!result.ok) throw new Error(`Failed to update GSAP in ${sourceFile}`);
+  if (!result.ok) throw new Error(`更新 ${sourceFile} 中的 GSAP 失败`);
   return { ...result, revision };
 }
 
@@ -84,7 +84,7 @@ function showUnchangedMutationFeedback(
 ): void {
   if (result.changed !== false || mutations.length !== 1) return;
   if (mutations[0]?.type === "move-keyframe") {
-    showToast?.("A keyframe already exists at that time", "info");
+    showToast?.("该时间点已存在关键帧", "info");
   }
 }
 
@@ -96,11 +96,11 @@ async function runMutationRequest(
 ): Promise<MutationResult | undefined> {
   const unsafeFields = mutations.flatMap((mutation) => findUnsafeMutationValues(mutation));
   if (unsafeFields.length > 0) {
-    showToast?.("Couldn't read element layout. Try again at a different playhead time", "error");
+    showToast?.("无法读取元素布局，请在其他播放头时间重试", "error");
     if (options.skipReload) return;
     throw markStudioSaveErrorAlreadyToasted(
       new Error(
-        `Mutation contains unsafe values: ${unsafeFields.map((field) => field.path).join(", ")}`,
+        `变更包含不安全的值：${unsafeFields.map((field) => field.path).join(", ")}`,
       ),
     );
   }
@@ -500,7 +500,7 @@ export function useGsapScriptCommits({ projectIdRef, activeCompPath, previewIfra
     ) => {
       trackGsapSaveFailure(error, selection, mutation, label);
       if (!isStudioSaveErrorAlreadyToasted(error)) {
-        showToast?.(`Couldn't save animation: ${getStudioSaveErrorMessage(error)}`, "error");
+        showToast?.(`无法保存动画：${getStudioSaveErrorMessage(error)}`, "error");
       }
     },
     [showToast, trackGsapSaveFailure],
@@ -539,7 +539,7 @@ export function useGsapScriptCommits({ projectIdRef, activeCompPath, previewIfra
   // instead of a normalized full-DOM re-emit that would reformat the whole file.
   const readProjectFileContent = useCallback(
     (path: string): Promise<string> => {
-      if (!activeProjectId) throw new Error("No active project");
+      if (!activeProjectId) throw new Error("没有活动项目");
       return readSharedProjectFileContent(activeProjectId, path);
     },
     [activeProjectId],

@@ -1,5 +1,5 @@
 /**
- * Centralized "Enable keyframes" logic that handles ALL scenarios:
+ * Centralized "启用关键帧" logic that handles ALL scenarios:
  * - Element has explicit keyframes → add/remove at seeked time
  * - Element has a flat tween → convert + add at seeked time + propagate to end
  * - Element has no animation (deleted) → create new tween with correct position + keyframes
@@ -122,7 +122,7 @@ async function replaceSetWithSingleKeyframe(
       keyframes: [{ percentage: 0, properties: position }],
       ease: setAnim.ease,
     },
-    { label: "Enable keyframes", keyframeAction: "add", softReload: true },
+    { label: "启用关键帧", keyframeAction: "add", softReload: true },
   );
 }
 
@@ -162,7 +162,7 @@ function readElementPosition(
 }
 
 /**
- * Range for a brand-new keyframe tween created via "Enable keyframes" on an element
+ * Range for a brand-new keyframe tween created via "启用关键帧" on an element
  * with no existing animation. "Add a keyframe" must land at the PLAYHEAD.
  *
  * The runtime auto-stamps `data-start="0"` + `data-duration=<rootDuration>` on every
@@ -262,7 +262,7 @@ async function extendKeyframedTweenToPlayhead(
       ...keyframeEases(anim),
     },
     {
-      label: "Add keyframe",
+      label: "添加关键帧",
       keyframeAction: "add",
       softReload: true,
       ...commitOverrides,
@@ -379,7 +379,7 @@ export async function promoteSetToKeyframes(
       ],
       ease: setAnim.ease,
     },
-    { label: "Add keyframe", keyframeAction: "add", softReload: true },
+    { label: "添加关键帧", keyframeAction: "add", softReload: true },
   );
 }
 
@@ -419,7 +419,7 @@ export async function applyArcKeyframeAtPlayhead(
         keyframes: extended.keyframes,
         ease: "none",
       },
-      { label: "Add keyframe", keyframeAction: "add", softReload: true },
+      { label: "添加关键帧", keyframeAction: "add", softReload: true },
     );
     return;
   }
@@ -441,7 +441,7 @@ export async function applyArcKeyframeAtPlayhead(
           keyframes: nodes.filter((_, index) => index !== timedNodeIndex),
           ease: "none",
         },
-        { label: "Remove keyframe", softReload: true },
+        { label: "移除关键帧", softReload: true },
       );
     }
     return;
@@ -462,7 +462,7 @@ export async function applyArcKeyframeAtPlayhead(
       }),
       ease: "none",
     },
-    { label: "Add keyframe", keyframeAction: "add", softReload: true },
+    { label: "添加关键帧", keyframeAction: "add", softReload: true },
   );
 }
 
@@ -552,7 +552,7 @@ export function useEnableKeyframes(
         Object.assign(position, readTranslatePxLeavingPercent(sel.element));
       const mutation = singleKeyTweenMutation(sel, position, t);
       if (mutation && session.commitMutation) {
-        await session.commitMutation(mutation, { label: "Enable keyframes", softReload: true });
+        await session.commitMutation(mutation, { label: "启用关键帧", softReload: true });
       } else {
         session.handleGsapAddAnimation("to");
       }

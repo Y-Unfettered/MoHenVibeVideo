@@ -164,11 +164,11 @@ describe("boardMode", () => {
   it("shows the page as written, with the reason, when it holds no frames or cannot be read", () => {
     expect(boardMode({ state: "read", frames: [] }, false)).toMatchObject({
       mode: "page",
-      reason: "No frames found, shown as written",
+      reason: "未找到帧，按原文显示",
     });
     expect(boardMode({ state: "failed" }, false)).toMatchObject({
       mode: "page",
-      reason: "Couldn't read the page, shown as written",
+      reason: "无法读取页面，按原文显示",
     });
   });
 

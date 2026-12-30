@@ -58,7 +58,7 @@ export const BlockParamsPanel = memo(function BlockParamsPanel({
         if (matches === 0) {
           setCommitState({
             tone: "error",
-            message: `Couldn't find the current value in ${compositionPath}. It may have been edited by hand.`,
+            message: `在 ${compositionPath} 中找不到当前值，它可能已被手动编辑。`,
           });
           trackBlockParamCommit({ tone: "error", blockName, key });
           return;
@@ -73,7 +73,7 @@ export const BlockParamsPanel = memo(function BlockParamsPanel({
         if (matches > 1) {
           setCommitState({
             tone: "error",
-            message: `"${previous}" appears ${matches}× in ${compositionPath}. The panel can't tell which one belongs to this parameter, so it won't risk changing unrelated content. Edit the file directly to disambiguate.`,
+            message: `"${previous}" 在 ${compositionPath} 中出现了 ${matches} 次。面板无法判断哪一处属于此参数，为避免误改无关内容，请直接编辑文件以明确区分。`,
           });
           trackBlockParamCommit({ tone: "error", blockName, key });
           return;
@@ -88,7 +88,7 @@ export const BlockParamsPanel = memo(function BlockParamsPanel({
         trackBlockParamCommit({ tone: "saved", blockName, key });
         setRefreshKey((k) => k + 1);
       } catch {
-        setCommitState({ tone: "error", message: "Couldn't save the block file. Retry?" });
+        setCommitState({ tone: "error", message: "无法保存块文件，是否重试？" });
         trackBlockParamCommit({ tone: "error", blockName, key });
       }
     },
@@ -143,7 +143,7 @@ export const BlockParamsPanel = memo(function BlockParamsPanel({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close block parameters"
+          aria-label="关闭块参数"
           className="p-1.5 -m-1 text-neutral-500 hover:text-neutral-300 active:scale-[0.97] transition-colors"
         >
           <svg
@@ -163,15 +163,13 @@ export const BlockParamsPanel = memo(function BlockParamsPanel({
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
-        <div className="text-[9px] font-medium text-neutral-500 uppercase tracking-wider">
-          Parameters
-        </div>
+        <div className="text-[9px] font-medium text-neutral-500 uppercase tracking-wider">参数</div>
         {params.length === 0 && (
-          <div className="text-[10px] text-neutral-500">This block has no editable parameters.</div>
+          <div className="text-[10px] text-neutral-500">此块没有可编辑的参数。</div>
         )}
         {!fileManager && params.length > 0 && (
           <div className="text-[10px] text-warning-ink">
-            Block params can't be edited here: no project file access.
+            无法在此编辑块参数：没有项目文件访问权限。
           </div>
         )}
         {params.map((param) => (
@@ -185,12 +183,12 @@ export const BlockParamsPanel = memo(function BlockParamsPanel({
         ))}
         {commitState.tone === "saving" && (
           <div className="text-[10px] text-neutral-500" role="status">
-            Saving…
+            保存中…
           </div>
         )}
         {commitState.tone === "saved" && (
           <div className="text-[10px] text-accent-ink" role="status">
-            Saved to {compositionPath}
+            已保存到 {compositionPath}
           </div>
         )}
         {commitState.tone === "error" && (
@@ -224,7 +222,7 @@ function ParamControl({
             type="color"
             value={value}
             disabled={disabled}
-            aria-label={`${param.label} color`}
+            aria-label={`${param.label} 颜色`}
             onChange={(e) => onChange(e.target.value)}
             className="w-7 h-7 rounded-sm border border-neutral-700 bg-transparent cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           />
@@ -232,7 +230,7 @@ function ParamControl({
             type="text"
             value={value}
             disabled={disabled}
-            aria-label={`${param.label} value`}
+            aria-label={`${param.label} 值`}
             onChange={(e) => onChange(e.target.value)}
             className="flex-1 bg-neutral-900 border border-neutral-800 rounded-sm px-2 py-1 text-[10px] text-neutral-200 font-mono focus:outline-hidden focus:border-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
           />

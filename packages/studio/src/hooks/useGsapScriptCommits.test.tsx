@@ -576,7 +576,7 @@ describe("runCommit — instantPatch wiring", () => {
       );
     });
 
-    expect(deps.showToast).toHaveBeenCalledWith("A keyframe already exists at that time", "info");
+    expect(deps.showToast).toHaveBeenCalledWith("该时间点已存在关键帧", "info");
   });
 
   it("publishes the server mutation outcome to callers", async () => {

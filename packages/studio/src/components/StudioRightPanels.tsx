@@ -176,7 +176,7 @@ export const StudioRightPanels = memo(function StudioRightPanels({
     // timeline offers that write as a mute. Checked here as well as in the panel
     // because the button is not the only caller.
     if (!canHideSelections(domEditGroupSelections)) {
-      showToast("Audio can't be hidden. Use the group's own controls", "info");
+      showToast("音频无法隐藏，请使用该分组自身的控件", "info");
       return;
     }
     const { elements } = usePlayerStore.getState();
@@ -297,7 +297,7 @@ export const StudioRightPanels = memo(function StudioRightPanels({
       </Dock.Panel>
       <Dock.Panel
         id="renders"
-        title={renderJobs.length > 0 ? `Renders (${renderJobs.length})` : undefined}
+        title={renderJobs.length > 0 ? `渲染记录（${renderJobs.length}）` : undefined}
       >
         <RenderQueuePanel />
       </Dock.Panel>

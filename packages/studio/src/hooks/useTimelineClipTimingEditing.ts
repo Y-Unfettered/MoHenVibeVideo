@@ -86,7 +86,7 @@ export function useTimelineClipTimingEditing({
       } = {},
     ): Promise<SdkCommit | undefined> => {
       if (isRecordingRef?.current) {
-        showToast("Cannot edit timeline while recording", "error");
+        showToast("录制期间无法编辑时间线", "error");
         return Promise.resolve(undefined);
       }
       if (!editQueueRef.projectId) return Promise.resolve(undefined);
@@ -181,7 +181,7 @@ export function useTimelineClipTimingEditing({
             projectId: editQueueRef.projectId,
             targetPath,
             domId: element.domId,
-            label: "Move timeline clip",
+            label: "移动时间线片段",
             coalesceKey: step.coalesceKey,
             recordEdit,
             writeProjectFile,
@@ -208,12 +208,12 @@ export function useTimelineClipTimingEditing({
                     readProjectFile: (path) => readFileContent(projectId, path),
                     publishSession: shown.publish,
                   },
-                  { label: "Move timeline clip", ...step, skipRefresh: true },
+                  { label: "移动时间线片段", ...step, skipRefresh: true },
                 )
             : undefined;
         return Promise.resolve()
           .then(() =>
-            enqueueEdit(element, "Move timeline clip", buildMovePatches, step, {
+            enqueueEdit(element, "移动时间线片段", buildMovePatches, step, {
               ifEarlierRefused: keepUnlessItOverlaps([{ element, start: updates.start }]),
               trySdk: sdkMove,
             }),
@@ -290,7 +290,7 @@ export function useTimelineClipTimingEditing({
           projectId: editQueueRef.projectId,
           targetPath,
           domId: element.domId,
-          label: "Resize timeline clip",
+          label: "调整时间线片段大小",
           coalesceKey: step.coalesceKey,
           recordEdit,
           writeProjectFile,
@@ -320,10 +320,10 @@ export function useTimelineClipTimingEditing({
                   readProjectFile: (path) => readFileContent(projectId, path),
                   publishSession: shown.publish,
                 },
-                { label: "Resize timeline clip", ...step, skipRefresh: true },
+                { label: "调整时间线片段大小", ...step, skipRefresh: true },
               )
           : undefined;
-      const persistDone = enqueueEdit(element, "Resize timeline clip", buildResizePatches, step, {
+      const persistDone = enqueueEdit(element, "调整时间线片段大小", buildResizePatches, step, {
         ifEarlierRefused: refuseWithEarlier,
         trySdk: sdkResize,
       }).then((sdk) => finishResizeGsapSync(sdk && sdkTimingGsapSync(sdk)));

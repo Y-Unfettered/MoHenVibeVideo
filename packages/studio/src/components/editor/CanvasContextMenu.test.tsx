@@ -56,11 +56,11 @@ function menuButtons(): HTMLButtonElement[] {
 }
 
 function hasDeleteItem(): boolean {
-  return menuButtons().some((b) => b.textContent?.includes("Delete"));
+  return menuButtons().some((b) => b.textContent?.includes("删除"));
 }
 
 function zOrderButtons(): HTMLButtonElement[] {
-  return menuButtons().filter((b) => !b.textContent?.includes("Delete"));
+  return menuButtons().filter((b) => !b.textContent?.includes("删除"));
 }
 
 describe("CanvasContextMenu — handler gating", () => {
@@ -111,10 +111,10 @@ describe("CanvasContextMenu — handler gating", () => {
 
     // Labels stay the exact industry-standard names (the icons add no text)...
     expect(buttons.map((b) => b.textContent)).toEqual([
-      "Bring to front",
-      "Bring forward",
-      "Send backward",
-      "Send to back",
+      "置于顶层",
+      "上移一层",
+      "下移一层",
+      "置于底层",
     ]);
     // ...and each item leads with a stroke icon that inherits the item's text
     // color (currentColor), so the disabled muted tone applies to it too.
@@ -139,8 +139,8 @@ describe("CanvasContextMenu — handler gating", () => {
   });
 
   it.each([
-    ["MacIntel", "Delete⌫"],
-    ["Linux x86_64", "DeleteBackspace"],
+    ["MacIntel", "删除⌫"],
+    ["Linux x86_64", "删除Backspace"],
   ])("names Delete's key as %s does", (platform, row) => {
     vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
     const el = document.createElement("div");
@@ -246,7 +246,7 @@ describe("CanvasContextMenu — z-action commit path", () => {
       },
     });
 
-    await act(async () => pressMenuItem("Bring forward"));
+    await act(async () => pressMenuItem("上移一层"));
 
     // The menu left the element pristine; only the commit hook wrote styles.
     expect(stylesAtApply).toEqual([{ zIndex: "", position: "static" }]);
@@ -289,7 +289,7 @@ describe("CanvasContextMenu — z-action commit path", () => {
       },
     });
 
-    await act(async () => pressMenuItem("Bring forward"));
+    await act(async () => pressMenuItem("上移一层"));
 
     expect(calls.map((c) => c.kind)).toEqual(["apply", "crossed"]);
     expect(calls[1]?.crossed).toBe(other);
@@ -305,7 +305,7 @@ describe("CanvasContextMenu — z-action commit path", () => {
       onZOrderCrossed,
     });
 
-    await act(async () => pressMenuItem("Bring to front"));
+    await act(async () => pressMenuItem("置于顶层"));
 
     expect(onZOrderCrossed).not.toHaveBeenCalled();
   });

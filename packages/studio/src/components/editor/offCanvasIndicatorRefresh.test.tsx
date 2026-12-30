@@ -33,7 +33,7 @@ afterAll(() => {
   globalThis.WeakRef = RealWeakRef;
 });
 
-const INDICATOR = '[aria-label="Select off-canvas element index.html:headline:0"]';
+const INDICATOR = '[aria-label="选择画布外元素 index.html:headline:0"]';
 
 function domRect(left: number, top: number, width: number, height: number): DOMRect {
   return {

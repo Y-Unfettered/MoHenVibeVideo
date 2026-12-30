@@ -55,7 +55,7 @@ export function resolveDesktopCardAgent(runtime: string | null = resolveAgentRun
   return {
     name,
     logo,
-    headline: name ? `Keep using your ${name} subscription` : "Keep using your coding agent",
+    headline: name ? `继续使用你的 ${name} 订阅` : "继续使用你的编程智能体",
   };
 }
 

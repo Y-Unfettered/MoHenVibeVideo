@@ -29,11 +29,11 @@ function SourceSummary({ token, model, onConnected }: Props & { onConnected: () 
   const [choosing, setChoosing] = useState(false);
   if (failed)
     return (
-      <p role="status">Could not check synced project files. You can still share the video.</p>
+      <p role="status">无法检查已同步的项目文件。你仍可分享视频。</p>
     );
   if (!summary || summary.state === "off") return null;
   if (summary.state === "synced")
-    return <p role="status">Project files synced. A matching video will include these files.</p>;
+    return <p role="status">项目文件已同步。匹配的视频将包含这些文件。</p>;
   if (choosing)
     return (
       <ReconnectProject
@@ -48,7 +48,7 @@ function SourceSummary({ token, model, onConnected }: Props & { onConnected: () 
       <p>{syncDescription(summary)}</p>
       {summary.paths.length ? (
         <>
-          <p>Referenced hidden assets included in sync</p>
+          <p>同步中包含引用的隐藏素材</p>
           <ul className="max-h-48 overflow-auto">
             {summary.paths.map((path) => (
               <li key={path} className="whitespace-pre-wrap break-all">
@@ -69,11 +69,11 @@ function SourceSummary({ token, model, onConnected }: Props & { onConnected: () 
           })
         }
       >
-        Sync project files
+        同步项目文件
       </Button>
       {summary.canReconnect && (
         <Button variant="ghost" disabled={model.busy} onClick={() => setChoosing(true)}>
-          Reconnect a moved or upgraded project
+          重新连接已移动或已升级的项目
         </Button>
       )}
     </div>
@@ -82,9 +82,9 @@ function SourceSummary({ token, model, onConnected }: Props & { onConnected: () 
 
 function syncDescription(summary: Awaited<ReturnType<typeof projectFilesStatus>>) {
   if (summary.state === "at_limit")
-    return "This workspace has reached its cloud composition limit.";
-  if (summary.canReconnect) return "Syncing this folder will create a new cloud composition.";
-  return "Sync project files to include them with a matching video. You can also share the video on its own.";
+    return "此工作区已达到云端合成上限。";
+  if (summary.canReconnect) return "同步此文件夹将创建一个新的云端合成。";
+  return "同步项目文件以将其包含在匹配视频中。你也可以单独分享视频。";
 }
 
 function useProjectFilesSummary(token: string, space: string) {

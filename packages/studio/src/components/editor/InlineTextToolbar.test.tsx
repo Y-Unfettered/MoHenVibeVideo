@@ -90,7 +90,7 @@ describe("InlineTextToolbar", () => {
     selectAll(element);
 
     expect(toolbarIn(host)?.getAttribute("role")).toBe("toolbar");
-    expect(toolbarIn(host)?.getAttribute("aria-label")).toBe("Text formatting");
+    expect(toolbarIn(host)?.getAttribute("aria-label")).toBe("文本格式");
   });
 
   it("goes away when the selection collapses again", () => {
@@ -176,14 +176,14 @@ describe("InlineTextToolbar", () => {
   it("styles the selected characters when a control is used", () => {
     const { element, host } = renderSelected();
 
-    act(() => host.ownerDocument.querySelector<HTMLButtonElement>('[aria-label="Bold"]')!.click());
+    act(() => host.ownerDocument.querySelector<HTMLButtonElement>('[aria-label="加粗"]')!.click());
 
     expect(element.innerHTML).toBe('<span style="font-weight: 700">hello world</span>');
   });
 
   it("ignores a click when the selection disappeared before React hid the toolbar", () => {
     const { element, host } = renderSelected();
-    const bold = host.ownerDocument.querySelector<HTMLButtonElement>('[aria-label="Bold"]')!;
+    const bold = host.ownerDocument.querySelector<HTMLButtonElement>('[aria-label="加粗"]')!;
 
     expect(() => {
       act(() => {
@@ -201,10 +201,10 @@ describe("InlineTextToolbar", () => {
     selectAll(element);
 
     expect(
-      host.ownerDocument.querySelector('[aria-label="Italic"]')?.getAttribute("aria-pressed"),
+      host.ownerDocument.querySelector('[aria-label="斜体"]')?.getAttribute("aria-pressed"),
     ).toBe("true");
     expect(
-      host.ownerDocument.querySelector('[aria-label="Bold"]')?.getAttribute("aria-pressed"),
+      host.ownerDocument.querySelector('[aria-label="加粗"]')?.getAttribute("aria-pressed"),
     ).toBe("false");
   });
 
@@ -213,7 +213,7 @@ describe("InlineTextToolbar", () => {
     const { host } = render(session, iframe);
     selectAll(element);
 
-    act(() => host.ownerDocument.querySelector<HTMLButtonElement>('[aria-label="Bold"]')!.click());
+    act(() => host.ownerDocument.querySelector<HTMLButtonElement>('[aria-label="加粗"]')!.click());
 
     expect(element.innerHTML).toBe("words");
   });

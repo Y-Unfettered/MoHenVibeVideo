@@ -95,12 +95,12 @@ export function FlatTimingRow({
 
   return (
     <div className={RESPONSIVE_GRID}>
-      {cell("Start", formatTimingValue(start), commitStart)}
-      {cell("End", formatTimingValue(end), commitEnd)}
-      {cell("Duration", formatTimingValue(duration), commitDuration)}
+      {cell("开始", formatTimingValue(start), commitStart)}
+      {cell("结束", formatTimingValue(end), commitEnd)}
+      {cell("时长", formatTimingValue(duration), commitDuration)}
       {derived && (
         <p className="col-span-3 mt-1 text-[10px] leading-snug text-panel-text-3">
-          Inferred from this element's animation. Edit to pin an explicit clip range.
+          根据此元素的动画推断。编辑以固定明确的片段范围。
         </p>
       )}
     </div>
@@ -194,12 +194,12 @@ export function motionSectionLabel(args: {
 }): { title: string; summary: string } {
   if (args.timingOnly) {
     return {
-      title: "Timing",
-      summary: `${formatTimingValue(args.start)} to ${formatTimingValue(args.start + args.duration)}`,
+      title: "时间",
+      summary: `${formatTimingValue(args.start)} 至 ${formatTimingValue(args.start + args.duration)}`,
     };
   }
   return {
-    title: "Motion",
-    summary: `${args.effectCount} effect${args.effectCount === 1 ? "" : "s"}`,
+    title: "动效",
+    summary: `${args.effectCount} 个效果`,
   };
 }

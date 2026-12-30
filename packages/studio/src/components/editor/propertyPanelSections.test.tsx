@@ -89,11 +89,11 @@ describe("FlatTextSection", () => {
   it("renders the content block and every row from #10a", () => {
     const { host, root } = renderSection();
     expect(host.textContent).toContain("PACKETS / FRAME");
-    expect(host.textContent).toContain("Font");
-    expect(host.textContent).toContain("Weight");
-    expect(host.textContent).toContain("Letter spacing");
-    expect(host.textContent).toContain("Line height");
-    expect(host.textContent).toContain("Align");
+    expect(host.textContent).toContain("字体");
+    expect(host.textContent).toContain("字重");
+    expect(host.textContent).toContain("字距");
+    expect(host.textContent).toContain("行高");
+    expect(host.textContent).toContain("对齐");
     act(() => root.unmount());
   });
 
@@ -155,7 +155,7 @@ describe("FlatTextSection", () => {
     // delegation to the legacy component.
     expect(host.querySelector('[data-panel-section="text"]')).toBeNull();
     // The flat layer list's own content must render.
-    expect(host.textContent).toContain("Text layers");
+    expect(host.textContent).toContain("文本图层");
     act(() => root.unmount());
   });
 });

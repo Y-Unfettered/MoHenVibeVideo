@@ -82,7 +82,7 @@ export function useEditHistoryActions({
 
   const apply = useCallback(
     async (direction: "undo" | "redo") => {
-      const noun = direction === "undo" ? "Undo" : "Redo";
+      const noun = direction === "undo" ? "撤销" : "重做";
       if (direction === "undo" && cancelNewestStudioWaitingPress()) return;
       // An edit still saving is newer than any step this tab predicts, so it paints back first.
       const pendingEditShown = direction === "undo" ? paintBackNewestStudioPendingEdit() : null;
@@ -118,13 +118,13 @@ export function useEditHistoryActions({
       }
       if (!result.ok && result.reason === "content-mismatch") {
         showToast(
-          `Can't ${direction}: ${result.paths?.join(", ")} changed since that edit.`,
+          `无法${direction === "undo" ? "撤销" : "重做"}：${result.paths?.join(", ")} 在该编辑后已更改。`,
           "info",
         );
         return;
       }
       if (!result.ok && result.reason === "failed") {
-        showToast(`${noun} failed: ${result.message}`, "error");
+        showToast(`${noun}失败：${result.message}`, "error");
         return;
       }
       if (result.ok && result.label) {

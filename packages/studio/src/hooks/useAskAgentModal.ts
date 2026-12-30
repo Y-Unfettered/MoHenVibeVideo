@@ -105,7 +105,7 @@ export function useAskAgentModal({
 
       const copied = await copyTextToClipboard(prompt);
       if (!copied) {
-        showToast("Could not copy prompt to clipboard.", "error");
+        showToast("无法将提示词复制到剪贴板。", "error");
         return;
       }
 

@@ -137,8 +137,8 @@ describe("useRazorSplit failure toasts", () => {
       block_reason: undefined,
     };
     expect(showToast.mock.calls).toEqual([
-      ["Cut failed: file in use", "error", failure],
-      ["Cut failed: file in use", "error", failure],
+      ["分割失败: file in use", "error", failure],
+      ["分割失败: file in use", "error", failure],
     ]);
     act(() => root.unmount());
     usePlayerStore.setState({ elements: [] });

@@ -163,7 +163,7 @@ describe("a move on a GSAP-animated layer, at the playhead", () => {
       detail: "implicit-end-unknown",
     });
     expect(mutations).toEqual([]);
-    expect(GSAP_EDIT_BLOCK_COPY["keyframes-uneditable"]).toContain("Code tab");
+    expect(GSAP_EDIT_BLOCK_COPY["keyframes-uneditable"]).toContain("代码标签页");
   });
 
   it("adds a keyframe between two steps of a keyframes array", async () => {
@@ -673,21 +673,21 @@ describe("a keyframes array the percentage rewrite would change", () => {
     });
 
   it.each([
-    ["a step delay", { x: 100, delay: 0.5 }, "array-step-delay", "its own delay"],
-    ["a step callback", { x: 100, onComplete: "__raw:done" }, "array-step-callback", "runs code"],
+    ["a step delay", { x: 100, delay: 0.5 }, "array-step-delay", "独立的延迟"],
+    ["a step callback", { x: 100, onComplete: "__raw:done" }, "array-step-callback", "运行代码"],
     [
       "an unlisted callback",
       { x: 100, onInterrupt: "__raw:stop" },
       "array-step-callback",
-      "runs code",
+      "运行代码",
     ],
     [
       "a step repeat",
       { x: 100, repeat: 2 },
       "array-step-config",
-      "tween setting (like repeat or stagger)",
+      "补间设置（如 repeat 或 stagger）",
     ],
-    ["a computed value", { x: "__raw:offset()" }, "array-step-computed", "comes from code"],
+    ["a computed value", { x: "__raw:offset()" }, "array-step-computed", "值来自代码"],
     ["a relative value", { x: "-=40" }, "array-step-relative", '"+=40"'],
     ["a random value", { x: "random(0, 300)" }, "array-step-random", "random()"],
     [
@@ -700,7 +700,7 @@ describe("a keyframes array the percentage rewrite would change", () => {
     expect(steps([{ x: 60 }, step, { x: 180 }])).toEqual({ ok: false, reason });
     const message = new GsapEditBlockedError("keyframes-uneditable", reason).message;
     expect(message).toContain(says);
-    expect(message).toContain("Code tab");
+    expect(message).toContain("代码标签页");
   });
 
   it("rewrites absolute values, colours included", () => {

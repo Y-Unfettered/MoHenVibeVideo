@@ -71,7 +71,7 @@ type BufferedCommit = CommitMutationCall & { dispatch: CommitMutation };
 function mergeTransactionOptions(calls: BufferedCommit[]): CommitMutationOptions {
   const reloadCall = calls.find(({ options }) => options.softReload);
   const source = reloadCall?.options ?? calls.at(-1)?.options;
-  if (!source) throw new Error("Cannot merge an empty gesture transaction");
+  if (!source) throw new Error("无法合并空的手势事务");
   const { skipReload: _skipReload, instantPatch: _instantPatch, ...options } = source;
   return reloadCall ? { ...options, softReload: true } : { ...options, skipReload: true };
 }

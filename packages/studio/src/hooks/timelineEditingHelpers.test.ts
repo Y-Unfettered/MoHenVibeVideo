@@ -328,7 +328,7 @@ describe("persistTimelineBatchEdit", () => {
 
     await expect(
       persistTimelineBatchEdit(batchInput([moveMember("ghost", 3, 0, 2)], writes)),
-    ).rejects.toThrow("Unable to patch timeline element ghost in index.html");
+    ).rejects.toThrow("无法修补 index.html 中的时间线元素 ghost");
     expect(writes).toHaveLength(0);
   });
 
@@ -347,14 +347,14 @@ describe("persistTimelineBatchEdit", () => {
         selector: "#intro__hf2",
         sourceFile: "compositions/intro.html",
       }),
-    ).rejects.toThrow("(by hf-id, runtime-renamed id; file from the clip)");
-    await expect(missing({ selector: "#ghost" })).rejects.toThrow("(by id; no file on the clip)");
+    ).rejects.toThrow("（通过 hf-id, 运行时重命名的 id 查找；文件来自片段）");
+    await expect(missing({ selector: "#ghost" })).rejects.toThrow("（通过 id 查找；片段上没有文件）");
     await expect(
       missing({ domId: undefined, selector: ".caption", selectorIndex: 4 }),
-    ).rejects.toThrow("(by class; no file on the clip)");
+    ).rejects.toThrow("（通过 class 查找；片段上没有文件）");
     await expect(
       missing({ domId: undefined, selector: '[data-composition-id="intro__hf2"]' }),
-    ).rejects.toThrow("(by runtime-renamed composition id; no file on the clip)");
+    ).rejects.toThrow("（通过 运行时重命名的 合成 id 查找；片段上没有文件）");
   });
 });
 
@@ -433,7 +433,7 @@ describe("persistTimelineEdit", () => {
 
   it("still throws for a clip the file does not hold", async () => {
     const { done, writes } = await runEdit("ghost", 2);
-    await expect(done).rejects.toThrow("Unable to patch timeline element ghost in index.html");
+    await expect(done).rejects.toThrow("无法修补 index.html 中的时间线元素 ghost");
     expect(writes).toHaveLength(0);
   });
 });
@@ -576,7 +576,7 @@ describe("persistElementAttribute", () => {
         onFileRead: vi.fn(),
         patchLive,
       }),
-    ).rejects.toThrow("Unable to patch element in index.html");
+    ).rejects.toThrow("无法修补 index.html 中的元素");
 
     expect(patchLive).not.toHaveBeenCalled();
     expect(writeProjectFile).not.toHaveBeenCalled();

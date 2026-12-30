@@ -52,8 +52,8 @@ function getTextFieldLabel(
   total: number,
   source: "self" | "child",
 ): string {
-  if (source === "self" || total === 1) return "Content";
-  return `Text ${index + 1}`;
+  if (source === "self" || total === 1) return "内容";
+  return `文本 ${index + 1}`;
 }
 
 const NOT_COPIED_ATTRS = new Set<string>(["style", ...PREVIEW_ONLY_ATTRS]);
@@ -112,7 +112,7 @@ export function collectDomEditTextFields(el: HTMLElement): DomEditTextField[] {
           if (!text.trim()) continue;
           fields.push({
             key: `text-node:${childIdx}`,
-            label: `Text ${childIdx + 1}`,
+            label: `文本 ${childIdx + 1}`,
             value: text,
             tagName: "#text",
             attributes: [],
@@ -158,8 +158,8 @@ export function escapeHtmlText(value: string): string {
 export function buildDefaultDomEditTextField(base?: Partial<DomEditTextField>): DomEditTextField {
   return {
     key: `child:new:${Date.now()}`,
-    label: "Text",
-    value: "New text",
+    label: "文本",
+    value: "新建文本",
     tagName: "span",
     attributes: [],
     inlineStyles: {
@@ -536,17 +536,15 @@ export function getDomEditNonEditableReason(
   selection: DomEditSelection | null,
 ): string | null {
   if (!selection) {
-    return "No stable source target";
+    return "无稳定的源目标";
   }
 
   if (selection.element !== element) {
-    return selection.isCompositionHost
-      ? "Nested composition boundary"
-      : `Selection resolves to ${selection.label}`;
+    return selection.isCompositionHost ? "嵌套合成边界" : `选择实际指向 ${selection.label}`;
   }
 
   if (!hasSupportedDirectEdit(selection.capabilities)) {
-    return selection.capabilities.reasonIfDisabled ?? "No supported direct edits";
+    return selection.capabilities.reasonIfDisabled ?? "不支持直接编辑";
   }
 
   return null;

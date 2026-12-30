@@ -25,7 +25,7 @@ describe("PropertyPanelFlatFooter", () => {
   it("renders the ask-agent affordance and fires onAskAgent on click", () => {
     const onAskAgent = vi.fn();
     const { host, root } = renderFooter({ onAskAgent });
-    expect(host.textContent).toContain("Ask agent about this element");
+    expect(host.textContent).toContain("向智能体询问此元素");
     const askButton = host.querySelector<HTMLButtonElement>('[data-flat-footer-ask="true"]');
     act(() => askButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onAskAgent).toHaveBeenCalledTimes(1);
@@ -36,7 +36,7 @@ describe("PropertyPanelFlatFooter", () => {
     const onToggleRecording = vi.fn();
     const { host, root } = renderFooter({ recordingState: "idle", onToggleRecording });
     const recordButton = host.querySelector<HTMLButtonElement>('[data-flat-footer-record="true"]');
-    expect(recordButton?.title).toBe("Record gesture (R)");
+    expect(recordButton?.title).toBe("录制手势 (R)");
     act(() => recordButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(onToggleRecording).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
@@ -49,7 +49,7 @@ describe("PropertyPanelFlatFooter", () => {
       onToggleRecording: vi.fn(),
     });
     const recordButton = host.querySelector<HTMLButtonElement>('[data-flat-footer-record="true"]');
-    expect(recordButton?.title).toBe("Stop recording 2.4s");
+    expect(recordButton?.title).toBe("停止录制 2.4s");
     act(() => root.unmount());
   });
 

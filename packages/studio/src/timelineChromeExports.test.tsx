@@ -30,10 +30,10 @@ describe("timeline chrome package exports, outside Studio's shell", () => {
     const root = mountReactHarness(
       <TimelineToolbar history={{ canUndo: true, onUndo }} showAddBeat={false} />,
     );
-    const undo = document.querySelector<HTMLButtonElement>('button[aria-label="Undo"]');
+    const undo = document.querySelector<HTMLButtonElement>('button[aria-label="撤销"]');
     act(() => undo?.click());
     expect(onUndo).toHaveBeenCalledTimes(1);
-    expect(document.querySelector('button[aria-label="Add beat at playhead"]')).toBeNull();
+    expect(document.querySelector('button[aria-label="在播放头处添加节拍点"]')).toBeNull();
     await act(async () => root.unmount());
   });
 
@@ -86,7 +86,7 @@ describe("timeline chrome package exports, outside Studio's shell", () => {
     }
     const root = mountReactHarness(<Harness />);
     expect(api.current?.handleCopy()).toBe(false);
-    expect(toasts).toEqual(["Nothing selected to copy."]);
+    expect(toasts).toEqual(["没有选中要复制的内容。"]);
     await act(async () => root.unmount());
   });
 });

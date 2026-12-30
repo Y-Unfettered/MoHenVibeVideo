@@ -27,9 +27,9 @@ describe("CompositionMissingBanner", () => {
     });
 
     expect(host.textContent).toContain("scenes/intro.html");
-    expect(host.textContent).toContain("no longer on disk");
+    expect(host.textContent).toContain("已不在磁盘上");
     // Distinct from ProjectUnreachableBanner's wording — this is one file
     // inside a project that resolves fine, not the whole project.
-    expect(host.textContent).not.toContain("This Studio is serving");
+    expect(host.textContent).not.toContain("此 Studio 正在服务");
   });
 });

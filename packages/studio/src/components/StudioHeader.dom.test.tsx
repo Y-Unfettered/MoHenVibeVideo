@@ -123,22 +123,22 @@ it("renders Export as the shared primary Button at the medium size", () => {
 it("no longer renders Undo or Redo in the header", () => {
   const host = mount();
 
-  expect(host.querySelector('[aria-label="Undo"]')).toBeNull();
-  expect(host.querySelector('[aria-label="Redo"]')).toBeNull();
+  expect(host.querySelector('[aria-label="撤销"]')).toBeNull();
+  expect(host.querySelector('[aria-label="重做"]')).toBeNull();
 });
 
 it("groups Capture and Inspector in one bordered segment, Export outside it", () => {
   const host = mount();
-  const group = query(host, '[aria-label="Capture current frame"]').closest(".divide-x");
+  const group = query(host, '[aria-label="截取当前帧"]').closest(".divide-x");
 
-  expect(group?.contains(query(host, '[aria-label="Inspector"]'))).toBe(true);
+  expect(group?.contains(query(host, '[aria-label="检查器"]'))).toBe(true);
   expect(group?.contains(query(host, '[data-testid="header-export"]'))).toBe(false);
   expect(group).not.toBeNull();
 });
 
 it("drops the Capture label below 1000px but keeps its accessible name", () => {
   const host = mount();
-  const capture = query(host, '[aria-label="Capture current frame"]');
+  const capture = query(host, '[aria-label="截取当前帧"]');
 
   expect(query(capture, "span").className).toContain("max-[1000px]:hidden");
 });
@@ -150,7 +150,7 @@ function hasToken(className: string, token: string): boolean {
 
 it("shows Inspector pressed and filled only when on", () => {
   const host = mount({ inspectorButtonActive: true });
-  const on = query(host, '[aria-label="Inspector"]');
+  const on = query(host, '[aria-label="检查器"]');
   expect(on.getAttribute("aria-pressed")).toBe("true");
   expect(hasToken(on.className, "text-accent-ink")).toBe(true);
   expect(hasToken(on.className, "bg-on")).toBe(true);
@@ -158,7 +158,7 @@ it("shows Inspector pressed and filled only when on", () => {
   mounted?.host.remove();
   mounted = null;
 
-  const off = query(mount(), '[aria-label="Inspector"]');
+  const off = query(mount(), '[aria-label="检查器"]');
   expect(off.getAttribute("aria-pressed")).toBe("false");
   expect(hasToken(off.className, "text-accent-ink")).toBe(false);
   expect(hasToken(off.className, "bg-on")).toBe(false);
@@ -168,7 +168,7 @@ it("keeps Capture a real download link rather than a button", () => {
   // `download` is what saves the frame. A Button here would render a <button>
   // and the control would quietly stop downloading anything.
   const host = mount();
-  const capture = query(host, '[aria-label="Capture current frame"]');
+  const capture = query(host, '[aria-label="截取当前帧"]');
 
   expect(capture.tagName).toBe("A");
   expect(capture.getAttribute("download")).toBe("frame.png");
@@ -183,8 +183,8 @@ it("classifies the new header controls for the hotkey filters as the old ones we
   const host = mount();
   const controls = [
     query(host, '[data-testid="header-export"]'),
-    query(host, '[aria-label="Inspector"]'),
-    query(host, '[aria-label="Capture current frame"]'),
+    query(host, '[aria-label="检查器"]'),
+    query(host, '[aria-label="截取当前帧"]'),
   ];
 
   for (const el of controls) {
@@ -196,12 +196,12 @@ it("classifies the new header controls for the hotkey filters as the old ones we
 it("shows no theme toggle and leaves the host's data-theme alone when embedded", () => {
   document.documentElement.dataset.theme = "host";
   const host = mount();
-  expect(host.querySelector('[aria-label^="Switch to"]')).toBeNull();
+  expect(host.querySelector('[aria-label^="切换到"]')).toBeNull();
   expect(document.documentElement.dataset.theme).toBe("host");
 });
 
 it("shows the theme toggle in Studio's own app", () => {
-  expect(mount({ themeToggle: true }).querySelector('[aria-label^="Switch to"]')).not.toBeNull();
+  expect(mount({ themeToggle: true }).querySelector('[aria-label^="切换到"]')).not.toBeNull();
 });
 
 it("renders Desktop's HyperFrames mark with a slash divider and project name", () => {

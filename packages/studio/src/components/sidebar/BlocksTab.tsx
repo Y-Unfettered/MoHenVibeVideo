@@ -34,7 +34,7 @@ export const BlocksTab = memo(function BlocksTab({ onAddBlock, onPreviewBlock }:
   if (loading) {
     return (
       <div className="flex flex-1 items-center justify-center text-neutral-600 text-xs">
-        Loading blocks…
+        正在加载组件…
       </div>
     );
   }
@@ -56,15 +56,15 @@ export const BlocksTab = memo(function BlocksTab({ onAddBlock, onPreviewBlock }:
         <SearchInput
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name, category, or tag…"
-          aria-label="Search blocks"
+          placeholder="按名称、分类或标签搜索…"
+          aria-label="搜索组件"
         />
       </div>
 
       {/* Category pills */}
       <div className="px-3 pt-1 pb-2 shrink-0 overflow-x-auto">
         <div className="flex gap-1">
-          <CategoryPill label="All" active={category === null} onClick={() => setCategory(null)} />
+          <CategoryPill label="全部" active={category === null} onClick={() => setCategory(null)} />
           {BLOCK_CATEGORIES.map((cat) => (
             <CategoryPill
               key={cat.id}
@@ -81,14 +81,13 @@ export const BlocksTab = memo(function BlocksTab({ onAddBlock, onPreviewBlock }:
       <div className="px-2 pb-2">
         {category === "vfx" && (
           <div className="mb-2 px-2 py-1.5 rounded-md bg-purple-500/10 border border-purple-500/20 text-[9px] text-text-2 leading-relaxed">
-            VFX blocks use WebGL via HTML-in-Canvas. Enable{" "}
-            <span className="font-mono text-text-0">chrome://flags/#html-in-canvas</span> for
-            preview.
+            VFX 组件通过 HTML-in-Canvas 使用 WebGL。预览前请启用{" "}
+            <span className="font-mono text-text-0">chrome://flags/#html-in-canvas</span>。
           </div>
         )}
         {filteredBlocks.length === 0 ? (
           <div className="flex items-center justify-center h-32 text-neutral-600 text-xs">
-            No blocks match your search
+            没有与搜索匹配的组件
           </div>
         ) : (
           <div
@@ -183,12 +182,12 @@ interface CompositionContext {
 
 function formatCompositionContext(ctx: CompositionContext): string {
   const lines: string[] = [
-    `Playback time: ${formatTime(ctx.currentTime)}`,
-    `Active composition: ${ctx.activeCompPath || "index.html"}`,
+    `播放时间：${formatTime(ctx.currentTime)}`,
+    `当前合成：${ctx.activeCompPath || "index.html"}`,
   ];
   if (ctx.compositionDimensions) {
     lines.push(
-      `Dimensions: ${ctx.compositionDimensions.width}x${ctx.compositionDimensions.height}`,
+      `尺寸：${ctx.compositionDimensions.width}x${ctx.compositionDimensions.height}`,
     );
   }
   const visibleNow = ctx.elements.filter(
@@ -197,15 +196,15 @@ function formatCompositionContext(ctx: CompositionContext): string {
   if (visibleNow.length > 0) {
     lines.push(
       "",
-      `Elements visible at ${formatTime(ctx.currentTime)}:`,
+      `${formatTime(ctx.currentTime)} 时可见的元素：`,
       ...visibleNow.map(
         (el) =>
-          `- ${el.label || el.id} (track ${el.track}, ${formatTime(el.start)} to ${formatTime(el.start + el.duration)}${el.compositionSrc ? `, src: ${el.compositionSrc}` : ""})`,
+          `- ${el.label || el.id}（轨道 ${el.track}，${formatTime(el.start)} 至 ${formatTime(el.start + el.duration)}${el.compositionSrc ? `，src: ${el.compositionSrc}` : ""}）`,
       ),
     );
   }
   const maxZ = ctx.elements.length > 0 ? Math.max(...ctx.elements.map((_, i) => i + 1)) : 0;
-  lines.push("", `Highest track index: ${maxZ}`);
+  lines.push("", `最高轨道索引：${maxZ}`);
   return lines.join("\n");
 }
 
@@ -218,56 +217,56 @@ function buildAgentPrompt(
   context: CompositionContext,
 ): string {
   const isComponent = blockType === "hyperframes:component";
-  const kind = isComponent ? "component" : "block";
+  const kind = isComponent ? "组件" : "区块";
   const compositionInfo = formatCompositionContext(context);
 
   const categoryPrompts: Record<string, string> = {
     captions: [
-      `Using /hyperframes, add the "${title}" caption style (registry: ${name}) to my composition.`,
+      `使用 /hyperframes，将「${title}」字幕样式（registry: ${name}）添加到我的合成中。`,
       `${description}`,
-      `Transcribe the audio with /media-use, then wire the transcript into this caption component. Match the font colors and animation timing to my composition's design tokens. Place it as an overlay above the main content with the highest z-index.`,
+      `用 /media-use 转写音频，再将转写文本接入此字幕组件。字体颜色与动画节奏需匹配我合成的设计令牌。将其作为叠加层放在主内容上方，使用最高的 z-index。`,
     ].join("\n\n"),
     vfx: [
-      `Using /hyperframes, add the "${title}" VFX (registry: ${name}) as a full-screen overlay on my composition.`,
+      `使用 /hyperframes，将「${title}」VFX（registry: ${name}）作为全屏叠加层添加到我的合成中。`,
       `${description}`,
-      `This is a WebGL effect that requires chrome://flags/#html-in-canvas. Layer it on top of all content, adjust the shader uniforms and color palette to complement my scene, and set the duration to match the composition length.`,
+      `这是一个需要 chrome://flags/#html-in-canvas 的 WebGL 效果。将其置于所有内容之上，调整着色器 uniform 与配色以配合我的场景，并将时长设为与合成长度一致。`,
     ].join("\n\n"),
     transitions: [
-      `Using /hyperframes, add the "${title}" transition (registry: ${name}) between my scenes.`,
+      `使用 /hyperframes，将「${title}」转场（registry: ${name}）添加到我的场景之间。`,
       `${description}`,
-      `Place this transition at the cut point between the current scene and the next. Set the duration to 0.5 to 1s, position it at the scene boundary on the timeline, and make sure the z-index is above both scenes. Adjust colors to match my palette.`,
+      `将此转场放在当前场景与下一场景的切点处。时长设为 0.5 到 1 秒，位置对齐时间线上的场景边界，并确保 z-index 高于两个场景。调整颜色以匹配我的配色。`,
     ].join("\n\n"),
     effects: [
-      `Using /hyperframes, add the "${title}" effect (registry: ${name}) as an overlay on my composition.`,
+      `使用 /hyperframes，将「${title}」效果（registry: ${name}）作为叠加层添加到我的合成中。`,
       `${description}`,
-      `Layer this on top of the current content. Adjust the opacity, colors, and animation timing to enhance the scene without overwhelming the main content.`,
+      `将其叠加在当前内容之上。调整不透明度、颜色与动画节奏以增强场景，但不要盖过主内容。`,
     ].join("\n\n"),
     social: [
-      `Using /hyperframes, add the "${title}" template (registry: ${name}) to my composition.`,
+      `使用 /hyperframes，将「${title}」模板（registry: ${name}）添加到我的合成中。`,
       `${description}`,
-      `Replace the placeholder text, handle, and avatar with my actual content. Match the typography and colors to my brand. Adjust timing so the elements animate in sync with the voiceover.`,
+      `将占位文本、账号与头像替换为我的实际内容。字体与颜色需匹配我的品牌。调整节奏，让元素动画与旁白同步。`,
     ].join("\n\n"),
     data: [
-      `Using /hyperframes, add the "${title}" visualization (registry: ${name}) to my composition.`,
+      `使用 /hyperframes，将「${title}」可视化（registry: ${name}）添加到我的合成中。`,
       `${description}`,
-      `Replace the placeholder data with my actual values and labels. Adjust the color scale, animation stagger timing, and typography to match my composition's design system. Size it to fit the current viewport.`,
+      `将占位数据替换为我的实际数值与标签。调整色阶、动画错峰节奏与字体以匹配我合成的设计系统。尺寸需适配当前视口。`,
     ].join("\n\n"),
     scenes: [
-      `Using /hyperframes, add the "${title}" scene (registry: ${name}) to my composition.`,
+      `使用 /hyperframes，将「${title}」场景（registry: ${name}）添加到我的合成中。`,
       `${description}`,
-      `Replace all placeholder text, images, and content with my actual material. Match fonts, colors, and layout to my existing design tokens. Set the timeline position and duration to fit the narrative flow.`,
+      `将所有占位文本、图片与内容替换为我的实际素材。字体、颜色与布局需匹配我现有的设计令牌。设置时间线位置与时长以贴合叙事节奏。`,
     ].join("\n\n"),
   };
 
   const instruction =
     categoryPrompts[category] ??
     [
-      `Using /hyperframes, add the "${title}" ${kind} (registry: ${name}) to my composition.`,
+      `使用 /hyperframes，将「${title}」${kind}（registry: ${name}）添加到我的合成中。`,
       `${description}`,
-      `Customize it to match my composition's design and timeline.`,
+      `按我合成的设计与时间线进行定制。`,
     ].join("\n\n");
 
-  return [instruction, "", "## Current composition state", "", compositionInfo].join("\n");
+  return [instruction, "", "## 当前合成状态", "", compositionInfo].join("\n");
 }
 
 function BlockCard({
@@ -331,7 +330,7 @@ function BlockCard({
       if (addState !== "idle" || !onAdd) return;
       setAddState("adding");
       try {
-        // Confirm only what actually happened — no optimistic "Added!".
+        // Confirm only what actually happened — no optimistic "已添加！".
         await onAdd();
         setAddState("added");
       } catch {
@@ -423,7 +422,7 @@ function BlockCard({
             <button
               type="button"
               onClick={handleAdd}
-              title="Add to composition at current time"
+              title="在当前时间添加到合成"
               className={`flex items-center gap-1 px-3 py-1.5 rounded-md text-[10px] font-semibold transition-colors active:scale-[0.97] ${
                 addState === "failed"
                   ? "bg-danger text-on-danger"
@@ -441,18 +440,18 @@ function BlockCard({
                 <path d="M12 5v14M5 12h14" />
               </svg>
               {addState === "adding"
-                ? "Adding…"
+                ? "添加中…"
                 : addState === "added"
-                  ? "Added!"
+                  ? "已添加！"
                   : addState === "failed"
-                    ? "Failed"
-                    : "Add"}
+                    ? "失败"
+                    : "添加"}
             </button>
           )}
           <button
             type="button"
             onClick={handleShowPrompt}
-            title="Generate a prompt to paste into your AI agent"
+            title="生成可粘贴到 AI 智能体的提示词"
             className={`flex items-center gap-1.5 px-3 ${onAdd ? "py-1" : "py-1.5"} rounded-md transition-colors active:scale-[0.97] ${
               onAdd
                 ? "bg-white/15 text-white/90 hover:bg-white/25 text-[9px]"
@@ -470,7 +469,7 @@ function BlockCard({
               <rect x="9" y="9" width="13" height="13" rx="2" />
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
             </svg>
-            Ask agent
+            询问智能体
           </button>
         </div>
 

@@ -46,7 +46,7 @@ describe("sceneSwapFor", () => {
     );
     const { iframe, swap } = swappableIframe();
     const swapping = sceneSwapFor(iframe)!("/preview", () => true);
-    const outcome = expect(swapping).rejects.toThrow("took too long");
+    const outcome = expect(swapping).rejects.toThrow("预览切换超时");
     await vi.advanceTimersByTimeAsync(SCENE_SWAP_MS);
     await outcome;
     expect(swap).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe("sceneSwapFor", () => {
     const swapped = vi.fn();
     iframe.addEventListener("hf-scenes-swapped", swapped);
     const outcome = expect(sceneSwapFor(iframe)!("/preview", () => true)).rejects.toThrow(
-      "took too long",
+      "预览切换超时",
     );
     await vi.advanceTimersByTimeAsync(SCENE_SWAP_MS);
     await outcome;
@@ -82,7 +82,7 @@ describe("sceneSwapFor", () => {
       replaced = true;
     });
     const outcome = expect(sceneSwapFor(iframe)!("/preview", () => true)).rejects.toThrow(
-      "took too long",
+      "预览切换超时",
     );
     await vi.advanceTimersByTimeAsync(SCENE_SWAP_MS);
     await outcome;
@@ -104,7 +104,7 @@ describe("sceneSwapFor", () => {
     // The rejection listener files AbortErrors as cancellations, never as unhandled failures.
     expect(errorProps(rejection)).toMatchObject({
       error_name: "AbortError",
-      error_message: "superseded by a newer edit",
+      error_message: "已被更新的编辑取代",
     });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(swap).not.toHaveBeenCalled();

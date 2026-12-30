@@ -65,7 +65,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
           type="button"
           onClick={isComplete ? handleOpen : undefined}
           disabled={!isComplete}
-          aria-label={isComplete ? `Open ${job.filename} in a new tab` : undefined}
+          aria-label={isComplete ? `在新标签页打开 ${job.filename}` : undefined}
           className={[
             "w-20 h-[45px] rounded-md overflow-hidden bg-input shrink-0 relative",
             "outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent",
@@ -111,7 +111,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
                 onCancel();
               }}
             >
-              Cancel
+              取消
             </Button>
           ) : confirmingDelete ? (
             <>
@@ -124,7 +124,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
                   onDelete();
                 }}
               >
-                Delete?
+                删除？
               </Button>
               <Button
                 size="sm"
@@ -134,7 +134,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
                   setConfirmingDelete(false);
                 }}
               >
-                Keep
+                保留
               </Button>
             </>
           ) : (
@@ -142,12 +142,12 @@ export const RenderQueueItem = memo(function RenderQueueItem({
               {/* The tooltip explains the control whether or not it is
                   reachable; `disabled:` on the shared Button keeps pointer
                   events alive precisely so a disabled one can still say why. */}
-              <Tooltip label={isComplete ? "Download" : "Available when the render finishes"}>
+              <Tooltip label={isComplete ? "下载" : "渲染完成后可用"}>
                 <IconButton
                   size="sm"
                   onClick={handleDownload}
                   disabled={!isComplete}
-                  aria-label={`Download ${job.filename}`}
+                  aria-label={`下载 ${job.filename}`}
                   icon={
                     <svg
                       width="12"
@@ -167,14 +167,14 @@ export const RenderQueueItem = memo(function RenderQueueItem({
                   }
                 />
               </Tooltip>
-              <Tooltip label="Delete render file">
+              <Tooltip label="删除渲染文件">
                 <IconButton
                   size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     setConfirmingDelete(true);
                   }}
-                  aria-label={`Delete ${job.filename}`}
+                  aria-label={`删除 ${job.filename}`}
                   icon={
                     <svg
                       width="12"

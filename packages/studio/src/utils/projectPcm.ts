@@ -45,11 +45,11 @@ async function readChannels(url: string, rate: number, context: OfflineContextAt
     return Array.from({ length: count }, (_, c) => decoded.getChannelData(c));
   }
   const response = await studioApiFetch(served);
-  if (!response.ok) throw new Error(`Audio request failed (${response.status})`);
+  if (!response.ok) throw new Error(`音频请求失败（${response.status}）`);
   const count = Number(response.headers.get("x-channels")) || 1;
   const bytes = await response.arrayBuffer();
   const frames = Math.floor(bytes.byteLength / 4 / count);
-  if (frames < 1) throw new Error("The server sent no audio samples");
+  if (frames < 1) throw new Error("服务器未发送任何音频采样");
   const interleaved = new Float32Array(bytes, 0, frames * count);
   if (count === 1) return [interleaved];
   return Array.from({ length: count }, (_, c) => {

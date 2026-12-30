@@ -135,13 +135,13 @@ describe("automationLaneData", () => {
       // Three lanes all reading "Peaking EQ · Gain" say nothing about which band
       // each one is; a bare frequency does not say whether it is a bell or a
       // shelf. Both, then the parameter.
-      expect(automationLaneLabel("fx.n1.gain", chain)).toBe("Peaking EQ 1.6 kHz · Gain");
-      expect(automationLaneLabel("fx.n2.gain", chain)).toBe("Peaking EQ 400 Hz · Gain");
+      expect(automationLaneLabel("fx.n1.gain", chain)).toBe("峰值 EQ 1.6 kHz · 增益");
+      expect(automationLaneLabel("fx.n2.gain", chain)).toBe("峰值 EQ 400 Hz · 增益");
     });
 
     it("falls back to the effect's name when it has no frequency", () => {
-      expect(automationLaneLabel("fx.n3.gain", chain)).toBe("Gain · Gain");
-      expect(automationLaneLabel("volume", chain)).toBe("Volume");
+      expect(automationLaneLabel("fx.n3.gain", chain)).toBe("增益 · 增益");
+      expect(automationLaneLabel("volume", chain)).toBe("音量");
     });
 
     it("has nothing to say about a target that does not resolve", () => {
@@ -151,15 +151,15 @@ describe("automationLaneData", () => {
 
     it("splits the name from the parameter, which the column stacks", () => {
       expect(automationLaneLabelParts("fx.n1.gain", chain)).toEqual({
-        name: "Peaking EQ 1.6 kHz",
-        param: "Gain",
+        name: "峰值 EQ 1.6 kHz",
+        param: "增益",
       });
       expect(automationLaneLabelParts("fx.n3.gain", chain)).toEqual({
-        name: "Gain",
-        param: "Gain",
+        name: "增益",
+        param: "增益",
       });
       // Volume is one word with no effect behind it, so there is no second line.
-      expect(automationLaneLabelParts("volume", chain)).toEqual({ name: "Volume", param: "" });
+      expect(automationLaneLabelParts("volume", chain)).toEqual({ name: "音量", param: "" });
     });
   });
 });
@@ -181,7 +181,7 @@ describe("laneGroupKey", () => {
   });
 
   it("groups the same property of the same effect across clips", () => {
-    // The whole point: one row for "Peaking EQ 1 kHz · Q", whichever clip it is on.
+    // The whole point: one row for "峰值 EQ 1 kHz · Q", whichever clip it is on.
     expect(laneGroupKey("fx.n2.q", clipA)).toBe(laneGroupKey("fx.n1.q", clipB));
   });
 
@@ -239,9 +239,9 @@ describe("groupAutomationLanes", () => {
 
   it("puts the same property of the same effect in one row, one entry per clip", () => {
     const groups = groupAutomationLanes([narration1, narration2]);
-    expect(groups.map((g) => g.key)).toEqual(["Peaking EQ 1 kHz · Q", "Volume"]);
+    expect(groups.map((g) => g.key)).toEqual(["峰值 EQ 1 kHz · Q", "音量"]);
     expect(groups[0]?.entries.map((e) => e.element.id)).toEqual(["narration-1", "narration-2"]);
-    expect(groups[0]).toMatchObject({ name: "Peaking EQ 1 kHz", param: "Q" });
+    expect(groups[0]).toMatchObject({ name: "峰值 EQ 1 kHz", param: "Q" });
   });
 
   it("leaves a clip out of a row it does not automate", () => {
@@ -256,7 +256,7 @@ describe("groupAutomationLanes", () => {
     const lowpass = el({ ...narration1, automation: lanesOf("fx.n1.q") });
     const peaking = el({ ...narration2, automation: lanesOf("fx.n1.q") });
     const groups = groupAutomationLanes([lowpass, peaking]);
-    expect(groups.map((g) => g.key)).toEqual(["Low-pass 8 kHz · Q", "Peaking EQ 1 kHz · Q"]);
+    expect(groups.map((g) => g.key)).toEqual(["低通 8 kHz · Q", "峰值 EQ 1 kHz · Q"]);
     expect(groups.map((g) => g.entries.length)).toEqual([1, 1]);
   });
 
@@ -265,7 +265,7 @@ describe("groupAutomationLanes", () => {
     // audio clip's; gating this on `isAudioTimelineElement` alone hid every
     // keyframe the panel wrote for a video clip.
     const video = el({ id: "titles", key: "titles", tag: "video", automation: lanesOf("volume") });
-    expect(groupAutomationLanes([video]).map((g) => g.key)).toEqual(["Volume"]);
+    expect(groupAutomationLanes([video]).map((g) => g.key)).toEqual(["音量"]);
   });
 
   it("ignores a clip that is neither audio nor video, the way the reserved height does", () => {
@@ -275,7 +275,7 @@ describe("groupAutomationLanes", () => {
 
   it("skips a target that does not resolve against its clip's chain", () => {
     const stale = el({ ...narration2, automation: lanesOf("fx.gone.q", "volume") });
-    expect(groupAutomationLanes([stale]).map((g) => g.key)).toEqual(["Volume"]);
+    expect(groupAutomationLanes([stale]).map((g) => g.key)).toEqual(["音量"]);
   });
 });
 

@@ -46,7 +46,7 @@ function setRangeValue(input: HTMLInputElement, value: string): void {
 describe("VolumeControl", () => {
   it("exposes the current preview volume as an accessible range", () => {
     const { host } = renderVolumeControl({ audioVolume: 0.42 });
-    const slider = host.querySelector<HTMLInputElement>('input[aria-label="Preview volume"]');
+    const slider = host.querySelector<HTMLInputElement>('input[aria-label="预览音量"]');
 
     expect(slider?.value).toBe("42");
     expect(slider?.getAttribute("aria-valuetext")).toBe("42%");
@@ -54,7 +54,7 @@ describe("VolumeControl", () => {
 
   it("updates the preview volume while dragging", () => {
     const { host, props } = renderVolumeControl();
-    const slider = host.querySelector<HTMLInputElement>('input[aria-label="Preview volume"]');
+    const slider = host.querySelector<HTMLInputElement>('input[aria-label="预览音量"]');
     if (!slider) throw new Error("preview volume slider did not render");
 
     act(() => setRangeValue(slider, "35"));
@@ -64,7 +64,7 @@ describe("VolumeControl", () => {
 
   it("unmutes when a muted preview is given a positive volume", () => {
     const { host, props } = renderVolumeControl({ audioMuted: true });
-    const slider = host.querySelector<HTMLInputElement>('input[aria-label="Preview volume"]');
+    const slider = host.querySelector<HTMLInputElement>('input[aria-label="预览音量"]');
     if (!slider) throw new Error("preview volume slider did not render");
 
     act(() => setRangeValue(slider, "60"));
@@ -75,7 +75,7 @@ describe("VolumeControl", () => {
 
   it("restores an audible level when unmuting from zero", () => {
     const { host, props } = renderVolumeControl({ audioVolume: 0 });
-    const button = host.querySelector<HTMLButtonElement>('button[aria-label="Unmute audio"]');
+    const button = host.querySelector<HTMLButtonElement>('button[aria-label="取消静音"]');
     if (!button) throw new Error("unmute button did not render");
 
     act(() => button.click());

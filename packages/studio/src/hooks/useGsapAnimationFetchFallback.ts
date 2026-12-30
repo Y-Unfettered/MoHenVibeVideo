@@ -60,7 +60,7 @@ async function fetchElementAnimationsWithRetry(
     const outcome = selectElementAnimationsOrRetry(parsed, target, element);
     if (outcome.kind === "resolved") return outcome.animations;
     if (errorAttempts >= FETCH_ERROR_RETRIES) {
-      if (failOnFetchError) throw new Error("GSAP animation ownership could not be verified");
+      if (failOnFetchError) throw new Error("无法验证 GSAP 动画所有权");
       return [];
     }
     await delay(FETCH_ERROR_DELAY_MS);

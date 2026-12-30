@@ -27,14 +27,14 @@ describe("GIF render preview", () => {
         "/api/projects/demo/renders/file/j1.gif",
       );
       expect(host.querySelector("video")).toBeNull();
-      expect(host.querySelector('[aria-label="Open j1.gif in a new tab"]')).not.toBeNull();
+      expect(host.querySelector('[aria-label="在新标签页打开 j1.gif"]')).not.toBeNull();
       expect(
-        host.querySelector<HTMLButtonElement>('[aria-label="Download j1.gif"]')?.disabled,
+        host.querySelector<HTMLButtonElement>('[aria-label="下载 j1.gif"]')?.disabled,
       ).toBe(false);
-      const deleteButton = host.querySelector<HTMLButtonElement>('[aria-label="Delete j1.gif"]');
+      const deleteButton = host.querySelector<HTMLButtonElement>('[aria-label="删除 j1.gif"]');
       act(() => deleteButton?.click());
       const confirm = Array.from(host.querySelectorAll("button")).find(
-        (button) => button.textContent === "Delete?",
+        (button) => button.textContent === "删除？",
       );
       act(() => confirm?.click());
       expect(onDelete).toHaveBeenCalledOnce();

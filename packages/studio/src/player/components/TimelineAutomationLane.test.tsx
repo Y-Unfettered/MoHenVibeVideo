@@ -1530,7 +1530,7 @@ describe("TimelineAutomationLane selection menu", () => {
     fire(svg, "contextmenu", at(2, 0.5));
     const swell = Array.from(
       document.querySelectorAll<HTMLButtonElement>(".hf-automation-menu button"),
-    ).find((b) => b.textContent === "Swell");
+    ).find((b) => b.textContent === "隆起");
     expect(swell).toBeTruthy();
     act(() => swell?.click());
     expect(props.onCommit).toHaveBeenCalledTimes(1);

@@ -14,8 +14,8 @@ export function getAudioSubtype(path: string): string {
   const lower = path.toLowerCase();
   if (lower.includes("/bgm/") || lower.includes("/music/")) return "BGM";
   if (lower.includes("/sfx/") || lower.includes("/sound")) return "SFX";
-  if (lower.includes("/voice/") || lower.includes("/narrat")) return "Voice";
-  return "Audio";
+  if (lower.includes("/voice/") || lower.includes("/narrat")) return "人声";
+  return "音频";
 }
 
 export function basename(path: string): string {

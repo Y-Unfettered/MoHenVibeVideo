@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, type RefObject } from "react";
 import { refusedPreviewStatus } from "@hyperframes/core/studio-preview-mark";
 
 /** What a shadow reload gives as its cause when it ran out its wait budgets. */
-export const READY_TIMEOUT_CAUSE = "it took too long to load";
+export const READY_TIMEOUT_CAUSE = "加载耗时过长";
 export const SHADOW_RETRY_DELAY_MS = 2_000;
 export const BUSY_PAGE_RETRIES = 3;
 const MIN_BUSY_WAIT_MS = 1_000;

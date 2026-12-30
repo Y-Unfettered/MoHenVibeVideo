@@ -57,7 +57,7 @@ it.each([
   onPreviewContentReplaced(iframe, replaced);
 
   await expect(sceneSwapFor(iframe)!("/preview/index.html", () => true)).rejects.toThrow(
-    "the preview did not swap its scenes",
+    "预览未能切换场景",
   );
   expect(replaced).not.toHaveBeenCalled();
 });
@@ -80,7 +80,7 @@ it("still asks a load that said it can swap, and an older runtime that said noth
 
 it("sends nothing when a newer edit superseded the fetched document", async () => {
   await expect(sceneSwapFor(iframe)!("/preview/index.html", () => false)).rejects.toThrow(
-    "superseded",
+    "已被更新的重新加载取代",
   );
   expect(previewRequest).not.toHaveBeenCalled();
 });

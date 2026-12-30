@@ -92,7 +92,7 @@ export function useSetElementsAttribute({
         patchLive(previewIframeRef.current, edits, attr, activeCompPath);
         return { status: "saved" };
       } catch (error) {
-        const reason = error instanceof Error ? error.message : "Could not save the clips";
+        const reason = error instanceof Error ? error.message : "无法保存这些片段";
         showToast(reason, "error");
         return { status: "failed", reason };
       }

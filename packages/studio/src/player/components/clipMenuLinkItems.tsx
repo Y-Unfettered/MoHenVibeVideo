@@ -44,7 +44,7 @@ function partnerSuffix(element: TimelineElement, others: readonly TimelineElemen
   const [partner] = partners;
   if (partners.length !== 1 || !partner) return "";
   const pair = [tagOf(element), tagOf(partner)].sort().join("+");
-  return pair === "audio+video" ? ` ${tagOf(partner)}` : "";
+  return pair === "audio+video" ? (tagOf(partner) === "audio" ? "音频" : "视频") : "";
 }
 
 function linkItem(
@@ -61,7 +61,7 @@ function linkItem(
   if (!linkPair) return null;
   const suffix = partnerSuffix(element, linkPair);
   return {
-    label: `Link${suffix && ` to${suffix}`}`,
+    label: suffix ? `链接到${suffix}` : "链接",
     ...(selectedPair ? { shortcut: keyHint("linkToggle") } : {}),
     run: () => onLinkEdit({ kind: "link", elements: linkPair }),
   };
@@ -82,7 +82,7 @@ export function resolveLinkMenuItems(input: {
   const linked = members.length > 1;
   if (canDetachAudio(element)) {
     items.push({
-      label: "Detach audio",
+      label: "分离音频",
       shortcut: keyHint("detachAudio"),
       run: () => onLinkEdit({ kind: "detach", element }),
     });
@@ -90,7 +90,9 @@ export function resolveLinkMenuItems(input: {
   const selected = elements.filter((el) => selectedKeys.has(keyOf(el)));
   if (linked) {
     items.push({
-      label: `Unlink${partnerSuffix(element, members) && ` from${partnerSuffix(element, members)}`}`,
+      label: partnerSuffix(element, members)
+        ? `取消与${partnerSuffix(element, members)}的链接`
+        : "取消链接",
       shortcut: keyHint("linkToggle"),
       run: () => onLinkEdit({ kind: "unlink", elements: members }),
     });
@@ -101,14 +103,14 @@ export function resolveLinkMenuItems(input: {
   const pair = findMergePair(element, elements);
   if (pair) {
     items.push({
-      label: "Merge audio back into video",
-      disabledReason: isPairInSync(pair.video, pair.audio) ? undefined : "Move into Sync first",
+      label: "将音频合并回视频",
+      disabledReason: isPairInSync(pair.video, pair.audio) ? undefined : "请先移动以同步",
       run: () => onLinkEdit({ kind: "merge", ...pair }),
     });
   }
   if (linked && onDeleteElementOnly) {
     items.push({
-      label: "Delete this clip only",
+      label: "仅删除此片段",
       shortcut: keyHint("deleteLinked"),
       destructive: true,
       run: () => onDeleteElementOnly(element),

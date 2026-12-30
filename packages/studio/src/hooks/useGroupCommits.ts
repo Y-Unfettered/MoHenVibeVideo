@@ -150,7 +150,7 @@ async function commitStructuralMutation(
         } | null;
         throw new Error(
           withStatus(
-            errBody?.error ?? `Failed to ${label.toLowerCase()} in ${targetPath}`,
+            errBody?.error ?? `在 ${targetPath} 中${label}失败`,
             mutateResponse,
           ),
         );
@@ -177,7 +177,7 @@ export function useGroupCommits(params: UseGroupCommitsParams) {
       // in one document. (Cross-file grouping is out of scope.)
       const targetPath = members[0].sourceFile || activeCompPath || "index.html";
       if (members.some((m) => (m.sourceFile || activeCompPath || "index.html") !== targetPath)) {
-        showToast("Can't group elements from different files", "error");
+        showToast("无法将不同文件中的元素编组", "error");
         return null;
       }
 
@@ -192,12 +192,12 @@ export function useGroupCommits(params: UseGroupCommitsParams) {
           targetPath,
           "wrap-elements",
           { targets, groupId, bbox, rebases },
-          "Group elements",
+          "编组元素",
           params,
         );
         return data.groupId ?? groupId;
       } catch (error) {
-        showToast(error instanceof Error ? error.message : "Failed to group elements", "error");
+        showToast(error instanceof Error ? error.message : "编组元素失败", "error");
         return null;
       }
     },
@@ -217,11 +217,11 @@ export function useGroupCommits(params: UseGroupCommitsParams) {
           targetPath,
           "unwrap-elements",
           { target: buildDomEditPatchTarget(group), childTracks },
-          "Ungroup elements",
+          "取消元素编组",
           params,
         );
       } catch (error) {
-        showToast(error instanceof Error ? error.message : "Failed to ungroup elements", "error");
+        showToast(error instanceof Error ? error.message : "取消元素编组失败", "error");
       }
     },
     [activeCompPath, projectIdRef, showToast, params, timelineElements],

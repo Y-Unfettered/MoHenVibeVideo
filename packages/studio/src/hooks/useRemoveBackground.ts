@@ -49,16 +49,16 @@ export function useRemoveBackground(
         error?: string;
       };
       if (!response.ok || !data.jobId) {
-        throw new Error(data.error || `Background removal failed (${response.status})`);
+        throw new Error(data.error || `移除背景失败（${response.status}）`);
       }
-      showToast("Removing background...", "info");
+      showToast("正在移除背景…", "info");
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
       try {
         const result = await waitForMediaJob(data.jobId, options.onProgress, controller.signal);
         await refreshFileTree();
-        showToast(`Created transparent asset: ${result.outputPath.split("/").pop()}`, "info");
+        showToast(`已创建透明素材：${result.outputPath.split("/").pop()}`, "info");
         return result;
       } finally {
         if (abortRef.current === controller) {

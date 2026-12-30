@@ -47,7 +47,7 @@ export function commitNode(
       : { type: "update-motion-path-point", animationId, pointIndex: ref.index, x, y };
   return commit(
     mutation,
-    motionPathCommitOptions(ref.type === "keyframe" ? "Move keyframe" : "Move waypoint", "drag"),
+    motionPathCommitOptions(ref.type === "keyframe" ? "移动关键帧" : "移动路径点", "drag"),
   );
 }
 
@@ -63,8 +63,8 @@ type NodeDrop = {
 
 /** What a node drop does, for its undo entry and its failure report. */
 export function nodeDropLabel(ref: MotionNodeRef): string {
-  if (ref.type !== "keyframe") return "Move waypoint";
-  return usePlayerStore.getState().autoKeyframeEnabled ? "Move keyframe" : "Move animation path";
+  if (ref.type !== "keyframe") return "移动路径点";
+  return usePlayerStore.getState().autoKeyframeEnabled ? "移动关键帧" : "移动动画路径";
 }
 
 /** A dropped keyframe goes through the layer drag's writer, GSAP's live values backfilling others
@@ -108,7 +108,7 @@ export function commitAddWaypoint(
 ): Promise<void> {
   return commit(
     { type: "add-motion-path-point", animationId, index, x, y },
-    motionPathCommitOptions("Add waypoint", "button"),
+    motionPathCommitOptions("添加路径点", "button"),
   );
 }
 
@@ -124,7 +124,7 @@ export function commitAddKeyframe(
   // at that pct) and converts a flat tween to keyframes form when needed.
   return commit(
     { type: "add-keyframe", animationId, percentage, properties: { x, y } },
-    motionPathCommitOptions("Add keyframe", "button"),
+    motionPathCommitOptions("添加关键帧", "button"),
   );
 }
 
@@ -135,7 +135,7 @@ export function commitRemoveWaypoint(
 ): Promise<void> {
   return commit(
     { type: "remove-motion-path-point", animationId, index },
-    motionPathCommitOptions("Remove waypoint", "button"),
+    motionPathCommitOptions("移除路径点", "button"),
   );
 }
 
@@ -148,6 +148,6 @@ export function commitCreatePath(
 ): Promise<void> {
   return commit(
     { type: "add-motion-path", targetSelector, position, duration: NEW_PATH_DURATION, x, y },
-    motionPathCommitOptions("Create motion path", "button"),
+    motionPathCommitOptions("创建运动路径", "button"),
   );
 }

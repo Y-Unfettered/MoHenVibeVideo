@@ -129,7 +129,7 @@ function cropHandles(standIn: HTMLElement, onStyleCommit = vi.fn()) {
 /** A stand-in's crop handles draw once the frame has measured it. */
 const shownEdge = () =>
   vi.waitFor(() => {
-    const edge = document.querySelector<HTMLElement>('[aria-label="Crop right"]');
+    const edge = document.querySelector<HTMLElement>('[aria-label="裁剪右边"]');
     if (!edge) throw new Error("no crop handles yet");
     return edge;
   });

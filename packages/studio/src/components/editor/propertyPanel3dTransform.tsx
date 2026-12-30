@@ -325,7 +325,7 @@ export function PropertyPanel3dTransform({
         aria-expanded={!collapsed}
         className="mb-2 flex w-full items-center justify-between text-[10px] font-medium uppercase tracking-wider text-neutral-600 hover:text-neutral-400 active:scale-[0.99]"
       >
-        <span>3D Transform</span>
+        <span>3D 变换</span>
         <svg
           width="9"
           height="9"
@@ -371,7 +371,7 @@ export function PropertyPanel3dTransform({
             />
             <Transform3dField
               ctx={ctx}
-              label="Scale"
+              label="缩放"
               prop="scale"
               scrub
               format={(v) => String(v)}
@@ -380,7 +380,7 @@ export function PropertyPanel3dTransform({
             />
             <Transform3dField
               ctx={ctx}
-              label="RotX"
+              label="X 轴旋转"
               prop="rotationX"
               format={(v) => `${v}°`}
               parse={parseDeg}
@@ -388,7 +388,7 @@ export function PropertyPanel3dTransform({
             />
             <Transform3dField
               ctx={ctx}
-              label="RotY"
+              label="Y 轴旋转"
               prop="rotationY"
               format={(v) => `${v}°`}
               parse={parseDeg}
@@ -396,7 +396,7 @@ export function PropertyPanel3dTransform({
             />
             <Transform3dField
               ctx={ctx}
-              label="RotZ"
+              label="Z 轴旋转"
               prop="rotationZ"
               format={(v) => `${v}°`}
               parse={parseDeg}
@@ -404,7 +404,7 @@ export function PropertyPanel3dTransform({
             />
             <Transform3dField
               ctx={ctx}
-              label="Perspective"
+              label="透视"
               prop="transformPerspective"
               scrub
               format={formatPxMetricValue}

@@ -171,7 +171,7 @@ function mountEditor(
       ),
     );
   render(false);
-  const overlay = host.querySelector('[aria-label="Composition canvas"]') as HTMLElement;
+  const overlay = host.querySelector('[aria-label="合成画布"]') as HTMLElement;
   return {
     live,
     overlay,
@@ -253,13 +253,13 @@ describe("a reload during a drag", () => {
     move: (o: HTMLElement) => ({ press: handle(o, BOX), on: o, from: [150, 150], to: [190, 170] }),
     resize: (o: HTMLElement) => ({ press: corner(o), on: o, from: [300, 200], to: [340, 220] }),
     rotate: (o: HTMLElement) => ({
-      press: handle(o, '[aria-label="Rotate selection"]'),
+      press: handle(o, '[aria-label="旋转所选元素"]'),
       on: o,
       from: [200, 80],
       to: [270, 150],
     }),
     crop: (o: HTMLElement) => {
-      const edge = handle(o, '[aria-label="Crop left"]');
+      const edge = handle(o, '[aria-label="裁剪左边"]');
       return { press: edge, on: edge, from: [100, 150], to: [140, 150] };
     },
   };

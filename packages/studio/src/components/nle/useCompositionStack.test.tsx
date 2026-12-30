@@ -212,7 +212,7 @@ describe("useCompositionStack — back to the master", () => {
     seek(3);
     await run((s) => s.handleDrillDown(LOGO));
     expect(seen.stack.compositionStack.map((level) => level.label)).toEqual([
-      "Master",
+      "主合成",
       "intro",
       "logo",
     ]);

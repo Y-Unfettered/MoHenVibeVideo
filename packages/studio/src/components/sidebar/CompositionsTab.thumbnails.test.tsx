@@ -251,7 +251,7 @@ describe("composition card thumbnails", () => {
     vi.useFakeTimers();
     try {
       const host = mount();
-      const card = host.querySelector<HTMLElement>('[aria-label^="Open composition"]')!;
+      const card = host.querySelector<HTMLElement>('[aria-label^="打开合成"]')!;
       act(() => {
         card.dispatchEvent(
           new MouseEvent("pointerover", { bubbles: true, relatedTarget: document.body }),
@@ -296,7 +296,7 @@ describe("composition card thumbnails", () => {
     const host = mount();
     renders[0]!.answer(500);
     await settle();
-    expect(host.textContent).toContain("Preview unavailable");
+    expect(host.textContent).toContain("预览不可用");
     await nextRevisionShows(host, "1", "blob:frame-1");
   });
 });

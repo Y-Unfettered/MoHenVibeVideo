@@ -33,19 +33,19 @@ import { rebindIframeTiming } from "./sealedTimingQueue";
 
 export async function readFileContent(projectId: string, targetPath: string): Promise<string> {
   if (targetPath.includes("\0") || targetPath.includes("..")) {
-    throw new Error(`Unsafe path: ${targetPath}`);
+    throw new Error(`不安全的路径：${targetPath}`);
   }
   const response = await studioApiFetch(
     `/api/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(targetPath)}`,
   );
   if (!response.ok) {
-    throw await createStudioSaveHttpError(response, `Failed to read ${targetPath}`, {
+    throw await createStudioSaveHttpError(response, `读取 ${targetPath} 失败`, {
       path: targetPath,
     });
   }
   const data = (await response.json()) as { content?: string };
   if (typeof data.content !== "string") {
-    throw new Error(`Missing file contents for ${targetPath}`);
+    throw new Error(`缺少 ${targetPath} 的文件内容`);
   }
   return data.content;
 }
@@ -221,7 +221,7 @@ async function rollbackAfterFailure(
   const outcome = await rollbackMutatedFiles(projectId, ownedSteps, onError);
   if (outcome === "convergence-required") {
     throw new GsapPreviewConvergenceError(
-      "GSAP rollback could not safely restore every owned write; preview reload required",
+      "GSAP 回滚无法安全恢复所有自有写入，需要重新加载预览",
       { cause: originalError },
     );
   }
@@ -253,7 +253,7 @@ async function foldGsapMutationInQueue(input: {
     if (!status.mutated) return status;
     if (status.before === undefined || status.after === undefined) {
       throw new GsapOwnershipProtocolError(
-        `GSAP mutation returned no owned before/after pair for ${path}`,
+        `GSAP 变更未返回 ${path} 的所有权前后配对`,
       );
     }
     const previous = [...ownedSteps].reverse().find((step) => step.path === path);
@@ -263,7 +263,7 @@ async function foldGsapMutationInQueue(input: {
     // step already wrote, so keep it in ownedSteps for reverse rollback, then
     // fail rather than folding foreign bytes into this gesture's history.
     if (previous && previous.after !== step.before) {
-      throw new Error(`GSAP mutation ownership chain broke for ${path}`);
+      throw new Error(`${path} 的 GSAP 变更所有权链已中断`);
     }
     return status;
   };
@@ -286,7 +286,7 @@ async function foldGsapMutationInQueue(input: {
       for (const [path, owned] of ownershipByPath) {
         const finalContent = await readFileContent(input.projectId, path);
         if (finalContent !== owned.after) {
-          throw new Error(`GSAP mutation ownership lost for ${path}`);
+          throw new Error(`${path} 的 GSAP 变更所有权已丢失`);
         }
         if (owned.before !== owned.after) {
           files[path] = owned;
@@ -356,7 +356,7 @@ export async function shiftGsapPositions(
 ): Promise<GsapMutationStatus> {
   const mutation = shiftGsapMutation(elementId, delta);
   if (!mutation) return UNMUTATED;
-  return postGsapMutation(projectId, filePath, mutation, "shift-positions failed");
+  return postGsapMutation(projectId, filePath, mutation, "移动位置失败");
 }
 
 async function scaleGsapPositions(
@@ -370,7 +370,7 @@ async function scaleGsapPositions(
 ): Promise<GsapMutationStatus> {
   const mutation = scaleGsapMutation(elementId, oldStart, oldDuration, newStart, newDuration);
   if (!mutation) return UNMUTATED;
-  return postGsapMutation(projectId, filePath, mutation, "scale-positions failed");
+  return postGsapMutation(projectId, filePath, mutation, "缩放位置失败");
 }
 
 /** The GSAP sync a committed SDK timing write made, or null when its timeline script is unchanged. */

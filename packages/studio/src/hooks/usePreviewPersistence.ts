@@ -70,8 +70,8 @@ function saveQueuePaused(event: DomEditSaveQueueOpenEvent): string {
     consecutive_failures: event.consecutiveFailures,
   });
   return event.statusCode === 409
-    ? "Save paused: this file changed elsewhere. Reload and review the latest version before reapplying your edit."
-    : "Auto-save is paused. Check your connection.";
+    ? "保存已暂停：此文件已在其他位置更改。请重新加载并查看最新版本，再重新应用编辑。"
+    : "自动保存已暂停，请检查网络连接。";
 }
 
 function readIframeDocument(iframe: HTMLIFrameElement): Document | null {
@@ -131,7 +131,7 @@ async function clearLegacyStudioMotionFile(
 const projectFileReader = (projectId: string | null) => (path: string) =>
   projectId
     ? readProjectFileContent(projectId, path)
-    : Promise.reject(new Error("No project is open to read nested files from."));
+    : Promise.reject(new Error("没有打开的项目，无法读取嵌套文件。"));
 
 export function usePreviewPersistence({
   showToast,

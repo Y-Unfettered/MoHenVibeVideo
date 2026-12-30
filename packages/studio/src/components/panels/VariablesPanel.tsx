@@ -16,6 +16,7 @@ import { RowAction } from "./VariablesRowAction";
 import { usePreviewVariablesStore } from "../../hooks/previewVariablesStore";
 import {
   DeclarationForm,
+  VARIABLE_TYPE_LABELS,
   draftFromDeclaration,
   mergeDeclarationEdit,
   EMPTY_DRAFT,
@@ -42,11 +43,11 @@ type VariablesPanelProps = StudioEditPersistenceProps;
 function formatIssue(issue: VariableValidationIssue): string {
   switch (issue.kind) {
     case "undeclared":
-      return `"${issue.variableId}" is not declared.`;
+      return `「${issue.variableId}」未声明。`;
     case "type-mismatch":
-      return `"${issue.variableId}" expects ${issue.expected}, got ${issue.actual}.`;
+      return `「${issue.variableId}」期望 ${issue.expected}，实际为 ${issue.actual}。`;
     case "enum-out-of-range":
-      return `"${issue.variableId}" must be one of: ${issue.allowed.join(", ")}.`;
+      return `「${issue.variableId}」必须是以下之一：${issue.allowed.join(", ")}。`;
   }
 }
 
@@ -92,34 +93,34 @@ function VariableRow({
       <div className="flex items-center gap-1.5">
         <span className="truncate text-[10px] font-medium text-neutral-300">{decl.label}</span>
         <span className="rounded-sm bg-neutral-800 px-1 py-px font-mono text-[8px] text-neutral-500">
-          {decl.type}
+          {VARIABLE_TYPE_LABELS[decl.type]}
         </span>
         {unused && (
           <span
             className="rounded-sm bg-amber-500/15 px-1 py-px text-[8px] text-warning-ink"
-            title="No script reads this variable"
+            title="没有脚本读取此变量"
           >
-            unused
+            未使用
           </span>
         )}
         {overridden && <span className="h-1.5 w-1.5 rounded-full bg-studio-accent" />}
         <span className="ml-auto flex items-center gap-1">
           {overridden && isScalar(value) && (
             <RowAction
-              label="Set default"
-              title="Persist this value as the declared default"
+              label="设为默认值"
+              title="将此值保存为声明的默认值"
               onClick={() => onSetDefault(value)}
             />
           )}
-          <RowAction label="Edit" title="Edit declaration" onClick={onToggleEdit} />
-          <RowAction label="✕" title="Remove declaration" danger onClick={onRemove} />
+          <RowAction label="编辑" title="编辑声明" onClick={onToggleEdit} />
+          <RowAction label="✕" title="移除声明" danger onClick={onRemove} />
         </span>
       </div>
       {decl.description && <p className="text-[9px] text-neutral-500">{decl.description}</p>}
       {editing ? (
         <DeclarationForm
           initial={draftFromDeclaration(decl)}
-          submitLabel="Save"
+          submitLabel="保存"
           onSubmit={(edited) => onSaveEdit(mergeDeclarationEdit(decl, edited))}
           onCancel={onToggleEdit}
         />
@@ -141,14 +142,14 @@ function UndeclaredReads({
   return (
     <div className="space-y-1 rounded-lg border border-neutral-800/70 bg-neutral-900/40 p-2">
       <p className="text-[9px] font-medium uppercase tracking-wider text-neutral-500">
-        Read by scripts, not declared
+        脚本在读取但未声明
       </p>
       {usage.undeclaredReads.map((id) => (
         <div key={id} className="flex items-center gap-2">
           <code className="font-mono text-[10px] text-neutral-400">{id}</code>
           <RowAction
-            label="Declare"
-            title="Declare as a string variable"
+            label="声明"
+            title="声明为字符串变量"
             onClick={() => onDeclare(id)}
           />
         </div>
@@ -169,13 +170,13 @@ function PreviewModeHeader({
   return (
     <div className="flex items-center justify-between border-b border-neutral-800 px-3 py-2">
       <div className="flex items-center gap-2">
-        <span className="text-[11px] font-semibold text-neutral-200">Variables</span>
+        <span className="text-[11px] font-semibold text-neutral-200">变量</span>
         <span
           className={`rounded-full px-2 py-0.5 text-[9px] font-medium ${
             hasOverrides ? "bg-studio-accent/20 text-accent-ink" : "bg-neutral-800 text-neutral-500"
           }`}
         >
-          {hasOverrides ? `Previewing ${overrideCount} custom` : "Previewing defaults"}
+          {hasOverrides ? `预览 ${overrideCount} 个自定义值` : "预览默认值"}
         </span>
       </div>
       {hasOverrides && (
@@ -184,7 +185,7 @@ function PreviewModeHeader({
           onClick={onReset}
           className="h-6 rounded-sm px-2 text-[10px] text-neutral-400 hover:text-neutral-200"
         >
-          Reset
+          重置
         </button>
       )}
     </div>
@@ -211,7 +212,7 @@ function HandoffFooter({
   return (
     <div className="space-y-1.5 rounded-lg border border-neutral-800/70 bg-neutral-900/40 p-2">
       <p className="text-[9px] font-medium uppercase tracking-wider text-neutral-500">
-        Use this template
+        使用此模板
       </p>
       {command ? (
         <code className="block truncate font-mono text-[9px] text-neutral-500" title={command}>
@@ -219,22 +220,22 @@ function HandoffFooter({
         </code>
       ) : (
         <p className="text-[9px] leading-relaxed text-neutral-500">
-          Rename this composition to letters, digits, <code className="font-mono">_ . / -</code> to
-          copy a render command. A shell would read other characters in its name as syntax.
+          将此合成重命名为仅含字母、数字与 <code className="font-mono">_ . / -</code>，
+          才能复制渲染命令。名称中的其他字符会被 shell 当作语法读取。
         </p>
       )}
       <div className="flex items-center gap-2">
         {command && (
           <RowAction
-            label="Copy render command"
-            title={`Saves what the preview shows to ${RENDER_VARIABLES_FILE}. Run the command from the project folder.`}
+            label="复制渲染命令"
+            title={`将预览显示的内容保存到 ${RENDER_VARIABLES_FILE}。在项目文件夹中运行该命令。`}
             onClick={() => onCopyCommand(command)}
           />
         )}
         <RowAction
-          label="Copy values JSON"
-          title="Effective values (defaults merged with preview overrides)"
-          onClick={() => onCopy(json, "Values JSON")}
+          label="复制数值 JSON"
+          title="生效值（默认值与预览覆盖合并）"
+          onClick={() => onCopy(json, "数值 JSON")}
         />
       </div>
     </div>
@@ -243,10 +244,10 @@ function HandoffFooter({
 
 const EMPTY_STATE = (
   <p className="text-[10px] leading-relaxed text-neutral-500">
-    No variables declared. Variables make parts of this composition dynamic. Declare them here (or
-    in <code className="font-mono">data-composition-variables</code>), read them with{" "}
-    <code className="font-mono">getVariables()</code>, and pass values at render time with{" "}
-    <code className="font-mono">--variables</code>.
+    尚未声明变量。变量可让合成的某些部分动态变化。在此处声明（或在
+    <code className="font-mono">data-composition-variables</code> 中声明），用{" "}
+    <code className="font-mono">getVariables()</code> 读取，并在渲染时用{" "}
+    <code className="font-mono">--variables</code> 传入值。
   </p>
 );
 
@@ -317,7 +318,7 @@ export const VariablesPanel = memo(function VariablesPanel({
       // Shared helper carries the execCommand fallback Safari needs.
       void copyTextToClipboard(text).then((ok) =>
         showToast(
-          ok ? `${what} copied` : `Couldn't copy ${what.toLowerCase()}`,
+          ok ? `${what}已复制` : `无法复制${what}`,
           ok ? "info" : "error",
         ),
       );
@@ -331,10 +332,10 @@ export const VariablesPanel = memo(function VariablesPanel({
       const copied = copyTextToClipboard(command);
       const saved = saveRenderVariables(projectId, effectiveValues);
       void Promise.all([saved, copied]).then(([wasSaved, wasCopied]) => {
-        if (!wasCopied) showToast("Couldn't copy render command", "error");
+        if (!wasCopied) showToast("无法复制渲染命令", "error");
         else if (!wasSaved)
-          showToast(`Couldn't save the values to ${RENDER_VARIABLES_FILE}`, "error");
-        else showToast("Render command copied", "info");
+          showToast(`无法将数值保存到 ${RENDER_VARIABLES_FILE}`, "error");
+        else showToast("渲染命令已复制", "info");
       });
     },
     [projectId, effectiveValues, showToast],
@@ -370,7 +371,7 @@ export const VariablesPanel = memo(function VariablesPanel({
       try {
         const changed = await persistVariables(label, mutate);
         if (changed) setRevision((r) => r + 1);
-        else showToast(`${label}: no change applied`, "info");
+        else showToast(`${label}：未应用任何更改`, "info");
         return changed;
       } catch (err) {
         showToast(err instanceof Error ? err.message : String(err), "error");
@@ -389,7 +390,7 @@ export const VariablesPanel = memo(function VariablesPanel({
         return;
       }
       setAddOpen(false);
-      void runSchemaEdit(`Declare variable "${decl.id}"`, (s) => s.declareVariable(decl));
+      void runSchemaEdit(`声明变量「${decl.id}」`, (s) => s.declareVariable(decl));
     },
     [sdkSession, runSchemaEdit, showToast],
   );
@@ -407,7 +408,7 @@ export const VariablesPanel = memo(function VariablesPanel({
         return;
       }
       setEditingId(null);
-      void runSchemaEdit(`Edit variable "${decl.id}"`, (s) =>
+      void runSchemaEdit(`编辑变量「${decl.id}」`, (s) =>
         s.updateVariableDeclaration(decl.id, decl),
       );
     },
@@ -425,7 +426,7 @@ export const VariablesPanel = memo(function VariablesPanel({
       // Drop the preview override only if the declaration was actually removed —
       // otherwise a rejected/failed edit would leave the row on disk but silently
       // wipe the user's custom preview value.
-      void runSchemaEdit(`Remove variable "${id}"`, (s) => s.removeVariableDeclaration(id)).then(
+      void runSchemaEdit(`移除变量「${id}」`, (s) => s.removeVariableDeclaration(id)).then(
         (changed) => {
           if (changed) dropPreviewOverride(id);
         },
@@ -436,7 +437,7 @@ export const VariablesPanel = memo(function VariablesPanel({
 
   const handleSetDefault = useCallback(
     (id: string, value: string | number | boolean) => {
-      void runSchemaEdit(`Set default for "${id}"`, (s) => s.setVariableValue(id, value));
+      void runSchemaEdit(`为「${id}」设置默认值`, (s) => s.setVariableValue(id, value));
       // The override now equals the persisted default — drop it from preview state.
       dropPreviewOverride(id);
     },
@@ -460,13 +461,13 @@ export const VariablesPanel = memo(function VariablesPanel({
       const wanted = action.declaration(id).type;
       if (existing && existing.type !== wanted) {
         showToast(
-          `"${id}" is already a ${existing.type} variable. Pick another id for this ${wanted} binding`,
+          `「${id}」已是 ${existing.type} 变量。请为此 ${wanted} 绑定选择其他 id`,
           "error",
         );
         return;
       }
       const hfId = domEditSelection.hfId;
-      void runSchemaEdit(`Bind ${action.label.toLowerCase()} to "${id}"`, (s) =>
+      void runSchemaEdit(`将${action.label}绑定到「${id}」`, (s) =>
         applyBind(s, hfId, action, id),
       );
     },
@@ -483,7 +484,7 @@ export const VariablesPanel = memo(function VariablesPanel({
   if (!sdkSession) {
     return (
       <div className="flex h-full items-center justify-center px-6 text-center">
-        <p className="text-xs text-neutral-500">Open a composition to manage its variables.</p>
+        <p className="text-xs text-neutral-500">打开一个合成以管理其变量。</p>
       </div>
     );
   }
@@ -531,7 +532,7 @@ export const VariablesPanel = memo(function VariablesPanel({
         />
         {usage?.scanIncomplete && (
           <p className="text-[9px] text-neutral-600">
-            Scripts access variables dynamically, so usage info may be incomplete.
+            脚本动态访问变量，使用信息可能不完整。
           </p>
         )}
         {declarations.length > 0 && (
@@ -545,7 +546,7 @@ export const VariablesPanel = memo(function VariablesPanel({
         {addOpen ? (
           <DeclarationForm
             initial={EMPTY_DRAFT}
-            submitLabel="Add variable"
+            submitLabel="添加变量"
             onSubmit={handleAdd}
             onCancel={() => setAddOpen(false)}
           />
@@ -555,7 +556,7 @@ export const VariablesPanel = memo(function VariablesPanel({
             onClick={() => setAddOpen(true)}
             className="h-7 w-full rounded-lg border border-dashed border-neutral-800 text-[10px] font-medium text-neutral-500 transition-colors hover:border-neutral-700 hover:text-neutral-300"
           >
-            + Add variable
+            + 添加变量
           </button>
         )}
         <VariablesOtherCompositions

@@ -72,7 +72,7 @@ function renderPanel(fileManager: ReturnType<typeof makeFileManager>["value"]) {
 }
 
 function changeParam(label: string, next: string) {
-  const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label} value"]`);
+  const input = document.querySelector<HTMLInputElement>(`input[aria-label="${label} 值"]`);
   if (!input) throw new Error(`no input for ${label}`);
   act(() => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -110,7 +110,7 @@ describe("BlockParamsPanel commit safety", () => {
     expect(fm.writeProjectFile).not.toHaveBeenCalled();
     expect(content.value).toBe(before); // both occurrences untouched
     expect(content.value).toContain(".unrelated { border-color: #0c0c0c; }");
-    expect(document.body.textContent).toContain("appears 2×");
+    expect(document.body.textContent).toContain("出现了 2 次");
   });
 
   it("writes a unique occurrence with token boundaries (no substring corruption)", async () => {
@@ -147,7 +147,7 @@ describe("BlockParamsPanel commit safety", () => {
 
     expect(fm.writeProjectFile).toHaveBeenCalledTimes(1); // no second write
     expect(content.value).toBe(".a { background: #fafafa; } .b { color: #fafafa; }");
-    expect(document.body.textContent).toContain("appears 2×");
+    expect(document.body.textContent).toContain("出现了 2 次");
   });
 
   it("keeps a pending commit for one param when another param is edited", async () => {

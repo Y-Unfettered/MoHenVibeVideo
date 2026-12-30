@@ -32,9 +32,7 @@ export const ArcPathControls = memo(function ArcPathControls({
   if (segmentCount < 1) {
     return (
       <div className="rounded-md border border-neutral-800 bg-neutral-900/50 px-3 py-2">
-        <p className="text-[11px] text-neutral-500">
-          Add at least 2 position keyframes to enable arc motion.
-        </p>
+        <p className="text-[11px] text-neutral-500">至少添加 2 个位置关键帧才能启用弧线运动。</p>
       </div>
     );
   }
@@ -42,17 +40,17 @@ export const ArcPathControls = memo(function ArcPathControls({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className={LABEL}>Arc Motion</span>
+        <span className={LABEL}>弧线运动</span>
         <button
           type="button"
           role="switch"
           aria-checked={Boolean(arcPath.enabled)}
-          aria-label="Arc motion"
+          aria-label="弧线运动"
           onClick={handleToggle}
           disabled={disabled}
           className="relative rounded-full transition-colors duration-200"
           style={{ width: 28, height: 16, background: arcPath.enabled ? P.accent : P.borderInput }}
-          title={arcPath.enabled ? "Disable arc motion" : "Enable arc motion"}
+          title={arcPath.enabled ? "禁用弧线运动" : "启用弧线运动"}
         >
           <span
             className="absolute top-[2px] left-0 rounded-full transition-transform duration-200"
@@ -69,12 +67,12 @@ export const ArcPathControls = memo(function ArcPathControls({
       {arcPath.enabled && (
         <>
           <div className="flex items-center justify-between">
-            <span className={LABEL}>Auto-Rotate</span>
+            <span className={LABEL}>自动旋转</span>
             <button
               type="button"
               role="switch"
               aria-checked={Boolean(arcPath.autoRotate)}
-              aria-label="Auto-rotate along path"
+              aria-label="沿路径自动旋转"
               onClick={handleAutoRotate}
               disabled={disabled}
               className="relative rounded-full transition-colors duration-200"
@@ -83,11 +81,7 @@ export const ArcPathControls = memo(function ArcPathControls({
                 height: 16,
                 background: arcPath.autoRotate ? P.accent : "#27272A",
               }}
-              title={
-                arcPath.autoRotate
-                  ? "Disable auto-rotate along path"
-                  : "Rotate element to follow path tangent"
-              }
+              title={arcPath.autoRotate ? "禁用沿路径自动旋转" : "旋转元素以跟随路径切线方向"}
             >
               <span
                 className="absolute top-[2px] left-0 rounded-full transition-transform duration-200"
@@ -104,22 +98,20 @@ export const ArcPathControls = memo(function ArcPathControls({
           {arcPath.segments.map((seg, i) => (
             <div key={i} className="grid min-w-0 gap-1.5">
               <div className="flex items-center justify-between">
-                <span className={LABEL}>
-                  {segmentCount === 1 ? "Curviness" : `Segment ${i + 1}`}
-                </span>
+                <span className={LABEL}>{segmentCount === 1 ? "弯曲度" : `第 ${i + 1} 段`}</span>
                 {seg.cp1 && seg.cp2 && (
                   <button
                     type="button"
                     onClick={() => onUpdateSegment(i, { cp1: undefined, cp2: undefined })}
                     className="text-[9px] font-medium text-neutral-500 transition-colors hover:text-neutral-300"
-                    title="Reset to auto-generated control points"
+                    title="重置为自动生成的控制点"
                   >
-                    Reset
+                    重置
                   </button>
                 )}
               </div>
               <SliderControl
-                trackName={segmentCount === 1 ? "Curviness" : `Segment ${i + 1} curviness`}
+                trackName={segmentCount === 1 ? "弯曲度" : `第 ${i + 1} 段弯曲度`}
                 value={seg.curviness}
                 min={0}
                 max={3}

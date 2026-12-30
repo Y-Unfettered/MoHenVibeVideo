@@ -82,21 +82,21 @@ describe("ClipContextMenu order", () => {
   it("groups time, sound, picture, then delete for a linked video with sound", () => {
     renderMenu(talk);
     const expected = [
-      "Split at 2.00s",
-      "Freeze frame",
-      "Audio Gain…",
-      "Voice",
-      "Detach audio",
-      "Unlink from audio",
-      "Look",
-      "Crop",
-      "Delete",
-      "Delete this clip only",
+      "在 2.00 秒处分割",
+      "定格帧",
+      "音频增益…",
+      "人声",
+      "分离音频",
+      "取消与音频的链接",
+      "画面风格",
+      "裁剪",
+      "删除",
+      "仅删除此片段",
     ];
     expect(menuLabels().filter((label) => expected.includes(label))).toEqual(expected);
     const groups = Array.from(document.querySelectorAll('[role="group"]')).map((group) =>
       group.getAttribute("aria-label"),
     );
-    expect(groups).toEqual(["Time", "Sound", "Picture", "Clipboard", "Delete"]);
+    expect(groups).toEqual(["时间", "声音", "画面", "剪贴板", "删除"]);
   });
 });

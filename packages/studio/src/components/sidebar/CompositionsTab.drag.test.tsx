@@ -73,7 +73,7 @@ describe("composition card drag", () => {
   it("offers pointer and keyboard add-at-playhead actions without opening the card", () => {
     const { host, onSelect, onAddToTimeline } = mount();
     const add = host.querySelector<HTMLButtonElement>(
-      '[aria-label="Add headline to timeline at playhead"]',
+      '[aria-label="将 headline 添加到播放头处的时间线"]',
     );
     if (!add) throw new Error("add action did not render");
     act(() => {

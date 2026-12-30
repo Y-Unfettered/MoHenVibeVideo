@@ -80,7 +80,7 @@ export function addBeatAtCompositionTime(compT: number): void {
   const strength = strengthAtTime(c.analysis, audioT);
   const next = addUserBeat(c.s.beatEdits, c.src, { time: audioT, strength }, c.analysis.beatTimes);
   // No-op when the beat lands on an existing one — skip the undo entry + write.
-  if (next !== c.s.beatEdits) c.s.commitBeatEdits(next, "add beat");
+  if (next !== c.s.beatEdits) c.s.commitBeatEdits(next, "添加节拍点");
 }
 
 export function deleteBeatAtCompositionTime(compT: number): void {
@@ -89,7 +89,7 @@ export function deleteBeatAtCompositionTime(compT: number): void {
   const audioT = compToAudio(c.music.start, c.music.playbackStart ?? 0, compT);
   const next = removeUserBeat(c.s.beatEdits, c.src, c.analysis.beatTimes, audioT);
   // No-op when there was no beat to remove — skip the undo entry + write.
-  if (next !== c.s.beatEdits) c.s.commitBeatEdits(next, "delete beat");
+  if (next !== c.s.beatEdits) c.s.commitBeatEdits(next, "删除节拍点");
 }
 
 export function moveBeatCompositionTime(fromCompT: number, toCompT: number): void {
@@ -105,5 +105,5 @@ export function moveBeatCompositionTime(fromCompT: number, toCompT: number): voi
     strength,
   });
   // No-op when the move resolves to no change — skip the undo entry + write.
-  if (next !== c.s.beatEdits) c.s.commitBeatEdits(next, "move beat");
+  if (next !== c.s.beatEdits) c.s.commitBeatEdits(next, "移动节拍点");
 }

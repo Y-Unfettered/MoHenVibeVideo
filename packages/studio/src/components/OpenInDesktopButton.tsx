@@ -30,9 +30,9 @@ import {
 import { FrameyGlyph } from "./FrameyGlyph";
 import { Button, Popover, cn } from "./ui";
 
-// "Install the desktop app": the preview server (`/api/open-in-desktop`) says whether to show it, whether the app is
+// "安装桌面应用": the preview server (`/api/open-in-desktop`) says whether to show it, whether the app is
 // here and whether it takes the project. With the app ready a press opens the project in it; otherwise in the header
-// it renders the glowing "Make editing easier" pill and 5-scene Desktop card (with once-a-week auto-open after
+// it renders the glowing "让编辑更轻松" pill and 5-scene Desktop card (with once-a-week auto-open after
 // watching or exporting).
 const ROUTE = "/api/open-in-desktop";
 const GAZE = 2.2;
@@ -323,7 +323,7 @@ function useGuide(
     if (result.opened) {
       outcome("opened");
       showCard(false);
-      showToast("Opening this project in the HyperFrames desktop app", "info");
+      showToast("正在 HyperFrames 桌面应用中打开此项目", "info");
       await new Promise((done) => setTimeout(done, OPENING_MS));
       return;
     }
@@ -357,7 +357,7 @@ function useGuide(
       await landed((await res.json()) as OpenResult);
     } catch {
       outcome("failed", "preview_server_unreachable");
-      showToast("Couldn't reach the preview server to open the app", "error");
+      showToast("无法连接预览服务器以打开应用", "error");
     } finally {
       setOpening(false);
     }
@@ -436,7 +436,7 @@ function GuidePopoverTrigger({
       }}
       side="bottom"
       align="end"
-      aria-label="Get the desktop app"
+      aria-label="获取桌面应用"
       className="w-[360px] overflow-hidden p-0"
       trigger={
         <Button
@@ -447,8 +447,8 @@ function GuidePopoverTrigger({
           aria-busy={progress.opening || waiting || undefined}
           title={
             progress.route.handoff
-              ? "Open this project in the HyperFrames desktop app"
-              : "Get the free HyperFrames desktop app"
+              ? "在 HyperFrames 桌面应用中打开此项目"
+              : "获取免费的 HyperFrames 桌面应用"
           }
           className={cn(LOOK, progress.failed && LOOK_FAILED)}
           icon={
@@ -458,7 +458,7 @@ function GuidePopoverTrigger({
           <Swap value={label}>{label}</Swap>
           {waiting && (
             <span className="rounded-full bg-on px-1.5 text-[10px] leading-4 font-bold text-accent-ink tabular-nums">
-              2 of 3
+              第 2/3 步
             </span>
           )}
         </Button>

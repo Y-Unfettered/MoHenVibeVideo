@@ -21,10 +21,10 @@ const ITEM_CLASS =
   "w-full flex items-center justify-between px-3 py-1.5 text-xs text-left outline-hidden text-neutral-300 hover:bg-neutral-800 focus-visible:bg-neutral-800 cursor-pointer";
 
 const DUCK_TOAST: Record<DuckOutcome, string> = {
-  ducked: "Ducks under the voice. Normalize the voice first for the most even result.",
-  off: "No longer ducks under the voice.",
-  "no-voice": "No overlapping voice to duck under.",
-  aborted: "Could not group the voices to duck under.",
+  ducked: "已在人声下闪避。先对人声做归一化可获得最均匀的效果。",
+  off: "已取消人声下闪避。",
+  "no-voice": "没有与之重叠的人声可闪避。",
+  aborted: "无法将人声编组以进行闪避。",
 };
 
 type Copy = { iframe: HTMLIFrameElement; doc: Document | null };
@@ -52,9 +52,9 @@ function voiceGrouper(
   onGroupClips: NonNullable<TimelineEditCallbacks["onGroupClips"]>,
   copy: Document | null,
 ): GroupClips {
-  if (!copy) return (ids, groupId) => onGroupClips(ids, groupId, "Voice");
+  if (!copy) return (ids, groupId) => onGroupClips(ids, groupId, "人声");
   return async (ids, groupId) => {
-    await onGroupClips(ids, groupId, "Voice");
+    await onGroupClips(ids, groupId, "人声");
     for (const id of ids) copy.getElementById(id)?.setAttribute(HF_AUDIO_GROUP_ATTR, groupId);
   };
 }
@@ -92,7 +92,7 @@ export function ClipMenuAudioItems({
       !ducked,
       async (attr, value) => {
         throwUnlessSaved(
-          await onSetElementAttributeQuiet(element, attr, value, "Duck under voice"),
+          await onSetElementAttributeQuiet(element, attr, value, "人声下闪避"),
         );
       },
       onGroupClips && voiceGrouper(onGroupClips, copy),
@@ -117,7 +117,7 @@ export function ClipMenuAudioItems({
           openAudioGainDialog(element);
         }}
       >
-        <span>Audio Gain…</span>
+        <span>音频增益…</span>
         <span className="text-neutral-500 text-[10px] ml-3">G</span>
       </button>
     );
@@ -131,7 +131,7 @@ export function ClipMenuAudioItems({
       className={ITEM_CLASS}
       onClick={() => void toggleDuck()}
     >
-      <span>Duck under voice</span>
+      <span>人声下闪避</span>
       <span aria-hidden="true">{ducked ? "✓" : ""}</span>
     </button>
   );

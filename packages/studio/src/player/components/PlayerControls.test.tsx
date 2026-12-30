@@ -13,7 +13,7 @@ let root: Root;
 const onSeek = vi.fn();
 
 function seekBar(): HTMLInputElement {
-  const input = host.querySelector('input[aria-label="Seek preview"]');
+  const input = host.querySelector('input[aria-label="定位预览"]');
   if (!(input instanceof HTMLInputElement)) throw new Error("Preview seek bar is missing");
   return input;
 }
@@ -45,7 +45,7 @@ describe("PlayerControls preview seeking", () => {
 
     liveTime.notify(12.5);
     expect(input.valueAsNumber).toBe(12.5);
-    expect(input.getAttribute("aria-valuetext")).toBe("00:12 of 00:30");
+    expect(input.getAttribute("aria-valuetext")).toBe("00:12 / 00:30");
   });
 
   it("seeks continuously and reaches both ends of the preview", () => {
@@ -66,7 +66,7 @@ describe("PlayerControls preview seeking", () => {
     await act(async () => usePlayerStore.setState({ duration: 5, currentTime: 0 }));
     expect(seekBar().max).toBe("5");
     expect(seekBar().valueAsNumber).toBe(0);
-    expect(seekBar().getAttribute("aria-valuetext")).toBe("00:00 of 00:05");
+    expect(seekBar().getAttribute("aria-valuetext")).toBe("00:00 / 00:05");
   });
 
   it("disables seeking until the preview is ready or has a duration", async () => {

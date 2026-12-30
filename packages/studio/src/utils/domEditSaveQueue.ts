@@ -31,7 +31,7 @@ const DEFAULT_FAILURE_THRESHOLD = 5;
 
 export class DomEditSaveQueueOpenError extends Error {
   constructor() {
-    super("Auto-save is paused. Dismiss the warning to retry DOM edits.");
+    super("自动保存已暂停。关闭警告后可重试 DOM 编辑。");
     this.name = "DomEditSaveQueueOpenError";
   }
 }

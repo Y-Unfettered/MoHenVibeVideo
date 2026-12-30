@@ -22,42 +22,42 @@ describe("EASE_PRESETS", () => {
     const easeByLabel = Object.fromEntries(EASE_PRESETS.map(({ label, ease }) => [label, ease]));
 
     expect(easeByLabel).toMatchObject({
-      Linear: "none",
-      "Ease In": "power1.in",
-      "Quad In": "power2.in",
-      "Cubic In": "power3.in",
-      "Ease Out": "power1.out",
-      "Quad Out": "power2.out",
-      "Cubic Out": "power3.out",
-      "Ease In & Out": "power1.inOut",
-      "Quad Ease": "power2.inOut",
-      "Cubic Ease": "power3.inOut",
-      "Circular Ease": "circ.inOut",
-      "Ease In Back": "back.in",
-      "Ease Out Back": "back.out",
-      "Flow 1": "wiggle(1,easeInOut,0.20)",
-      "Flow 2": "wiggle(2,easeInOut,0.15)",
-      "Flow 3": "wiggle(3,easeInOut,0.12)",
-      "Flow 4": "wiggle(4,easeInOut,0.10)",
-      "Flow 5": "wiggle(5,easeInOut,0.08)",
-      "Flow 6": "wiggle(6,easeInOut,0.07)",
-      "Flow 7": "wiggle(7,easeInOut,0.06)",
-      "Bounce 1": "wiggle(4,easeOut,0.22)",
-      "Bounce 2": "wiggle(6,easeOut,0.26)",
-      "Bounce 3": "wiggle(9,uniform,0.32)",
-      "Bounce 4": "wiggle(5,anticipate,0.28)",
-      Hold: "hold",
+      线性: "none",
+      缓入: "power1.in",
+      二次缓入: "power2.in",
+      三次缓入: "power3.in",
+      缓出: "power1.out",
+      二次缓出: "power2.out",
+      三次缓出: "power3.out",
+      缓入缓出: "power1.inOut",
+      二次缓动: "power2.inOut",
+      三次缓动: "power3.inOut",
+      圆形缓动: "circ.inOut",
+      回弹缓入: "back.in",
+      回弹缓出: "back.out",
+      "流动 1": "wiggle(1,easeInOut,0.20)",
+      "流动 2": "wiggle(2,easeInOut,0.15)",
+      "流动 3": "wiggle(3,easeInOut,0.12)",
+      "流动 4": "wiggle(4,easeInOut,0.10)",
+      "流动 5": "wiggle(5,easeInOut,0.08)",
+      "流动 6": "wiggle(6,easeInOut,0.07)",
+      "流动 7": "wiggle(7,easeInOut,0.06)",
+      "弹跳 1": "wiggle(4,easeOut,0.22)",
+      "弹跳 2": "wiggle(6,easeOut,0.26)",
+      "弹跳 3": "wiggle(9,uniform,0.32)",
+      "弹跳 4": "wiggle(5,anticipate,0.28)",
+      保持: "hold",
     });
 
     const flows = EASE_PRESETS.filter(({ id }) => id.startsWith("flow-"));
     expect(flows.map(({ label }) => label)).toEqual([
-      "Flow 1",
-      "Flow 2",
-      "Flow 3",
-      "Flow 4",
-      "Flow 5",
-      "Flow 6",
-      "Flow 7",
+      "流动 1",
+      "流动 2",
+      "流动 3",
+      "流动 4",
+      "流动 5",
+      "流动 6",
+      "流动 7",
     ]);
     expect(flows.every(({ ease }) => parseWiggleEase(ease) !== null)).toBe(true);
   });
@@ -106,9 +106,9 @@ describe("EASE_PRESETS", () => {
   });
 
   it("resolves preset labels by exact ease", () => {
-    expect(easePresetLabel("spring(0.6)")).toBe("Bouncy");
-    expect(easePresetLabel("back.in")).toBe("Ease In Back");
-    expect(easePresetLabel("wiggle(9,uniform,0.32)")).toBe("Bounce 3");
+    expect(easePresetLabel("spring(0.6)")).toBe("弹跳");
+    expect(easePresetLabel("back.in")).toBe("回弹缓入");
+    expect(easePresetLabel("wiggle(9,uniform,0.32)")).toBe("弹跳 3");
     expect(easePresetLabel("custom(x)")).toBeNull();
   });
 });

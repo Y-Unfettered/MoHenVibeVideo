@@ -85,7 +85,7 @@ export function buildAtomicCutIntents(
   const seen = new Set<string>();
   for (const element of elements) {
     const target = buildPatchTarget(element);
-    if (!target) throw new Error("Clip is missing a patchable target.");
+    if (!target) throw new Error("片段缺少可修补的目标。");
     const path = element.sourceFile || activeCompPath || "index.html";
     const identity = targetIdentity(path, target);
     if (seen.has(identity)) continue;
@@ -104,14 +104,14 @@ async function readFileVersion(projectId: string, path: string): Promise<string>
   );
   if (!response.ok) {
     throw new StudioSaveHttpError(
-      `Failed to read ${path} before cut (${response.status})`,
+      `分割前读取 ${path} 失败（${response.status}）`,
       response.status,
       { why: serverWhyOf(await response.json().catch(() => null)) },
     );
   }
   const body = (await response.json()) as { version?: string };
   const version = body.version ?? response.headers.get("etag") ?? undefined;
-  if (!version) throw new Error(`Missing content version for ${path}`);
+  if (!version) throw new Error(`${path} 缺少内容版本`);
   return version;
 }
 
@@ -149,8 +149,8 @@ async function requestAtomicCut(
 }
 
 function cutFailure(response: Response, body: { error?: string } | null): Error {
-  const prefix = response.status === 409 ? "Cut conflict" : "Cut failed";
-  const message = `${prefix}: ${body?.error ?? `server returned ${response.status}`}`;
+  const prefix = response.status === 409 ? "分割冲突" : "分割失败";
+  const message = `${prefix}: ${body?.error ?? `服务器返回 ${response.status}`}`;
   if (response.ok) return new Error(message);
   return new StudioSaveHttpError(message, response.status, { why: serverWhyOf(body) });
 }
@@ -170,7 +170,7 @@ async function rollbackUnrecordedCut(
   if (failures.length > 0) {
     throw new AggregateError(
       failures,
-      "Cut history failed and externally changed files could not be safely restored",
+      "分割历史记录失败，且无法安全恢复被外部修改的文件",
     );
   }
 }
@@ -199,7 +199,7 @@ export function runAtomicCutTransaction(input: RunAtomicCutInput): Promise<Atomi
       try {
         await rollbackUnrecordedCut(result.files, input.writeProjectFile);
       } catch (rollbackError) {
-        throw new AggregateError([error, rollbackError], "Cut aborted with rollback conflicts");
+        throw new AggregateError([error, rollbackError], "分割已中止，回滚时发生冲突");
       }
       throw error;
     }

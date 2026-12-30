@@ -8,9 +8,9 @@ function formatDuration(ms: number): string {
 
 function formatTimeAgo(timestamp: number): string {
   const diff = Date.now() - timestamp;
-  if (diff < 60000) return "just now";
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
-  return `${Math.floor(diff / 3600000)}h ago`;
+  if (diff < 60000) return "刚刚";
+  if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`;
+  return `${Math.floor(diff / 3600000)} 小时前`;
 }
 
 export function RenderQueueInfo({ job }: { job: RenderJob }) {
@@ -27,7 +27,7 @@ export function RenderQueueInfo({ job }: { job: RenderJob }) {
       {isRendering && (
         <div className="mt-1">
           <div className="flex items-center justify-between mb-0.5">
-            <span className="text-step-9 text-text-4">{job.stage || "Rendering"}</span>
+            <span className="text-step-9 text-text-4">{job.stage || "渲染中"}</span>
             <span className="text-step-9 font-mono text-accent-ink">{job.progress}%</span>
           </div>
           <div
@@ -36,7 +36,7 @@ export function RenderQueueInfo({ job }: { job: RenderJob }) {
             aria-valuenow={job.progress}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label={`Render progress: ${job.progress}%`}
+            aria-label={`渲染进度：${job.progress}%`}
           >
             <div
               className="h-full bg-accent rounded-full transition-all duration-300"
@@ -50,7 +50,7 @@ export function RenderQueueInfo({ job }: { job: RenderJob }) {
         <span className="text-step-9 text-danger-ink mt-0.5 block">{job.error}</span>
       )}
       {job.status === "cancelled" && (
-        <span className="text-step-9 text-text-4 mt-0.5 block">Cancelled</span>
+        <span className="text-step-9 text-text-4 mt-0.5 block">已取消</span>
       )}
 
       {!isRendering && (

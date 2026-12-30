@@ -263,7 +263,7 @@ describe("useEditHistoryActions", () => {
     });
     await act(() => actions.undo());
     expect(deps.showToast).toHaveBeenCalledWith(
-      "Can't undo: index.html changed since that edit.",
+      "无法撤销：index.html 在该编辑后已更改。",
       "info",
     );
     expect(deps.syncHistoryPreviewAfterApply).not.toHaveBeenCalled();
@@ -272,7 +272,7 @@ describe("useEditHistoryActions", () => {
   it("says why when the history could not take the step, with nothing shown to take back", async () => {
     const { deps, actions } = mount({ ok: false, reason: "failed", message: "disk full" });
     await act(() => actions.undo());
-    expect(deps.showToast).toHaveBeenCalledWith("Undo failed: disk full", "error");
+    expect(deps.showToast).toHaveBeenCalledWith("撤销失败：disk full", "error");
     expect(deps.syncHistoryPreviewAfterApply).not.toHaveBeenCalled();
   });
 

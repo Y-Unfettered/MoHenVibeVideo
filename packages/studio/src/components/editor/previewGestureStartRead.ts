@@ -117,8 +117,8 @@ export const PRESS_WAIT_MAX_MS = 10_000;
 
 export const unansweredMoveReason = (iframe: HTMLIFrameElement) =>
   previewRootHasNoSize(iframe)
-    ? "This composition has no size, so Studio can't move its layers. Give its root a width and height."
-    : "The preview didn't answer, so Studio can't move this layer. Try again.";
+    ? "此合成没有尺寸，Studio 无法移动其图层，请为其根元素设置宽度和高度。"
+    : "预览未响应，Studio 无法移动此图层，请重试。";
 
 export interface ShownStartsRead {
   found: PreviewElement[];

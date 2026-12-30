@@ -6,7 +6,6 @@
  */
 
 import { DesignPanelInputProvider } from "../../contexts/DesignPanelInputContext";
-import { slugifyDesignInput } from "../../utils/designInputTracking";
 import { FlatGroupHeader } from "./propertyPanelFlatPrimitives";
 import type { FlatGroupDescriptor } from "./propertyPanelFlatDescriptors";
 
@@ -18,7 +17,7 @@ export function closedGroupHeader(
   justToggledIds: readonly string[],
 ) {
   return (
-    <DesignPanelInputProvider key={group.id} section={slugifyDesignInput(group.title)}>
+    <DesignPanelInputProvider key={group.id} section={group.id}>
       <FlatGroupHeader
         title={group.title}
         isOpen={false}

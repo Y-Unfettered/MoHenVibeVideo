@@ -98,7 +98,7 @@ export const MotionBlurPanel = memo(function MotionBlurPanel({
       // The write lands on the file's own root, so the edits are worked out there, not from the preview.
       let applied: Array<{ name: string; value: string | null }> = [];
       try {
-        await persist("Edit motion blur", (session) => {
+        await persist("编辑动感模糊", (session) => {
           const target = findCompositionRoot(session.getRootElements());
           if (!target) return;
           const next = { ...settingsOf(target.attributes), ...patch };
@@ -126,7 +126,7 @@ export const MotionBlurPanel = memo(function MotionBlurPanel({
   if (!settings) {
     return (
       <p className="p-3 text-[10px] leading-relaxed text-neutral-500">
-        Open a composition to set up motion blur.
+        打开一个合成以设置动感模糊。
       </p>
     );
   }
@@ -136,8 +136,8 @@ export const MotionBlurPanel = memo(function MotionBlurPanel({
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto p-3 text-[11px] text-neutral-300">
-      <span className="text-[12px] font-medium text-neutral-100">Motion blur (Beta)</span>
-      <div role="radiogroup" aria-label="Motion blur" className="flex gap-1.5">
+      <span className="text-[12px] font-medium text-neutral-100">动感模糊（Beta）</span>
+      <div role="radiogroup" aria-label="动感模糊" className="flex gap-1.5">
         {BLUR_LEVELS.map(({ level, label }) => (
           <Button
             key={level}
@@ -155,7 +155,7 @@ export const MotionBlurPanel = memo(function MotionBlurPanel({
       </div>
       {locked ? (
         <p className="text-[10px] leading-relaxed text-amber-400/90">
-          Motion blur is read from the main composition. Open it to change this setting.
+          动感模糊从主合成读取。打开主合成以更改此设置。
         </p>
       ) : null}
     </div>

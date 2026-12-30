@@ -73,7 +73,7 @@ it("shows over a sealed frame's selection, and sends a press to the frame to sty
   expect(toolbar()).toBeNull();
   selected({ "font-weight": "700" }, [], "rgb(255, 255, 255)");
   expect(toolbar()!.style.left).toBe(`${100 + 250 / 4}px`);
-  const bold = toolbar()!.querySelector<HTMLButtonElement>('[aria-label="Bold"]')!;
+  const bold = toolbar()!.querySelector<HTMLButtonElement>('[aria-label="加粗"]')!;
   expect(bold.getAttribute("aria-pressed")).toBe("true");
   act(() => bold.click());
   expect(frame.textEdit).toHaveBeenCalledWith(expect.anything(), {

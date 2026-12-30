@@ -8,7 +8,7 @@ import type { PatchOperation } from "../utils/sourcePatcher";
 
 export class DomEditPersistUnresolvableError extends Error {
   constructor(targetPath: string) {
-    super(`Couldn't find this element in the source file (${targetPath})`);
+    super(`在源文件中找不到此元素（${targetPath}）`);
     this.name = "DomEditPersistUnresolvableError";
   }
 }
@@ -27,7 +27,7 @@ export class DomEditPersistPreparedWriteError extends Error {
   readonly alreadyToasted = true;
 
   constructor(targetPath: string) {
-    super(`The edit saved but its follow-up write to ${targetPath} did not`);
+    super(`编辑已保存，但对 ${targetPath} 的后续写入失败`);
     this.name = "DomEditPersistPreparedWriteError";
   }
 }
@@ -56,7 +56,7 @@ function getErrorDetail(error: unknown): string {
 }
 
 function getSelectionLabel(selection: DomEditPersistFailureSelection): string {
-  return selection.label || selection.selector || selection.id || "this element";
+  return selection.label || selection.selector || selection.id || "此元素";
 }
 
 export function wasAlreadyToasted(error: unknown): boolean {
@@ -84,7 +84,7 @@ export function reportDomEditPersistFailure(
   if (wasAlreadyToasted(error)) return;
 
   showToast(
-    `Couldn't save "${getSelectionLabel(selection)}": ${detail}`,
+    `无法保存“${getSelectionLabel(selection)}”：${detail}`,
     "error",
     toastFailure("element", error),
   );

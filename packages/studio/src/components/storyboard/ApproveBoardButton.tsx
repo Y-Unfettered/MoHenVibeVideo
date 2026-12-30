@@ -3,7 +3,7 @@ import { copyTextToClipboard } from "../../utils/clipboard";
 import { trackStudioEvent } from "../../utils/studioTelemetry";
 import { Button } from "../ui";
 
-export const APPROVE_WORDS = "The storyboard is approved. Build the video from it.";
+export const APPROVE_WORDS = "分镜已批准。根据它构建视频。";
 
 /** Studio talks to the person's own agent through their chat: Approve copies the go for them to paste there. */
 export function ApproveBoardButton() {
@@ -15,8 +15,8 @@ export function ApproveBoardButton() {
     });
     showToast(
       copied
-        ? "Copied. Paste it to your agent to start the build."
-        : `Couldn't copy. Tell your agent: "${APPROVE_WORDS}"`,
+        ? "已复制。粘贴给你的智能体以开始构建。"
+        : `无法复制。请告诉你的智能体：「${APPROVE_WORDS}」`,
       "info",
     );
   };
@@ -27,7 +27,7 @@ export function ApproveBoardButton() {
       onClick={() => void approve()}
       data-testid="storyboard-approve"
     >
-      Approve
+      批准
     </Button>
   );
 }

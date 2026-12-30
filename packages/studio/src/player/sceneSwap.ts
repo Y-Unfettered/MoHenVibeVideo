@@ -87,7 +87,7 @@ export function markScenesStale(iframe: HTMLIFrameElement | null, files: readonl
 }
 
 export const supersededByNewerEdit = () =>
-  new DOMException("superseded by a newer edit", "AbortError");
+  new DOMException("已被更新的编辑取代", "AbortError");
 
 const SWAP_REFETCHES_BEFORE_THE_COPY_IN_HAND_WINS = 5;
 
@@ -144,8 +144,8 @@ function sealedSwap(iframe: HTMLIFrameElement): ApplySwap | null {
     );
     const { swapped, reason } = (reply ?? {}) as { swapped?: unknown; reason?: unknown };
     if (swapped === true && Object.keys(reply as object).length === 1) return;
-    const why = typeof reason === "string" ? reason.slice(0, 500) : "no answer";
-    throw new Error(`the preview did not swap its scenes: ${why}`);
+    const why = typeof reason === "string" ? reason.slice(0, 500) : "无响应";
+    throw new Error(`预览未能切换场景：${why}`);
   };
 }
 
@@ -159,16 +159,16 @@ export function sceneSwapFor(
     if (cancel?.aborted) throw cancel.reason;
     const deadline = new AbortController();
     const timer = setTimeout(
-      () => deadline.abort(new Error("the preview took too long to swap")),
+      () => deadline.abort(new Error("预览切换超时")),
       SCENE_SWAP_MS,
     );
     const onCancel = () => deadline.abort(cancel?.reason);
     cancel?.addEventListener("abort", onCancel, { once: true });
     const swapping = (async () => {
       const response = await studioApiFetch(url, { signal: deadline.signal });
-      if (!response.ok) throw new Error(`preview request failed with ${response.status}`);
+      if (!response.ok) throw new Error(`预览请求失败（${response.status}）`);
       const html = await response.text();
-      if (!isCurrent()) throw new Error("superseded by a newer reload");
+      if (!isCurrent()) throw new Error("已被更新的重新加载取代");
       // Aborted with the deadline, so a swap still waiting cannot land after the reload has begun.
       await apply(html, deadline.signal);
     })();

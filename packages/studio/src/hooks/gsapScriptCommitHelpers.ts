@@ -62,16 +62,16 @@ function formatGsapMutationHttpErrorMessage(statusCode: number, body: unknown): 
   if (isRecord(body) && typeof body.error === "string") {
     return body.error;
   }
-  return `GSAP mutation failed with status ${statusCode}`;
+  return `GSAP 变更失败，状态码 ${statusCode}`;
 }
 
 export function formatGsapMutationRejectionToast(error: GsapMutationHttpError): string {
   const body = error.responseBody;
   if (isRecord(body)) {
-    return `Couldn't save animation: ${formatGsapMutationHttpErrorMessage(
+    return `无法保存动画：${formatGsapMutationHttpErrorMessage(
       error.statusCode,
       body,
     )}${formatFieldsSuffix(body.fields)}`;
   }
-  return `Couldn't save animation: ${error.message}`;
+  return `无法保存动画：${error.message}`;
 }

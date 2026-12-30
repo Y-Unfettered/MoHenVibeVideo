@@ -151,7 +151,7 @@ function DesktopAppCardSegments({
           type="button"
           className="hf-dc-seg"
           data-scene={idx}
-          aria-label={name}
+          aria-label={{ agent: "智能体", comment: "评论", sync: "同步", library: "素材库", remix: "混剪" }[name]}
           onClick={() => onJump(idx as DesktopCardSceneIndex)}
         >
           <i
@@ -202,7 +202,7 @@ export function DesktopAppCard({
     <div
       ref={cardRef}
       role="dialog"
-      aria-label="Get the desktop app"
+      aria-label="获取桌面应用"
       aria-hidden={!open}
       data-testid="desktop-app-card"
       data-open={open ? "true" : "false"}
@@ -223,7 +223,7 @@ export function DesktopAppCard({
       <button
         type="button"
         className="hf-dc-x"
-        aria-label="Close"
+        aria-label="关闭"
         data-testid="desktop-app-card-close"
         onClick={onClose}
       >
@@ -256,7 +256,7 @@ export function DesktopAppCard({
         onClick={onDownload}
       >
         <PlatformMark os={osKey} />
-        <span>{downloaded ? "Download started" : osLabel}</span>
+        <span>{downloaded ? "下载已开始" : osLabel}</span>
       </button>
     </div>,
     document.body,

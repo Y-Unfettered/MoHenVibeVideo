@@ -33,7 +33,7 @@ export function useApplyColorGradingScope(
         showToast,
       }).catch((error) => {
         showToast(
-          `Couldn't apply color grading: ${error instanceof Error ? error.message : String(error)}`,
+          `无法应用调色：${error instanceof Error ? error.message : String(error)}`,
           "error",
         );
         return EMPTY_COLOR_GRADING_SCOPE_RESULT;

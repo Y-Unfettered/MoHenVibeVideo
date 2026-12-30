@@ -11,19 +11,19 @@ export function ShareSettings({ model, snapshot }: Props) {
 export function ShareNotices({ model, snapshot }: Props) {
   const { share } = snapshot;
   const messages = [
-    model.audience === "invite" ? "Add people from Manage sharing after creating the link." : null,
+    model.audience === "invite" ? "创建链接后，在「管理分享」中添加人员。" : null,
     share.changed
-      ? "Local changes aren’t shared yet. Update the shared version when you’re ready."
+      ? "本地更改尚未分享。准备好后更新分享版本。"
       : share.changed === null
-        ? "Changes after your last upload aren’t shared automatically. Update to share the current project."
+        ? "上次上传后的更改不会自动分享。更新以分享当前项目。"
         : null,
-    share.state === "link_off" ? "The link is off. Updating the video keeps it off." : null,
+    share.state === "link_off" ? "链接已关闭。更新视频后仍保持关闭。" : null,
     share.state === "processing" && !model.busy && snapshot.job?.state !== "failed"
-      ? "The shared video is still being prepared. Reopen sharing to check its status."
+      ? "分享视频仍在准备中。重新打开分享以查看状态。"
       : null,
-    share.state === "unavailable" ? "Sharing is paused. Open Manage sharing for details." : null,
+    share.state === "unavailable" ? "分享已暂停。打开「管理分享」查看详情。" : null,
     !snapshot.versionSharing && share.state === "not_shared"
-      ? "Sharing isn’t available for this account yet."
+      ? "此账户尚不能使用分享功能。"
       : null,
   ];
   return (
@@ -56,8 +56,8 @@ export function ShareActions({ model, snapshot, url }: Props & { url: string | n
         >
           {(snapshot.job?.state === "failed" || snapshot.share.state === "failed") &&
           snapshot.share.hasReadyVersion === false
-            ? "Create share link"
-            : "Update shared version"}
+            ? "创建分享链接"
+            : "更新分享版本"}
         </Button>
       ) : null}
       <ManageShare model={model} snapshot={snapshot} url={url} />
@@ -71,8 +71,7 @@ function CreateShare({ model, snapshot }: Props) {
     <>
       {!space || !space.canCreate ? (
         <p className="text-step-11 text-text-3">
-          Sharing isn’t available in the workspace selected at sign-in. Sign in with an accessible
-          workspace to continue.
+          登录时所选的工作区不支持分享。请使用可访问的工作区登录后继续。
         </p>
       ) : null}
       <Button
@@ -88,17 +87,17 @@ function CreateShare({ model, snapshot }: Props) {
             });
         }}
       >
-        Create share link
+        创建分享链接
       </Button>
     </>
   );
 }
 function CopyShare({ model, snapshot, url }: Props & { url: string }) {
   const label = model.copied
-    ? "Copied"
+    ? "已复制"
     : snapshot.share.changed !== false
-      ? "Copy current shared link"
-      : "Copy link";
+      ? "复制当前分享链接"
+      : "复制链接";
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-xl border border-border p-2.5">
       <span
@@ -131,12 +130,12 @@ function ManageShare({ model, snapshot, url }: Props & { url: string | null }) {
             if (model.audience) void model.run({ action: "access", audience: model.audience });
           }}
         >
-          Save access
+          保存访问权限
         </Button>
       ) : null}
       {snapshot.share.state === "link_off" ? (
         <Button disabled={model.busy} onClick={() => void model.run({ action: "on" })}>
-          Turn link on
+          开启链接
         </Button>
       ) : null}
       {url ? (
@@ -146,7 +145,7 @@ function ManageShare({ model, snapshot, url }: Props & { url: string | null }) {
           disabled={model.busy}
           onClick={() => void model.run({ action: "off" })}
         >
-          Turn link off
+          关闭链接
         </Button>
       ) : null}
     </div>
@@ -173,11 +172,10 @@ export function ShareLogin({ model }: { model: QuickShareModel }) {
         disabled={model.busy}
         onClick={() => void model.run({ action: "login" })}
       >
-        Sign in
+        登录
       </Button>
       <p className="text-step-11 text-text-3">
-        Or run <code>hyperframes auth login</code> in your terminal, then return to Studio. Sharing
-        reconnects automatically.
+        或在终端运行 <code>hyperframes auth login</code>，然后返回 Studio。分享会自动重新连接。
       </p>
     </>
   );
@@ -199,7 +197,7 @@ export function SharePlan({ model, snapshot }: Props) {
     <div className="flex flex-wrap items-center justify-between gap-2 text-step-12">
       {space && space.limit !== null && space.used !== null ? (
         <span className="text-text-3 tabular-nums">
-          {space.used} of {space.limit} free share links used
+          已使用 {space.used}/{space.limit} 个免费分享链接
         </span>
       ) : null}
       {space?.plan === "free" && allowed ? (
@@ -218,7 +216,7 @@ export function SharePlan({ model, snapshot }: Props) {
           rel="noreferrer"
           className="inline-flex h-8 items-center gap-1 rounded-full px-2 font-semibold text-accent hover:bg-hover"
         >
-          Upgrade to Pro
+          升级到 Pro
           <ArrowUpRight size={13} aria-hidden="true" />
         </a>
       ) : null}

@@ -436,14 +436,14 @@ export function SlideshowPanel({ scenes, onPersist, onPersistNotes }: SlideshowP
           role="alert"
           className="flex items-center justify-between gap-2 px-3 py-2 bg-danger/15 border-b border-red-500/40"
         >
-          <span className="text-[11px] text-danger-ink">Changes not saved</span>
+          <span className="text-[11px] text-danger-ink">更改未保存</span>
           <button
             type="button"
             disabled={retrying}
             onClick={handleRetryPersist}
             className="px-2 py-0.5 text-[10px] rounded-sm bg-danger text-on-danger enabled:hover:brightness-95 enabled:active:scale-[0.97] disabled:opacity-50 transition-colors"
           >
-            {retrying ? "Retrying…" : "Retry"}
+            {retrying ? "重试中…" : "重试"}
           </button>
         </div>
       )}
@@ -452,10 +452,10 @@ export function SlideshowPanel({ scenes, onPersist, onPersistNotes }: SlideshowP
           <button
             type="button"
             onClick={handleUndo}
-            title={`Undo last slideshow edit (${formatModifiers({ mod: true })}Z)`}
+            title={`撤销上次幻灯片编辑（${formatModifiers({ mod: true })}Z）`}
             className="px-2 py-0.5 text-[10px] rounded-sm text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 active:scale-[0.97] transition-colors"
           >
-            Undo ({undoDepth})
+            撤销（{undoDepth}）
           </button>
         </div>
       )}
@@ -463,7 +463,7 @@ export function SlideshowPanel({ scenes, onPersist, onPersistNotes }: SlideshowP
         expanded={expandedSections.has("slides")}
         onToggle={() => toggleSection("slides")}
       >
-        Slides ({manifest.slides.length})
+        幻灯片（{manifest.slides.length}）
       </SectionHeader>
       {expandedSections.has("slides") && (
         <div className="py-1">
@@ -485,7 +485,7 @@ export function SlideshowPanel({ scenes, onPersist, onPersistNotes }: SlideshowP
         expanded={expandedSections.has("inspector")}
         onToggle={() => toggleSection("inspector")}
       >
-        Slide Inspector
+        幻灯片检查器
       </SectionHeader>
       {expandedSections.has("inspector") && (
         <>
@@ -500,7 +500,7 @@ export function SlideshowPanel({ scenes, onPersist, onPersistNotes }: SlideshowP
             />
           ) : (
             <p className="px-3 py-2 text-[11px] text-neutral-500 italic">
-              Select a scene above to inspect
+              选择上方场景以查看
             </p>
           )}
         </>
@@ -510,7 +510,7 @@ export function SlideshowPanel({ scenes, onPersist, onPersistNotes }: SlideshowP
         expanded={expandedSections.has("branches")}
         onToggle={() => toggleSection("branches")}
       >
-        Branches ({sequences.length})
+        分支（{sequences.length}）
       </SectionHeader>
       {expandedSections.has("branches") && (
         <BranchTree
@@ -530,7 +530,7 @@ export function SlideshowPanel({ scenes, onPersist, onPersistNotes }: SlideshowP
         expanded={expandedSections.has("hotspot")}
         onToggle={() => toggleSection("hotspot")}
       >
-        Hotspot Tool
+        热点工具
       </SectionHeader>
       {expandedSections.has("hotspot") && (
         <HotspotTool

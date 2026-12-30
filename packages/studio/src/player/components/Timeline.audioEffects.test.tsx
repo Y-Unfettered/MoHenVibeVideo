@@ -47,7 +47,7 @@ async function mount(elements: TimelineElement[], showAudioEffects?: boolean) {
   return labels;
 }
 
-const effects = (labels: string[]) => labels.filter((l) => l.startsWith("Effects"));
+const effects = (labels: string[]) => labels.filter((l) => l.startsWith("效果"));
 
 describe("Timeline showAudioEffects", () => {
   it("shows the effects button on an audio track by default", async () => {
@@ -70,11 +70,11 @@ describe("Timeline showAudioEffects", () => {
   it("hides a group's effects button and its open-effects name when effects are off", async () => {
     const on = await mount(grouped);
     expect(effects(on).length).toBeGreaterThan(0);
-    expect(on).toContain("Open Voiceover effects");
+    expect(on).toContain("打开 旁白 的效果");
 
     const off = await mount(grouped, false);
     expect(effects(off)).toEqual([]);
-    expect(off).not.toContain("Open Voiceover effects");
-    expect(off).toContain("Select Voiceover");
+    expect(off).not.toContain("打开 旁白 的效果");
+    expect(off).toContain("选择 旁白");
   });
 });

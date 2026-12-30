@@ -409,7 +409,7 @@ describe("static position hold recognition + heal (frozen duration-0 keyframed t
     expect(types).not.toContain("update-properties");
     expect((commits[0].mutation as { method?: string }).method).toBe("set");
     expect(commits[0].options.coalesceKey).toBe(commits[1].options.coalesceKey);
-    expect(commits[0].options.coalesceKey).toMatch(/^tx:Move layer:\d+$/);
+    expect(commits[0].options.coalesceKey).toMatch(/^tx:移动图层:\d+$/);
   });
 
   it("keeps the original hold when the replacement add fails", async () => {

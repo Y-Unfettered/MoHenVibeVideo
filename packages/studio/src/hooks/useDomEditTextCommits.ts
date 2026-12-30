@@ -75,7 +75,7 @@ function canCommitInlineTextSelection(selection: DomEditSelection, element: HTML
   return canEditElementTextInline(element);
 }
 
-export const textEditNotSaved = (reason: string) => `Couldn't save the text edit: ${reason}`;
+export const textEditNotSaved = (reason: string) => `无法保存文本编辑：${reason}`;
 
 function claimTextFor(
   order: TextWriteOrder,
@@ -88,11 +88,11 @@ function claimTextFor(
   if (claim) rememberTextTarget(element, order, key);
   return claim;
 }
-const NOT_FOUND = "this text was not found in the composition's source";
-const GONE = "the text's element is gone from the preview";
+const NOT_FOUND = "在合成源代码中找不到此文本";
+const GONE = "该文本的元素已不在预览中";
 // The same gate that let the edit open, not the design panel's field rule: an element
 // whose text holds a line break has no fields, and editing in place rewrites its markup.
-const NOT_EDITABLE = "this text can't be edited in place";
+const NOT_EDITABLE = "此文本无法原地编辑";
 
 /** The edited stand-in's own selection: the frame's reply can land after a click moved or cleared the current one. */
 async function sealedInlineTextSelection(
@@ -265,7 +265,7 @@ export function useDomEditTextCommits({
             const save = fieldSave(writesRef.current.newestFieldSave, field, number);
             const result = await afterSealedDraw(write.sealedEdit(), (drawn) =>
               persistDomEditOperations(landed, textCommit.operations, {
-                label: "Edit text",
+                label: "编辑文本",
                 skipRefresh: drawn,
                 shouldSave: save.shouldSave,
               }),
@@ -358,7 +358,7 @@ export function useDomEditTextCommits({
         persist: async () => {
           const result = await claim.write(async () => {
             const saved = await persistDomEditOperations(selection, operations, {
-              label: "Edit text",
+              label: "编辑文本",
               skipRefresh: true,
               shouldSave: claim.shouldSave,
             });
@@ -457,7 +457,7 @@ export function useDomEditTextCommits({
           await claim.write(async () => {
             await afterSealedDraw(write.sealedEdit(), (drawn) =>
               persistDomEditOperations(selection, textCommit.operations, {
-                label: "Edit text",
+                label: "编辑文本",
                 skipRefresh: drawn && !sealedFontNeedsReload,
                 importedFont: importedFont ?? undefined,
               }),

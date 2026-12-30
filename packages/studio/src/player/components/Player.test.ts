@@ -122,7 +122,7 @@ describe("preview errors", () => {
 
   it("falls back when the player emits an unstructured error", () => {
     expect(readPreviewErrorMessage(new Event("error"))).toBe(
-      "The composition preview did not become ready.",
+      "合成预览未能就绪。",
     );
   });
 
@@ -213,7 +213,7 @@ describe("preview errors", () => {
 
     expect(host.querySelector('[data-testid="composition-preview-error"]')).not.toBeNull();
     const retry = Array.from(host.querySelectorAll("button")).find(
-      (button) => button.textContent === "Retry preview",
+      (button) => button.textContent === "重试预览",
     );
     if (!retry) throw new Error("retry action did not render");
 
@@ -248,7 +248,7 @@ describe("preview errors", () => {
     });
 
     const retry = Array.from(host.querySelectorAll("button")).find(
-      (button) => button.textContent === "Retry preview",
+      (button) => button.textContent === "重试预览",
     );
     if (!retry) throw new Error("retry action did not render");
 
@@ -293,7 +293,7 @@ describe("preview errors", () => {
     });
     const retryButton = () =>
       Array.from(host.querySelectorAll("button")).find(
-        (button) => button.textContent === "Retry preview",
+        (button) => button.textContent === "重试预览",
       );
 
     onPlayerConnect = (next) => {
@@ -394,7 +394,7 @@ describe("a host's sandbox origin", () => {
       shown().dispatchEvent(new CustomEvent("error", { detail: { message: "refused" } }));
     });
     const retry = Array.from(document.querySelectorAll("button")).find(
-      (button) => button.textContent === "Retry preview",
+      (button) => button.textContent === "重试预览",
     );
     if (!retry) throw new Error("retry action did not render");
     act(() => retry.click());
@@ -441,7 +441,7 @@ describe("a host's sandbox origin", () => {
       player.dispatchEvent(new CustomEvent("error", { detail: { message: "refused" } }));
     });
     const retry = Array.from(document.querySelectorAll("button")).find(
-      (button) => button.textContent === "Retry preview",
+      (button) => button.textContent === "重试预览",
     );
     if (!retry) throw new Error("retry action did not render");
     act(() => retry.click());
@@ -469,7 +469,7 @@ describe("a host's sandbox origin", () => {
       player().dispatchEvent(new CustomEvent("error", { detail: { message: "refused" } }));
     });
     const retry = Array.from(document.querySelectorAll("button")).find(
-      (button) => button.textContent === "Retry preview",
+      (button) => button.textContent === "重试预览",
     );
     if (!retry) throw new Error("retry action did not render");
     act(() => retry.click());
@@ -886,7 +886,7 @@ describe("ready to show", () => {
 
   it("keeps its asset wait on a later load that only skips the composition cover", async () => {
     const host = await loadWithUnloadedMedia({ suppressLoadingOverlay: true });
-    expect(host.textContent).toContain("Preparing preview assets");
+    expect(host.textContent).toContain("正在准备预览素材");
   });
 
   it("draws no loader of its own when the host draws one, and still says the preview is loading", async () => {
@@ -896,8 +896,8 @@ describe("ready to show", () => {
       loadingUi: "host",
       onCompositionLoadingChange,
     });
-    expect(host.textContent).not.toContain("Preparing preview assets");
-    expect(host.textContent).not.toContain("Loading composition");
+    expect(host.textContent).not.toContain("正在准备预览素材");
+    expect(host.textContent).not.toContain("正在加载合成");
     expect(onCompositionLoadingChange).toHaveBeenLastCalledWith(true);
   });
 

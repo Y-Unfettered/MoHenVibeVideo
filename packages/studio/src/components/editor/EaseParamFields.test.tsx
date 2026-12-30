@@ -70,17 +70,13 @@ describe("WiggleField", () => {
       <WiggleField config={parsedWiggle("wiggle(6,easeOut,0.26)")} onCommit={vi.fn()} />,
     );
 
-    expect(host.querySelector<HTMLInputElement>('[aria-label="Wiggle count"]')?.value).toBe("6");
-    expect(host.querySelector<HTMLSelectElement>('[aria-label="Wiggle type"]')?.value).toBe(
-      "easeOut",
-    );
-    expect(host.querySelector<HTMLInputElement>('[aria-label="Wiggle amplitude"]')?.value).toBe(
-      "0.26",
-    );
+    expect(host.querySelector<HTMLInputElement>('[aria-label="摆动次数"]')?.value).toBe("6");
+    expect(host.querySelector<HTMLSelectElement>('[aria-label="摆动类型"]')?.value).toBe("easeOut");
+    expect(host.querySelector<HTMLInputElement>('[aria-label="摆动幅度"]')?.value).toBe("0.26");
   });
 
   it("commits an edited count", () => {
-    expectWiggleCommit(editWiggle("Wiggle count", "4"), "wiggle(4,easeOut,0.26)");
+    expectWiggleCommit(editWiggle("摆动次数", "4"), "wiggle(4,easeOut,0.26)");
   });
 
   it("commits an edited type", () => {
@@ -89,7 +85,7 @@ describe("WiggleField", () => {
       <WiggleField config={parsedWiggle("wiggle(6,easeOut,0.26)")} onCommit={onCommit} />,
     );
 
-    const select = host.querySelector<HTMLSelectElement>('[aria-label="Wiggle type"]');
+    const select = host.querySelector<HTMLSelectElement>('[aria-label="摆动类型"]');
     expect(select).not.toBeNull();
     act(() => {
       if (!select) return;
@@ -101,7 +97,7 @@ describe("WiggleField", () => {
   });
 
   it("commits an edited amplitude", () => {
-    expectWiggleCommit(editWiggle("Wiggle amplitude", "0.1"), "wiggle(6,easeOut,0.1)");
+    expectWiggleCommit(editWiggle("摆动幅度", "0.1"), "wiggle(6,easeOut,0.1)");
   });
 
   it("seeds and explicitly commits the per-type default amplitude", () => {
@@ -110,10 +106,8 @@ describe("WiggleField", () => {
       <WiggleField config={parsedWiggle("wiggle(3,easeInOut)")} onCommit={onCommit} />,
     );
 
-    expect(host.querySelector<HTMLInputElement>('[aria-label="Wiggle amplitude"]')?.value).toBe(
-      "0.08",
-    );
-    const count = host.querySelector<HTMLInputElement>('[aria-label="Wiggle count"]');
+    expect(host.querySelector<HTMLInputElement>('[aria-label="摆动幅度"]')?.value).toBe("0.08");
+    const count = host.querySelector<HTMLInputElement>('[aria-label="摆动次数"]');
     expect(count).not.toBeNull();
     if (count) commitInputValue(count, "4");
 
@@ -121,11 +115,11 @@ describe("WiggleField", () => {
   });
 
   it("ignores an empty amplitude", () => {
-    expect(editWiggle("Wiggle amplitude", "")).not.toHaveBeenCalled();
+    expect(editWiggle("摆动幅度", "")).not.toHaveBeenCalled();
   });
 
   it("rejects a count below one", () => {
-    expect(editWiggle("Wiggle count", "0")).not.toHaveBeenCalled();
+    expect(editWiggle("摆动次数", "0")).not.toHaveBeenCalled();
   });
 });
 
@@ -133,7 +127,7 @@ describe("moved ease parameter fields", () => {
   it("keeps the spring bounce commit behavior", () => {
     const onCommit = vi.fn();
     const host = renderField(<SpringBounceField springBounce={0.5} onCommit={onCommit} />);
-    const input = host.querySelector<HTMLInputElement>('[aria-label="Spring bounce"]');
+    const input = host.querySelector<HTMLInputElement>('[aria-label="弹簧回弹"]');
     expect(input).not.toBeNull();
     if (input) commitInputValue(input, "0.333");
 
@@ -143,7 +137,7 @@ describe("moved ease parameter fields", () => {
   it("commits a numeric draft exactly once when Enter blurs the field", () => {
     const onCommit = vi.fn();
     const host = renderField(<SpringBounceField springBounce={0.5} onCommit={onCommit} />);
-    const input = host.querySelector<HTMLInputElement>('[aria-label="Spring bounce"]')!;
+    const input = host.querySelector<HTMLInputElement>('[aria-label="弹簧回弹"]')!;
 
     act(() => input.focus());
     inputValue(input, "0.7");
@@ -155,9 +149,7 @@ describe("moved ease parameter fields", () => {
   it("keeps the cubic-bezier tuple commit behavior", () => {
     const onCommit = vi.fn();
     const host = renderField(<EaseBezierField tuple={[0.33, 0, 0.67, 1]} onCommit={onCommit} />);
-    const input = host.querySelector<HTMLInputElement>(
-      '[aria-label="Cubic bezier control points"]',
-    );
+    const input = host.querySelector<HTMLInputElement>('[aria-label="三次贝塞尔控制点"]');
     expect(input).not.toBeNull();
     act(() => {
       if (!input) return;
@@ -174,15 +166,13 @@ describe("moved ease parameter fields", () => {
   it("keeps the bezier input mounted and reports invalid values", () => {
     const onCommit = vi.fn();
     const host = renderField(<EaseBezierField tuple={[0.33, 0, 0.67, 1]} onCommit={onCommit} />);
-    const input = host.querySelector<HTMLInputElement>(
-      '[aria-label="Cubic bezier control points"]',
-    )!;
+    const input = host.querySelector<HTMLInputElement>('[aria-label="三次贝塞尔控制点"]')!;
 
     commitInputValue(input, "0.5, 1e9, 0.5, -1e9");
 
     expect(input.isConnected).toBe(true);
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(host.textContent).toContain("Y values must be between -1 and 2");
+    expect(host.textContent).toContain("Y 值必须在 -1 到 2 之间");
     expect(onCommit).not.toHaveBeenCalled();
   });
 });

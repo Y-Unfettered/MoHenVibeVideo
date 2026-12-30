@@ -14,8 +14,8 @@ describe("PromptPreviewModal", () => {
     const dialog = host.querySelector('[role="dialog"]');
     const textarea = host.querySelector("textarea");
 
-    expect(dialog?.getAttribute("aria-label")).toBe("Ask agent: Example");
-    expect(textarea?.getAttribute("aria-label")).toBe("Prompt");
+    expect(dialog?.getAttribute("aria-label")).toBe("询问智能体：Example");
+    expect(textarea?.getAttribute("aria-label")).toBe("提示词");
     expect(textarea?.getAttribute("aria-label")).not.toBe(prompt);
     expect(textarea?.getAttribute("aria-label")).not.toBe(dialog?.getAttribute("aria-label"));
   });

@@ -208,7 +208,7 @@ export function CatalogDesktopUpsell() {
       aria-labelledby="hf-up-title"
     >
       <h2 ref={headRef} id="hf-up-title" className="hf-up-title">
-        Download the desktop app to give your agent access to thousands of videos.
+        下载桌面应用，让你的智能体访问数千个视频。
       </h2>
       <div className="hf-up-fan">
         {FAN.map((item, idx) => (
@@ -242,7 +242,7 @@ export function CatalogDesktopUpsell() {
         onClick={() => launchDesktopDownload(route, "catalog", shell?.showToast)}
       >
         <PlatformMark os={osKey} />
-        <span>{downloaded ? "Download started" : osLabel}</span>
+        <span>{downloaded ? "下载已开始" : osLabel}</span>
       </button>
     </div>
   );

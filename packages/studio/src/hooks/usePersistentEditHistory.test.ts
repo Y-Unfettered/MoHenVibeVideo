@@ -595,7 +595,7 @@ it.each([
           : real(url, init),
       );
     },
-    "Studio could not reach its server.",
+    "Studio 无法连接到服务器。",
   ],
 ] as const)(
   "a claim that %s logs under [history] with its status",
@@ -623,7 +623,7 @@ it("a step whose reply cannot be read says so, instead of throwing", async () =>
   expect(await act(() => hook().undo({ readFile }))).toEqual({
     ok: false,
     reason: "failed",
-    message: "The history's reply was unreadable.",
+    message: "历史记录的响应无法读取。",
   });
 });
 
@@ -640,7 +640,7 @@ it("an edit whose history reply cannot be read is still saved, and the reply is 
     }),
   );
   await vi.waitFor(() =>
-    expect(logged).toHaveBeenCalledWith("The history's reply was unreadable."),
+    expect(logged).toHaveBeenCalledWith("历史记录的响应无法读取。"),
   );
   expect(file()).toBe("B");
 });
@@ -654,7 +654,7 @@ it("a step that cannot reach the server says so", async () => {
   expect(await act(() => hook().undo({ readFile }))).toEqual({
     ok: false,
     reason: "failed",
-    message: "Studio could not reach its server.",
+    message: "Studio 无法连接到服务器。",
   });
 });
 

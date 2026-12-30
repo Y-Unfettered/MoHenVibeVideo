@@ -94,18 +94,16 @@ export const SnapToolbar = memo(function SnapToolbar() {
               : "bg-black/40 text-white/60 hover:bg-black/60 hover:text-white/80"
           }`}
           onClick={() => setMotionPathArmed(!motionPathArmed)}
-          title={
-            motionPathArmed ? "Click the canvas to set the destination" : "Set motion destination"
-          }
-          aria-label="Set motion destination"
+          title={motionPathArmed ? "点击画布设置终点" : "设置运动终点"}
+          aria-label="设置运动终点"
         >
           <Path size={16} weight={motionPathArmed ? "fill" : "regular"} />
         </button>
       )}
       {(
         [
-          ["rulerVisible", "Ruler", Ruler],
-          ["safeMarginsVisible", "Safe margins", FrameCorners],
+          ["rulerVisible", "标尺", Ruler],
+          ["safeMarginsVisible", "安全边距", FrameCorners],
         ] as const
       ).map(([key, label, Icon]) => {
         const visible = key === "rulerVisible" ? rulerVisible : safeMarginsVisible;
@@ -123,8 +121,8 @@ export const SnapToolbar = memo(function SnapToolbar() {
               toggle();
               trackPreviewFeatureUsed(key === "rulerVisible" ? "ruler" : "safe_margins", "button");
             }}
-            title={`${label} ${visible ? "on" : "off"}`}
-            aria-label={`Toggle ${label.toLowerCase()}`}
+            title={`${label}：${visible ? "开" : "关"}`}
+            aria-label={`切换${label}`}
             aria-pressed={visible}
           >
             <Icon size={16} weight={visible ? "fill" : "regular"} />
@@ -141,10 +139,10 @@ export const SnapToolbar = memo(function SnapToolbar() {
         onClick={toggleSnap}
         title={
           prefs.snapEnabled
-            ? `Snap enabled (${keyHint("snap", keys)})`
-            : `Snap disabled (${keyHint("snap", keys)})`
+            ? `吸附已开启 (${keyHint("snap", keys)})`
+            : `吸附已关闭 (${keyHint("snap", keys)})`
         }
-        aria-label="Toggle snap"
+        aria-label="切换吸附"
       >
         <MagnetStraight size={16} weight={prefs.snapEnabled ? "fill" : "regular"} />
       </button>
@@ -166,10 +164,10 @@ export const SnapToolbar = memo(function SnapToolbar() {
           }}
           title={
             prefs.gridVisible
-              ? `Grid visible (${keyHint("grid", keys)}). Right-click for spacing options`
-              : `Grid hidden (${keyHint("grid", keys)}). Right-click for spacing options`
+              ? `网格可见 (${keyHint("grid", keys)})。右键点击查看间距选项`
+              : `网格隐藏 (${keyHint("grid", keys)})。右键点击查看间距选项`
           }
-          aria-label="Toggle grid"
+          aria-label="切换网格"
         >
           <GridFour size={16} weight={prefs.gridVisible ? "fill" : "regular"} />
         </button>
@@ -180,8 +178,8 @@ export const SnapToolbar = memo(function SnapToolbar() {
             if (gridPopoverOpen) settleGridSpacing();
             setGridPopoverOpen((v) => !v);
           }}
-          title="Grid options"
-          aria-label="Grid options"
+          title="网格选项"
+          aria-label="网格选项"
           aria-expanded={gridPopoverOpen}
         >
           <svg width="7" height="7" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true">
@@ -195,7 +193,7 @@ export const SnapToolbar = memo(function SnapToolbar() {
             className="absolute right-0 top-full mt-1 rounded-lg bg-raised border border-border p-3 shadow-xl min-w-[180px]"
           >
             <label className="flex items-center justify-between text-xs text-white/80 mb-2">
-              <span>Grid spacing</span>
+              <span>网格间距</span>
               <input
                 type="number"
                 min={10}
@@ -233,7 +231,7 @@ export const SnapToolbar = memo(function SnapToolbar() {
                 }}
                 className="accent-studio-accent"
               />
-              <span>Snap to grid</span>
+              <span>吸附到网格</span>
             </label>
           </div>
         )}

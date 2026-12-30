@@ -79,7 +79,7 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
           onClick={() => setExpanded(!expanded)}
         >
           <SidebarSimple size={19} />
-          {expanded && <span>WORKSPACE</span>}
+          {expanded && <span>工作区</span>}
         </button>
         <button className="mh-editor-logo" title="回首页" onClick={() => void navigate("#home")}>
           <WorkMark />
