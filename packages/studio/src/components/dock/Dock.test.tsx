@@ -111,7 +111,7 @@ afterEach(() => {
 // only the active tab's content per group. `slideshow` is never part of the
 // default build — StudioRightPanels opens it itself when the file is one.
 const DEFAULT_OPEN = PANEL_IDS.filter((id) => id !== "slideshow");
-const DEFAULT_VISIBLE = ["preview", "timeline", "mohenChat", "design"];
+const DEFAULT_VISIBLE = ["preview", "timeline", "mohenChat", "assets"];
 
 describe("Dock on React 19", () => {
   it("mounts every default panel, with active tabs and intentionally retained captions", () => {
@@ -228,6 +228,18 @@ describe("Dock on React 19", () => {
     expect(useDockLayoutStore.getState().openPanels.has("renders")).toBe(false);
   });
 
+  it("preserves a chosen inspector tab across restored layouts instead of forcing the library", async () => {
+    mount("p1");
+    await act(async () => useDockLayoutStore.getState().activatePanel("design"));
+    act(() => vi.advanceTimersByTime(1000));
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+    mount("p1");
+    expect(useDockLayoutStore.getState().visiblePanels.has("design")).toBe(true);
+    expect(useDockLayoutStore.getState().visiblePanels.has("assets")).toBe(false);
+  });
+
   it("falls back to the default layout when the stored one names an unknown panel", () => {
     localStorage.setItem(
       "hf-studio-ui-preferences:p1",
@@ -241,6 +253,7 @@ describe("Dock on React 19", () => {
 describe("Dock recovery and compatibility", () => {
   it("reveals a hidden tab rather than closing it when selected in Window", async () => {
     const host = mount("p1");
+    await act(async () => useDockLayoutStore.getState().activatePanel("design"));
     await act(async () => useDockLayoutStore.getState().setZoneVisible("right", false));
     expect(useDockLayoutStore.getState().openPanels.has("assets")).toBe(true);
     expect(useDockLayoutStore.getState().visiblePanels.has("assets")).toBe(false);
