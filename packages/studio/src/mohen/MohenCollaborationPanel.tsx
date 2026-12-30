@@ -8,6 +8,9 @@ import {
   activeMohenChat,
   addMohenReference,
   captureMohenPosition,
+  buildMohenRequest,
+  setMohenChatDraft,
+  serializeMohenWorkspace,
   MOHEN_EVENT,
   newMohenChat,
   readMohenWorkspace,
@@ -16,6 +19,7 @@ import {
   type MohenAnchorRole,
   type MohenReference,
 } from "./mohenReferences";
+import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
 import "./mohen.css";
 
 function clock(seconds: number) {
@@ -92,12 +96,25 @@ function MohenPanel() {
   const [uploading, setUploading] = useState(false);
   const playing = usePlayerStore((s) => s.isPlaying);
   const [workspace, setWorkspace] = useState(() => readMohenWorkspace(projectId));
-  const [draft, setDraft] = useState("");
+  const syncStatus = useMohenWorkspaceStatus(projectId);
   const [nameDraft, setNameDraft] = useState("");
   const [creating, setCreating] = useState(false);
   const chat = activeMohenChat(workspace);
+  const draft = chat.draft ?? "";
+  const setDraft = (value: string) => setMohenChatDraft(projectId, chat.id, value);
+  const syncLabels = {
+    loading: "读取工程…",
+    saving: "保存中…",
+    saved: "工程已保存",
+    local: "仅本地缓存",
+    conflict: "保存冲突",
+  };
   useEffect(() => {
-    const refresh = () => setWorkspace(readMohenWorkspace(projectId));
+    const refresh = (event: Event) => {
+      if ((event as CustomEvent<{ project?: string }>).detail?.project === projectId) {
+        setWorkspace(readMohenWorkspace(projectId));
+      }
+    };
     window.addEventListener(MOHEN_EVENT, refresh);
     return () => window.removeEventListener(MOHEN_EVENT, refresh);
   }, [projectId]);
@@ -156,21 +173,34 @@ function MohenPanel() {
     writeMohenWorkspace(projectId, next);
   }
   function submit() {
-    if (recordMohenMessage(projectId, draft)) {
-      setDraft("");
+    if (
+      recordMohenMessage(projectId, draft, {
+        composition: activeCompPath ?? "index.html",
+        time: usePlayerStore.getState().currentTime,
+      })
+    ) {
       showToast("已记录本轮指令与原生元素引用。", "info");
     }
   }
+  function downloadLocalBackup() {
+    const json = serializeMohenWorkspace(readMohenWorkspace(projectId));
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = projectId.replace(/[^\p{L}\p{N}_-]+/gu, "-") + "-对话备份.json";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
   async function copyRequest() {
-    const payload = {
-      schema: "mohen.native.ai-context.v1",
-      project: projectId,
-      composition: activeCompPath,
-      instruction: draft,
-      references: chat.pending,
-      assets: chat.pendingAssets ?? [],
-      messages: chat.messages,
-    };
+    const payload = buildMohenRequest(
+      projectId,
+      activeCompPath ?? "index.html",
+      usePlayerStore.getState().currentTime,
+      chat,
+    );
+    if (!payload) return showToast("先写一条修改指令或引用元素。", "info");
     try {
       await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
       showToast("已复制结构化请求，可粘贴给 Codex。", "info");
@@ -185,8 +215,26 @@ function MohenPanel() {
           <b>MoHen · 创作协作</b>
           <small>原生 HyperFrames 工作台</small>
         </div>
-        <span>本地协作</span>
+        <span
+          className={syncStatus === "local" || syncStatus === "conflict" ? "mohen-sync-warn" : ""}
+          title={
+            syncStatus === "conflict"
+              ? "工程文件与本地缓存有差异，已保留本地内容，不会覆盖磁盘。"
+              : "对话与草稿保存在工程的 mohen-workspace.json 中。"
+          }
+        >
+          {syncLabels[syncStatus]}
+        </span>
       </header>
+      {(syncStatus === "local" || syncStatus === "conflict") && (
+        <button
+          className="mohen-sync-backup"
+          onClick={downloadLocalBackup}
+          title="导出本地对话与草稿，不覆盖工程文件"
+        >
+          导出本地对话备份
+        </button>
+      )}
       <div className="mohen-chat-row">
         <select
           aria-label="项目内对话"
@@ -194,7 +242,7 @@ function MohenPanel() {
           onChange={(e) => {
             const next = readMohenWorkspace(projectId);
             next.active = e.target.value;
-            if (writeMohenWorkspace(projectId, next)) setDraft("");
+            writeMohenWorkspace(projectId, next);
           }}
         >
           {workspace.chats.map((item) => (
@@ -216,7 +264,6 @@ function MohenPanel() {
                 newMohenChat(projectId, nameDraft);
                 setNameDraft("");
                 setCreating(false);
-                setDraft("");
               }
             }}
           />
@@ -225,7 +272,6 @@ function MohenPanel() {
               newMohenChat(projectId, nameDraft);
               setNameDraft("");
               setCreating(false);
-              setDraft("");
             }}
           >
             创建
@@ -329,7 +375,12 @@ function MohenPanel() {
               }
             }}
           />
-          <button onClick={() => void copyRequest()}>复制请求</button>
+          <button
+            title="复制本轮指令与当前对话最近五条历史，不包含其他对话"
+            onClick={() => void copyRequest()}
+          >
+            复制请求
+          </button>
           <span>Codex · 待接入</span>
           <button className="mohen-primary" onClick={submit}>
             记录指令 ↑

@@ -37,10 +37,13 @@ export interface MohenMessage {
   text: string;
   references: MohenReference[];
   assets?: string[];
+  scope?: { composition: string; time: number };
+  createdAt?: string;
 }
 export interface MohenChat {
   id: string;
   name: string;
+  draft?: string;
   pending: MohenReference[];
   pendingAssets?: string[];
   messages: MohenMessage[];
@@ -62,9 +65,42 @@ function defaultWorkspace(): MohenWorkspace {
   };
 }
 
-export function readMohenWorkspace(project: string): MohenWorkspace {
+export type MohenWorkspaceMeta = { dirty: boolean; baseVersion?: string | null };
+const metaKey = (project: string) => keyFor(project) + ".sync";
+
+export function serializeMohenWorkspace(workspace: MohenWorkspace): string {
+  return JSON.stringify(workspace, null, 2) + "\n";
+}
+
+function validReference(value: unknown): value is MohenReference {
+  if (!value || typeof value !== "object") return false;
+  const ref = value as Partial<MohenReference>;
+  return (
+    typeof ref.id === "string" &&
+    (ref.kind === "position" || ref.kind === "motion") &&
+    Array.isArray(ref.anchors) &&
+    ref.anchors.length > 0 &&
+    ref.anchors.every(
+      (anchor) =>
+        anchor &&
+        typeof anchor.id === "string" &&
+        typeof anchor.label === "string" &&
+        typeof anchor.sourceFile === "string" &&
+        Number.isFinite(anchor.seconds) &&
+        Number.isFinite(anchor.center?.x) &&
+        Number.isFinite(anchor.center?.y),
+    )
+  );
+}
+function validAssets(value: unknown): boolean {
+  return (
+    value === undefined || (Array.isArray(value) && value.every((path) => typeof path === "string"))
+  );
+}
+
+export function parseMohenWorkspace(raw: string): MohenWorkspace | null {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(keyFor(project)) ?? "null");
+    const value: unknown = JSON.parse(raw);
     if (
       value &&
       typeof value === "object" &&
@@ -77,27 +113,95 @@ export function readMohenWorkspace(project: string): MohenWorkspace {
           chat &&
           typeof chat.id === "string" &&
           typeof chat.name === "string" &&
+          (chat.draft === undefined || typeof chat.draft === "string") &&
+          validAssets(chat.pendingAssets) &&
           Array.isArray(chat.pending) &&
-          Array.isArray(chat.messages),
+          chat.pending.every(validReference) &&
+          Array.isArray(chat.messages) &&
+          chat.messages.every(
+            (message: MohenMessage) =>
+              message &&
+              typeof message.id === "string" &&
+              typeof message.text === "string" &&
+              validAssets(message.assets) &&
+              Array.isArray(message.references) &&
+              message.references.every(validReference),
+          ),
       ) &&
       value.chats.some((chat) => chat.id === value.active)
     ) {
       return { active: value.active, chats: value.chats };
     }
   } catch {
-    // Missing local state falls back to a fresh conversation.
+    // Invalid JSON isn't a workspace. Never replace an invalid project file automatically.
   }
-  return defaultWorkspace();
+  return null;
 }
 
-export function writeMohenWorkspace(project: string, workspace: MohenWorkspace): boolean {
+export function readStoredMohenWorkspace(project: string): MohenWorkspace | null {
+  try {
+    return parseMohenWorkspace(localStorage.getItem(keyFor(project)) ?? "");
+  } catch {
+    return null;
+  }
+}
+
+export function readMohenWorkspace(project: string): MohenWorkspace {
+  return readStoredMohenWorkspace(project) ?? defaultWorkspace();
+}
+
+export function readMohenWorkspaceMeta(project: string): MohenWorkspaceMeta {
+  try {
+    const meta = JSON.parse(
+      localStorage.getItem(metaKey(project)) ?? "null",
+    ) as MohenWorkspaceMeta | null;
+    return meta && typeof meta.dirty === "boolean" ? meta : { dirty: false };
+  } catch {
+    return { dirty: false };
+  }
+}
+
+function writeMeta(project: string, meta: MohenWorkspaceMeta): void {
+  localStorage.setItem(metaKey(project), JSON.stringify(meta));
+}
+
+export function writeMohenWorkspace(
+  project: string,
+  workspace: MohenWorkspace,
+  origin: "local" | "disk" = "local",
+): boolean {
   try {
     localStorage.setItem(keyFor(project), JSON.stringify(workspace));
-    window.dispatchEvent(new CustomEvent(MOHEN_EVENT, { detail: { project } }));
+    if (origin === "local") writeMeta(project, { ...readMohenWorkspaceMeta(project), dirty: true });
+    window.dispatchEvent(new CustomEvent(MOHEN_EVENT, { detail: { project, origin } }));
     return true;
   } catch {
     return false;
   }
+}
+
+export function markMohenWorkspaceSynced(
+  project: string,
+  snapshot: string,
+  version: string | null,
+): void {
+  try {
+    writeMeta(project, {
+      dirty: serializeMohenWorkspace(readMohenWorkspace(project)) !== snapshot,
+      baseVersion: version,
+    });
+  } catch {
+    // Browser cache is best-effort; the project file is the durable copy.
+  }
+}
+
+export function setMohenChatDraft(project: string, chatId: string, draft: string): boolean {
+  const workspace = readMohenWorkspace(project);
+  const chat = workspace.chats.find((item) => item.id === chatId);
+  if (!chat) return false;
+  if ((chat.draft ?? "") === draft) return true;
+  chat.draft = draft;
+  return writeMohenWorkspace(project, workspace);
 }
 
 export function activeMohenChat(workspace: MohenWorkspace): MohenChat {
@@ -188,7 +292,11 @@ export function addMohenReference(
     : { ok: false, message: "浏览器本地存储不可用，未能保存引用。" };
 }
 
-export function recordMohenMessage(project: string, text: string): boolean {
+export function recordMohenMessage(
+  project: string,
+  text: string,
+  scope?: MohenMessage["scope"],
+): boolean {
   const workspace = readMohenWorkspace(project),
     chat = activeMohenChat(workspace);
   if (!text.trim() && !chat.pending.length && !chat.pendingAssets?.length) return false;
@@ -197,8 +305,38 @@ export function recordMohenMessage(project: string, text: string): boolean {
     text: text.trim() || "请参考位置引用。",
     references: chat.pending.slice(),
     assets: chat.pendingAssets?.slice(),
+    scope,
+    createdAt: new Date().toISOString(),
   });
+  chat.draft = "";
   chat.pending = [];
   chat.pendingAssets = [];
   return writeMohenWorkspace(project, workspace);
+}
+
+/** The current conversation only. Prefer unsent content; otherwise reuse the last
+ * recorded request instead of exporting an empty instruction. Bound older history. */
+export function buildMohenRequest(
+  project: string,
+  composition: string,
+  time: number,
+  chat: MohenChat,
+  historyLimit = 5,
+) {
+  const hasDraft = Boolean(chat.draft?.trim() || chat.pending.length || chat.pendingAssets?.length);
+  const latest = hasDraft ? undefined : chat.messages.at(-1);
+  if (!hasDraft && !latest) return null;
+  const history = latest ? chat.messages.slice(0, -1) : chat.messages;
+  return {
+    schema: "mohen.native.ai-context.v2",
+    project,
+    conversation: { id: chat.id, name: chat.name },
+    composition: latest?.scope?.composition ?? composition,
+    time: latest?.scope?.time ?? time,
+    instruction: latest?.text ?? (chat.draft?.trim() || "请参考位置引用。"),
+    references: latest?.references ?? chat.pending,
+    assets: latest?.assets ?? chat.pendingAssets ?? [],
+    messages: historyLimit > 0 ? history.slice(-historyLimit) : [],
+    omittedMessages: Math.max(0, history.length - historyLimit),
+  };
 }
