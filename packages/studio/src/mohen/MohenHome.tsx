@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StudioApp } from "../App";
 import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
 import { studioApiFetch } from "../utils/studioApiFetch";
@@ -11,6 +11,7 @@ import {
   SidebarSimple,
   ArrowUpRight,
   FilmSlate,
+  FolderOpen,
   Star,
   X,
   Waveform,
@@ -69,6 +70,36 @@ function MohenHome() {
     [format, setFormat] = useState<"landscape" | "portrait">("portrait"),
     [submitting, setSubmitting] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const projectsRef = useRef<HTMLElement>(null);
+  const projectsRequested = useRef(false);
+  const searchRequested = useRef(false);
+  const openProjectSearch = useCallback(() => {
+    if (searchRef.current) searchRef.current.focus();
+    else {
+      searchRequested.current = true;
+      setCollapsed(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (!collapsed && searchRequested.current) {
+      searchRequested.current = false;
+      searchRef.current?.focus();
+    }
+  }, [collapsed]);
+  useEffect(() => {
+    if (section === "home" && projectsRequested.current) {
+      projectsRequested.current = false;
+      projectsRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [section]);
+  function showProjects() {
+    setQuery("");
+    if (section === "home") projectsRef.current?.scrollIntoView({ block: "start" });
+    else {
+      projectsRequested.current = true;
+      setSection("home");
+    }
+  }
   async function refresh() {
     setBusy(true);
     setErr("");
@@ -90,13 +121,12 @@ function MohenHome() {
     const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCollapsed(false);
-        requestAnimationFrame(() => searchRef.current?.focus());
+        openProjectSearch();
       }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, []);
+  }, [openProjectSearch]);
   function open(p: Project) {
     startAutoRecordingOnOpen(p.id);
     setStored(recentKey, [p.id, ...stored(recentKey).filter((x) => x !== p.id)].slice(0, 20));
@@ -142,6 +172,16 @@ function MohenHome() {
   return (
     <div className={"mohen-home" + (collapsed ? " collapsed" : "")}>
       <aside className="mohen-home-nav">
+        <button
+          className="mohen-home-nav-toggle"
+          title={collapsed ? "展开导航" : "收起导航"}
+          aria-label={collapsed ? "展开导航" : "收起导航"}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          <SidebarSimple size={18} />
+          {!collapsed && <span>WORKSPACE</span>}
+        </button>
         <div className="mohen-home-brand">
           <WorkMark />
           {!collapsed && (
@@ -150,14 +190,8 @@ function MohenHome() {
               <small>个人视频创作工作台</small>
             </div>
           )}
-          <button
-            title={collapsed ? "展开导航" : "收起导航"}
-            onClick={() => setCollapsed(!collapsed)}
-          >
-            <SidebarSimple size={18} />
-          </button>
         </div>
-        {!collapsed && (
+        {!collapsed ? (
           <div className="mohen-home-search">
             <MagnifyingGlass size={17} />
             <input
@@ -172,6 +206,15 @@ function MohenHome() {
             />
             <kbd>Ctrl + K</kbd>
           </div>
+        ) : (
+          <button
+            className="mohen-home-search-trigger"
+            title="搜索项目"
+            aria-label="搜索项目"
+            onClick={openProjectSearch}
+          >
+            <MagnifyingGlass size={19} />
+          </button>
         )}
         <div className="mohen-home-navlinks">
           {(
@@ -194,7 +237,23 @@ function MohenHome() {
               {!collapsed && <span>{label}</span>}
             </button>
           ))}
+          <button title="项目" aria-label="项目" onClick={showProjects}>
+            <FolderOpen size={19} />
+            {!collapsed && <span>项目</span>}
+          </button>
         </div>
+        <button
+          className="mohen-create-primary mohen-home-nav-create"
+          aria-label="新建项目"
+          title="新建项目"
+          onClick={() => {
+            setCreate(true);
+            setErr("");
+          }}
+        >
+          <Plus size={17} />
+          {!collapsed && <span>新建项目</span>}
+        </button>
         {!collapsed && (
           <>
             <div className="mohen-nav-heading">
@@ -210,7 +269,7 @@ function MohenHome() {
               </button>
             </div>
             <div className="mohen-nav-projects">
-              {projects.map((p) => (
+              {projects.filter(filter).map((p) => (
                 <button
                   key={p.id}
                   onClick={() => open(p)}
@@ -349,7 +408,7 @@ function MohenHome() {
           </>
         )}
         {section !== "tools" ? (
-          <section className="mohen-home-project-section">
+          <section className="mohen-home-project-section" ref={section === "home" ? projectsRef : undefined}>
             <div className="mohen-home-section-title">
               <div>
                 <span>{section === "inspiration" ? "SAVED / 收藏" : "WORKSPACE / 工作区"}</span>
