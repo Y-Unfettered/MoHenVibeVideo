@@ -554,3 +554,52 @@
   .mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button{padding:4px 7px;font-size:11.5px}
   .mohen-edit-shell .mh-assets-panel .mh-asset-caption span{font-size:11.5px}
 }
+/* ============================================================
+   V12-NIGHT-006A: preview player bar vs prototype (measured).
+   Prototype editor (.shell, 1920 & 1366 identical): .player
+   h48, padding 0 10, gap 5, bg #181b1f, border-top #252a30;
+   .player-time 600 12px ui-monospace #edac7c, duration span
+   500 10px #717a86 margin-left 7; .player-middle gap 3 with
+   .iconbtn 25x27 r6 #969ca8 icon 17 and .play 32 circle
+   #eaae81 icon 17; .right gap 5: mute iconbtn + .select
+   60x31, 12px #b8bec7 on #23272d, border #363d45, r6;
+   .stage padding 15/14/22. No seek bar in the prototype:
+   the native seek row is kept (entry + drag behaviour) and
+   kept native (006A2: seek 24 + control row 35).
+   Presentation only; every native entry stays.
+   ============================================================ */
+.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{padding:15px 14px 22px}
+.mohen-edit-shell .mh-player-controls{padding:0 10px}
+/* seek row (006A2): native control, real 24px click/drag target,
+   native accent-color played fill kept (no appearance:none) */
+.mohen-edit-shell .mh-player-controls>div:first-child{height:24px;padding:0}
+.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]{height:24px;accent-color:#edac7c}
+.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]:disabled{opacity:.3}
+/* control row */
+.mohen-edit-shell .mh-player-controls>div:nth-child(2){height:35px;padding:0}
+/* time display (prototype .player-time); scoped so the speed
+   button, which also carries .font-mono, is not restyled */
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono{font:600 12px ui-monospace,SFMono-Regular,Consolas,monospace;color:#edac7c}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono:hover{background:transparent;color:#f5bd96}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(2){margin:0 3px 0 7px}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(2),
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(3){font-size:10px;font-weight:500;color:#717a86}
+/* play (prototype .play 32, icon 17) */
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"],
+.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]{width:32px!important;height:32px!important}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"]>span,
+.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]>span{width:17px;height:17px}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"] svg,
+.mohen-edit-shell .mh-player-controls button[aria-label="Pause"] svg{width:17px;height:17px}
+/* right group (prototype .right gap 5, .iconbtn 25x27 icon 17) */
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child{gap:5px}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button:not([aria-label="Playback speed"]){width:25px;height:27px;color:#969ca8}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button:not([aria-label="Playback speed"]) svg{width:17px;height:17px}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button[aria-pressed="true"]{color:#edac7c}
+/* speed as prototype .select; native menu behaviour unchanged */
+.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]{width:60px;min-width:60px;height:31px;padding:5px 7px;background:#23272d;border:1px solid #363d45;border-radius:6px;color:#b8bec7;font:400 12px Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]:hover{background:#2b3036;color:#f8f8fa}
+/* volume slider fill follows the accent (hover-expand kept) */
+.mohen-edit-shell .mh-player-controls .hf-preview-volume-range{accent-color:#edac7c}
+.mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child{background:#343a43}
+.mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child>div{background:#edac7c}
