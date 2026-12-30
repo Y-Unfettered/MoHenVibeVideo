@@ -508,3 +508,42 @@
 .mohen-edit-shell .mh-header-project strong{font-size:14px}
 @media(max-height:830px){.mohen-edit-shell .mh-studio-header{height:53px}}
 @media(max-width:1400px){.mohen-edit-shell .mh-step{padding:0 8px;gap:6px;font-size:12px}}
+
+/* ============================================================
+   V12-NIGHT-006D final gap pass (measured vs prototype shell).
+   Remaining real gaps only; header/stage/nav (006C), player
+   (006A), assets/rail (006B), chat/captions/property (003)
+   already at parity. Presentation only, entries untouched.
+   - preview meta: proto .center-top 43 pad0/10 fs12 strong13
+     (was 36 / fs11)
+   - timeline top: proto .timeline-top 40 pad0/10 (was 33);
+     ruler 27 (was 24); clip label fs11 (was 10.5 native)
+   - header text buttons: proto .btn bg#23272d border#353b43
+     fs13 fw550 (was transparent 12.5/400); export fw720
+   - dock tab label fs13, active fw650 (proto .tabbar button;
+     container keeps panel-head 43 from 002A)
+   - chat compose margin 0/10/13 r10, user bubble #30343a
+     r10/10/3/10 maxw95% (proto .chat-compose/.chat-item.user)
+   - focus outline-offset 2 (proto :focus-visible)
+   Known non-CSS gaps: track-label gutter 177 vs proto 133 and
+   track row 38 vs 40 are layout state; left chat width and
+   right panel width are Dock state. Listed, not forced.
+   ============================================================ */
+.mohen-edit-shell button:focus-visible,.mohen-edit-shell input:focus-visible,.mohen-edit-shell textarea:focus-visible,.mohen-edit-shell select:focus-visible{outline-offset:2px}
+.mohen-edit-shell .mh-preview-meta{height:43px;padding:0 10px;font-size:12px}
+.mohen-edit-shell .mh-preview-meta b{font-size:13px;color:#e5e7eb}
+.mohen-edit-shell [data-studio-timeline]>div:first-child>div:first-child{height:40px}
+.mohen-edit-shell [data-studio-timeline]>div:first-child>div:first-child>div{height:40px;padding:0 10px}
+.mohen-edit-shell [data-studio-timeline] .sticky[class~="top-0"]{height:27px!important}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip__label{font-size:11px!important}
+.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn){background:#23272d;border:1px solid #353b43;font-size:13px;font-weight:550}
+.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn):hover{background:#30363d}
+.mohen-edit-shell .mh-export{font-weight:720!important}
+.mohen-edit-shell .hf-dock .dv-tab{font-size:13px}
+.mohen-edit-shell .hf-dock .dv-tab.dv-active-tab{font-weight:650}
+.mohen-edit-shell .mohen-compose{margin:0 10px 13px;border-radius:10px}
+.mohen-edit-shell .mohen-history article{max-width:95%;background:#30343a;border-color:#414750;border-radius:10px 10px 3px 10px;padding:10px 12px}
+@media(max-width:1400px){
+  .mohen-edit-shell .mohen-compose{margin:0 8px 10px}
+  .mohen-edit-shell .hf-dock .hf-dock-tab-label{font-size:12px}
+}
