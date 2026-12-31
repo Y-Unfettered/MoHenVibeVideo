@@ -6,12 +6,14 @@ import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import type { RenderJob } from "./useRenderQueue";
+import { renderLabels, type RenderLocale } from "./renderLabels";
 
 interface RenderQueueItemProps {
   job: RenderJob;
   projectId: string;
   onDelete: () => void;
   onCancel: () => void;
+  locale?: RenderLocale;
 }
 
 /** Static frame extracted once via hidden video + canvas. */
@@ -21,7 +23,9 @@ export const RenderQueueItem = memo(function RenderQueueItem({
   projectId,
   onDelete,
   onCancel,
+  locale = "en",
 }: RenderQueueItemProps) {
+  const t = renderLabels(locale);
   const [hovered, setHovered] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -65,7 +69,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
           type="button"
           onClick={isComplete ? handleOpen : undefined}
           disabled={!isComplete}
-          aria-label={isComplete ? `Open ${job.filename} in a new tab` : undefined}
+          aria-label={isComplete ? t.openInTab(job.filename) : undefined}
           className={[
             "w-20 h-[45px] rounded-md overflow-hidden bg-input shrink-0 relative",
             "outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent",
@@ -98,7 +102,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
           )}
         </button>
 
-        <RenderQueueInfo job={job} />
+        <RenderQueueInfo job={job} locale={locale} />
 
         {/* Actions — always visible to prevent layout shifts */}
         <div className="flex items-center gap-1.5 shrink-0">
@@ -111,7 +115,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
                 onCancel();
               }}
             >
-              Cancel
+              {t.cancel}
             </Button>
           ) : confirmingDelete ? (
             <>
@@ -124,7 +128,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
                   onDelete();
                 }}
               >
-                Delete?
+                {t.deleteConfirm}
               </Button>
               <Button
                 size="sm"
@@ -134,7 +138,7 @@ export const RenderQueueItem = memo(function RenderQueueItem({
                   setConfirmingDelete(false);
                 }}
               >
-                Keep
+                {t.keep}
               </Button>
             </>
           ) : (
@@ -142,12 +146,12 @@ export const RenderQueueItem = memo(function RenderQueueItem({
               {/* The tooltip explains the control whether or not it is
                   reachable; `disabled:` on the shared Button keeps pointer
                   events alive precisely so a disabled one can still say why. */}
-              <Tooltip label={isComplete ? "Download" : "Available when the render finishes"}>
+              <Tooltip label={isComplete ? t.download : t.downloadWhenDone}>
                 <IconButton
                   size="sm"
                   onClick={handleDownload}
                   disabled={!isComplete}
-                  aria-label={`Download ${job.filename}`}
+                  aria-label={t.downloadName(job.filename)}
                   icon={
                     <svg
                       width="12"
@@ -167,14 +171,14 @@ export const RenderQueueItem = memo(function RenderQueueItem({
                   }
                 />
               </Tooltip>
-              <Tooltip label="Delete render file">
+              <Tooltip label={t.deleteFile}>
                 <IconButton
                   size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     setConfirmingDelete(true);
                   }}
-                  aria-label={`Delete ${job.filename}`}
+                  aria-label={t.deleteName(job.filename)}
                   icon={
                     <svg
                       width="12"

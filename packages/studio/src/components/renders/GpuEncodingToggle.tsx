@@ -1,13 +1,17 @@
+import { renderLabels, type RenderLocale } from "./renderLabels";
+
 export function GpuEncodingToggle({
   format,
   checked,
   disabled,
   onToggle,
+  locale = "en",
 }: {
   format: "mp4" | "webm" | "mov" | "gif";
   checked: boolean;
   disabled: boolean;
   onToggle: () => void;
+  locale?: RenderLocale;
 }) {
   // GPU encoders exist for H.264/H.265 only, so only MP4 can use one.
   if (format !== "mp4") return null;
@@ -22,7 +26,7 @@ export function GpuEncodingToggle({
         onChange={onToggle}
         className="accent-studio-accent"
       />
-      <span>Use GPU encoding</span>
+      <span>{renderLabels(locale).gpu}</span>
     </label>
   );
 }
