@@ -2,7 +2,7 @@
 
 import React, { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useTimelineAssetDropOps } from "./useTimelineAssetDropOps";
+import { useTimelineAssetDropOps, type AdoptedAssetScope } from "./useTimelineAssetDropOps";
 import { mountReactHarness } from "./domSelectionTestHarness";
 import { usePlayerStore } from "../player/store/playerStore";
 import type { TimelineElement } from "../player";
@@ -17,6 +17,7 @@ afterEach(() => {
 });
 
 type DropFn = ReturnType<typeof useTimelineAssetDropOps>["handleTimelineAssetDrop"];
+type AdoptedDropFn = ReturnType<typeof useTimelineAssetDropOps>["handleTimelineAdoptedAssetDrop"];
 type FileDropFn = ReturnType<typeof useTimelineAssetDropOps>["handleTimelineFileDrop"];
 type CompositionDropFn = ReturnType<
   typeof useTimelineAssetDropOps
@@ -36,6 +37,9 @@ function renderDropHook(
     vi.fn().mockResolvedValue({ ok: true, json: async () => ({ content: sourceContent }) }),
   );
   let drop: DropFn | null = null;
+  let adoptedDrop: AdoptedDropFn | null = null;
+  const recordEdit = vi.fn().mockResolvedValue(undefined);
+  const reloadPreview = vi.fn();
   let fileDrop: FileDropFn | null = null;
   let compositionDrop: CompositionDropFn | null = null;
   function Harness() {
@@ -45,18 +49,22 @@ function renderDropHook(
       timelineElements,
       showToast: vi.fn(),
       writeProjectFile,
-      recordEdit: vi.fn().mockResolvedValue(undefined),
-      reloadPreview: vi.fn(),
+      recordEdit,
+      reloadPreview,
       uploadProjectFiles,
       checkEditable,
     });
     drop = handlers.handleTimelineAssetDrop;
+    adoptedDrop = handlers.handleTimelineAdoptedAssetDrop;
     fileDrop = handlers.handleTimelineFileDrop;
     compositionDrop = handlers.handleTimelineCompositionDrop;
     return null;
   }
   mountReactHarness(<Harness />);
   return Object.assign(() => drop!, {
+    adopted: () => adoptedDrop!,
+    recordEdit,
+    reloadPreview,
     file: () => fileDrop!,
     composition: () => compositionDrop!,
   });
@@ -367,5 +375,110 @@ describe("useTimelineAssetDropOps handleTimelineAssetDrop", () => {
     expect(uploadProjectFiles).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(writeProjectFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("adopted asset native placement", () => {
+  const source =
+    '<main data-composition-id="scene" data-duration="10" data-width="1920" data-height="1080"></main>';
+
+  const scope = (isCurrent: () => boolean): AdoptedAssetScope => ({
+    projectId: "project",
+    compositionPath: "index.html",
+    isCurrent,
+  });
+
+  it("refuses a native handler with the wrong captured project or composition", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    const hook = renderDropHook(source, write);
+    for (const wrong of [
+      { ...scope(() => true), projectId: "other" },
+      { ...scope(() => true), compositionPath: "other.html" },
+    ]) {
+      await expect(
+        hook.adopted()("assets/global/example.png", { start: 2.25, track: 0 }, wrong),
+      ).resolves.toBeUndefined();
+    }
+    expect(write).not.toHaveBeenCalled();
+    expect(hook.recordEdit).not.toHaveBeenCalled();
+  });
+
+  it("uses the existing native insertion instead of uploading the copied file again", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    const upload = vi.fn().mockResolvedValue([]);
+    const hook = renderDropHook(source, write, [], undefined, upload);
+    let inserted: TimelineElement | undefined;
+    await act(async () => {
+      inserted = await hook.adopted()(
+        "assets/global/example.png",
+        { start: 2.25, track: 0 },
+        scope(() => true),
+      );
+    });
+    expect(inserted?.start).toBe(2.25);
+    expect(upload).not.toHaveBeenCalled();
+    expect(write).toHaveBeenCalledOnce();
+    const [path, after] = write.mock.calls[0] as [string, string];
+    expect(path).toBe("index.html");
+    expect(after).toContain('src="assets/global/example.png"');
+    expect(after).toContain('data-start="2.25"');
+    expect(hook.recordEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: "Add timeline asset",
+        files: { "index.html": { before: source, after } },
+      }),
+    );
+    expect(hook.reloadPreview).toHaveBeenCalledOnce();
+  });
+
+  it("stops a retained request that becomes stale during the serialized source read before writing or recording history", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    const hook = renderDropHook(source, write);
+    let current = true;
+    let beginRead!: () => void;
+    const readStarted = new Promise<void>((resolve) => {
+      beginRead = resolve;
+    });
+    let releaseRead!: () => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        beginRead();
+        await new Promise<void>((resolve) => {
+          releaseRead = resolve;
+        });
+        return { ok: true, json: async () => ({ content: source }) };
+      }),
+    );
+    const result = hook.adopted()(
+      "assets/global/example.png",
+      { start: 2.25, track: 0 },
+      scope(() => current),
+    );
+    await readStarted;
+    current = false;
+    releaseRead();
+    await expect(result).resolves.toBeUndefined();
+    expect(write).not.toHaveBeenCalled();
+    expect(hook.recordEdit).not.toHaveBeenCalled();
+    expect(hook.reloadPreview).not.toHaveBeenCalled();
+  });
+
+  it("keeps the original completed write/history but avoids selecting or reloading another project", async () => {
+    let current = true;
+    const write = vi.fn(async () => {
+      current = false;
+    });
+    const hook = renderDropHook(source, write);
+    await expect(
+      hook.adopted()(
+        "assets/global/example.png",
+        { start: 2.25, track: 0 },
+        scope(() => current),
+      ),
+    ).resolves.toEqual(expect.objectContaining({ start: 2.25 }));
+    expect(write).toHaveBeenCalledOnce();
+    expect(hook.recordEdit).toHaveBeenCalledOnce();
+    expect(hook.reloadPreview).not.toHaveBeenCalled();
   });
 });

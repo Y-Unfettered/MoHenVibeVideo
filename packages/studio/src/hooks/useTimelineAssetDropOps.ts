@@ -6,6 +6,7 @@ import { useCallback, type MutableRefObject, type RefObject } from "react";
 import type { TimelineElement } from "../player";
 import type { TimelineDropPlacement } from "../player/components/timelineCallbacks";
 import { resolveDropTrack } from "../utils/timelineDropTrackInsert";
+import { isAudioTimelineElement } from "../utils/timelineInspector";
 import {
   buildTimelineAssetId,
   buildTimelineAssetInsertHtml,
@@ -61,6 +62,48 @@ function timelineDropTarget(
   };
 }
 
+/** Reserve a new authored lane rather than letting a busy row move the captured
+ * playhead time. Read the locked transaction's latest source, not only the
+ * preview-derived elements (which can lag the previous adopted insertion).
+ * Visual drops prefer the first free index; audio stays after existing visuals.
+ * No existing authored lane is renumbered, including hidden/locked clips. */
+function freeAdoptedTrack(
+  source: string,
+  authoredElements: TimelineElement[],
+  audio: boolean,
+): number {
+  const occupied = new Set<number>();
+  let lastVisual = -1;
+  const occupy = (track: number, isAudio: boolean) => {
+    const lane = Number.isFinite(track) ? Math.trunc(track) : 0;
+    occupied.add(lane);
+    if (!isAudio) lastVisual = Math.max(lastVisual, lane);
+  };
+  for (const element of authoredElements) {
+    occupy(element.track, isAudioTimelineElement(element));
+  }
+  const doc = new DOMParser().parseFromString(source, "text/html");
+  for (const element of doc.querySelectorAll("[data-track-index], [data-start]")) {
+    occupy(
+      Number(element.getAttribute("data-track-index") ?? 0),
+      isAudioTimelineElement({
+        tag: element.tagName,
+        src: element.getAttribute("src") ?? undefined,
+      }),
+    );
+  }
+  let lane = audio ? lastVisual + 1 : 0;
+  while (occupied.has(lane)) lane += 1;
+  return lane;
+}
+
+/** Identity captured by the host before the asynchronous adoption request. */
+export interface AdoptedAssetScope {
+  projectId: string;
+  compositionPath: string;
+  isCurrent: () => boolean;
+}
+
 interface UseTimelineAssetDropOpsOptions {
   projectIdRef: MutableRefObject<string | null>;
   activeCompPath: string | null;
@@ -98,7 +141,9 @@ export function useTimelineAssetDropOps({
       placement: TimelineDropPlacement,
       durationOverride?: number,
       gesture: DropGesture = { placed: [], onNewTrack: false },
+      isCurrentScope?: () => boolean,
     ): Promise<TimelineElement | undefined> => {
+      if (isCurrentScope && !isCurrentScope()) return undefined;
       if (isRecordingRef?.current) {
         showToast("Cannot edit timeline while recording", "error");
         return undefined;
@@ -139,13 +184,34 @@ export function useTimelineAssetDropOps({
         let track = 0;
         let start = normalizedStart;
         const insertAsset = (originalContent: string) => {
+          // The media probes and serialized file read may outlive the
+          // originating composition. For adoption, stop before writing to disk.
+          if (isCurrentScope && !isCurrentScope()) {
+            throw new Error("The project or composition changed before insertion");
+          }
           newId = buildTimelineAssetId(assetPath, collectHtmlIds(originalContent));
+          // The adoption action promises the exact time. Native drag/drop is
+          // still free to snap to the nearest unoccupied time on its aimed lane.
+          // Here choose an unused authored lane from current source and pass it
+          // through native row placement with authored display/track IDs aligned.
+          const authoredElements = isCurrentScope
+            ? fileElements.map((element) => ({
+                ...element,
+                track: element.authoredTrack ?? element.track,
+              }))
+            : fileElements;
+          const dropPlacement = isCurrentScope
+            ? {
+                start: normalizedStart,
+                track: freeAdoptedTrack(originalContent, authoredElements, kind === "audio"),
+              }
+            : placement;
           const resolved = resolveDropTrack({
             source: originalContent,
             // Rows and insertRow count the rows the timeline shows; a track this drop opened has no others.
-            elements: gesture.onNewTrack ? [] : fileElements,
+            elements: gesture.onNewTrack ? [] : authoredElements,
             placed: gesture.placed,
-            placement,
+            placement: dropPlacement,
             dropped: {
               id: newId,
               tag,
@@ -155,6 +221,9 @@ export function useTimelineAssetDropOps({
           });
           track = writtenTrackIndex(resolved.track);
           start = resolved.start;
+          if (isCurrentScope && (start !== normalizedStart || track !== dropPlacement.track)) {
+            throw new Error("Cannot insert adopted asset at the captured playhead");
+          }
           return extendRootDurationInSource(
             insertTimelineAssetIntoSource(
               resolved.source,
@@ -178,7 +247,7 @@ export function useTimelineAssetDropOps({
           );
         };
 
-        await saveProjectFilesWithHistory({
+        const changedPaths = await saveProjectFilesWithHistory({
           projectId: pid,
           label: "Add timeline asset",
           files: { [targetPath]: insertAsset },
@@ -187,10 +256,15 @@ export function useTimelineAssetDropOps({
           recordEdit,
         });
 
-        selectAndRevealTimelineElement(deriveTimelineStoreKeyForDomId(newId, targetPath));
-        forceReloadSdkSession?.();
-        reloadPreview();
-        const lane = placement.insertRow == null ? placement.track : track;
+        if (isCurrentScope && !changedPaths.includes(targetPath)) return undefined;
+        // A completed write belongs to its original project/history. Don't
+        // disturb the now-active project's selection or preview if it switched.
+        if (!isCurrentScope || isCurrentScope()) {
+          selectAndRevealTimelineElement(deriveTimelineStoreKeyForDomId(newId, targetPath));
+          forceReloadSdkSession?.();
+          reloadPreview();
+        }
+        const lane = isCurrentScope || placement.insertRow != null ? track : placement.track;
         return {
           id: newId,
           tag,
@@ -202,7 +276,7 @@ export function useTimelineAssetDropOps({
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Failed to drop asset onto timeline";
-        showToast(message);
+        if (!isCurrentScope || isCurrentScope()) showToast(message);
         return undefined;
       }
     },
@@ -225,6 +299,23 @@ export function useTimelineAssetDropOps({
       await dropAssetAt(assetPath, placement, durationOverride);
     },
     [dropAssetAt],
+  );
+
+  // Adoption uses the exact same native insertion and history transaction.
+  // Unlike the existing drag/drop callback, expose the result to the host so
+  // a rejected placement is not reported as successful after copying a file.
+  const handleTimelineAdoptedAssetDrop = useCallback(
+    (assetPath: string, placement: TimelineDropPlacement, scope: AdoptedAssetScope) => {
+      // The native handlers are stable wrappers per project. Verify the
+      // captured identity against this particular native handler as well as
+      // the host epoch: even an update to a newer render must not redirect it.
+      const isCurrentScope = () =>
+        scope.isCurrent() &&
+        projectIdRef.current === scope.projectId &&
+        activeCompPath === scope.compositionPath;
+      return dropAssetAt(assetPath, placement, undefined, undefined, isCurrentScope);
+    },
+    [dropAssetAt, activeCompPath, projectIdRef],
   );
 
   // fallow-ignore-next-line complexity
@@ -327,5 +418,10 @@ export function useTimelineAssetDropOps({
     ],
   );
 
-  return { handleTimelineAssetDrop, handleTimelineFileDrop, handleTimelineCompositionDrop };
+  return {
+    handleTimelineAssetDrop,
+    handleTimelineAdoptedAssetDrop,
+    handleTimelineFileDrop,
+    handleTimelineCompositionDrop,
+  };
 }
