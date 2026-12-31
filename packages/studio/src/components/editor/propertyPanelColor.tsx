@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "../../icons/SystemIcons";
@@ -49,6 +50,7 @@ function ColorSlider({
   onInteractionEnd: () => void;
   onInteractionCancel: () => void;
 }) {
+  const t = useFlatInspectorText();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const percent = ((value - min) / (max - min)) * 100;
 
@@ -67,14 +69,14 @@ function ColorSlider({
   return (
     <div className="grid gap-1.5">
       <div className="flex items-center justify-between">
-        <span className={LABEL}>{label}</span>
+        <span className={LABEL}>{t(label)}</span>
         <span className="text-[10px] font-medium text-neutral-400">{displayValue}</span>
       </div>
       <div
         ref={trackRef}
         role="slider"
         tabIndex={disabled ? -1 : 0}
-        aria-label={label}
+        aria-label={t(label)}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
@@ -164,6 +166,7 @@ export function ColorField({
   onPreview?: (nextValue: string) => void;
   onCommit: (nextValue: string) => void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -326,7 +329,7 @@ export function ColorField({
         <div
           ref={panelRef}
           role="dialog"
-          aria-label={`${label} color picker`}
+          aria-label={t(`${label} color picker`)}
           tabIndex={-1}
           className="fixed z-9999 w-[292px] overflow-hidden rounded-2xl border border-neutral-700 bg-neutral-950 shadow-2xl shadow-black/50 outline-hidden"
           style={{
@@ -336,8 +339,10 @@ export function ColorField({
         >
           <div className="flex items-center justify-between border-b border-neutral-800 px-3 py-2">
             <div className="min-w-0">
-              <div className="truncate text-[11px] font-medium text-neutral-100">{label}</div>
-              <div className="text-[9px] uppercase tracking-[0.16em] text-neutral-600">Color</div>
+              <div className="truncate text-[11px] font-medium text-neutral-100">{t(label)}</div>
+              <div className="text-[9px] uppercase tracking-[0.16em] text-neutral-600">
+                {t("Color")}
+              </div>
             </div>
             <button
               type="button"
@@ -346,7 +351,7 @@ export function ColorField({
                 setOpen(false);
               }}
               className="flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-900 hover:text-neutral-200"
-              aria-label="Close color picker"
+              aria-label={t("Close color picker")}
             >
               <X size={13} />
             </button>
@@ -464,12 +469,12 @@ export function ColorField({
   if (flat) {
     return (
       <div className="flex min-h-[30px] items-center justify-between">
-        <span className="text-[11px] text-panel-text-2">{label}</span>
+        <span className="text-[11px] text-panel-text-2">{t(label)}</span>
         <button
           type="button"
           data-flat-color-trigger="true"
           disabled={disabled}
-          aria-label={`Pick ${label.toLowerCase()} color`}
+          aria-label={t(`Pick ${label.toLowerCase()} color`)}
           ref={buttonRef}
           onClick={openPicker}
           className="flex items-center gap-2 disabled:cursor-not-allowed"
@@ -486,7 +491,7 @@ export function ColorField({
               data-color-mixed-indicator="true"
               className="rounded-sm bg-panel-hover px-1.5 py-0.5 text-[9px] font-medium text-panel-text-4"
             >
-              Mixed
+              {t("Mixed")}
             </span>
           )}
         </button>
@@ -498,7 +503,7 @@ export function ColorField({
   return (
     <div className="grid min-w-0 gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className={LABEL}>{label}</span>
+        <span className={LABEL}>{t(label)}</span>
         {onReset && (
           <button
             type="button"
@@ -513,7 +518,7 @@ export function ColorField({
       <button
         type="button"
         disabled={disabled}
-        aria-label={`Pick ${label.toLowerCase()} color`}
+        aria-label={t(`Pick ${label.toLowerCase()} color`)}
         ref={buttonRef}
         onClick={openPicker}
         className={`${FIELD} flex items-center gap-3 text-left hover:border-neutral-700 disabled:cursor-not-allowed ${open ? "border-neutral-600" : ""}`}

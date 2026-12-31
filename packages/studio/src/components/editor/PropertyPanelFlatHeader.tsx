@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import { HiddenToggleIcon, hiddenToggleVerb } from "../../player/components/hiddenToggle";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 import { ClipboardList, Film, Square, Type, X } from "../../icons/SystemIcons";
@@ -36,6 +37,8 @@ export function PropertyPanelFlatHeader({
   onUngroup?: () => void;
   showUngroup: boolean;
 }) {
+  const t = useFlatInspectorText();
+  const keys = useStudioKeys();
   const track = useTrackDesignInput();
   const Icon = ICON_BY_KIND[elementKind];
   const visibilityLabel = `${hiddenToggleVerb(asMute, hidden)} element`;
@@ -55,8 +58,8 @@ export function PropertyPanelFlatHeader({
         {showUngroup && (
           <button
             type="button"
-            aria-label="Ungroup"
-            title={`Ungroup (${keyHint("ungroup", useStudioKeys())})`}
+            aria-label={t("Ungroup")}
+            title={`${t("Ungroup")} (${keyHint("ungroup", keys)})`}
             onClick={() => {
               track("button", "Ungroup");
               onUngroup?.();
@@ -78,8 +81,8 @@ export function PropertyPanelFlatHeader({
         {onToggleHidden && (
           <button
             type="button"
-            aria-label={visibilityLabel}
-            title={visibilityLabel}
+            aria-label={t(visibilityLabel)}
+            title={t(visibilityLabel)}
             onClick={() => {
               track("toggle", "Element visibility");
               onToggleHidden();
@@ -90,8 +93,8 @@ export function PropertyPanelFlatHeader({
         )}
         <button
           type="button"
-          aria-label="Copy element info to clipboard"
-          title={copied ? "Copied!" : "Copy element info for any AI agent"}
+          aria-label={t("Copy element info to clipboard")}
+          title={t(copied ? "Copied!" : "Copy element info for any AI agent")}
           onClick={() => {
             track("button", "Copy element info");
             onCopy();
@@ -102,7 +105,7 @@ export function PropertyPanelFlatHeader({
         </button>
         <button
           type="button"
-          aria-label="Clear selection"
+          aria-label={t("Clear selection")}
           onClick={() => {
             track("button", "Clear selection");
             onClear();

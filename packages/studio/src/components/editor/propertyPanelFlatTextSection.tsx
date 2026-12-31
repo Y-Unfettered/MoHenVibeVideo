@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import type { PropertyPanelProps } from "./propertyPanelTypes";
 import { useEffect, useState } from "react";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
@@ -60,6 +61,7 @@ function FlatTextFieldEditor({
   onPreviewTextFieldStyle?: (fieldKey: string, property: string, value: string) => void;
   autoFocus?: boolean;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   const weight = getTextStyleValue(field, styles, "font-weight", "400");
   const weightOptions = detectAvailableWeights(
@@ -75,7 +77,7 @@ function FlatTextFieldEditor({
         {({ value, onCommit }) => (
           <TextAreaField
             flat
-            label="Content"
+            label={t("Content")}
             value={value ?? field.value}
             autoFocus={autoFocus}
             onCommit={onCommit ?? ((next) => onSetText(next, field.key))}
@@ -113,7 +115,7 @@ function FlatTextFieldEditor({
           }
           style={{ fontSize: 11 }}
         >
-          Weight
+          {t("Weight")}
         </span>
         <label className="flex items-center gap-1.5 border-b border-panel-border-input/50 pb-px hover:border-panel-border-input">
           <select
@@ -129,7 +131,7 @@ function FlatTextFieldEditor({
             {(weightOptions.includes(weight) ? weightOptions : [weight, ...weightOptions]).map(
               (option) => (
                 <option key={option} value={option}>
-                  {WEIGHT_LABELS[option] ?? option}
+                  {t(WEIGHT_LABELS[option] ?? option)}
                 </option>
               ),
             )}
@@ -256,6 +258,7 @@ export function FlatTextSection({
   | "onAddTextField"
   | "onRemoveTextField"
 >) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   const [activeFieldKey, setActiveFieldKey] = useState<string | null>(
     element.textFields[0]?.key ?? null,
@@ -341,7 +344,7 @@ export function FlatTextSection({
         className="mt-0.5 flex items-center gap-[5px] text-[10px] text-panel-text-4 hover:text-panel-text-2"
       >
         <Plus size={10} />
-        Add text field
+        {t("Add text field")}
       </button>
     </div>
   );
@@ -370,11 +373,12 @@ export function FlatTextLayerList({
   onAdd: () => void;
   onRemove: (fieldKey: string) => void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   return (
     <div className="mb-2 border-l-2 border-panel-border-input py-0.5 pl-[10px]">
       <div className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-panel-text-5">
-        Text layers
+        {t("Text layers")}
       </div>
       <div className="space-y-1">
         {fields.map((field, index) => {
@@ -394,7 +398,7 @@ export function FlatTextLayerList({
                 style={{ backgroundColor: getTextFieldColor(field, styles) }}
               />
               <span className="min-w-0 flex-1 truncate text-[11px] text-panel-text-1">
-                {formatTextFieldPreview(field.value) || `Text ${index + 1}`}
+                {formatTextFieldPreview(field.value) || `${t("Text")} ${index + 1}`}
               </span>
               <span className="shrink-0 font-mono text-[9px] text-panel-text-4">
                 {field.tagName}
@@ -403,7 +407,7 @@ export function FlatTextLayerList({
                 <button
                   type="button"
                   data-flat-text-layer-remove="true"
-                  aria-label="Remove text field"
+                  aria-label={t("Remove text field")}
                   onClick={(e) => {
                     e.stopPropagation();
                     track("button", "Remove text field");
@@ -428,7 +432,7 @@ export function FlatTextLayerList({
         className="mt-1 flex items-center gap-[5px] text-[10px] text-panel-text-4 hover:text-panel-text-2"
       >
         <Plus size={10} />
-        Add text field
+        {t("Add text field")}
       </button>
     </div>
   );

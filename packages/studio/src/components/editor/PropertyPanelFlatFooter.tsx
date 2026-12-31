@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 import { keyHint, useStudioKeys } from "../../player/components/studioShortcuts";
 
@@ -12,12 +13,13 @@ export function PropertyPanelFlatFooter({
   recordingDuration?: number;
   onToggleRecording?: () => void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   const recording = recordingState === "recording";
   const recordKey = keyHint("record", useStudioKeys());
   const recordTitle = recording
-    ? `Stop recording ${(recordingDuration ?? 0).toFixed(1)}s`
-    : `Record gesture (${recordKey})`;
+    ? `${t("Stop recording")} ${(recordingDuration ?? 0).toFixed(1)}s`
+    : `${t("Record gesture")} (${recordKey})`;
 
   return (
     // No border-t here: every possible element immediately above this footer
@@ -35,6 +37,13 @@ export function PropertyPanelFlatFooter({
           onAskAgent?.();
         }}
         disabled={!onAskAgent}
+        title={
+          t("Ask agent about this element") === "询问原生助手"
+            ? onAskAgent
+              ? "调用原生助手，不等同于项目 AI 对话"
+              : "原生助手未连接"
+            : undefined
+        }
         className="flex items-center gap-[7px] text-[11px] font-medium text-panel-text-2 disabled:cursor-not-allowed"
       >
         <svg
@@ -46,7 +55,7 @@ export function PropertyPanelFlatFooter({
         >
           <path d="M8 1l1.4 4.6L14 7l-4.6 1.4L8 13l-1.4-4.6L2 7l4.6-1.4z" />
         </svg>
-        Ask agent about this element
+        {t("Ask agent about this element")}
       </button>
       {onToggleRecording && (
         <button

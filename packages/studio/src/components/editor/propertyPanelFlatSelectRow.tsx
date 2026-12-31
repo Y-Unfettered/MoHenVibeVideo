@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import { RotateCcw } from "../../icons/SystemIcons";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 import {
@@ -33,6 +34,7 @@ export function FlatSelectRow({
   onChange: (nextValue: string) => void;
   onReset?: () => void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   const trackName = ariaLabel || label;
   const normalizedOptions = options.map((option) =>
@@ -51,7 +53,7 @@ export function FlatSelectRow({
       : normalizedOptions;
   return (
     <div className="group flex min-h-[30px] items-center justify-between">
-      <span className={`text-[11px] ${VALUE_TIER_LABEL_CLASS[tier]}`}>{label}</span>
+      <span className={`text-[11px] ${VALUE_TIER_LABEL_CLASS[tier]}`}>{t(label)}</span>
       <span className="flex items-center gap-2">
         <label
           className={`flex items-center gap-1.5 border-b pb-px ${
@@ -63,7 +65,7 @@ export function FlatSelectRow({
           <select
             value={value}
             disabled={disabled}
-            aria-label={ariaLabel || label || undefined}
+            aria-label={ariaLabel || label ? t(ariaLabel || label) : undefined}
             onChange={(e) => {
               track("select", trackName);
               onChange(e.target.value);
@@ -72,7 +74,7 @@ export function FlatSelectRow({
           >
             {renderedOptions.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.label)}
               </option>
             ))}
           </select>
@@ -90,7 +92,7 @@ export function FlatSelectRow({
           <button
             type="button"
             data-flat-select-reset="true"
-            title="Remove and fall back to default"
+            title={t("Remove and fall back to default")}
             disabled={disabled}
             onClick={() => {
               track("button", `Reset ${trackName}`);

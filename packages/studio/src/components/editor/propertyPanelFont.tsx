@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   googleFontStylesheetUrl,
@@ -194,6 +195,7 @@ export function FontFamilyField({
   onImportFonts?: (files: FileList | File[]) => Promise<ImportedFontAsset[]>;
   onCommit: (nextValue: string) => void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   const currentFamily = primaryFontFamily(value);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -416,7 +418,7 @@ export function FontFamilyField({
           type="text"
           value={query}
           disabled={disabled}
-          placeholder={lists.loaded ? "Search fonts" : "Loading Google Fonts..."}
+          placeholder={t(lists.loaded ? "Search fonts" : "Loading Google Fonts...")}
           onChange={(e) => {
             setQuery(e.target.value);
             setActiveIndex(-1);
@@ -459,7 +461,7 @@ export function FontFamilyField({
             onClick={loadBrowserLocalFonts}
             className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 text-[10px] font-medium text-neutral-400 transition-colors hover:border-neutral-600 hover:text-neutral-100 disabled:cursor-not-allowed disabled:text-text-off"
           >
-            {loadingLocalFonts ? "..." : "Local"}
+            {loadingLocalFonts ? "..." : t("Local")}
           </button>
         )}
         <button
@@ -468,14 +470,14 @@ export function FontFamilyField({
           onClick={() => fontInputRef.current?.click()}
           className="rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 text-[10px] font-medium text-neutral-400 transition-colors hover:border-neutral-600 hover:text-neutral-100 disabled:cursor-not-allowed disabled:text-text-off"
         >
-          {importingFonts ? "..." : "Import"}
+          {importingFonts ? "..." : t("Import")}
         </button>
         <input
           ref={fontInputRef}
           type="file"
           accept=".ttf,.otf,.ttc,.woff,.woff2,.eot,font/*"
           multiple
-          aria-label="Import local font files"
+          aria-label={t("Import local font files")}
           disabled={disabled || importingFonts || !onImportFonts}
           className="hidden"
           onChange={async (event) => {
@@ -486,12 +488,12 @@ export function FontFamilyField({
       </div>
       {fontNotice && (
         <div className="border-b border-neutral-800 px-3 py-2 text-[10px] leading-4 text-neutral-500">
-          {fontNotice}
+          {t(fontNotice)}
         </div>
       )}
       <div className="max-h-64 overflow-y-auto p-1">
         {filteredOptions.length === 0 ? (
-          <div className="px-2 py-3 text-[11px] text-neutral-500">No fonts found.</div>
+          <div className="px-2 py-3 text-[11px] text-neutral-500">{t("No fonts found.")}</div>
         ) : (
           filteredOptions.map((option, index) => (
             <button
@@ -518,7 +520,7 @@ export function FontFamilyField({
                 )}
               </span>
               <span className="shrink-0 text-[9px] uppercase tracking-[0.14em] text-neutral-600">
-                {option.source}
+                {t(option.source)}
               </span>
             </button>
           ))
@@ -530,7 +532,7 @@ export function FontFamilyField({
   if (flat) {
     return (
       <div ref={containerRef} className="relative flex min-h-[30px] items-center justify-between">
-        <span className="text-[11px] text-panel-text-2">Font</span>
+        <span className="text-[11px] text-panel-text-2">{t("Font")}</span>
         <button
           type="button"
           data-flat-font-trigger="true"

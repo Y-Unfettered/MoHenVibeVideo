@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { FlatInspectorChinese } from "./flatInspectorLocale";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -71,6 +72,32 @@ describe("LayoutGeometryRows", () => {
     expect(host.textContent).toContain("Angle");
     expect(getFlatRowInput(host, "W").value).toBe("257.4px");
     expect(getFlatRowInput(host, "Y").value).toBe("-24px");
+    act(() => root.unmount());
+  });
+
+  it("localizes geometry display without changing width and height commits", () => {
+    const commitManualSize = vi.fn();
+    const { host, root } = renderInto(
+      <FlatInspectorChinese.Provider value>
+        <LayoutGeometryRows {...baseGeometryProps({ commitManualSize })} />
+      </FlatInspectorChinese.Provider>,
+    );
+    expect(getFlatRowInput(host, "宽度 W").value).toBe("257.4px");
+    expect(getFlatRowInput(host, "高度 H").value).toBe("29px");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    for (const [label, value] of [
+      ["宽度 W", "320px"],
+      ["高度 H", "180px"],
+    ]) {
+      const input = getFlatRowInput(host, label);
+      act(() => {
+        setter.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("focusout", { bubbles: true }));
+      });
+    }
+    expect(commitManualSize).toHaveBeenCalledWith("width", "320px");
+    expect(commitManualSize).toHaveBeenCalledWith("height", "180px");
     act(() => root.unmount());
   });
 
