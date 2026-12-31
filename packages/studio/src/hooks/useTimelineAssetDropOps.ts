@@ -3,6 +3,7 @@
 // Extracted verbatim from useTimelineEditing.ts to keep it under the studio
 // 600-line cap.
 import { useCallback, type MutableRefObject, type RefObject } from "react";
+import { encodeUrlPath } from "@hyperframes/parsers";
 import type { TimelineElement } from "../player";
 import type { TimelineDropPlacement } from "../player/components/timelineCallbacks";
 import { resolveDropTrack } from "../utils/timelineDropTrackInsert";
@@ -17,15 +18,19 @@ import {
   insertTimelineAssetIntoSource,
   resolveTimelineAssetCompositionSize,
   resolveTimelineAssetSrc,
+  type TimelineAssetKind,
 } from "../utils/timelineAssetDrop";
 import { generateId } from "../utils/generateId";
 import { saveProjectFilesWithHistory, type RecordEditInput } from "../utils/studioFileHistory";
 import {
   collectHtmlIds,
+  mediaMetadataUrl,
   resolveDroppedAssetDuration,
   resolveDroppedAssetHasAudio,
 } from "../utils/studioHelpers";
 import { formatTimelineAttributeNumber } from "./timelineEditingHelpers";
+import { studioApiFetch } from "../utils/studioApiFetch";
+import { buildProjectApiPath } from "../utils/projectRouting";
 import { readFileContent } from "./timelineTimingSync";
 import { commitTimelineCompositionInsertion } from "../utils/timelineCompositionInsert";
 import { extendRootDurationInSource } from "../utils/rootDuration";
@@ -60,6 +65,98 @@ function timelineDropTarget(
     track: placement.track,
     sourceFile,
   };
+}
+
+type AdoptedMediaFacts = { duration: number; hasAudio: boolean };
+
+function positiveDuration(raw: unknown): raw is number {
+  return typeof raw === "number" && Number.isFinite(raw) && raw > 0;
+}
+
+function recordValue(raw: unknown): Record<string, unknown> | null {
+  return typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
+}
+
+/** Older Studio servers report the audio kind without its duration. Read the
+ * actual media's metadata in that case; unlike a normal drag, an adoption must
+ * never turn a metadata failure/timeout into an invented five-second clip. */
+function readActualAudioDuration(projectId: string, assetPath: string): Promise<number> {
+  const audio = document.createElement("audio");
+  audio.preload = "metadata";
+  return new Promise((resolve, reject) => {
+    const fail = () => finish(null);
+    const loaded = () => finish(positiveDuration(audio.duration) ? audio.duration : null);
+    let settled = false;
+    const finish = (duration: number | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      audio.removeEventListener("loadedmetadata", loaded);
+      audio.removeEventListener("error", fail);
+      audio.removeAttribute("src");
+      // Release the decoder/buffer before resolving. A host may not implement
+      // load() (notably a test DOM), but cleanup must never swallow the result.
+      try {
+        audio.load();
+      } catch {
+        /* already detached */
+      }
+      if (duration !== null) resolve(duration);
+      else reject(new Error("无法读取音频真实时长，素材仍保留在本期素材库。"));
+    };
+    const timeout = window.setTimeout(fail, 5000);
+    audio.addEventListener("loadedmetadata", loaded);
+    audio.addEventListener("error", fail);
+    audio.src = buildProjectApiPath(projectId, `/preview/${encodeUrlPath(assetPath)}`);
+  });
+}
+
+/** The project-local native metadata route already probes timed media. Use its
+ * real duration and decoded-video audio flag once, without touching the
+ * ordinary drop's legacy browser/default fallback. Still images retain the
+ * native three-second editor default; they have no media playback duration. */
+async function resolveAdoptedMediaFacts(
+  projectId: string,
+  assetPath: string,
+  kind: TimelineAssetKind,
+): Promise<AdoptedMediaFacts> {
+  if (kind === "image") {
+    return {
+      duration: await resolveDroppedAssetDuration(projectId, assetPath, kind),
+      hasAudio: false,
+    };
+  }
+  let metadata: Record<string, unknown> | null = null;
+  try {
+    const response = await studioApiFetch(mediaMetadataUrl(projectId, assetPath));
+    if (response.ok) metadata = recordValue(recordValue(await response.json())?.metadata);
+  } catch {
+    // Only an actual audio metadata event may recover a missing server probe.
+  }
+
+  if (kind === "video") {
+    if (
+      metadata?.kind !== "video" ||
+      metadata.probeError ||
+      !positiveDuration(metadata.durationSeconds) ||
+      typeof metadata.hasAudio !== "boolean"
+    ) {
+      throw new Error("无法确认视频真实时长或音轨，素材仍保留在本期素材库。");
+    }
+    return { duration: metadata.durationSeconds, hasAudio: metadata.hasAudio };
+  }
+
+  if ((metadata && metadata.kind !== "audio") || metadata?.hasAudio === false) {
+    throw new Error("无法确认可用音轨，素材仍保留在本期素材库。");
+  }
+  if (
+    metadata?.kind === "audio" &&
+    !metadata.probeError &&
+    positiveDuration(metadata.durationSeconds)
+  ) {
+    return { duration: metadata.durationSeconds, hasAudio: false };
+  }
+  return { duration: await readActualAudioDuration(projectId, assetPath), hasAudio: false };
 }
 
 /** Reserve a new authored lane rather than letting a busy row move the captured
@@ -163,14 +260,23 @@ export function useTimelineAssetDropOps({
 
       try {
         const normalizedStart = Number(formatTimelineAttributeNumber(placement.start));
+        const adoptedFacts = isCurrentScope
+          ? await resolveAdoptedMediaFacts(pid, assetPath, kind)
+          : null;
+        if (isCurrentScope && !isCurrentScope()) return undefined;
         const duration =
-          Number.isFinite(durationOverride) && durationOverride != null && durationOverride > 0
+          adoptedFacts?.duration ??
+          (Number.isFinite(durationOverride) && durationOverride != null && durationOverride > 0
             ? durationOverride
-            : await resolveDroppedAssetDuration(pid, assetPath, kind);
+            : await resolveDroppedAssetDuration(pid, assetPath, kind));
         const normalizedDuration = Number(formatTimelineAttributeNumber(duration));
+        if (isCurrentScope && !positiveDuration(normalizedDuration)) {
+          throw new Error("素材时长过短，无法加入时间线；素材仍保留在本期素材库。");
+        }
         // A video with an audio stream lands audible; the mixer only hears a
         // <video> marked data-has-audio, and a muted drop was losing the sound.
-        const hasAudio = await resolveDroppedAssetHasAudio(pid, assetPath, kind);
+        const hasAudio =
+          adoptedFacts?.hasAudio ?? (await resolveDroppedAssetHasAudio(pid, assetPath, kind));
         const resolvedAssetSrc = resolveTimelineAssetSrc(targetPath, assetPath);
 
         const resolvedTargetPath = targetPath || "index.html";

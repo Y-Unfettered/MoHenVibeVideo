@@ -427,6 +427,32 @@ describe("legacy cache visibility and integration", () => {
         headers: { "Sec-Fetch-Site": "cross-site" },
       });
       expect(refused.status).toBe(403);
+      const foreignPatch = await full.request(
+        `http://localhost/assets/global/${asset.id}/metadata`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
+          body: JSON.stringify({ favorite: true }),
+        },
+      );
+      expect(foreignPatch.status).toBe(403);
+      const foreignPreview = await full.request(
+        `http://localhost/assets/global/${asset.id}/preview`,
+        {
+          headers: { "Sec-Fetch-Site": "cross-site" },
+        },
+      );
+      expect(foreignPreview.status).toBe(403);
+      const ownPatch = await full.request(`http://localhost/assets/global/${asset.id}/metadata`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Origin: "http://localhost" },
+        body: JSON.stringify({ favorite: true, tags: ["素材"] }),
+      });
+      expect(ownPatch.status).toBe(200);
+      expect(((await ownPatch.json()) as any).asset).toMatchObject({
+        favorite: true,
+        tags: ["素材"],
+      });
     } finally {
       if (old === undefined) delete process.env.MOHEN_GLOBAL_ASSETS_HOME;
       else process.env.MOHEN_GLOBAL_ASSETS_HOME = old;

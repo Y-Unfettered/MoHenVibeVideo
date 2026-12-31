@@ -14,7 +14,10 @@ import {
   prepareGlobalAsset,
   readProjectAsset,
   saveManaged,
+  updateGlobalAssetMetadata,
+  validateMetadataPatch,
 } from "../helpers/globalAssetStore.js";
+import { openRangeEnd } from "../helpers/mediaRange.js";
 import { MAX_GLOBAL_ASSET_BYTES } from "../helpers/globalAssetValidation.js";
 
 // Keep the existing manifest inspection helpers for callers/tests. The route
@@ -90,6 +93,24 @@ const jsonLimit = bodyLimit({
   onError: (c) => c.json({ error: "Payload too large" }, 413),
 });
 
+/** Single HTTP byte range, bounded by the already verified asset length. */
+function mediaRange(header: string, length: number, mime: string): [number, number] | null {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
+  if (!match || (!match[1] && !match[2]) || length <= 0) return null;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    return Number.isSafeInteger(suffix) && suffix > 0
+      ? [Math.max(0, length - suffix), length - 1]
+      : null;
+  }
+  const start = Number(match[1]);
+  if (!Number.isSafeInteger(start) || start >= length) return null;
+  if (!match[2]) return [start, openRangeEnd(start, length - 1, mime)];
+  const end = Number(match[2]);
+  if (!Number.isSafeInteger(end) || end < start) return null;
+  return [start, Math.min(end, length - 1)];
+}
+
 export function registerGlobalAssetRoutes(
   api: Hono,
   adapter: Pick<StudioApiAdapter, "resolveProject">,
@@ -106,18 +127,61 @@ export function registerGlobalAssetRoutes(
     handle(async (c) => {
       const record = await getGlobalAsset(home(), c.req.param("assetId") ?? "");
       if (!record?.bytes) return c.json({ error: "Asset preview unavailable" }, 404);
-      const contentType = record.asset.name?.toLowerCase().endsWith(".svg")
-        ? "image/svg+xml"
-        : "image/png";
-      return new Response(Uint8Array.from(record.bytes), {
-        headers: {
-          "Content-Type": contentType,
-          "X-Content-Type-Options": "nosniff",
-          "Content-Security-Policy":
-            "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
-          "Cross-Origin-Resource-Policy": "same-origin",
-          "Cache-Control": "private, no-store",
-        },
+      // MIME comes only from the verified descriptor, never client headers
+      // or a guessed extension in a request. Every preview is sandboxed.
+      const contentType = record.asset.mimeType;
+      if (!contentType) return c.json({ error: "Asset preview unavailable" }, 404);
+      const headers: Record<string, string> = {
+        "Content-Type": contentType,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy":
+          "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "Cache-Control": "private, no-store",
+      };
+      const bytes = record.bytes;
+      if (/^(audio|video)\//.test(contentType)) {
+        headers["Accept-Ranges"] = "bytes";
+        const range = c.req.header("range");
+        if (range !== undefined) {
+          const offsets = mediaRange(range, bytes.length, contentType);
+          if (!offsets) {
+            return c.json({ error: "Range not satisfiable" }, 416, {
+              ...headers,
+              "Content-Type": "application/json",
+              "Content-Range": `bytes */${bytes.length}`,
+            });
+          }
+          const [start, end] = offsets;
+          headers["Content-Range"] = `bytes ${start}-${end}/${bytes.length}`;
+          headers["Content-Length"] = String(end - start + 1);
+          return new Response(Uint8Array.from(bytes.subarray(start, end + 1)), {
+            status: 206,
+            headers,
+          });
+        }
+      }
+      headers["Content-Length"] = String(bytes.length);
+      return new Response(Uint8Array.from(bytes), { headers });
+    }),
+  );
+
+  api.patch(
+    "/assets/global/:assetId/metadata",
+    jsonLimit,
+    handle(async (c) => {
+      let body: unknown;
+      try {
+        body = await c.req.json();
+      } catch {
+        throw new GlobalAssetError("Invalid JSON body");
+      }
+      return c.json({
+        asset: await updateGlobalAssetMetadata(
+          home(),
+          c.req.param("assetId") ?? "",
+          validateMetadataPatch(body),
+        ),
       });
     }),
   );
@@ -154,7 +218,7 @@ export function registerGlobalAssetRoutes(
       // Validate the entire batch before promoting any user-selected bytes.
       const prepared = [];
       for (const file of uploads)
-        prepared.push(prepareGlobalAsset(file.name, Buffer.from(await file.arrayBuffer())));
+        prepared.push(await prepareGlobalAsset(file.name, Buffer.from(await file.arrayBuffer())));
       const assets = new Map();
       for (const file of prepared) {
         const asset = await saveManaged(home(), file);
@@ -186,7 +250,7 @@ export function registerGlobalAssetRoutes(
       const record = await getGlobalAsset(home(), id);
       if (!record?.bytes || !record.asset.name)
         return c.json({ error: "Asset unavailable or unsupported" }, 404);
-      const prepared = prepareGlobalAsset(record.asset.name, record.bytes);
+      const prepared = await prepareGlobalAsset(record.asset.name, record.bytes);
       return c.json(await adoptGlobalAsset(project.dir, prepared));
     }),
   );
