@@ -7,6 +7,7 @@ import {
 } from "../utils/studioSaveDiagnostics";
 import { studioExpectedFileVersion, studioWriteHeaders } from "../utils/studioFileVersion";
 import { studioApiFetch } from "../utils/studioApiFetch";
+import { MOHEN_WORKSPACE_FILE } from "../mohen/mohenWorkspaceFile";
 
 export interface UseProjectFileWriterOptions {
   projectId: string | null;
@@ -26,7 +27,34 @@ async function fetchProjectFile(projectId: string | null, path: string, query: s
 // The etag-guarded project-file read/write pair every Studio save path
 // shares. A host mounting hand editing outside Studio needs only this, not
 // the full file manager (file tree, editor tabs, uploads, font assets).
-export function useProjectFileWriter({ projectId }: UseProjectFileWriterOptions) {
+export function useProjectFileWriter(options: UseProjectFileWriterOptions) {
+  return useProjectFileWriterScoped(options, true);
+}
+
+/** One reserved metadata file, with the native writer's ETag protection and
+ * write receipts but no composition-revision advance. Not a public host API.
+ */
+export function useMohenWorkspaceFileWriter(options: UseProjectFileWriterOptions) {
+  const { readOptionalProjectFile, writeProjectFile, fileVersions } = useProjectFileWriterScoped(
+    options,
+    false,
+  );
+  const readWorkspace = useCallback(
+    () => readOptionalProjectFile(MOHEN_WORKSPACE_FILE),
+    [readOptionalProjectFile],
+  );
+  const writeWorkspace = useCallback(
+    (content: string, expectedContent?: string) =>
+      writeProjectFile(MOHEN_WORKSPACE_FILE, content, expectedContent),
+    [writeProjectFile],
+  );
+  return { readWorkspace, writeWorkspace, fileVersions };
+}
+
+function useProjectFileWriterScoped(
+  { projectId }: UseProjectFileWriterOptions,
+  affectsComposition: boolean,
+) {
   const fileVersionScope = useMemo(
     () => ({ projectId, versions: new Map<string, string | null>() }),
     [projectId],
@@ -96,7 +124,7 @@ export function useProjectFileWriter({ projectId }: UseProjectFileWriterOptions)
               method: "PUT",
               headers: {
                 "Content-Type": "text/plain",
-                ...studioWriteHeaders(),
+                ...studioWriteHeaders({ affectsComposition }),
                 ...(expectedVersion ? { "If-Match": expectedVersion } : { "If-None-Match": "*" }),
               },
               body: content,
@@ -133,7 +161,7 @@ export function useProjectFileWriter({ projectId }: UseProjectFileWriterOptions)
         fileVersions.set(path, version);
       });
     },
-    [fileVersions, projectId],
+    [fileVersions, projectId, affectsComposition],
   );
 
   return useMemo(
