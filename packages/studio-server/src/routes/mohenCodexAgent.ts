@@ -117,9 +117,10 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
         Array.isArray(body.context)
       )
         throw new AgentFailure(400, "无效请求。");
-      if (!validModelSettings(body)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
       if (body.provider !== undefined && !validAgentProvider(body.provider))
         throw new AgentFailure(400, "Agent provider 无效。");
+      if (!validModelSettings(body, body.provider ?? "codex"))
+        throw new AgentFailure(400, "模型 ID 或思考强度无效。");
       const project = await projectFor(c);
       return {
         run: publicRun(
