@@ -1,8 +1,8 @@
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { previewChangeOwner } from "./vite.preview-watch";
+import { previewChangeOwner, previewChangePath } from "./vite.preview-watch";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -29,6 +29,21 @@ describe("Vite preview change ownership", () => {
     );
     expect(previewChangeOwner(projects, join(root, "outside.html"))).toBeNull();
   });
+
+  it.each([
+    { paths: posix, root: "/work/data/projects/actual-folder" },
+    { paths: win32, root: "D:\\MoHenVibeVideo\\data\\projects\\actual-folder" },
+  ])(
+    "names only exact root chat metadata on $root, even if project id is different",
+    ({ paths, root }) => {
+      const sidecar = paths.join(root, "mohen-workspace.json");
+      const nested = paths.join(root, "assets", "actual-folder", "mohen-workspace.json");
+      const html = paths.join(root, "index.html");
+      expect(previewChangePath(root, sidecar, paths.relative)).toBe("mohen-workspace.json");
+      expect(previewChangePath(root, nested, paths.relative)).toBe(nested);
+      expect(previewChangePath(root, html, paths.relative)).toBe(html);
+    },
+  );
 
   it("uses the nearest project when watched directories are nested", () => {
     const root = mkdtempSync(join(tmpdir(), "hf-vite-watch-"));
