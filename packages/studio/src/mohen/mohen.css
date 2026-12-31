@@ -1220,7 +1220,7 @@
   padding-top: 10px;
   border-top: 1px solid #30363d;
 }
-.mohen-home .mohen-home-main > :is(.mh-page-heading, .mohen-home-hero, .mohen-home-project-section, .mh-home-tools) {
+.mohen-home .mohen-home-main > :is(.mh-page-heading, .mohen-home-hero, .mohen-home-project-section, .mh-home-tools, .mh-home-fav-assets) {
   width: calc(100% - 68px);
   max-width: 1312px;
   margin-inline: auto;
@@ -1249,7 +1249,7 @@
   }
 }
 @media (max-width: 1100px) {
-  .mohen-home .mohen-home-main > :is(.mh-page-heading, .mohen-home-hero, .mohen-home-project-section, .mh-home-tools) {
+  .mohen-home .mohen-home-main > :is(.mh-page-heading, .mohen-home-hero, .mohen-home-project-section, .mh-home-tools, .mh-home-fav-assets) {
     width: calc(100% - 44px);
   }
 }
