@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppHotkeys } from "../../hooks/useAppHotkeys";
 import { usePlayerStore } from "../../player/store/playerStore";
 import type { DomEditSelection } from "./domEditing";
+import { MohenPreviewPresentation } from "./MohenPreviewPresentation";
 import { SnapToolbar } from "./SnapToolbar";
 import { PreviewOverlayProvider } from "./PreviewOverlayProvider";
 import { usePreviewGuidesStore } from "./previewGuidesStore";
@@ -280,4 +281,109 @@ it("counts a changed field when click-away dismisses it before blur", () => {
     method: "field",
   });
   act(() => root.unmount());
+});
+
+describe("MoHen preview header auxiliary controls", () => {
+  function renderInHeader() {
+    const host = document.createElement("div");
+    const target = document.createElement("div");
+    document.body.append(host, target);
+    const root = createRoot(host);
+    act(() => {
+      root.render(
+        <MohenPreviewPresentation.Provider value={{ auxiliaryTarget: target, zoomTarget: null }}>
+          <PreviewOverlayProvider>
+            <SnapToolbar />
+          </PreviewOverlayProvider>
+        </MohenPreviewPresentation.Provider>,
+      );
+    });
+    const get = (id: string) =>
+      target.querySelector<HTMLButtonElement>(`[data-mohen-preview-control="${id}"]`)!;
+    return { root, host, target, get };
+  }
+
+  beforeEach(() => {
+    usePreviewGuidesStore.setState({ rulerVisible: false, safeMarginsVisible: false });
+  });
+
+  it("shows one entry, portals outside the canvas, and restores native setting toggles", () => {
+    const { root, host, target, get } = renderInHeader();
+    expect(host.querySelector("button")).toBeNull();
+    expect(target.querySelectorAll("button")).toHaveLength(1);
+    expect(get("auxiliary").getAttribute("aria-expanded")).toBe("false");
+    act(() => get("auxiliary").click());
+    expect(get("auxiliary").getAttribute("aria-expanded")).toBe("true");
+    expect(get("snap").getAttribute("aria-pressed")).toBe("true");
+    expect(get("grid").getAttribute("aria-pressed")).toBe("false");
+    act(() => {
+      get("ruler").click();
+      get("safe-margins").click();
+      get("snap").click();
+      get("grid").click();
+    });
+    for (const id of ["ruler", "safe-margins", "grid"])
+      expect(get(id).getAttribute("aria-pressed")).toBe("true");
+    expect(get("snap").getAttribute("aria-pressed")).toBe("false");
+    const prefs = JSON.parse(window.localStorage.getItem("hf-studio-ui-preferences") ?? "{}");
+    expect(prefs).toMatchObject({
+      rulerVisible: true,
+      safeMarginsVisible: true,
+      snapEnabled: false,
+      gridVisible: true,
+    });
+    act(() => root.unmount());
+  });
+
+  it("keeps keyboard shortcuts, native grid spacing, and accessible dismissal", () => {
+    const { root, target, get } = renderInHeader();
+    act(() => get("auxiliary").click());
+    const number = target.querySelector<HTMLInputElement>('input[type="number"]')!;
+    act(() => {
+      number.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(number, "1");
+      number.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(number.value).toBe("1");
+    expect(
+      JSON.parse(window.localStorage.getItem("hf-studio-ui-preferences") ?? "{}").gridSpacing,
+    ).not.toBe(1);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        number,
+        "150",
+      );
+      number.dispatchEvent(new Event("input", { bubbles: true }));
+      number.blur();
+    });
+    act(() => target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+    expect(
+      JSON.parse(window.localStorage.getItem("hf-studio-ui-preferences") ?? "{}"),
+    ).toMatchObject({
+      gridSpacing: 150,
+      snapToGrid: true,
+    });
+    act(() => {
+      get("grid").focus();
+      get("grid").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(get("grid")).toBeNull();
+    expect(document.activeElement).toBe(get("auxiliary"));
+    act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "g", bubbles: true })));
+    act(() => get("auxiliary").click());
+    expect(get("grid").getAttribute("aria-pressed")).toBe("true");
+    act(() => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    expect(get("auxiliary").getAttribute("aria-expanded")).toBe("false");
+    act(() => root.unmount());
+  });
+
+  it("keeps a genuine motion destination action only when the native store allows it", () => {
+    const { root, get } = renderInHeader();
+    expect(get("motion-destination")).toBeNull();
+    act(() => usePlayerStore.setState({ motionPathCreateAvailable: true }));
+    act(() => get("motion-destination").click());
+    expect(usePlayerStore.getState().motionPathArmed).toBe(true);
+    expect(get("motion-destination").getAttribute("aria-pressed")).toBe("true");
+    act(() => root.unmount());
+  });
 });
