@@ -31,6 +31,29 @@ type CurrentChatList = {
   loading?: boolean;
 };
 export const MohenProjectTitleContext = createContext<string | null>(null);
+const NAV_COLLAPSED_KEY = "mohen.global-navigation.collapsed.v1";
+
+/** A single preference across Home and the editor, independent of project data.
+ * Fresh sessions show the V10 project tree. Existing user choices stay put. */
+export function useMohenNavigationCollapsed() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(NAV_COLLAPSED_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const update = useCallback((value: boolean) => {
+    setCollapsed(value);
+    try {
+      localStorage.setItem(NAV_COLLAPSED_KEY, String(value));
+    } catch {
+      // Navigation can still be toggled when storage is unavailable.
+    }
+  }, []);
+  return [collapsed, update] as const;
+}
+
 type ListState = HomeChatList | "loading" | "error";
 
 export function WorkMark() {

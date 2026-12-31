@@ -46,6 +46,7 @@ vi.mock("./OpenInDesktopButton", () => ({ OpenInDesktopButton: () => null }));
 
 const { StudioHeader } = await import("./StudioHeader");
 const { ShowThemeToggle } = await import("./ThemeToggle");
+const { MohenProjectTitleContext } = await import("../mohen/MohenWorkspaceNavigation");
 
 let mounted: { root: Root; host: HTMLElement } | null = null;
 
@@ -76,6 +77,7 @@ function mount(
   props: {
     inspectorButtonActive?: boolean;
     themeToggle?: boolean;
+    projectTitle?: string;
     mohenHost?: boolean;
     capturing?: boolean;
     onExport?: () => void;
@@ -88,7 +90,7 @@ function mount(
   document.body.append(host);
   const root = createRoot(host);
   mounted = { root, host };
-  const header = (
+  const headerContent = (
     <StudioHeader
       captureFrameHref="blob:frame"
       captureFrameFilename="frame.png"
@@ -99,6 +101,13 @@ function mount(
       inspectorButtonActive={props.inspectorButtonActive ?? false}
       inspectorPanelActive={false}
     />
+  );
+  const header = props.projectTitle ? (
+    <MohenProjectTitleContext.Provider value={props.projectTitle}>
+      {headerContent}
+    </MohenProjectTitleContext.Provider>
+  ) : (
+    headerContent
   );
   act(() =>
     root.render(
@@ -378,4 +387,9 @@ it("retains the MoHen native asset Ctrl+K shortcut even while secondary controls
   expect(event.defaultPrevented).toBe(true);
   expect(controller.activate).toHaveBeenCalledWith("assets");
   expect(document.activeElement).toBe(search);
+});
+
+it("shows the actual shared project title from the MoHen workspace", () => {
+  const host = mount({ mohenHost: true, projectTitle: "第一个创作项目" });
+  expect(query(host, 'button[aria-label="MoHen Studio"] strong').textContent).toBe("第一个创作项目");
 });

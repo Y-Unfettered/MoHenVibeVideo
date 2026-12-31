@@ -1,18 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import {
-  CaretRight,
-  SlidersHorizontal,
-  Subtitles,
-  Image,
-  Stack,
-  FilmSlate,
-  BracketsCurly,
-  Aperture,
-  SidebarSimple as PanelIcon,
-} from "@phosphor-icons/react";
+import { CaretRight } from "@phosphor-icons/react";
 import { useStudioShellContext } from "../contexts/StudioContext";
-import { useDockLayoutStore, visiblePanelInZone } from "../components/dock/dockLayoutStore";
-import { type PanelId } from "../components/dock/panelRegistry";
+import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
 import { studioApiFetch } from "../utils/studioApiFetch";
 import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
 import { stopScreenRecording, startAutoRecordingOnOpen } from "./mohenRecording";
@@ -20,6 +9,7 @@ import { stopScreenRecording, startAutoRecordingOnOpen } from "./mohenRecording"
 import {
   MohenProjectTitleContext,
   MohenWorkspaceNavigation,
+  useMohenNavigationCollapsed,
   WorkMark,
 } from "./MohenWorkspaceNavigation";
 import {
@@ -40,7 +30,7 @@ export { projectDisplayName } from "./mohenHomeChatNavigation";
 
 export function MohenEditorFrame({ children }: { children: ReactNode }) {
   const { projectId, waitForPendingDomEditSaves, showToast } = useStudioShellContext();
-  const [expanded, setExpanded] = useState(false);
+  const [collapsed, setCollapsed] = useMohenNavigationCollapsed();
   const [projects, setProjects] = useState<MohenProject[]>([]);
   const [search, setSearch] = useState("");
   const [workspaceVersion, setWorkspaceVersion] = useState(0);
@@ -161,12 +151,12 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
     : [{ id: projectId }, ...projects];
 
   return (
-    <div data-mohen-v121-shell className={"mohen-edit-shell" + (expanded ? " nav-expanded" : "")}>
+    <div data-mohen-v121-shell className={"mohen-edit-shell" + (!collapsed ? " nav-expanded" : "")}>
       <MohenWorkspaceNavigation
         section="workspace"
         projects={navigationProjects}
-        collapsed={!expanded}
-        onCollapsedChange={(value) => setExpanded(!value)}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
         query={search}
         onQueryChange={setSearch}
         onSectionChange={(value) => void navigate(value === "home" ? "#home" : "#home/" + value)}
@@ -240,46 +230,5 @@ export function MohenStageBar() {
     </nav>
   );
 }
-const rightItems = [
-  ["assets", "素材", Image],
-  ["design", "属性", SlidersHorizontal],
-  ["mohenCaptions", "字幕", Subtitles],
-  ["layers", "图层", Stack],
-  ["renders", "导出", FilmSlate],
-  ["variables", "变量", BracketsCurly],
-  ["motionBlur", "动效", Aperture],
-] as const;
-export function MohenRightRail() {
-  const current = useDockLayoutStore((s) =>
-    visiblePanelInZone("right", s.lastActive, s.visiblePanels),
-  );
-  const actions = useDockLayoutStore.getState();
-  return (
-    <aside className="mh-right-rail" aria-label="右侧工具栏">
-      <button
-        className="mh-right-toggle"
-        title={current ? "收起右栏" : "展开右栏"}
-        aria-label={current ? "收起右栏" : "展开右栏"}
-        onClick={() => {
-          if (current) actions.setZoneVisible("right", false);
-          else actions.activatePanel("assets");
-        }}
-      >
-        <PanelIcon size={18} />
-      </button>
-      {rightItems.map(([id, label, Icon]) => (
-        <button
-          key={id}
-          className={current === id ? "active" : ""}
-          title={label}
-          aria-label={"打开" + label}
-          aria-pressed={current === id}
-          onClick={() => actions.activatePanel(id as PanelId)}
-        >
-          <Icon size={19} />
-          <span>{label}</span>
-        </button>
-      ))}
-    </aside>
-  );
-}
+// Keep the former module export as a compatibility alias, not a second UI.
+export { MohenRightRail } from "./MohenRightRail";

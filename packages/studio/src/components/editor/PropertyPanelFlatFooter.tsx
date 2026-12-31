@@ -1,4 +1,7 @@
-import { useFlatInspectorText } from "./flatInspectorLocale";
+import { useContext } from "react";
+import { DotsThree } from "@phosphor-icons/react";
+import { Menu, MenuItem } from "../ui";
+import { FlatInspectorChinese, useFlatInspectorText } from "./flatInspectorLocale";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 import { keyHint, useStudioKeys } from "../../player/components/studioShortcuts";
 
@@ -14,7 +17,13 @@ export function PropertyPanelFlatFooter({
   onToggleRecording?: () => void;
 }) {
   const t = useFlatInspectorText();
+  const mohen = useContext(FlatInspectorChinese);
   const track = useTrackDesignInput();
+  const openNativePrompt = () => {
+    if (!onAskAgent) return;
+    track("button", "Ask agent");
+    onAskAgent();
+  };
   const recording = recordingState === "recording";
   const recordKey = keyHint("record", useStudioKeys());
   const recordTitle = recording
@@ -29,34 +38,47 @@ export function PropertyPanelFlatFooter({
     // `position: sticky` anymore, so there's no rounding seam to seal (see
     // p11-scrollable-open-section-report.md).
     <div className="flex items-center justify-between bg-panel-bg px-4 py-[11px]">
-      <button
-        type="button"
-        data-flat-footer-ask="true"
-        onClick={() => {
-          track("button", "Ask agent");
-          onAskAgent?.();
-        }}
-        disabled={!onAskAgent}
-        title={
-          t("Ask agent about this element") === "询问原生助手"
-            ? onAskAgent
-              ? "调用原生助手，不等同于项目 AI 对话"
-              : "原生助手未连接"
-            : undefined
-        }
-        className="flex items-center gap-[7px] text-[11px] font-medium text-panel-text-2 disabled:cursor-not-allowed"
-      >
-        <svg
-          width="13"
-          height="13"
-          viewBox="0 0 16 16"
-          fill="currentColor"
-          className="text-accent-ink"
+      {mohen ? (
+        <Menu
+          side="top"
+          align="start"
+          aria-label="属性辅助工具"
+          trigger={
+            <button
+              type="button"
+              data-mohen-inspector-more
+              aria-label="属性辅助工具"
+              title="属性辅助工具"
+              className="flex items-center gap-[7px] text-[11px] text-panel-text-2"
+            >
+              <DotsThree size={16} /> 更多
+            </button>
+          }
         >
-          <path d="M8 1l1.4 4.6L14 7l-4.6 1.4L8 13l-1.4-4.6L2 7l4.6-1.4z" />
-        </svg>
-        {t("Ask agent about this element")}
-      </button>
+          <MenuItem disabled={!onAskAgent} onClick={openNativePrompt}>
+            复制原生元素请求（手动）
+          </MenuItem>
+        </Menu>
+      ) : (
+        <button
+          type="button"
+          data-flat-footer-ask="true"
+          onClick={openNativePrompt}
+          disabled={!onAskAgent}
+          className="flex items-center gap-[7px] text-[11px] font-medium text-panel-text-2 disabled:cursor-not-allowed"
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 16 16"
+            fill="currentColor"
+            className="text-accent-ink"
+          >
+            <path d="M8 1l1.4 4.6L14 7l-4.6 1.4L8 13l-1.4-4.6L2 7l4.6-1.4z" />
+          </svg>
+          {t("Ask agent about this element")}
+        </button>
+      )}
       {onToggleRecording && (
         <button
           type="button"

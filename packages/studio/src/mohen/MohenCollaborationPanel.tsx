@@ -368,7 +368,7 @@ function MohenPanel() {
           />
           <span title="没有连接真实 AI 模型，当前只能手动交接">Codex · 未连接</span>
           <details ref={handoffRef} data-mohen-v121="handoff">
-            <summary className="mohen-primary" aria-label="手动交接">
+            <summary className="mohen-primary" aria-label="手动交接" title="手动交接（Ctrl/⌘ + Enter）">
               手动交接 <CaretUp size={13} />
             </summary>
             <div data-mohen-v121="handoff-menu">

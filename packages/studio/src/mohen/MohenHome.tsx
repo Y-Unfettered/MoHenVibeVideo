@@ -14,7 +14,7 @@ import {
   Stack,
 } from "@phosphor-icons/react";
 import "./mohen.css";
-import { MohenWorkspaceNavigation } from "./MohenWorkspaceNavigation";
+import { MohenWorkspaceNavigation, useMohenNavigationCollapsed } from "./MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "./MohenRecordingControls";
 import { startAutoRecordingOnOpen } from "./mohenRecording";
 import {
@@ -59,8 +59,8 @@ function MohenHome() {
           ? "tools"
           : "home",
     ),
-    [collapsed, setCollapsed] = useState(false),
     [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useMohenNavigationCollapsed();
   const [projects, setProjects] = useState<Project[]>([]),
     [busy, setBusy] = useState(true),
     [err, setErr] = useState(""),
@@ -435,7 +435,10 @@ function MohenHome() {
                 aria-label="取消新建"
                 onClick={() => {
                   setCreate(false);
-                  if (window.location.hash === "#home/new") window.location.hash = "#home";
+                  if (window.location.hash === "#home/new") {
+                    // Cancel is not a new navigation entry; Back must not reopen it.
+                    window.history.replaceState(window.history.state, "", "#home");
+                  }
                 }}
               >
                 <X size={20} />
