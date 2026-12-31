@@ -71,6 +71,9 @@ function readLocalIdea(): { idea: string; references: InspirationRef[] } {
 }
 
 interface Props {
+  mode?: "chat" | "inspiration";
+  initialProjectId?: string;
+  onBrowseInspiration?: () => void;
   projects: MohenProject[];
   projectFavorites: string[];
   onFavoriteProject: (id: string) => void;
@@ -114,15 +117,16 @@ function AssetCover({ asset, full = false }: { asset: GlobalAsset; full?: boolea
 
 export function MohenInspiration(props: Props) {
   const { projects, projectFavorites, query, onQueryChange, onOpenProject } = props;
+  const chatPage = props.mode === "chat";
   // The gallery uses the same authoritative list, metadata mutations and
   // broadcasts as the editor. There is no separate mock inspiration database.
   const global = useGlobalAssets("", true, "inspiration");
   const [category, setCategory] = useState<Category>("all");
   const [savedDraft] = useState(readLocalIdea);
   const [references, setReferences] = useState<InspirationRef[]>(savedDraft.references);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(chatPage);
   const [idea, setIdea] = useState(savedDraft.idea);
-  const [target, setTarget] = useState("");
+  const [target, setTarget] = useState(chatPage ? (props.initialProjectId ?? "") : "");
   const [projectMenu, setProjectMenu] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
   const [saved, setSaved] = useState(false);
@@ -135,6 +139,7 @@ export function MohenInspiration(props: Props) {
   const [previewTags, setPreviewTags] = useState("");
   const [previewError, setPreviewError] = useState("");
   const uploadRef = useRef<HTMLInputElement>(null);
+  const uploadPurpose = useRef<"gallery" | "composer">("gallery");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const live = useRef(false);
   const sendLock = useRef(false);
@@ -145,6 +150,12 @@ export function MohenInspiration(props: Props) {
       live.current = false;
     };
   }, []);
+  useEffect(() => {
+    if (chatPage) {
+      setExpanded(true);
+      setTarget(props.initialProjectId ?? "");
+    }
+  }, [chatPage, props.initialProjectId]);
   useEffect(() => {
     if (expanded) inputRef.current?.focus();
   }, [expanded]);
@@ -274,9 +285,25 @@ export function MohenInspiration(props: Props) {
         setPreviewError(e instanceof Error ? e.message : "保存分类失败，请重试。");
     }
   }
-  async function importFiles(files: File[]) {
+  function chooseFiles(purpose: "gallery" | "composer") {
+    uploadPurpose.current = purpose;
+    uploadRef.current?.click();
+  }
+  async function importFiles(files: File[], purpose: "gallery" | "composer") {
     try {
-      await global.upload(files);
+      const assets = await global.upload(files);
+      if (assets?.length && live.current && purpose === "composer") {
+        setReferences((previous) => {
+          const byKey = new Map(previous.map((ref) => [ref.key, ref]));
+          for (const asset of assets) {
+            const key = "asset:" + asset.id;
+            byKey.set(key, { kind: "asset", key, id: asset.id, label: asset.label });
+          }
+          return [...byKey.values()];
+        });
+        setExpanded(true);
+        setSaved(false);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "导入灵感失败，请重试。");
     }
@@ -324,7 +351,7 @@ export function MohenInspiration(props: Props) {
       if (
         !onOpenProject(destination, {
           kind: "create",
-          name: "灵感与创作",
+          name: chatPage ? idea.trim().replace(/\s+/g, " ").slice(0, 26) || "新对话" : "灵感与创作",
           draft,
           pendingAssets: paths,
         })
@@ -340,181 +367,226 @@ export function MohenInspiration(props: Props) {
   }
   const loading = global.status === "loading" || global.status === "idle" || props.projectsLoading;
   return (
-    <section className="mh-inspiration-page" aria-label="找灵感">
-      <header className="mh-inspiration-heading">
-        <h1>找灵感</h1>
-        <button
-          className="mh-inspiration-import"
-          onClick={() => uploadRef.current?.click()}
-          disabled={global.pending.has("upload")}
-        >
-          <Plus size={17} /> 导入灵感
-        </button>
-        <input
-          ref={uploadRef}
-          type="file"
-          accept={GLOBAL_ASSET_ACCEPT}
-          multiple
-          hidden
-          onChange={(e) => {
-            const files = Array.from(e.currentTarget.files ?? []);
-            e.currentTarget.value = "";
-            if (files.length) void importFiles(files);
-          }}
-        />
-      </header>
-      <div className="mh-inspiration-filters">
-        <div className="mh-inspiration-categories" role="group" aria-label="灵感分类">
-          {[
-            ...categories,
-            ...tags.map((tag) => ({ id: `tag:${tag}` as Category, label: tag })),
-          ].map((item) => (
-            <button
-              key={item.id}
-              className={activeCategory === item.id ? "is-active" : ""}
-              aria-pressed={activeCategory === item.id}
-              onClick={() => setCategory(item.id)}
-            >
-              {item.id === "favorite" && <Star size={14} />} {item.label}
-            </button>
-          ))}
-        </div>
-        <label className="mh-inspiration-search">
-          <MagnifyingGlass size={16} />
-          <input
-            aria-label="搜索灵感"
-            placeholder="搜索灵感"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="mh-inspiration-content">
-        {global.error && (
-          <div className="mh-inspiration-message" role="alert">
-            {global.error} <button onClick={global.reload}>重试</button>
-          </div>
-        )}
-        {props.projectError && (
-          <div className="mh-inspiration-message" role="alert">
-            {props.projectError} <button onClick={props.onRefreshProjects}>重试</button>
-          </div>
-        )}
-        {error && !expanded && (
-          <div className="mh-inspiration-message" role="alert">
-            {error} <button onClick={() => setError("")}>关闭</button>
-          </div>
-        )}
-        <div className="mh-inspiration-grid">
-          {cards.map((card) => (
-            <article
-              className="mh-inspiration-card"
-              key={card.key}
-              data-kind={card.kind === "asset" ? card.asset.kind : "project"}
-            >
-              <div className="mh-inspiration-cover">
-                <button
-                  className="mh-inspiration-preview"
-                  disabled={sending}
-                  aria-label={`预览 ${card.label}`}
-                  onClick={() =>
-                    card.kind === "project" ? onOpenProject(card.project) : openPreview(card.asset)
-                  }
-                >
-                  {card.kind === "project" ? (
-                    <>
-                      <FilmSlate size={42} aria-hidden="true" />
-                      <img
-                        alt=""
-                        loading="lazy"
-                        src={`/api/projects/${encodeURIComponent(card.project.id)}/thumbnail/index.html?t=0&format=png`}
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    </>
-                  ) : (
-                    <AssetCover asset={card.asset} />
-                  )}
-                </button>
-                {card.kind === "asset" && card.asset.durationSeconds != null && (
-                  <span className="mh-inspiration-duration">
-                    {formatDuration(card.asset.durationSeconds)}
-                  </span>
-                )}
-                {card.kind === "asset" &&
-                  (!card.asset.available || card.asset.verificationPending) && (
-                    <span className="mh-inspiration-state">
-                      {card.asset.verificationPending ? "等待验证" : "文件丢失"}
-                    </span>
-                  )}
-                <button
-                  className="mh-inspiration-star"
-                  aria-pressed={card.favorite}
-                  aria-label={`${card.favorite ? "取消收藏" : "收藏"} ${card.label}`}
-                  disabled={card.kind === "asset" && global.pending.has("meta:" + card.asset.id)}
-                  onClick={() => void star(card)}
-                >
-                  <Star size={18} weight={card.favorite ? "fill" : "regular"} />
-                </button>
-              </div>
-              <div className="mh-inspiration-card-caption">
-                <div>
-                  <b title={card.label}>{card.label}</b>
-                  <small>
-                    {card.kind === "project"
-                      ? "我的作品"
-                      : [mediaName[card.asset.kind], ...card.asset.tags].join(" · ")}
-                  </small>
-                </div>
-                <button
-                  className={selected(card) ? "mh-inspiration-ref selected" : "mh-inspiration-ref"}
-                  disabled={
-                    sending ||
-                    (card.kind === "asset" &&
-                      (!card.asset.available ||
-                        card.asset.verificationPending ||
-                        !card.asset.insertable))
-                  }
-                  onClick={() => reference(card)}
-                  aria-pressed={selected(card)}
-                  aria-label={`${selected(card) ? "移除引用" : "引用"} ${card.label}`}
-                >
-                  {selected(card) ? (
-                    "已引用"
-                  ) : (
-                    <>
-                      <Plus size={14} /> 引用
-                    </>
-                  )}
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-        {loading && !cards.length ? (
-          <p className="mh-inspiration-message">载入真实灵感…</p>
-        ) : (
-          !cards.length &&
-          !global.error &&
-          !props.projectError && (
-            <div className="mh-inspiration-empty">
-              <Image size={35} weight="light" />
-              <b>{query || activeCategory !== "all" ? "没有匹配的灵感" : "收藏你的第一个灵感"}</b>
-              <p>
-                {query || activeCategory !== "all"
-                  ? "换个搜索词或分类试试。"
-                  : "导入图片、视频和音频，也可以在首页收藏自己的项目。"}
-              </p>
-              {!query && activeCategory === "all" && (
-                <button onClick={() => uploadRef.current?.click()}>
-                  <Plus size={15} /> 导入灵感
-                </button>
-              )}
+    <section
+      className={"mh-inspiration-page" + (chatPage ? " mh-new-chat-page" : "")}
+      aria-label={chatPage ? "新建对话" : "找灵感"}
+    >
+      <input
+        ref={uploadRef}
+        type="file"
+        accept={GLOBAL_ASSET_ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = Array.from(e.currentTarget.files ?? []);
+          e.currentTarget.value = "";
+          if (files.length) void importFiles(files, uploadPurpose.current);
+        }}
+      />
+      {chatPage ? (
+        <div className="mh-new-chat-welcome">
+          <h1>这期要做什么？</h1>
+          <p>导入素材，或者直接说说你的创作想法。</p>
+          <button
+            type="button"
+            className="mh-new-chat-action"
+            disabled={global.pending.has("upload")}
+            onClick={() => chooseFiles("composer")}
+          >
+            <FolderSimple size={22} />
+            <div>
+              <b>先导入素材</b>
+              <small>选择图片、视频、音频，直接添加到本次想法</small>
             </div>
-          )
-        )}
-      </div>
+          </button>
+          <button type="button" className="mh-new-chat-action" onClick={props.onBrowseInspiration}>
+            <Image size={22} />
+            <div>
+              <b>从灵感中引用</b>
+              <small>浏览自己的作品和全局创作资产</small>
+            </div>
+          </button>
+          {global.error && (
+            <p role="alert">
+              {global.error} <button onClick={global.reload}>重试</button>
+            </p>
+          )}
+          <small>也可以直接输入，选择放到哪个项目，或暂时不在项目中工作。</small>
+        </div>
+      ) : (
+        <>
+          <header className="mh-inspiration-heading">
+            <h1>找灵感</h1>
+            <button
+              className="mh-inspiration-import"
+              onClick={() => chooseFiles("gallery")}
+              disabled={global.pending.has("upload")}
+            >
+              <Plus size={17} /> 导入灵感
+            </button>
+          </header>
+          <div className="mh-inspiration-filters">
+            <div className="mh-inspiration-categories" role="group" aria-label="灵感分类">
+              {[
+                ...categories,
+                ...tags.map((tag) => ({ id: `tag:${tag}` as Category, label: tag })),
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  className={activeCategory === item.id ? "is-active" : ""}
+                  aria-pressed={activeCategory === item.id}
+                  onClick={() => setCategory(item.id)}
+                >
+                  {item.id === "favorite" && <Star size={14} />} {item.label}
+                </button>
+              ))}
+            </div>
+            <label className="mh-inspiration-search">
+              <MagnifyingGlass size={16} />
+              <input
+                aria-label="搜索灵感"
+                placeholder="搜索灵感"
+                value={query}
+                onChange={(e) => onQueryChange(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="mh-inspiration-content">
+            {global.error && (
+              <div className="mh-inspiration-message" role="alert">
+                {global.error} <button onClick={global.reload}>重试</button>
+              </div>
+            )}
+            {props.projectError && (
+              <div className="mh-inspiration-message" role="alert">
+                {props.projectError} <button onClick={props.onRefreshProjects}>重试</button>
+              </div>
+            )}
+            {error && !expanded && (
+              <div className="mh-inspiration-message" role="alert">
+                {error} <button onClick={() => setError("")}>关闭</button>
+              </div>
+            )}
+            <div className="mh-inspiration-grid">
+              {cards.map((card) => (
+                <article
+                  className="mh-inspiration-card"
+                  key={card.key}
+                  data-kind={card.kind === "asset" ? card.asset.kind : "project"}
+                >
+                  <div className="mh-inspiration-cover">
+                    <button
+                      className="mh-inspiration-preview"
+                      disabled={sending}
+                      aria-label={`预览 ${card.label}`}
+                      onClick={() =>
+                        card.kind === "project"
+                          ? onOpenProject(card.project)
+                          : openPreview(card.asset)
+                      }
+                    >
+                      {card.kind === "project" ? (
+                        <>
+                          <FilmSlate size={42} aria-hidden="true" />
+                          <img
+                            alt=""
+                            loading="lazy"
+                            src={`/api/projects/${encodeURIComponent(card.project.id)}/thumbnail/index.html?t=0&format=png`}
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                            }}
+                          />
+                        </>
+                      ) : (
+                        <AssetCover asset={card.asset} />
+                      )}
+                    </button>
+                    {card.kind === "asset" && card.asset.durationSeconds != null && (
+                      <span className="mh-inspiration-duration">
+                        {formatDuration(card.asset.durationSeconds)}
+                      </span>
+                    )}
+                    {card.kind === "asset" &&
+                      (!card.asset.available || card.asset.verificationPending) && (
+                        <span className="mh-inspiration-state">
+                          {card.asset.verificationPending ? "等待验证" : "文件丢失"}
+                        </span>
+                      )}
+                    <button
+                      className="mh-inspiration-star"
+                      aria-pressed={card.favorite}
+                      aria-label={`${card.favorite ? "取消收藏" : "收藏"} ${card.label}`}
+                      disabled={
+                        card.kind === "asset" && global.pending.has("meta:" + card.asset.id)
+                      }
+                      onClick={() => void star(card)}
+                    >
+                      <Star size={18} weight={card.favorite ? "fill" : "regular"} />
+                    </button>
+                  </div>
+                  <div className="mh-inspiration-card-caption">
+                    <div>
+                      <b title={card.label}>{card.label}</b>
+                      <small>
+                        {card.kind === "project"
+                          ? "我的作品"
+                          : [mediaName[card.asset.kind], ...card.asset.tags].join(" · ")}
+                      </small>
+                    </div>
+                    <button
+                      className={
+                        selected(card) ? "mh-inspiration-ref selected" : "mh-inspiration-ref"
+                      }
+                      disabled={
+                        sending ||
+                        (card.kind === "asset" &&
+                          (!card.asset.available ||
+                            card.asset.verificationPending ||
+                            !card.asset.insertable))
+                      }
+                      onClick={() => reference(card)}
+                      aria-pressed={selected(card)}
+                      aria-label={`${selected(card) ? "移除引用" : "引用"} ${card.label}`}
+                    >
+                      {selected(card) ? (
+                        "已引用"
+                      ) : (
+                        <>
+                          <Plus size={14} /> 引用
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {loading && !cards.length ? (
+              <p className="mh-inspiration-message">载入真实灵感…</p>
+            ) : (
+              !cards.length &&
+              !global.error &&
+              !props.projectError && (
+                <div className="mh-inspiration-empty">
+                  <Image size={35} weight="light" />
+                  <b>
+                    {query || activeCategory !== "all" ? "没有匹配的灵感" : "收藏你的第一个灵感"}
+                  </b>
+                  <p>
+                    {query || activeCategory !== "all"
+                      ? "换个搜索词或分类试试。"
+                      : "导入图片、视频和音频，也可以在首页收藏自己的项目。"}
+                  </p>
+                  {!query && activeCategory === "all" && (
+                    <button onClick={() => chooseFiles("gallery")}>
+                      <Plus size={15} /> 导入灵感
+                    </button>
+                  )}
+                </div>
+              )
+            )}
+          </div>
+        </>
+      )}
       <div className="mh-inspiration-float">
         {expanded ? (
           <form className="mh-inspiration-composer" onSubmit={(e) => void submit(e)}>
@@ -616,18 +688,20 @@ export function MohenInspiration(props: Props) {
                   </div>
                 )}
               </div>
-              <button
-                type="button"
-                className="mh-inspiration-fold"
-                aria-label="收起灵感对话"
-                disabled={sending}
-                onClick={() => {
-                  setProjectMenu(false);
-                  setExpanded(false);
-                }}
-              >
-                <X size={15} />
-              </button>
+              {!chatPage && (
+                <button
+                  type="button"
+                  className="mh-inspiration-fold"
+                  aria-label="收起灵感对话"
+                  disabled={sending}
+                  onClick={() => {
+                    setProjectMenu(false);
+                    setExpanded(false);
+                  }}
+                >
+                  <X size={15} />
+                </button>
+              )}
             </div>
             <div className="mh-inspiration-compose-body">
               {references.length > 0 && (
@@ -655,7 +729,11 @@ export function MohenInspiration(props: Props) {
               <textarea
                 ref={inputRef}
                 aria-label="输入创作想法"
-                placeholder="想做什么视频？说说看，或引用上面的灵感。"
+                placeholder={
+                  chatPage
+                    ? "想做什么视频？说说看，或添加素材、引用灵感。"
+                    : "想做什么视频？说说看，或引用上面的灵感。"
+                }
                 value={idea}
                 disabled={sending}
                 onChange={(e) => {
@@ -669,13 +747,25 @@ export function MohenInspiration(props: Props) {
                 </div>
               )}
               <div className="mh-inspiration-compose-bottom">
-                <span role="status">
-                  {saved
-                    ? "想法与引用已保存到本机浏览器。"
-                    : target
-                      ? "AI 尚未连接 · 保存到项目对话草稿"
-                      : "AI 尚未连接 · 不在项目中工作，可先保存想法"}
-                </span>
+                <div className="mh-inspiration-compose-tools">
+                  <button
+                    type="button"
+                    aria-label="上传素材"
+                    title="上传素材"
+                    className="mh-inspiration-attach"
+                    disabled={sending || global.pending.has("upload")}
+                    onClick={() => chooseFiles("composer")}
+                  >
+                    <Plus size={19} />
+                  </button>
+                  <span role="status">
+                    {saved
+                      ? "想法与引用已保存到本机浏览器。"
+                      : target
+                        ? "AI 尚未连接 · 保存到项目对话草稿"
+                        : "AI 尚未连接 · 不在项目中工作，可先保存想法"}
+                  </span>
+                </div>
                 <button type="submit" disabled={sending || (!idea.trim() && !references.length)}>
                   {sending ? "正在准备…" : target ? "进入项目对话" : "保存想法"}{" "}
                   <ArrowUpRight size={16} />

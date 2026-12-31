@@ -139,7 +139,9 @@ describe("MoHen home excludes placeholder tools", () => {
     expect(host.querySelector(".mh-inspiration-project-toggle")?.textContent).toContain("选择项目");
     expect(host.querySelector(".mh-inspiration-chips")?.textContent).toContain("real.png");
     await act(async () =>
-      host.querySelector<HTMLButtonElement>(".mh-inspiration-compose-bottom button")!.click(),
+      host
+        .querySelector<HTMLButtonElement>(".mh-inspiration-compose-bottom button[type=submit]")!
+        .click(),
     );
     expect(window.location.hash).toBe("#home/inspiration");
     expect(host.querySelector(".mh-inspiration-compose-bottom")?.textContent).toContain("已保存");
@@ -188,5 +190,37 @@ describe("MoHen home excludes placeholder tools", () => {
     );
     expect(window.location.hash).toBe("#home/inspiration");
     expect(host.querySelector(".mh-inspiration-chips")?.textContent).toContain("real.png");
+  });
+  it("opens a new conversation from the main entry without creating a project", async () => {
+    await act(async () => root.render(<MohenWorkspace />));
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>(".mh-hero-actions button")!.click(),
+    );
+    expect(window.location.hash).toBe("#home/chat");
+    expect(host.querySelector(".mh-new-chat-page .mh-inspiration-composer")).not.toBeNull();
+    expect(host.querySelector(".mh-new-chat-welcome")?.textContent).toContain("这期要做什么");
+    expect(host.querySelector(".mh-inspiration-project-toggle")?.textContent).toContain("选择项目");
+    expect(host.querySelector(".mohen-home-dialog")).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+  it("opens project-specific new chat and can browse inspiration without losing selection", async () => {
+    window.location.hash = "#home/chat?project=real";
+    await act(async () => root.render(<MohenWorkspace />));
+    expect(host.querySelector(".mh-inspiration-project-toggle")?.textContent).toContain("真实项目");
+    const browse = [...host.querySelectorAll<HTMLButtonElement>(".mh-new-chat-action")].find((b) =>
+      b.textContent?.includes("从灵感中引用"),
+    )!;
+    await act(async () => browse.click());
+    expect(window.location.hash).toBe("#home/inspiration");
+    expect(host.querySelector(".mh-inspiration-project-toggle")?.textContent).toContain("真实项目");
+    await openSection("引用 real.png");
+    expect(host.querySelector(".mh-inspiration-chips")?.textContent).toContain("real.png");
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>(".mh-inspiration-compose-bottom button[type=submit]")!
+        .click(),
+    );
+    const intent = takeHomeChatIntent("real");
+    expect(intent).toMatchObject({ kind: "create", pendingAssets: ["assets/global/real.png"] });
   });
 });
