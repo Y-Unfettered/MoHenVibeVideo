@@ -78,7 +78,7 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
       return e instanceof AgentFailure ||
         (e instanceof Error &&
           e.name === "MohenAgentFailure" &&
-          [400, 403, 404, 409, 503].includes((e as AgentFailure).status))
+          [400, 403, 404, 409, 410, 503].includes((e as AgentFailure).status))
         ? c.json({ error: e.message }, (e as AgentFailure).status)
         : c.json({ error: "本机 Agent 操作失败，请检查工程和 Codex。" }, 503);
     }
@@ -140,6 +140,44 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
           ),
         ),
       };
+    }),
+  );
+  // Per-item tool approvals, bound to one run/project/chat. GET lists the
+  // safe projection of pending requests; POST stamps a single-use decision
+  // (allow_once | reject | cancelled). Hard-denied requests (server risk
+  // high) stay denied even on allow_once; see mohenAgentApproval.
+  api.get(
+    "/mohen/agent/projects/:id/chats/:chat/:run/approvals",
+    guarded(async (c) => ({
+      approvals: adapter.mohenAgent!.listApprovals(
+        await projectFor(c),
+        c.req.param("chat") ?? "",
+        c.req.param("run") ?? "",
+      ),
+    })),
+  );
+  api.post(
+    "/mohen/agent/projects/:id/chats/:chat/:run/approvals/:approval/decision",
+    guarded(async (c) => {
+      if (!c.req.header("content-type")?.startsWith("application/json"))
+        throw new AgentFailure(400, "无效请求。");
+      const raw = await c.req.text();
+      if (raw.length > 4096) throw new AgentFailure(400, "请求过长。");
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        throw new AgentFailure(400, "无效请求。");
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body))
+        throw new AgentFailure(400, "无效请求。");
+      return adapter.mohenAgent!.decideApproval(
+        await projectFor(c),
+        c.req.param("chat") ?? "",
+        c.req.param("run") ?? "",
+        c.req.param("approval") ?? "",
+        body,
+      );
     }),
   );
   api.post(

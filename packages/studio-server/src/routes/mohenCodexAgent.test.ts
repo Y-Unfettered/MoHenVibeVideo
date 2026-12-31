@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { registerMohenCodexAgentRoutes } from "./mohenCodexAgent.js";
+import { AgentFailure } from "../helpers/mohenCodexAgent.js";
 import type { StudioApiAdapter } from "../types.js";
 const headers = { "x-mohen-agent": "local-studio", "sec-fetch-site": "same-origin" };
 describe("local agent endpoints", () => {
@@ -146,5 +147,66 @@ describe("local agent endpoints", () => {
       expect.objectContaining({ provider: "workbuddy", model: "wb/default" }),
       undefined,
     );
+  });
+
+  it("serves run-bound approval list/decision with the same local-only guard", async () => {
+    const runId = "123e4567-e89b-12d3-a456-426614174000";
+    const approval = {
+      version: 1,
+      id: "approval-1",
+      provider: "workbuddy",
+      tool: { title: "Edit", kind: "edit" },
+      path: "index.html",
+      outsideProject: false,
+      risk: "medium",
+      binding: { projectId: "one", chatId: "main", runId },
+      singleUse: true,
+      createdAt: "2026-12-31T00:00:00.000Z",
+      expiresAt: "2026-12-31T00:01:00.000Z",
+    };
+    const listApprovals = vi.fn(() => [approval]);
+    const decideApproval = vi.fn(
+      (_project: unknown, _chat: string, run: string, id: string, body: { decision?: string }) => {
+        if (run !== runId || id !== "approval-1") throw new AgentFailure(404, "审批请求不存在或已失效。");
+        if (body.decision !== "allow_once" && body.decision !== "reject")
+          throw new AgentFailure(400, "审批决定无效。");
+        return {
+          approval,
+          decision: { version: 1, requestId: id, decision: body.decision, decidedAt: approval.createdAt },
+          outcome: { allowed: body.decision === "allow_once", reason: "approved_once" },
+        };
+      },
+    );
+    const api = new Hono();
+    registerMohenCodexAgentRoutes(api, {
+      resolveProject: () => ({ id: "one", dir: "/tmp" }),
+      mohenAgent: { listApprovals, decideApproval },
+    } as unknown as StudioApiAdapter);
+    const base = `http://localhost/mohen/agent/projects/one/chats/main/${runId}/approvals`;
+    expect((await api.request(base)).status).toBe(403);
+    expect(listApprovals).not.toHaveBeenCalled();
+    expect(await (await api.request(base, { headers })).json()).toEqual({ approvals: [approval] });
+    expect(listApprovals).toHaveBeenCalledWith(expect.anything(), "main", runId);
+    const decide = (url: string, body: unknown, h = headers) =>
+      api.request(url, {
+        method: "POST",
+        headers: { ...h, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    expect((await decide(`${base}/approval-1/decision`, { decision: "allow_once" }, {})).status).toBe(403);
+    expect(decideApproval).not.toHaveBeenCalled();
+    const ok = await decide(`${base}/approval-1/decision`, { decision: "allow_once" });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ outcome: { allowed: true } });
+    expect(decideApproval).toHaveBeenCalledWith(
+      expect.anything(),
+      "main",
+      runId,
+      "approval-1",
+      { decision: "allow_once" },
+    );
+    expect((await decide(`${base}/approval-1/decision`, { decision: "allow_always" })).status).toBe(400);
+    const wrongRun = `http://localhost/mohen/agent/projects/one/chats/main/123e4567-e89b-12d3-a456-426614174001/approvals/approval-1/decision`;
+    expect((await decide(wrongRun, { decision: "allow_once" })).status).toBe(404);
   });
 });
