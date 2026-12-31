@@ -56,7 +56,7 @@ function renderHarness(
   const tracks = Array.from({ length: 100 }, (_, index) => index);
   const geometry = createTimelineRowGeometry(
     tracks,
-    tracks.map(() => 48),
+    tracks.map(() => TRACK_H),
   );
   const scroll = document.createElement("div");
   configureTimelineTestViewport(scroll, geometry.canvasHeight);

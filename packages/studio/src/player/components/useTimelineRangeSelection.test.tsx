@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePlayerStore, type TimelineElement } from "../store/playerStore";
-import { createTimelineRowGeometry, getTimelineRowTop } from "./timelineLayout";
+import { createTimelineRowGeometry } from "./timelineLayout";
 import { createTimelineClipIndex } from "../lib/timelineClipIndex";
 import { useTimelineRangeSelection } from "./useTimelineRangeSelection";
 import { configureTimelineTestViewport } from "./timelineTestViewport";
@@ -25,8 +25,9 @@ const geometry = createTimelineRowGeometry(
 const clipIndex = createTimelineClipIndex(
   tracks.map((track) => [track, elements.filter((element) => element.track === track)]),
 );
-const FIRST_ROW_Y = getTimelineRowTop(0) + 4;
-const OFFSCREEN_ROW_Y = getTimelineRowTop(50) + 40;
+// Use the fixture's actual custom row heights, not the default collapsed row height.
+const FIRST_ROW_Y = geometry.getRowTop(0) + 4;
+const OFFSCREEN_ROW_Y = geometry.getRowTop(50) + 40;
 
 function pointer(
   currentTarget: HTMLElement,

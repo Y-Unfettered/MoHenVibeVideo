@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { Timeline } from "./Timeline";
 import { installTimelineMountEnv } from "./timelineMountTestEnv";
+import { GUTTER, LABEL_COL_W } from "./timelineLayout";
 import { usePlayerStore } from "../store/playerStore";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -111,7 +112,7 @@ describe("Timeline showKeyframes", () => {
     const root = createRoot(host);
     await act(async () => root.render(<Timeline showKeyframes={false} />));
     const corner = host.querySelector<HTMLElement>(".sticky.top-0.flex > div");
-    expect(corner?.style.width).toBe("264px");
+    expect(corner?.style.width).toBe(`${GUTTER + LABEL_COL_W}px`);
     act(() => root.unmount());
   });
 });
