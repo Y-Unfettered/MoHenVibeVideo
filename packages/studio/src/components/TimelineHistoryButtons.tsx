@@ -8,17 +8,25 @@ import { Tooltip } from "./ui";
 
 interface HistoryButtonProps {
   action: "undo" | "redo";
+  mohen?: boolean;
   can: boolean;
   label: string | undefined;
   onClick: (() => Promise<void> | void) | undefined;
 }
 
-function HistoryButton({ action, can, label, onClick }: HistoryButtonProps) {
+function HistoryButton({ action, can, label, onClick, mohen }: HistoryButtonProps) {
   const Icon = action === "undo" ? RotateCcw : RotateCw;
   const enabled = Boolean(onClick) && can;
   const keys = useStudioKeys();
   return (
-    <Tooltip label={historyTooltipLabel(action, label)} shortcut={keyHint(action, keys)}>
+    <Tooltip
+      label={
+        mohen
+          ? `${action === "undo" ? "撤销" : "重做"}${label ? "：" + label : ""}`
+          : historyTooltipLabel(action, label)
+      }
+      shortcut={keyHint(action, keys)}
+    >
       <button
         type="button"
         aria-label={action === "undo" ? "Undo" : "Redo"}
@@ -45,7 +53,7 @@ export interface TimelineHistoryButtonsProps {
 }
 
 /** Undo and Redo: a host's props win, else the shell's edit history. */
-export function TimelineHistoryButtons(props: TimelineHistoryButtonsProps) {
+export function TimelineHistoryButtons(props: TimelineHistoryButtonsProps & { mohen?: boolean }) {
   const shell = useStudioShellContextOptional();
   const onUndo = props.onUndo ?? shell?.handleUndo;
   const onRedo = props.onRedo ?? shell?.handleRedo;
@@ -53,12 +61,14 @@ export function TimelineHistoryButtons(props: TimelineHistoryButtonsProps) {
     <>
       <HistoryButton
         action="undo"
+        mohen={props.mohen}
         can={props.canUndo ?? shell?.editHistory.canUndo ?? false}
         label={props.undoLabel ?? shell?.editHistory.undoLabel}
         onClick={onUndo}
       />
       <HistoryButton
         action="redo"
+        mohen={props.mohen}
         can={props.canRedo ?? shell?.editHistory.canRedo ?? false}
         label={props.redoLabel ?? shell?.editHistory.redoLabel}
         onClick={onRedo}
