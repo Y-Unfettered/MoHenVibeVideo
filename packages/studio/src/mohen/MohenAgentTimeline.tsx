@@ -10,6 +10,7 @@ import {
 import type { AgentTraceEntry, AgentTraceKind, AgentTraceState } from "@hyperframes/studio-server";
 import { runningAgentRun, type AgentRun } from "./mohenAgentClient";
 import "./mohen-agent-trace.css";
+import { MohenMessageActions } from "./MohenChatInteraction";
 import { MohenAgentMarkdown } from "./MohenAgentMarkdown";
 
 const stepLabel: Record<AgentTraceState, string> = {
@@ -261,6 +262,7 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
           {run.error}
         </p>
       )}
+      {!running && finalText && <MohenMessageActions text={finalText} />}
     </article>
   );
 }

@@ -1,0 +1,85 @@
+/* Reserve a small action row to avoid layout shifts when hovering messages. */
+.mh-message-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-top: 5px;
+  min-height: 23px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.mohen-history article:hover > .mh-message-actions,
+.mohen-history article:focus-within > .mh-message-actions {
+  opacity: 1;
+}
+.mohen-history article .mh-message-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 23px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: #aeb8c3;
+  background: transparent;
+  cursor: pointer;
+}
+.mohen-history article .mh-message-actions button:hover,
+.mohen-history article .mh-message-actions button:focus-visible {
+  color: #f2f4f6;
+  background: #414750;
+}
+.mohen-history article .mh-message-actions button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.mh-message-action-feedback {
+  color: #aeb8c3;
+  font-size: 10px;
+}
+.mohen-agent-response > .mh-message-actions {
+  justify-content: flex-start;
+}
+@media (hover: none) {
+  .mh-message-actions {
+    opacity: 1;
+  }
+}
+
+.mh-chat-history-region {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.mh-chat-history-content {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.mohen-native-chat .mh-chat-jump-latest {
+  position: absolute;
+  z-index: 2;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #505963;
+  border-radius: 50%;
+  background: #30363d;
+  color: #e7ebef;
+  box-shadow: 0 2px 8px #0004;
+  cursor: pointer;
+}
+.mohen-native-chat .mh-chat-jump-latest:hover {
+  background: #414750;
+}

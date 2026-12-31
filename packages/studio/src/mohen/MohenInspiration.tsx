@@ -30,6 +30,7 @@ import {
   type HomeChatIntent,
   type MohenProject,
 } from "./mohenHomeChatNavigation";
+import { useChatSendKeys } from "./MohenChatInteraction";
 import "./mohen-inspiration.css";
 
 type Card =
@@ -308,6 +309,7 @@ export function MohenInspiration(props: Props) {
       setError(e instanceof Error ? e.message : "导入灵感失败，请重试。");
     }
   }
+  const sendKeys = useChatSendKeys(() => inputRef.current?.form?.requestSubmit());
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (sendLock.current || (!idea.trim() && !references.length)) return;
@@ -728,6 +730,8 @@ export function MohenInspiration(props: Props) {
               )}
               <textarea
                 ref={inputRef}
+                {...sendKeys}
+                title="Enter 提交 · Shift + Enter 换行"
                 aria-label="输入创作想法"
                 placeholder={
                   chatPage

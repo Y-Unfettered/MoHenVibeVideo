@@ -124,3 +124,50 @@ describe("capture is scoped to the originally active conversation", () => {
     expect(readStoredMohenWorkspace("other")).toBeNull();
   });
 });
+
+describe("historical message editing", () => {
+  it("loads text and attachments in the same chat without replacing history or sending", () => {
+    const prior = {
+      id: "old",
+      text: "historical request",
+      references: [],
+      assets: ["assets/image.png"],
+    };
+    const original = {
+      ...sample,
+      chats: [{ ...sample.chats[0]!, draft: "", messages: [prior] }, sample.chats[1]!],
+    };
+    writeMohenWorkspace("p", original, "disk");
+    act(() => root.render(<MohenCollaborationPanel />));
+    const edit = host.querySelector<HTMLButtonElement>('[aria-label="编辑消息"]')!;
+    act(() => edit.click());
+    const updated = readStoredMohenWorkspace("p")!;
+    expect(updated.chats[0]?.draft).toBe(prior.text);
+    expect(updated.chats[0]?.pendingAssets).toEqual(prior.assets);
+    expect(updated.chats[0]?.messages).toEqual([prior]);
+    expect(updated.chats[1]).toEqual(original.chats[1]);
+    const composer = host.querySelector<HTMLTextAreaElement>('[aria-label="AI 修改指令"]')!;
+    expect(composer.value).toBe(prior.text);
+    expect(document.activeElement).toBe(composer);
+  });
+  it("does not replace an unfinished draft if the user cancels", () => {
+    const original = {
+      ...sample,
+      chats: [
+        { ...sample.chats[0]!, messages: [{ id: "old", text: "prior", references: [] }] },
+        sample.chats[1]!,
+      ],
+    };
+    writeMohenWorkspace("p", original, "disk");
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    try {
+      act(() => root.render(<MohenCollaborationPanel />));
+      act(() => host.querySelector<HTMLButtonElement>('[aria-label="编辑消息"]')!.click());
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(readStoredMohenWorkspace("p")).toEqual(original);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
