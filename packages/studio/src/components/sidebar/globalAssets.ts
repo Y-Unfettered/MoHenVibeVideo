@@ -10,7 +10,11 @@ import { buildProjectApiPath } from "../../utils/projectRouting";
  *   POST /api/projects/:id/assets/global/adopt {assetId} -> { path, reused }
  *
  * Errors are non-2xx with `{ error }`. `previewUrl` is used directly as the
- * thumbnail/preview source. First batch writable/insertable: PNG/SVG only.
+ * thumbnail/preview source (audio/video served with Range by the server).
+ * Writable/insertable: PNG/SVG/JPEG/WebP/MP4/WebM/MP3/WAV. Backend accepts
+ * MP4 H.264/AAC, WebM VP8/VP9+Opus/Vorbis, MP3/PCM16 WAV, static JPG/WebP and
+ * explicitly rejects incompatible codecs (error surfaces for retry).
+ *   PATCH /api/assets/global/:id/metadata {favorite?,tags?} -> { asset }
  */
 
 export interface GlobalAssetRecord {
@@ -24,7 +28,15 @@ export interface GlobalAssetRecord {
   available?: boolean;
   previewUrl?: string;
   managed?: boolean;
+  favorite?: boolean;
+  tags?: string[];
+  mimeType?: string;
+  durationSeconds?: number;
+  /** Backend codec verification still running — not a missing file. */
+  verificationPending?: boolean;
 }
+
+export type GlobalMediaKind = "image" | "video" | "audio" | "other";
 
 export interface GlobalAsset {
   id: string;
@@ -36,13 +48,45 @@ export interface GlobalAsset {
   available: boolean;
   previewUrl?: string;
   managed?: boolean;
-  /** PNG/SVG — the first batch that may be saved/adopted/inserted. */
+  favorite: boolean;
+  tags: string[];
+  mimeType?: string;
+  durationSeconds?: number;
+  verificationPending: boolean;
+  kind: GlobalMediaKind;
+  /** Supported media format that may be saved/adopted/inserted. */
   insertable: boolean;
 }
 
-const INSERTABLE_EXT = /\.(png|svg)$/i;
+const INSERTABLE_EXT = /\.(png|svg|jpe?g|webp|mp4|webm|mp3|wav)$/i;
+export const GLOBAL_ASSET_ACCEPT =
+  ".png,.svg,.jpg,.jpeg,.webp,.mp4,.webm,.mp3,.wav,image/png,image/svg+xml,image/jpeg,image/webp,video/mp4,video/webm,audio/mpeg,audio/wav";
 
-/** Whether a local asset path may be saved to the global library (PNG/SVG). */
+/** Media kind from contract type/mime/extension. Pure. */
+export function globalMediaKind(type = "", mimeType = "", name = ""): GlobalMediaKind {
+  const t = type.toLowerCase(),
+    m = mimeType.toLowerCase(),
+    n = name.split(/[?#]/)[0].toLowerCase();
+  if (t === "image" || m.startsWith("image/") || /\.(png|svg|jpe?g|webp|gif)$/.test(n))
+    return "image";
+  if (t === "video" || m.startsWith("video/") || /\.(mp4|webm|mov)$/.test(n)) return "video";
+  if (t === "audio" || m.startsWith("audio/") || /\.(mp3|wav|ogg|m4a)$/.test(n)) return "audio";
+  return "other";
+}
+
+/** Parse a comma/space separated tag editor value. Pure. */
+export function parseTagsInput(value: string): string[] {
+  return [
+    ...new Set(
+      value
+        .split(/[,，\s]+/)
+        .map((t) => t.trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, 12);
+}
+
+/** Whether a local asset path may be saved to the global library. */
 export function isGlobalWritablePath(path: string): boolean {
   return INSERTABLE_EXT.test(path.split(/[?#]/)[0]);
 }
@@ -57,7 +101,9 @@ export function normalizeGlobalAsset(r: GlobalAssetRecord): GlobalAsset {
   const type = r.type ?? "asset";
   const insertable =
     INSERTABLE_EXT.test(name.split(/[?#]/)[0]) ||
-    /^(png|svg|image\/png|image\/svg\+xml)$/i.test(type);
+    /^(png|svg|jpe?g|webp|mp4|webm|mp3|wav|image\/(png|svg\+xml|jpeg|webp)|video\/(mp4|webm)|audio\/(mpeg|wav|x-wav))$/i.test(
+      r.mimeType ?? type,
+    );
   return {
     id: r.id ?? r.sha ?? name,
     type,
@@ -68,19 +114,49 @@ export function normalizeGlobalAsset(r: GlobalAssetRecord): GlobalAsset {
     available: r.available !== false,
     previewUrl: r.previewUrl,
     managed: r.managed,
+    favorite: r.favorite === true,
+    tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === "string") : [],
+    mimeType: r.mimeType,
+    durationSeconds: typeof r.durationSeconds === "number" ? r.durationSeconds : undefined,
+    verificationPending: r.verificationPending === true,
+    kind: globalMediaKind(type, r.mimeType, name),
     insertable,
   };
 }
 
-/** Filter global assets by query over name/type/description/source. Pure. */
-export function filterGlobalAssets(assets: GlobalAsset[], query = ""): GlobalAsset[] {
+export interface GlobalAssetFilter {
+  favoritesOnly?: boolean;
+  tag?: string | null;
+}
+
+/** Filter by query (incl. tags), favorite flag and one tag. Pure. */
+export function filterGlobalAssets(
+  assets: GlobalAsset[],
+  query = "",
+  filter: GlobalAssetFilter = {},
+): GlobalAsset[] {
   const q = query.trim().toLowerCase();
-  if (!q) return assets;
-  return assets.filter((a) =>
-    [a.id, a.type, a.label, a.name, a.description, a.source].some(
+  return assets.filter((a) => {
+    if (filter.favoritesOnly && !a.favorite) return false;
+    if (filter.tag && !a.tags.includes(filter.tag)) return false;
+    if (!q) return true;
+    return [a.id, a.type, a.label, a.name, a.description, a.source, ...a.tags].some(
       (f) => f && f.toLowerCase().includes(q),
-    ),
-  );
+    );
+  });
+}
+
+/** All distinct tags present, sorted. Pure. */
+export function globalAssetTags(assets: GlobalAsset[]): string[] {
+  return [...new Set(assets.flatMap((a) => a.tags))].sort((x, y) => x.localeCompare(y, "zh"));
+}
+
+/** Broadcast a server-confirmed metadata change so home/workspace stay in sync
+ *  by the same server id. Never persists favorites locally. */
+export const GLOBAL_ASSET_METADATA_EVENT = "mh-global-asset-metadata";
+export function broadcastGlobalAsset(asset: GlobalAsset): void {
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent(GLOBAL_ASSET_METADATA_EVENT, { detail: asset }));
 }
 
 /**
@@ -220,4 +296,28 @@ export async function adoptGlobalAsset(
   const path = (body as { path?: unknown })?.path;
   if (typeof path !== "string" || !path) throw new GlobalAssetError("加入本期失败，请重试");
   return { path, reused: Boolean((body as { reused?: unknown }).reused) };
+}
+
+export interface GlobalAssetMetadataPatch {
+  favorite?: boolean;
+  tags?: string[];
+}
+
+export async function updateGlobalAssetMetadata(
+  assetId: string,
+  patch: GlobalAssetMetadataPatch,
+  fetchFn: FetchFn = studioApiFetch,
+): Promise<GlobalAsset> {
+  const body = await request(
+    fetchFn,
+    `/api/assets/global/${encodeURIComponent(assetId)}/metadata`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    },
+  );
+  const asset = (body as { asset?: GlobalAssetRecord })?.asset;
+  if (!asset) throw new GlobalAssetError("更新结果异常，请重试");
+  return normalizeGlobalAsset(asset);
 }

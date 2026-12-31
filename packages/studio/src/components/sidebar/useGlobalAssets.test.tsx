@@ -8,6 +8,8 @@ import {
   fetchGlobalAssets,
   normalizeGlobalAsset,
   saveAssetToGlobal,
+  updateGlobalAssetMetadata,
+  broadcastGlobalAsset,
 } from "./globalAssets";
 
 vi.mock("./globalAssets", async (importOriginal) => ({
@@ -15,6 +17,7 @@ vi.mock("./globalAssets", async (importOriginal) => ({
   adoptGlobalAsset: vi.fn(),
   fetchGlobalAssets: vi.fn(),
   saveAssetToGlobal: vi.fn(),
+  updateGlobalAssetMetadata: vi.fn(),
 }));
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -229,4 +232,27 @@ it("action generation A → B → A during delayed adopt still invalidates it", 
   await act(async () => copy.resolve({ path: "assets/logo.png", reused: false }));
   expect(await request).toBeNull();
   expect(consume).not.toHaveBeenCalled();
+});
+
+describe("metadata sync", () => {
+  it("updateMetadata merges server record; same-id broadcast syncs other surface", async () => {
+    vi.mocked(fetchGlobalAssets).mockResolvedValue([asset]);
+    render();
+    await act(async () => {});
+    expect(state.assets[0].favorite).toBe(false);
+    const fav = { ...asset, favorite: true, tags: ["开场"] };
+    vi.mocked(updateGlobalAssetMetadata).mockResolvedValue(fav);
+    await act(async () => {
+      await state.updateMetadata("png", { favorite: true, tags: ["开场"] });
+    });
+    expect(state.assets[0].favorite).toBe(true);
+    // Home surface unfavorites same id -> workspace state follows.
+    await act(async () => broadcastGlobalAsset({ ...asset, favorite: false, tags: [] }));
+    expect(state.assets[0].favorite).toBe(false);
+    // Reload keeps server metadata.
+    vi.mocked(fetchGlobalAssets).mockResolvedValue([fav]);
+    await act(async () => state.reload());
+    await act(async () => {});
+    expect(state.assets[0].tags).toEqual(["开场"]);
+  });
 });

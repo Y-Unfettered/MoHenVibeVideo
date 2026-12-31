@@ -3,9 +3,13 @@ import {
   adoptGlobalAsset,
   fetchGlobalAssets,
   saveAssetToGlobal,
+  updateGlobalAssetMetadata,
+  broadcastGlobalAsset,
+  GLOBAL_ASSET_METADATA_EVENT,
   uploadGlobalAssets,
   type AdoptResult,
   type GlobalAsset,
+  type GlobalAssetMetadataPatch,
 } from "./globalAssets";
 
 export type GlobalAssetsStatus = "idle" | "loading" | "ready" | "error";
@@ -20,6 +24,7 @@ export interface UseGlobalAssets {
   save: (path: string) => Promise<GlobalAsset | null>;
   upload: (files: FileList | File[]) => Promise<GlobalAsset[] | null>;
   adopt: (assetId: string, complete?: CompleteAdoption) => Promise<AdoptResult | null>;
+  updateMetadata: (assetId: string, patch: GlobalAssetMetadataPatch) => Promise<GlobalAsset | null>;
 }
 
 interface Session {
@@ -107,6 +112,20 @@ export function useGlobalAssets(
     if (enabled && !sessionRef.current?.attempted) reload();
   }, [enabled, reload]);
 
+  // Same server id, same state: a favorite/tag change confirmed on the home
+  // surface merges here (and vice versa) without localStorage copies.
+  useEffect(() => {
+    const onMeta = (e: Event) => {
+      const asset = (e as CustomEvent<GlobalAsset>).detail;
+      const session = sessionRef.current;
+      if (!asset?.id || !session) return;
+      session.mutations.set(asset.id, asset);
+      setAssets((prev) => mergedAssets(prev, [asset]));
+    };
+    window.addEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
+    return () => window.removeEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
+  }, []);
+
   const lock = useCallback(
     async <T>(key: string, run: (session: Session) => Promise<T | null>): Promise<T | null> => {
       const session = sessionRef.current;
@@ -170,5 +189,17 @@ export function useGlobalAssets(
     [lock, projectId],
   );
 
-  return { status, assets, error, pending, reload, save, upload, adopt };
+  const updateMetadata = useCallback(
+    (assetId: string, patch: GlobalAssetMetadataPatch) =>
+      lock(`meta:${assetId}`, async (session) => {
+        // Only the server-confirmed record is merged/broadcast — no fake success.
+        const asset = await updateGlobalAssetMetadata(assetId, patch);
+        if (!mergeAssets(session, [asset])) return null;
+        broadcastGlobalAsset(asset);
+        return asset;
+      }),
+    [lock, mergeAssets],
+  );
+
+  return { status, assets, error, pending, reload, save, upload, adopt, updateMetadata };
 }

@@ -16,7 +16,7 @@ import {
 import { AudioRow } from "./AudioRow";
 import { GlobalAssetsView } from "./GlobalAssetsView";
 import { useGlobalAssets } from "./useGlobalAssets";
-import { isGlobalWritablePath } from "./globalAssets";
+import { GLOBAL_ASSET_ACCEPT, isGlobalWritablePath } from "./globalAssets";
 import { AssetCard, FontRow } from "./AssetCard";
 import { ImportButton, EmptyState } from "./AssetsTabParts";
 import { studioApiFetch } from "../../utils/studioApiFetch";
@@ -330,9 +330,7 @@ export const AssetsTab = memo(function AssetsTab({
               ref={fileInputRef}
               type="file"
               accept={
-                viewMode === "global"
-                  ? ".png,.svg,image/png,image/svg+xml"
-                  : "video/*,image/*,audio/*,font/*"
+                viewMode === "global" ? GLOBAL_ASSET_ACCEPT : "video/*,image/*,audio/*,font/*"
               }
               multiple
               className="hidden"
@@ -442,6 +440,7 @@ export const AssetsTab = memo(function AssetsTab({
             onRefreshAssets={onRefreshAssets}
             onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
             onNotice={showNotice}
+            onUpdateMetadata={globalAssets.updateMetadata}
           />
         ) : (
           <>
@@ -532,6 +531,7 @@ export const AssetsTab = memo(function AssetsTab({
                   onRefreshAssets={onRefreshAssets}
                   onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
                   onNotice={showNotice}
+                  onUpdateMetadata={globalAssets.updateMetadata}
                 />
               )}
           </>
