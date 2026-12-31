@@ -11,7 +11,12 @@ export type RecordingState = {
   error: string | null;
 };
 const AUTO_KEY = "mohen.screen-record.auto.v1";
+export const DESKTOP_RECORDING_MESSAGE = "桌面录屏暂待授权选窗实现，请在网页端录制。";
+export function desktopRecordingUnavailable() {
+  return typeof navigator !== "undefined" && /\bElectron\/\d/i.test(navigator.userAgent);
+}
 function getAuto() {
+  if (desktopRecordingUnavailable()) return false;
   try {
     return localStorage.getItem(AUTO_KEY) === "1";
   } catch {
@@ -48,6 +53,10 @@ export function useMohenRecording() {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 export function setAutoRecording(auto: boolean) {
+  if (desktopRecordingUnavailable()) {
+    patch({ auto: false, error: DESKTOP_RECORDING_MESSAGE });
+    return;
+  }
   try {
     localStorage.setItem(AUTO_KEY, auto ? "1" : "0");
   } catch {
@@ -122,6 +131,10 @@ function downloadRecording(project: string, blob: Blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 export async function startScreenRecording(project: string): Promise<boolean> {
+  if (desktopRecordingUnavailable()) {
+    patch({ error: DESKTOP_RECORDING_MESSAGE });
+    return false;
+  }
   if (state.status !== "idle" || session) return false;
   if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === "undefined") {
     patch({ error: "此浏览器暂不支持录屏。" });
@@ -196,6 +209,7 @@ export async function startScreenRecording(project: string): Promise<boolean> {
   }
 }
 export function startAutoRecordingOnOpen(project: string) {
+  if (desktopRecordingUnavailable()) return;
   if (!state.auto || state.status !== "idle") return;
   if (navigator.userActivation && !navigator.userActivation.isActive) {
     patch({ error: "自动录屏需要点击录屏并选择录制范围。" });

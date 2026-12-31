@@ -285,6 +285,32 @@ it("shows a single MoHen settings trigger instead of stand-alone duplicated nati
   expect(host.querySelector(".mohen-record-controls")?.textContent).toContain("录屏");
   expect(host.querySelector('[data-testid="header-export"]')).not.toBeNull();
 });
+it("keeps only the project title in the first row and moves the real actions beside all five stages", () => {
+  localStorage.removeItem("mohen.stage.v1.demo");
+  const host = mount({ mohenHost: true, projectTitle: "本期真实项目" });
+  const titlebar = query(host, "[data-mohen-v14-titlebar]");
+  expect(titlebar.textContent).toBe("本期真实项目/工作台");
+  expect(titlebar.querySelector(".mh-header-actions")).toBeNull();
+  expect(host.querySelector(".mh-engine-status, .mh-stage-state")).toBeNull();
+  const toolbar = query(host, ".mh-stage-toolbar");
+  expect(toolbar.querySelectorAll(".mh-step")).toHaveLength(5);
+  expect(toolbar.querySelector(".mohen-record-controls")).not.toBeNull();
+  expect(toolbar.querySelector('[aria-label="工作台设置"]')).not.toBeNull();
+  expect(toolbar.querySelector('[data-testid="header-export"]')).not.toBeNull();
+  expect(host.querySelectorAll('[data-testid="header-export"]')).toHaveLength(1);
+  const stage = query(toolbar, '[aria-label="分段精修"]');
+  act(() => stage.click());
+  expect(stage.getAttribute("aria-current")).toBe("step");
+  expect(localStorage.getItem("mohen.stage.v1.demo")).toBe("3");
+  localStorage.removeItem("mohen.stage.v1.demo");
+});
+it("does not move the controls or inject a stage bar into native embedded Studio", () => {
+  const host = mount();
+  expect(host.querySelector("[data-mohen-v14-titlebar], .mh-stage-toolbar")).toBeNull();
+  expect(
+    query(host, ".mh-studio-header").contains(query(host, '[data-testid="header-export"]')),
+  ).toBe(true);
+});
 it("shows 11 daily panels, reveals all 14 professional and daily panels, and resets layout", async () => {
   const controller = attachDock(PANEL_IDS.filter((id) => id !== "mohenChat" && id !== "design"));
   const host = mount({ mohenHost: true });
@@ -292,7 +318,8 @@ it("shows 11 daily panels, reveals all 14 professional and daily panels, and res
   await act(async () => byButtonText(settings, "窗口布局").click());
   const daily = [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')];
   expect(daily).toHaveLength(11);
-  const titles = (items: HTMLElement[]) => items.map((item) => item.querySelector("span.truncate")?.textContent?.trim());
+  const titles = (items: HTMLElement[]) =>
+    items.map((item) => item.querySelector("span.truncate")?.textContent?.trim());
   for (const name of ["合成", "代码", "组件"]) expect(titles(daily)).not.toContain(name);
   const showProfessional = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent?.includes("显示专业工具"),
@@ -402,5 +429,7 @@ it("retains the MoHen native asset Ctrl+K shortcut even while secondary controls
 
 it("shows the actual shared project title from the MoHen workspace", () => {
   const host = mount({ mohenHost: true, projectTitle: "第一个创作项目" });
-  expect(query(host, 'button[aria-label="MoHen Studio"] strong').textContent).toBe("第一个创作项目");
+  expect(query(host, 'button[aria-label="MoHen Studio"] strong').textContent).toBe(
+    "第一个创作项目",
+  );
 });

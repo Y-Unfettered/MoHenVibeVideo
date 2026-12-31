@@ -5,6 +5,8 @@ import {
   stopScreenRecording,
   stopRecordingForProjectChange,
   setAutoRecording,
+  desktopRecordingUnavailable,
+  DESKTOP_RECORDING_MESSAGE,
 } from "./mohenRecording";
 import "./mohen.css";
 export function MohenRecordingControls({ project }: { project?: string }) {
@@ -30,12 +32,17 @@ export function MohenRecordingControls({ project }: { project?: string }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [record.status]);
+  const desktop = desktopRecordingUnavailable();
   const clock =
     String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
   return (
     <div
       className="mohen-record-controls"
-      title={record.error ?? "录制制作界面，停止后下载 WebM 视频（不录制音频）。"}
+      title={
+        desktop
+          ? DESKTOP_RECORDING_MESSAGE
+          : (record.error ?? "录制制作界面，停止后下载 WebM 视频（不录制音频）。")
+      }
     >
       {record.status === "recording" ? (
         <button className="mohen-record-active" onClick={stopScreenRecording}>
@@ -43,7 +50,9 @@ export function MohenRecordingControls({ project }: { project?: string }) {
         </button>
       ) : project ? (
         <button
-          disabled={record.status !== "idle"}
+          disabled={desktop || record.status !== "idle"}
+          title={desktop ? DESKTOP_RECORDING_MESSAGE : undefined}
+          aria-label={desktop ? DESKTOP_RECORDING_MESSAGE : undefined}
           onClick={() => project && void startScreenRecording(project)}
         >
           {record.status === "requesting"
@@ -53,10 +62,18 @@ export function MohenRecordingControls({ project }: { project?: string }) {
               : "● 录屏"}
         </button>
       ) : null}
-      <label title="进入项目时主动请求开始录屏；浏览器仍要求选择录制范围。">
+      <label
+        title={
+          desktop
+            ? DESKTOP_RECORDING_MESSAGE
+            : "进入项目时主动请求开始录屏；浏览器仍要求选择录制范围。"
+        }
+      >
         <input
           type="checkbox"
-          checked={record.auto}
+          checked={!desktop && record.auto}
+          disabled={desktop}
+          aria-label={desktop ? DESKTOP_RECORDING_MESSAGE : undefined}
           onChange={(e) => setAutoRecording(e.target.checked)}
         />{" "}
         自动录屏

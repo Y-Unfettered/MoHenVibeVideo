@@ -85,3 +85,149 @@
   button.mohen-record-active:hover {
   background: color-mix(in oklab, var(--color-danger) 88%, var(--color-on-danger));
 }
+
+/* V14: native title/drag strip above a single working toolbar. The shell
+ * supplies the live overlay safe geometry; ordinary web tabs have no inset. */
+.mohen-edit-shell .mh-workbench-top {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mohen-edit-shell [data-mohen-v121-header] [data-mohen-v14-titlebar] {
+  height: 42px;
+  background: #1b2024;
+  border-bottom: 1px solid #2d3239;
+  padding: 0 14px;
+  gap: 0;
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+}
+.mohen-edit-shell [data-mohen-v14-titlebar] .mh-header-project {
+  max-width: 100%;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+.mohen-edit-shell [data-mohen-v14-titlebar] .mh-header-project strong {
+  max-width: min(380px, 48vw);
+}
+
+html[data-mohen-titlebar-overlay]
+  .mohen-edit-shell
+  [data-mohen-v121-header]
+  [data-mohen-v14-titlebar],
+html[data-mohen-titlebar-overlay] .mohen-home[data-mohen-v121-shell] .mohen-home-top {
+  height: max(40px, var(--mh-titlebar-height, env(titlebar-area-height, 0px)));
+  min-height: max(40px, var(--mh-titlebar-height, env(titlebar-area-height, 0px)));
+  /* Padding percentages resolve against the width left by the global
+   * navigation column. Do not reserve left-side controls twice on macOS. */
+  padding-left: max(
+    14px,
+    calc(var(--mh-titlebar-left, env(titlebar-area-x, 0px)) - 100vw + 100% + 14px)
+  );
+  padding-right: calc(
+    var(
+        --mh-titlebar-right,
+        max(0px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)))
+      ) +
+      14px
+  );
+}
+html[data-mohen-titlebar-overlay] .mohen-home[data-mohen-v121-shell] .mohen-home-top {
+  background: #1b2024;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+}
+html[data-mohen-titlebar-overlay] .mohen-home-top .mh-home-crumb {
+  min-width: 0;
+  overflow: hidden;
+}
+html[data-mohen-titlebar-overlay] .mohen-home-top :is(button, a, label, input, select, textarea) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+html[data-mohen-titlebar-left-controls] [data-mohen-v121-shell] [data-mohen-v121="nav"] {
+  padding-top: calc(var(--mh-titlebar-height, 40px) + 5px);
+}
+
+.mohen-edit-shell [data-mohen-v121-header] .mh-stage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  min-width: 0;
+  flex: none;
+  padding: 0 12px;
+  background: #15181b;
+  border-bottom: 1px solid #2d3239;
+  container: mohen-stage-toolbar / inline-size;
+}
+.mohen-edit-shell [data-mohen-v121-header] .mh-stage-bar {
+  flex: 1 1 auto;
+  height: 100%;
+  min-width: 0;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.mohen-edit-shell [data-mohen-v121-header] .mh-step-caption {
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.mohen-edit-shell [data-mohen-v121-header] .mh-stage-toolbar .mh-header-actions {
+  flex: none;
+  gap: 6px;
+}
+.mohen-edit-shell [data-mohen-v121-header] .mh-stage-toolbar .mohen-record-controls {
+  flex: none;
+}
+@container mohen-stage-toolbar (max-width: 1120px) {
+  .mohen-edit-shell [data-mohen-v121-header] .mh-stage-label {
+    display: none;
+  }
+  .mohen-edit-shell [data-mohen-v121-header] .mh-step {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .mohen-edit-shell [data-mohen-v121-header] .mh-stage-bar {
+    gap: 3px;
+  }
+  .mohen-edit-shell [data-mohen-v121-header] .mh-step-wrap {
+    gap: 2px;
+  }
+}
+@container mohen-stage-toolbar (max-width: 840px) {
+  .mohen-edit-shell [data-mohen-v121-header] .mh-step-sep {
+    display: none;
+  }
+  .mohen-edit-shell [data-mohen-v121-header] .mh-step {
+    padding-inline: 5px;
+    font-size: 11.5px;
+  }
+  .mohen-edit-shell [data-mohen-v121-header] .mh-stage-toolbar .mh-header-actions {
+    gap: 4px;
+  }
+  .mohen-edit-shell [data-mohen-v121-header] .mh-stage-toolbar .mh-header-actions button {
+    padding-inline: 8px;
+  }
+}
+@container mohen-stage-toolbar (max-width: 690px) {
+  .mohen-edit-shell [data-mohen-v121-header] .mh-step:not(.active) .mh-step-caption {
+    display: none;
+  }
+  .mohen-edit-shell [data-mohen-v121-header] .mh-stage-toolbar .mh-header-actions button {
+    padding-inline: 6px;
+  }
+}
+@container mohen-stage-toolbar (max-width: 490px) {
+  .mohen-edit-shell [data-mohen-v121-header] .mh-step-caption,
+  .mohen-edit-shell [data-mohen-v121-header] .mh-toolbar-action-label {
+    display: none;
+  }
+}

@@ -15,10 +15,11 @@ import { usePanelLayoutContext } from "../contexts/PanelLayoutContext";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { Button, buttonBase, buttonSizes, buttonVariants, cn, Popover, Tooltip } from "./ui";
 import { Dock } from "./dock/Dock";
-import { projectDisplayName } from "../mohen/MohenEditorFrame";
+import { MohenStageBar, projectDisplayName } from "../mohen/MohenEditorFrame";
 import { MohenProjectTitleContext } from "../mohen/MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "../mohen/MohenRecordingControls";
 import { stopScreenRecording } from "../mohen/mohenRecording";
+import { isMohenDesktopWindow } from "../mohen/mohenTitlebarOverlay";
 import { useDockLayoutStore, visiblePanelInZone } from "./dock/dockLayoutStore";
 import { InspectorIcon } from "./icons/InspectorIcon";
 import { OpenInDesktopButton } from "./OpenInDesktopButton";
@@ -66,6 +67,7 @@ export const StudioHeader = memo(function StudioHeader({
 }: StudioHeaderProps) {
   const showThemeToggle = useContext(ShowThemeToggle);
   const projectTitle = useContext(MohenProjectTitleContext);
+  const desktopWindow = typeof navigator !== "undefined" && isMohenDesktopWindow(navigator);
   // The shared Header may also be hosted by native Studio. Detect the real
   // MoHen wrapper, not the presence of a Dock controller or theme preference.
   // Layout effect resolves before paint; native hosts keep their old controls.
@@ -153,190 +155,217 @@ export const StudioHeader = memo(function StudioHeader({
     </Tooltip>
   );
 
+  const projectControls = (
+    <div className="flex items-center gap-2.5">
+      <button
+        className="mh-header-project"
+        title="回到项目首页"
+        aria-label="MoHen Studio"
+        onClick={async () => {
+          await waitForPendingDomEditSaves();
+          stopScreenRecording();
+          window.location.hash = "#home";
+        }}
+      >
+        <FolderOpen size={18} />
+        <strong>{projectTitle ?? projectDisplayName(projectId)}</strong>
+        <span>/</span>
+        <small>工作台</small>
+      </button>
+      {!mohenHost && (
+        <button
+          className="mh-icon-btn"
+          aria-label={leftVisible ? "收起左栏" : "展开左栏"}
+          title={leftVisible ? "收起 AI 对话" : "展开 AI 对话"}
+          onClick={() => {
+            const dock = useDockLayoutStore.getState();
+            if (leftVisible) dock.setZoneVisible("left", false);
+            else dock.activatePanel("mohenChat");
+          }}
+        >
+          <SidebarSimple size={18} />
+        </button>
+      )}
+    </div>
+  );
+  const exportLabel = isRendering
+    ? mohenHost && ffmpegMissing
+      ? "渲染中 · FFmpeg 缺失"
+      : "渲染中…"
+    : mohenHost && ffmpegMissing
+      ? "导出 · FFmpeg 缺失"
+      : "导出视频";
+  const headerActions = (
+    <div className="mh-header-actions flex items-center">
+      {!mohenHost && (
+        <span className="mh-engine-status">
+          <i /> 本地工程 · 0.10.15
+        </span>
+      )}
+      <MohenRecordingControls project={projectId} />
+      {mohenHost ? (
+        <Popover
+          align="end"
+          aria-label="工作台设置"
+          className="w-64 max-w-[calc(100vw-2rem)]"
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="工作台设置"
+              icon={<GearSix size={16} />}
+            >
+              <span className="mh-toolbar-action-label">{capturing ? "截图中…" : "更多"}</span>{" "}
+              <CaretDown size={12} />
+            </Button>
+          }
+        >
+          <div data-mohen-v121-header-settings>
+            <h2>工作台设置</h2>
+            <div data-mohen-v121-settings-row>
+              <div>
+                <strong>窗口与布局</strong>
+                <small>面板显示、关闭恢复及默认布局</small>
+              </div>
+              <Dock.WindowMenu label="窗口布局" resetLabel="恢复默认布局" />
+            </div>
+            <div data-mohen-v121-settings-row>
+              <div>
+                <strong>截取当前画面</strong>
+                <small>下载真实 PNG 当前帧</small>
+              </div>
+              {captureAction}
+            </div>
+            {showThemeToggle && (
+              <div data-mohen-v121-settings-row>
+                <div>
+                  <strong>主题</strong>
+                  <small>原生显示设置 · 工作台保持深色</small>
+                </div>
+                <ThemeToggle />
+              </div>
+            )}
+            <div data-mohen-v121-settings-extras>
+              {!desktopWindow && <OpenInDesktopButton />}
+              <QuickShare beforeShare={beforeShare} />
+            </div>
+            <p data-mohen-v121-history-status>版本记录 · 尚未接入</p>
+          </div>
+        </Popover>
+      ) : (
+        <>
+          <div className="flex h-ctl items-center divide-x divide-border-strong overflow-hidden rounded-md border border-border-strong bg-bg-2">
+            {captureAction}
+            <Tooltip label="属性检查器" side="bottom">
+              <Button
+                variant="ghost"
+                aria-label="Inspector"
+                aria-pressed={inspectorButtonActive}
+                className={cn(
+                  "h-full rounded-none",
+                  inspectorButtonActive &&
+                    "bg-on text-accent-ink enabled:hover:bg-on-hover enabled:hover:text-accent-ink",
+                )}
+                icon={<InspectorIcon size={16} />}
+                onClick={() => {
+                  if (shouldOpenInspector(rightCollapsed, inspectorPanelActive)) {
+                    trackStudioEvent("panel_toggle", { panel: "inspector", collapsed: false });
+                    setRightPanelTab("design");
+                    setRightCollapsed(false);
+                    return;
+                  }
+                  trackStudioEvent("panel_toggle", { panel: "inspector", collapsed: true });
+                  // Keep the current selection when collapsing the Inspector — closing
+                  // the panel shouldn't deselect the element.
+                  setRightCollapsed(true);
+                }}
+              >
+                属性
+              </Button>
+            </Tooltip>
+          </div>
+          {showThemeToggle && <ThemeToggle />}
+          <Dock.WindowMenu />
+          {!desktopWindow && <OpenInDesktopButton />}
+          <QuickShare beforeShare={beforeShare} />
+        </>
+      )}
+      <Tooltip
+        label={
+          mohenHost
+            ? ffmpegMissing
+              ? "缺少 FFmpeg，打开导出面板查看安装方法。"
+              : isRendering
+                ? "查看正在进行的渲染，不启动新的任务。"
+                : "打开真实导出面板，选择参数后渲染。"
+            : ffmpegMissing
+              ? "FFmpeg is not installed. Opens the Renders panel with the install command."
+              : isRendering
+                ? "A render is already in progress"
+                : "Render and export this composition"
+        }
+        side="bottom"
+      >
+        <Button
+          variant="primary"
+          data-testid="header-export"
+          aria-label={exportLabel}
+          icon={<Export size={17} />}
+          className="mh-export"
+          disabled={!mohenHost && isRendering}
+          onClick={() => {
+            if (mohenHost) {
+              // This is a route to the actual render queue and settings, not
+              // a second start-render command. Keep accessible on/after errors.
+              // setRightPanelTab already activates/reopens the registered
+              // Dock panel; revealing the entire right zone is unnecessary
+              // and may focus another panel in a mixed layout.
+              setRightPanelTab("renders");
+              return;
+            }
+            if (isRendering) return;
+            setRightPanelTab("renders");
+            setRightCollapsed(false);
+            // Without an encoder this render cannot finish, so the click
+            // delivers the user to the prompt that fixes it instead of
+            // queueing a job that exists only to fail. Disabling the button
+            // would leave them staring at a dead control with no route to
+            // the explanation.
+            if (ffmpegMissing) return;
+            onExport?.();
+          }}
+        >
+          <span className="mh-toolbar-action-label">{exportLabel}</span>
+        </Button>
+      </Tooltip>
+    </div>
+  );
+
+  // MoHen's title row is exclusively the workspace identity/drag surface.
+  // Hold the real actions in the stage row rather than cloning any controls.
   return (
     <div
       ref={headerRef}
       data-mohen-v121-header={mohenHost ? "" : undefined}
-      className="mh-studio-header flex items-center justify-between shrink-0"
+      className={
+        mohenHost
+          ? "mh-workbench-top shrink-0"
+          : "mh-studio-header flex items-center justify-between shrink-0"
+      }
     >
-      {/* Left: logo + project name */}
-      <div className="flex items-center gap-2.5">
-        <button
-          className="mh-header-project"
-          title="回到项目首页"
-          aria-label="MoHen Studio"
-          onClick={async () => {
-            await waitForPendingDomEditSaves();
-            stopScreenRecording();
-            window.location.hash = "#home";
-          }}
-        >
-          <FolderOpen size={18} />
-          <strong>{projectTitle ?? projectDisplayName(projectId)}</strong>
-          <span>/</span>
-          <small>工作台</small>
-        </button>
-        {!mohenHost && (
-          <button
-            className="mh-icon-btn"
-            aria-label={leftVisible ? "收起左栏" : "展开左栏"}
-            title={leftVisible ? "收起 AI 对话" : "展开 AI 对话"}
-            onClick={() => {
-              const dock = useDockLayoutStore.getState();
-              if (leftVisible) dock.setZoneVisible("left", false);
-              else dock.activatePanel("mohenChat");
-            }}
-          >
-            <SidebarSimple size={18} />
-          </button>
-        )}
-      </div>
-      {/* Right: toolbar buttons */}
-      <div className="mh-header-actions flex items-center">
-        <span className="mh-engine-status">
-          <i /> 本地工程 · 0.10.15
-        </span>
-        <MohenRecordingControls project={projectId} />
-        {mohenHost ? (
-          <Popover
-            align="end"
-            aria-label="工作台设置"
-            className="w-64 max-w-[calc(100vw-2rem)]"
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                aria-label="工作台设置"
-                icon={<GearSix size={16} />}
-              >
-                {capturing ? "截图中…" : "更多"} <CaretDown size={12} />
-              </Button>
-            }
-          >
-            <div data-mohen-v121-header-settings>
-              <h2>工作台设置</h2>
-              <div data-mohen-v121-settings-row>
-                <div>
-                  <strong>窗口与布局</strong>
-                  <small>面板显示、关闭恢复及默认布局</small>
-                </div>
-                <Dock.WindowMenu label="窗口布局" resetLabel="恢复默认布局" />
-              </div>
-              <div data-mohen-v121-settings-row>
-                <div>
-                  <strong>截取当前画面</strong>
-                  <small>下载真实 PNG 当前帧</small>
-                </div>
-                {captureAction}
-              </div>
-              {showThemeToggle && (
-                <div data-mohen-v121-settings-row>
-                  <div>
-                    <strong>主题</strong>
-                    <small>原生显示设置 · 工作台保持深色</small>
-                  </div>
-                  <ThemeToggle />
-                </div>
-              )}
-              <div data-mohen-v121-settings-extras>
-                <OpenInDesktopButton />
-                <QuickShare beforeShare={beforeShare} />
-              </div>
-              <p data-mohen-v121-history-status>版本记录 · 尚未接入</p>
-            </div>
-          </Popover>
-        ) : (
-          <>
-            <div className="flex h-ctl items-center divide-x divide-border-strong overflow-hidden rounded-md border border-border-strong bg-bg-2">
-              {captureAction}
-              <Tooltip label="属性检查器" side="bottom">
-                <Button
-                  variant="ghost"
-                  aria-label="Inspector"
-                  aria-pressed={inspectorButtonActive}
-                  className={cn(
-                    "h-full rounded-none",
-                    inspectorButtonActive &&
-                      "bg-on text-accent-ink enabled:hover:bg-on-hover enabled:hover:text-accent-ink",
-                  )}
-                  icon={<InspectorIcon size={16} />}
-                  onClick={() => {
-                    if (shouldOpenInspector(rightCollapsed, inspectorPanelActive)) {
-                      trackStudioEvent("panel_toggle", { panel: "inspector", collapsed: false });
-                      setRightPanelTab("design");
-                      setRightCollapsed(false);
-                      return;
-                    }
-                    trackStudioEvent("panel_toggle", { panel: "inspector", collapsed: true });
-                    // Keep the current selection when collapsing the Inspector — closing
-                    // the panel shouldn't deselect the element.
-                    setRightCollapsed(true);
-                  }}
-                >
-                  属性
-                </Button>
-              </Tooltip>
-            </div>
-            {showThemeToggle && <ThemeToggle />}
-            <Dock.WindowMenu />
-            <OpenInDesktopButton />
-            <QuickShare beforeShare={beforeShare} />
-          </>
-        )}
-        <Tooltip
-          label={
-            mohenHost
-              ? ffmpegMissing
-                ? "缺少 FFmpeg，打开导出面板查看安装方法。"
-                : isRendering
-                  ? "查看正在进行的渲染，不启动新的任务。"
-                  : "打开真实导出面板，选择参数后渲染。"
-              : ffmpegMissing
-                ? "FFmpeg is not installed. Opens the Renders panel with the install command."
-                : isRendering
-                  ? "A render is already in progress"
-                  : "Render and export this composition"
-          }
-          side="bottom"
-        >
-          <Button
-            variant="primary"
-            data-testid="header-export"
-            icon={<Export size={17} />}
-            className="mh-export"
-            disabled={!mohenHost && isRendering}
-            onClick={() => {
-              if (mohenHost) {
-                // This is a route to the actual render queue and settings, not
-                // a second start-render command. Keep accessible on/after errors.
-                // setRightPanelTab already activates/reopens the registered
-                // Dock panel; revealing the entire right zone is unnecessary
-                // and may focus another panel in a mixed layout.
-                setRightPanelTab("renders");
-                return;
-              }
-              if (isRendering) return;
-              setRightPanelTab("renders");
-              setRightCollapsed(false);
-              // Without an encoder this render cannot finish, so the click
-              // delivers the user to the prompt that fixes it instead of
-              // queueing a job that exists only to fail. Disabling the button
-              // would leave them staring at a dead control with no route to
-              // the explanation.
-              if (ffmpegMissing) return;
-              onExport?.();
-            }}
-          >
-            {isRendering
-              ? mohenHost && ffmpegMissing
-                ? "渲染中 · FFmpeg 缺失"
-                : "渲染中…"
-              : mohenHost && ffmpegMissing
-                ? "导出 · FFmpeg 缺失"
-                : "导出视频"}
-          </Button>
-        </Tooltip>
-      </div>
+      {mohenHost ? (
+        <>
+          <div className="mh-studio-header flex items-center shrink-0" data-mohen-v14-titlebar>
+            {projectControls}
+          </div>
+          <MohenStageBar key={projectId} actions={headerActions} />
+        </>
+      ) : (
+        <>
+          {projectControls}
+          {headerActions}
+        </>
+      )}
     </div>
   );
 });
