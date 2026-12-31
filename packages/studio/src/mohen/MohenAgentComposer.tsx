@@ -8,6 +8,8 @@ import {
   Check,
   CircleNotch,
   Gear,
+  HandPalm,
+  ShieldSlash,
   Plus,
   ShieldCheck,
   Square,
@@ -21,12 +23,20 @@ import type {
   AgentProvider,
   AgentProviderStatus,
 } from "./mohenAgentClient";
+import {
+  connectSenseNova,
+  disconnectSenseNova,
+  refreshSenseNova,
+  useMohenAgent,
+} from "./mohenAgentClient";
+import { revokeCloudGrants } from "./mohenAgentConsent";
 import "./mohen-agent-composer.css";
 
 export type AgentEffort = "default" | AgentReasoningEffort;
 export type AgentComposerPreferences = {
   provider?: AgentProvider;
   approval: "project" | "confirm";
+  cloudApproval?: "project" | "confirm";
   model: string;
   effort: AgentEffort;
 };
@@ -53,6 +63,9 @@ export function readAgentPreferences(): AgentComposerPreferences {
       return {
         provider: value.provider === "sensenova" ? "sensenova" : "codex",
         approval: value.approval === "confirm" ? "confirm" : "project",
+        ...(value.cloudApproval === "project" || value.cloudApproval === "confirm"
+          ? { cloudApproval: value.cloudApproval }
+          : {}),
         model:
           typeof value.model === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value.model)
             ? value.model
@@ -64,24 +77,40 @@ export function readAgentPreferences(): AgentComposerPreferences {
   }
   return defaultAgentPreferences;
 }
+const preferenceEvent = "mohen-agent-preferences-change";
 export function useAgentPreferences() {
   const [preferences, setPreferences] = useState(readAgentPreferences);
+  useEffect(() => {
+    const sync = (event: Event) =>
+      setPreferences((event as CustomEvent<AgentComposerPreferences>).detail);
+    window.addEventListener(preferenceEvent, sync);
+    return () => window.removeEventListener(preferenceEvent, sync);
+  }, []);
   function update(next: AgentComposerPreferences) {
+    if (next.cloudApproval !== "project") revokeCloudGrants();
     setPreferences(next);
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
       /* private browser */
     }
+    window.dispatchEvent(new CustomEvent(preferenceEvent, { detail: next }));
   }
   return [preferences, update] as const;
 }
-
+export function selectedApproval(prefs: AgentComposerPreferences) {
+  return prefs.provider === "sensenova" ? (prefs.cloudApproval ?? "confirm") : prefs.approval;
+}
 type Menu = "approval" | "model" | "models" | null;
 type Settings = "permissions" | "agents" | "handoff";
 const approvals = [
-  { id: "project", label: "项目内自动", description: "直接执行本轮任务，仍仅能修改当前项目。" },
-  { id: "confirm", label: "发送前确认", description: "每次任务发送前先确认，不逐条批准命令。" },
+  { id: "confirm", label: "请求批准", description: "每次任务发送前确认。", Icon: HandPalm },
+  {
+    id: "project",
+    label: "帮我批准",
+    description: "直接执行项目内任务，项目外访问与命令联网仍被限制。",
+    Icon: ShieldCheck,
+  },
 ] as const;
 function FloatingCard({
   anchor,
@@ -166,11 +195,15 @@ export function AgentPermissionDialog({
   onConfirm,
   provider = "codex",
   model,
+  remember = false,
+  projectName,
 }: {
   onClose: () => void;
   onConfirm: () => void;
   provider?: AgentProvider;
   model?: string;
+  remember?: boolean;
+  projectName?: string;
 }) {
   return (
     <AgentDialog label="确认发送" close={onClose} compact>
@@ -180,10 +213,16 @@ export function AgentPermissionDialog({
           ? `本轮对话及 Agent 读取的相关项目内容将发送至商汤云端模型 ${model ?? "（请先选择）"}。模型目录不代表免费权限，请确认您的 Token Plan 套餐包含该模型；不会自动充值或切换模型。执行仍在本机项目沙盒内。`
           : "本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。"}
       </p>
+      {provider === "sensenova" && remember && (
+        <p>
+          选择帮我批准后，确认将允许在本次工作台会话内，把项目「{projectName}
+          」的相关内容发送给此模型。其他项目或未授权模型、重新连接或重启需新的授权；可随时在设置切回请求批准。
+        </p>
+      )}
       <div className="mh-agent-dialog-actions">
         <button onClick={onClose}>取消</button>
         <button className="mh-agent-accent" onClick={onConfirm}>
-          确认发送
+          {remember && provider === "sensenova" ? "确认并记住本项目" : "确认发送"}
         </button>
       </div>
     </AgentDialog>
@@ -256,6 +295,8 @@ type Props = {
   onBackup: () => void;
   handoffDisabled: boolean;
   connectSignal: number;
+  settingsOnly?: boolean;
+  onSettingsClose?: () => void;
 };
 export function MohenAgentComposer(props: Props) {
   const { status, preferences: prefs, onPreferences: update } = props;
@@ -272,16 +313,15 @@ export function MohenAgentComposer(props: Props) {
     setCustomModel("");
   }
   const [menu, setMenu] = useState<Menu>(null);
-  const [settings, setSettings] = useState<Settings | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(props.settingsOnly ? "agents" : null);
   useEffect(() => {
     if (settings !== "agents") setApiKey("");
   }, [settings]);
   const [customModel, setCustomModel] = useState(prefs.model);
   const approvalRef = useRef<HTMLButtonElement>(null);
   const modelRef = useRef<HTMLButtonElement>(null);
-  const approved =
-    approvals.find((a) => a.id === (provider === "sensenova" ? "confirm" : prefs.approval)) ??
-    approvals[0];
+  const activeApproval = selectedApproval(prefs);
+  const approved = approvals.find((a) => a.id === activeApproval) ?? approvals[0];
   const ready = status?.state === "ready";
   const busy = props.running || props.sending;
   const [detecting, setDetecting] = useState(false);
@@ -324,32 +364,59 @@ export function MohenAgentComposer(props: Props) {
   ];
   const effectiveEffort = supportedEfforts.includes(prefs.effort) ? prefs.effort : "default";
   useEffect(() => {
-    if (prefs.effort !== effectiveEffort) update({ ...prefs, effort: effectiveEffort });
+    if (selectedEntry && prefs.effort !== effectiveEffort)
+      update({ ...prefs, effort: effectiveEffort });
   }, [effectiveEffort, prefs.effort]);
   function approvalOptions() {
-    return approvals
-      .filter((a) => provider === "codex" || a.id === "confirm")
-      .map((a) => (
+    return (
+      <>
+        {approvals.map((a) => (
+          <button
+            key={a.id}
+            className="mh-agent-option mh-agent-approval-option"
+            disabled={busy}
+            onClick={() => {
+              update(
+                provider === "sensenova"
+                  ? { ...prefs, cloudApproval: a.id }
+                  : { ...prefs, approval: a.id },
+              );
+              setMenu(null);
+            }}
+            aria-pressed={activeApproval === a.id}
+          >
+            <a.Icon size={17} />
+            <div>
+              <strong>{a.label}</strong>
+              <small>
+                {provider === "sensenova" && a.id === "project"
+                  ? "首次明确授权后，本次工作台会话内同项目、同模型免重复确认。"
+                  : a.description}
+              </small>
+            </div>
+            {activeApproval === a.id && <Check size={16} />}
+          </button>
+        ))}
         <button
-          key={a.id}
-          className="mh-agent-option"
-          onClick={() => {
-            update({ ...prefs, approval: a.id });
-            setMenu(null);
-          }}
-          aria-pressed={prefs.approval === a.id}
+          className="mh-agent-option mh-agent-approval-option mh-agent-full-access"
+          disabled
+          aria-pressed={false}
         >
+          <ShieldSlash size={17} />
           <div>
-            <strong>{a.label}</strong>
-            <small>{a.description}</small>
+            <strong>完全访问权限</strong>
+            <small>当前 Agent 仅支持项目沙盒；完整系统访问暂未开放。</small>
           </div>
-          {prefs.approval === a.id && <Check size={16} />}
         </button>
-      ));
+      </>
+    );
   }
   function settingsPanel() {
     return (
-      <AgentDialog label="Agent 设置" close={() => setSettings(null)}>
+      <AgentDialog
+        label="Agent 设置"
+        close={() => (props.settingsOnly ? props.onSettingsClose?.() : setSettings(null))}
+      >
         <div className="mh-agent-settings-layout">
           <nav>
             <h2>设置</h2>
@@ -363,16 +430,18 @@ export function MohenAgentComposer(props: Props) {
             >
               <ShieldCheck size={17} /> 批准与权限
             </button>
-            <button data-active={settings === "handoff"} onClick={() => setSettings("handoff")}>
-              <Gear size={17} /> 手动交接
-            </button>
+            {!props.settingsOnly && (
+              <button data-active={settings === "handoff"} onClick={() => setSettings("handoff")}>
+                <Gear size={17} /> 手动交接
+              </button>
+            )}
           </nav>
           <section>
             {settings === "permissions" && (
               <>
                 <h2>批准与权限</h2>
                 <p>调整发送任务的方式。权限始终受到本机 Agent 的项目沙箱限制。</p>
-                <h3>默认批准模式</h3>
+                <h3>{provider === "sensenova" ? "商汤 SenseNova" : "Codex"} · 默认批准模式</h3>
                 <div className="mh-agent-settings-card">{approvalOptions()}</div>
                 <h3>Agent 可以用的</h3>
                 <div className="mh-agent-settings-card">
@@ -631,6 +700,7 @@ export function MohenAgentComposer(props: Props) {
       </AgentDialog>
     );
   }
+  if (props.settingsOnly) return settingsPanel();
   return (
     <>
       <div className="mohen-compose-actions mh-agent-toolbar">
@@ -657,7 +727,7 @@ export function MohenAgentComposer(props: Props) {
           disabled={busy}
           onClick={() => setMenu(menu === "approval" ? null : "approval")}
         >
-          <ShieldCheck size={15} />
+          <approved.Icon size={15} />
           <span>{approved.label}</span>
         </button>
         <div className="mh-agent-spacer" />
@@ -694,7 +764,7 @@ export function MohenAgentComposer(props: Props) {
         </button>
       </div>
       {menu === "approval" && approvalRef.current && (
-        <FloatingCard anchor={approvalRef.current} width={276} close={() => setMenu(null)}>
+        <FloatingCard anchor={approvalRef.current} width={310} close={() => setMenu(null)}>
           <div className="mh-agent-pop-header">
             <b>批准模式</b>
             <button onClick={() => openSettings("permissions")}>
@@ -882,5 +952,65 @@ export function MohenAgentComposer(props: Props) {
       )}
       {settings && settingsPanel()}
     </>
+  );
+}
+
+/** The global navigation opens the same settings, without rendering a second
+ * composer or trying to read a nonexistent project's conversation. */
+export function MohenGlobalAgentSettings({
+  onClose,
+  project = "",
+  chat = "",
+}: {
+  onClose: () => void;
+  project?: string;
+  chat?: string;
+}) {
+  const [preferences, update] = useAgentPreferences();
+  const agent = useMohenAgent(project, chat, preferences.provider ?? "codex");
+  const refresh = async () => {
+    await agent.detect();
+    await agent.refreshCatalog();
+  };
+  return (
+    <MohenAgentComposer
+      settingsOnly
+      onSettingsClose={onClose}
+      status={agent.status}
+      providers={agent.providers}
+      catalog={agent.catalog}
+      preferences={preferences}
+      onPreferences={update}
+      onConnectSenseNova={async (key) => {
+        const result = await connectSenseNova(key);
+        await refresh();
+        return result;
+      }}
+      onRefreshSenseNova={async () => {
+        const result = await refreshSenseNova();
+        await refresh();
+        return result;
+      }}
+      onDisconnectSenseNova={async () => {
+        const result = await disconnectSenseNova();
+        await refresh();
+        return result;
+      }}
+      uploading={false}
+      uploadDisabled
+      sendDisabled
+      sending={false}
+      running={agent.runs.some((run) => run.state === "running" || run.state === "stopping")}
+      stopping={false}
+      onUpload={() => {}}
+      onSend={() => {}}
+      onStop={() => {}}
+      onDetect={refresh}
+      onCopy={() => {}}
+      onRecord={() => {}}
+      onBackup={() => {}}
+      handoffDisabled
+      connectSignal={0}
+    />
   );
 }

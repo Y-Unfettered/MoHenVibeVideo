@@ -626,3 +626,34 @@
   color: inherit;
   cursor: pointer;
 }
+
+/* Settings is fixed in the navigation footer, not part of the project tree. */
+[data-mohen-v121-shell] [data-mohen-v121="nav-foot"] > div {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-settings"],
+[data-mohen-v121-shell] [data-mohen-v121="nav-settings-collapsed"] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--nav-foot-text);
+  background: transparent;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-settings"]:hover,
+[data-mohen-v121-shell] [data-mohen-v121="nav-settings-collapsed"]:hover {
+  background: var(--nav-hover);
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-settings-collapsed"] {
+  margin-top: auto;
+}
+.mohen-home.collapsed [data-mohen-v121="nav-foot"],
+.mohen-edit-shell:not(.nav-expanded) [data-mohen-v121="nav-foot"] {
+  margin-top: 0;
+}
