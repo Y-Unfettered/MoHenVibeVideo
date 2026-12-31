@@ -22,21 +22,21 @@
   padding: 0;
   border: 0;
   border-radius: 5px;
-  color: #aeb8c3;
+  color: var(--mohen-palette-blue-083);
   background: transparent;
   cursor: pointer;
 }
 .mohen-history article .mh-message-actions button:hover,
 .mohen-history article .mh-message-actions button:focus-visible {
-  color: #f2f4f6;
-  background: #414750;
+  color: var(--mohen-palette-blue-116);
+  background: var(--mohen-palette-neutral-103);
 }
 .mohen-history article .mh-message-actions button:disabled {
   opacity: 0.35;
   cursor: default;
 }
 .mh-message-action-feedback {
-  color: #aeb8c3;
+  color: var(--mohen-palette-blue-083);
   font-size: 10px;
 }
 .mohen-agent-response > .mh-message-actions {
@@ -73,13 +73,13 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid #505963;
+  border: 1px solid var(--mohen-palette-neutral-121);
   border-radius: 50%;
-  background: #30363d;
-  color: #e7ebef;
-  box-shadow: 0 2px 8px #0004;
+  background: var(--mohen-palette-neutral-060);
+  color: var(--mohen-palette-blue-110);
+  box-shadow: 0 2px 8px var(--mohen-palette-overlay-015);
   cursor: pointer;
 }
 .mohen-native-chat .mh-chat-jump-latest:hover {
-  background: #414750;
+  background: var(--mohen-palette-neutral-103);
 }

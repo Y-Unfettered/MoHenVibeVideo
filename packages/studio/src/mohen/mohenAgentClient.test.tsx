@@ -8,6 +8,7 @@ import {
   parseAgentApprovals,
   parseAgentProviders,
   providerSendGate,
+  providerStatusDisplay,
   resolveProviderCatalog,
   resolveProviderStatus,
   resolveSendEffort,
@@ -201,6 +202,23 @@ describe("V15-002 review fixes", () => {
     ).toBe(true);
     expect(providerSendGate("codex", { state: "ready", message: "已登录" }).allowed).toBe(true);
     expect(providerSendGate("codex", null).allowed).toBe(false);
+  });
+  it("reports authenticated but gate-blocked WorkBuddy separately from a usable provider", () => {
+    const status = { state: "ready" as const, message: "已认证" };
+    expect(providerStatusDisplay("workbuddy", status)).toEqual({
+      label: "已认证 · 暂不可发送",
+      shortLabel: "不可发送",
+      sendable: false,
+    });
+    expect(
+      providerStatusDisplay("workbuddy", { ...status, executionIsolation: "verified" }),
+    ).toEqual({
+      label: "已连接",
+      shortLabel: "已连接",
+      sendable: true,
+    });
+    expect(providerStatusDisplay("codex", status).sendable).toBe(true);
+    expect(providerStatusDisplay("sensenova", status).sendable).toBe(true);
   });
   it("keeps slash-namespaced model ids and rejects unsafe ones like the backend", () => {
     expect(validAgentModelId("wb/default-1")).toBe(true);

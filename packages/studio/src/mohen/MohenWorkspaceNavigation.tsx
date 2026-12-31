@@ -1,3 +1,4 @@
+import { menuClasses } from "../components/ui/menuStyle";
 import { createContext, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -938,7 +939,7 @@ export function MohenWorkspaceNavigation({
     menu &&
     createPortal(
       <div
-        className="mh-project-menu"
+        className={`${menuClasses.panel} mh-project-menu`}
         role="menu"
         ref={menuRef}
         style={{ left: menu.x, top: menu.y }}

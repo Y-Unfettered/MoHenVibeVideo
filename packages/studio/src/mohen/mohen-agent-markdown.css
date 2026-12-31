@@ -1,10 +1,10 @@
 /* GFM replies use the workbench palette rather than card-heavy generic prose. */
 .mohen-edit-shell .mohen-history article.mh-agent-timeline .mh-agent-markdown,
 .mh-agent-markdown {
-  --mh-md-text: var(--color-text-1, #e7ebef);
-  --mh-md-muted: var(--color-text-3, #a0aab4);
-  --mh-md-line: #ffffff16;
-  --mh-md-fill: #ffffff07;
+  --mh-md-text: var(--color-text-1, var(--mohen-palette-blue-110));
+  --mh-md-muted: var(--color-text-3, var(--mohen-palette-neutral-192));
+  --mh-md-line: var(--mohen-palette-overlay-006);
+  --mh-md-fill: var(--mohen-palette-overlay-002);
   min-width: 0;
   max-width: 100%;
   color: var(--mh-md-text);
@@ -64,13 +64,13 @@
   font-style: italic;
 }
 .mh-agent-markdown a {
-  color: #b5cdec;
+  color: var(--mohen-palette-blue-093);
   text-decoration: underline;
   text-underline-offset: 3px;
   word-break: break-word;
 }
 .mh-agent-markdown a:hover {
-  color: #e9c6a5;
+  color: var(--mohen-palette-warm-098);
 }
 .mh-agent-markdown ul,
 .mh-agent-markdown ol {
@@ -103,14 +103,14 @@
   gap: 7px;
 }
 .mh-agent-md-task input {
-  accent-color: #d5a784;
+  accent-color: var(--mohen-palette-warm-061);
   flex: none;
   margin: 0;
 }
 .mh-agent-markdown blockquote {
   margin: 10px 0;
   padding: 3px 0 3px 11px;
-  border-left: 2px solid #edac7c88;
+  border-left: 2px solid var(--mohen-palette-overlay-026);
   color: var(--mh-md-muted);
 }
 .mh-agent-markdown blockquote p:last-child {
@@ -130,13 +130,13 @@
   border: 1px solid var(--mh-md-line);
   border-radius: 4px;
   background: var(--mh-md-fill);
-  color: #e8bc97;
+  color: var(--mohen-palette-warm-091);
   white-space: break-spaces;
 }
 .mh-agent-md-code {
   border: 1px solid var(--mh-md-line);
   border-radius: 7px;
-  background: #15191e;
+  background: var(--mohen-palette-blue-008);
   margin: 10px 0;
   max-width: 100%;
   overflow: hidden;
@@ -147,7 +147,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  background: #ffffff08;
+  background: var(--mohen-palette-overlay-003);
   border-bottom: 1px solid var(--mh-md-line);
   color: var(--mh-md-muted);
   font-size: 11px;
@@ -165,7 +165,7 @@
   font-size: 11px;
 }
 .mh-agent-md-code-bar button:hover {
-  background: #ffffff10;
+  background: var(--mohen-palette-overlay-005);
   color: var(--mh-md-text);
 }
 .mh-agent-md-code pre {
@@ -175,7 +175,7 @@
   white-space: pre;
   line-height: 1.55;
   font-size: 12px;
-  color: #d5dbe4;
+  color: var(--mohen-palette-blue-098);
   max-width: 100%;
 }
 .mh-agent-md-code pre code {
@@ -210,7 +210,7 @@
   overflow-wrap: anywhere;
 }
 .mh-agent-md-table-wrap th {
-  background: #ffffff0a;
+  background: var(--mohen-palette-overlay-004);
   font-weight: 650;
   color: var(--mh-md-text);
 }
@@ -218,12 +218,12 @@
   border-bottom: 0;
 }
 .mh-agent-md-table-wrap tbody tr:nth-child(even) {
-  background: #ffffff03;
+  background: var(--mohen-palette-overlay-001);
 }
 .mh-agent-md-table-wrap:focus-visible,
 .mh-agent-md-code pre:focus-visible,
 .mh-agent-md-code-bar button:focus-visible {
-  outline: 1px solid #edac7c;
+  outline: 1px solid var(--mohen-palette-accent);
   outline-offset: -1px;
 }
 .mh-agent-md-image {

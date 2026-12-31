@@ -1,3 +1,4 @@
+import { toHexColor } from "../components/editor/colorValue";
 import { parseProjectIdFromHash } from "../utils/projectRouting";
 
 type NativeFrame =
@@ -85,6 +86,12 @@ export async function captureDesktopWorkbench({
     throw new Error("录屏画布不可用。");
   }
   const ctx = context;
+  // Resolve the palette once, not per recording frame. Canvas cannot use a CSS
+  // variable directly; retain the original letterbox if styles are unavailable.
+  const letterboxColor =
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--mohen-palette-desktop-header")
+      .trim() || toHexColor({ red: 27, green: 32, blue: 36 });
 
   async function draw(frame: Extract<NativeFrame, { status: "frame" }>, first: boolean) {
     if (
@@ -113,7 +120,7 @@ export async function captureDesktopWorkbench({
       const scale = Math.min(canvas.width / image.width, canvas.height / image.height);
       const w = image.width * scale,
         h = image.height * scale;
-      ctx.fillStyle = "#1b2024";
+      ctx.fillStyle = letterboxColor;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(image, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
       return true;

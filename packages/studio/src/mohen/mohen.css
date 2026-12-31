@@ -7,8 +7,8 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  background: var(--bg-1, #1b2024);
-  color: var(--text-1, #dce3e7);
+  background: var(--bg-1, var(--mohen-palette-desktop-header));
+  color: var(--text-1, var(--mohen-palette-cyan-026));
   font:
     12px/1.5 system-ui,
     sans-serif;
@@ -27,12 +27,12 @@
 }
 .mohen-chat-header small {
   display: block;
-  color: #8795a0;
+  color: var(--mohen-palette-neutral-162);
   font-size: 10px;
 }
 .mohen-chat-header > span {
-  border: 1px solid #53625b;
-  color: #a5ccb8;
+  border: 1px solid var(--mohen-palette-neutral-123);
+  color: var(--mohen-palette-green-022);
   border-radius: 4px;
   padding: 3px 6px;
   font-size: 10px;
@@ -45,9 +45,9 @@
 }
 .mohen-chat-row select,
 .mohen-chat-row input {
-  background: #21272d;
-  color: #dce2e7;
-  border: 1px solid #414a52;
+  background: var(--mohen-palette-blue-023);
+  color: var(--mohen-palette-cyan-027);
+  border: 1px solid var(--mohen-palette-neutral-105);
   border-radius: 6px;
   padding: 5px 7px;
   flex: 1;
@@ -55,17 +55,17 @@
   font-size: 12px;
 }
 .mohen-native-chat button {
-  color: #c6d2dc;
-  background: #2a3036;
-  border: 1px solid #3f4850;
+  color: var(--mohen-palette-cyan-021);
+  background: var(--mohen-palette-blue-032);
+  border: 1px solid var(--mohen-palette-neutral-099);
   border-radius: 5px;
   padding: 5px 7px;
   font-size: 11px;
   cursor: pointer;
 }
 .mohen-native-chat button:hover {
-  background: #3c3934;
-  color: #edb68f;
+  background: var(--mohen-palette-neutral-063);
+  color: var(--mohen-palette-warm-086);
 }
 .mohen-native-chat button:disabled {
   opacity: 0.45;
@@ -76,8 +76,8 @@
   flex-direction: column;
   gap: 4px;
   padding: 9px;
-  background: #22292e;
-  border: 1px solid #3b444b;
+  background: var(--mohen-palette-cyan-003);
+  border: 1px solid var(--mohen-palette-neutral-086);
   border-radius: 7px;
 }
 .mohen-scope strong {
@@ -86,7 +86,7 @@
   font-size: 12px;
 }
 .mohen-scope small {
-  color: #9ba9b5;
+  color: var(--mohen-palette-cyan-018);
   font-size: 10px;
 }
 .mohen-anchor-buttons {
@@ -110,13 +110,13 @@
 }
 .mohen-welcome {
   padding: 14px 12px;
-  color: #9facb6;
+  color: var(--mohen-palette-cyan-019);
   border-radius: 7px;
-  border: 1px dashed #444e56;
+  border: 1px dashed var(--mohen-palette-neutral-114);
   line-height: 1.65;
 }
 .mohen-welcome b {
-  color: #e4c6af;
+  color: var(--mohen-palette-warm-101);
   font-size: 13px;
 }
 .mohen-welcome p {
@@ -125,12 +125,12 @@
 .mohen-history article {
   padding: 9px;
   border-radius: 7px;
-  background: #272e34;
-  border: 1px solid #39434a;
+  background: var(--mohen-palette-cyan-005);
+  border: 1px solid var(--mohen-palette-cyan-009);
 }
 .mohen-history article > small {
   display: block;
-  color: #c5aa98;
+  color: var(--mohen-palette-warm-064);
   margin-bottom: 6px;
 }
 .mohen-history article p {
@@ -149,17 +149,17 @@
   min-height: 76px;
   max-height: 150px;
   padding: 9px;
-  border: 1px solid #46515a;
+  border: 1px solid var(--mohen-palette-cyan-012);
   border-radius: 7px;
-  background: #151b20;
-  color: #e0e5eb;
+  background: var(--mohen-palette-cyan-001);
+  color: var(--mohen-palette-blue-104);
   font: 12px/1.6 inherit;
   font-family: inherit;
   font-size: 12px;
   outline: none;
 }
 .mohen-compose textarea:focus {
-  border-color: #d99e78;
+  border-color: var(--mohen-palette-warm-055);
 }
 .mohen-compose-actions {
   display: flex;
@@ -168,13 +168,13 @@
 }
 .mohen-compose-actions > span {
   font-size: 10px;
-  color: #86939e;
+  color: var(--mohen-palette-neutral-157);
   flex: 1;
 }
 .mohen-compose-actions .mohen-primary {
-  background: #d99f7d;
-  color: #24211d;
-  border-color: #d99f7d;
+  background: var(--mohen-palette-warm-058);
+  color: var(--mohen-palette-neutral-012);
+  border-color: var(--mohen-palette-warm-058);
   font-weight: 700;
 }
 .mohen-pending {
@@ -187,9 +187,9 @@
 .mohen-ref-card {
   padding: 6px 7px;
   border-radius: 6px;
-  border: 1px solid #77614c;
-  background: #353027;
-  color: #e7c7ad;
+  border: 1px solid var(--mohen-palette-warm-037);
+  background: var(--mohen-palette-warm-016);
+  color: var(--mohen-palette-warm-102);
   font-size: 10px;
   margin: 3px 0;
 }
@@ -209,7 +209,7 @@
   border: none;
   background: transparent;
   padding: 0;
-  color: #d3b4a0;
+  color: var(--mohen-palette-warm-080);
 }
 .mohen-ref-card .mohen-ref-line {
   width: 100%;
@@ -218,7 +218,7 @@
   gap: 5px;
   background: transparent;
   border: 0;
-  color: #dbc6af;
+  color: var(--mohen-palette-warm-095);
   font:
     10px ui-monospace,
     monospace;
@@ -226,7 +226,7 @@
   text-align: left;
 }
 .mohen-ref-card small {
-  color: #d3a783;
+  color: var(--mohen-palette-warm-059);
   font-size: 10px;
 }
 
@@ -279,9 +279,9 @@
   background: var(--hover);
 }
 .mohen-caption-panel button[aria-pressed="true"] {
-  background: #b98463;
-  color: #151a1f;
-  border-color: #cb9a79;
+  background: var(--mohen-palette-warm-046);
+  color: var(--mohen-palette-blue-010);
+  border-color: var(--mohen-palette-warm-052);
 }
 .mohen-caption-panel button:disabled {
   opacity: 0.45;
@@ -325,12 +325,12 @@
   border-radius: 6px;
 }
 .mohen-cue.selected {
-  border-color: #b88c72;
+  border-color: var(--mohen-palette-warm-048);
   background: var(--bg-2);
 }
 .mohen-cue.playing .mohen-cue-number {
-  background: #d8a486;
-  color: #26211d;
+  background: var(--mohen-palette-warm-065);
+  color: var(--mohen-palette-warm-004);
   font-weight: 700;
 }
 .mohen-cue .mohen-cue-number {
@@ -362,7 +362,7 @@
   overflow-wrap: anywhere;
 }
 .mohen-cue textarea:focus {
-  box-shadow: inset 0 0 0 1px #b88c72;
+  box-shadow: inset 0 0 0 1px var(--mohen-palette-warm-048);
   background: var(--bg-1);
 }
 .mohen-cue textarea + textarea {
@@ -384,8 +384,8 @@
   border-color: transparent;
 }
 .mohen-cue-chars button[aria-pressed="true"] {
-  background: #f1be73;
-  color: #302318;
+  background: var(--mohen-palette-warm-071);
+  color: var(--mohen-palette-warm-008);
 }
 .mohen-caption-notice {
   margin: 4px 11px 8px;
@@ -419,8 +419,8 @@
 .mohen-caption-alert {
   margin: 5px 12px;
   padding: 8px;
-  color: #f3b6a5;
-  background: #583c33;
+  color: var(--mohen-palette-red-015);
+  background: var(--mohen-palette-warm-022);
   border-radius: 6px;
   display: grid;
   gap: 5px;
@@ -466,7 +466,7 @@
 }
 .mohen-switch input {
   width: auto !important;
-  accent-color: #d6a27e;
+  accent-color: var(--mohen-palette-warm-057);
 }
 .mohen-styles-actions {
   display: flex;
@@ -505,8 +505,8 @@
   height: 100vh;
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
-  background: #151719;
-  color: #edece7;
+  background: var(--mohen-palette-neutral-003);
+  color: var(--mohen-palette-warm-115);
   font:
     13px/1.5 system-ui,
     sans-serif;
@@ -524,7 +524,7 @@
   border-radius: 7px;
 }
 .mohen-home button:hover {
-  background: #303336;
+  background: var(--mohen-palette-neutral-047);
 }
 .mohen-home button:disabled {
   opacity: 0.5;
@@ -536,8 +536,8 @@
   gap: 24px;
   min-width: 0;
   padding: 17px 13px;
-  border-right: 1px solid #303131;
-  background: #1c1f21;
+  border-right: 1px solid var(--mohen-palette-neutral-042);
+  background: var(--mohen-palette-neutral-010);
 }
 .mohen-home-brand {
   display: flex;
@@ -548,13 +548,13 @@
 .mohen-home-logo {
   width: 34px;
   height: 34px;
-  background: #e5ad88;
+  background: var(--mohen-palette-warm-076);
   border-radius: 9px;
   display: grid;
   place-content: center;
   font-size: 21px;
   font-weight: 800;
-  color: #29221c;
+  color: var(--mohen-palette-warm-006);
   flex-shrink: 0;
 }
 .mohen-home-brand > div {
@@ -568,7 +568,7 @@
 }
 .mohen-home-brand small {
   font-size: 10px;
-  color: #91999e;
+  color: var(--mohen-palette-neutral-171);
   display: block;
 }
 .mohen-home-brand button {
@@ -588,11 +588,11 @@
   gap: 11px;
   text-align: left;
   padding: 10px 12px;
-  color: #aeb5b8;
+  color: var(--mohen-palette-neutral-201);
 }
 .mohen-home-navlinks button.current {
-  background: #35312e;
-  color: #f1c5a6;
+  background: var(--mohen-palette-neutral-044);
+  color: var(--mohen-palette-warm-104);
   font-weight: 700;
 }
 .mohen-home.collapsed .mohen-home-navlinks button {
@@ -603,7 +603,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #89939c;
+  color: var(--mohen-palette-neutral-159);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -625,18 +625,18 @@
 .mohen-home-foot {
   margin-top: auto;
   font-size: 11px;
-  color: #aeb5b8;
+  color: var(--mohen-palette-neutral-201);
   padding: 10px 0;
-  border-top: 1px solid #34383a;
+  border-top: 1px solid var(--mohen-palette-neutral-061);
 }
 .mohen-home-foot small {
-  color: #7c858b;
+  color: var(--mohen-palette-neutral-141);
 }
 .mohen-status-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
-  background: #7ab49b;
+  background: var(--mohen-palette-green-013);
   border-radius: 50%;
   margin-right: 4px;
 }
@@ -657,11 +657,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #202427;
-  border: 1px solid #3a3e40;
+  background: var(--mohen-palette-neutral-018);
+  border: 1px solid var(--mohen-palette-neutral-073);
   border-radius: 9px;
   padding: 10px 12px;
-  color: #89949a;
+  color: var(--mohen-palette-neutral-156);
   width: min(440px, 72%);
 }
 .mohen-home-search input {
@@ -669,7 +669,7 @@
   min-width: 0;
   flex: 1;
   background: none;
-  color: #edede8;
+  color: var(--mohen-palette-yellow-001);
   border: 0;
   outline: 0;
   font: 13px system-ui;
@@ -681,14 +681,14 @@
   white-space: nowrap;
   flex-shrink: 0;
   padding: 3px 5px;
-  background: #2a2d30;
-  border: 1px solid #42464a;
+  background: var(--mohen-palette-neutral-035);
+  border: 1px solid var(--mohen-palette-neutral-096);
   border-radius: 4px;
-  color: #9da6ab;
+  color: var(--mohen-palette-neutral-186);
 }
 .mohen-home .mohen-create-primary {
-  background: #e6b08d;
-  color: #27211c;
+  background: var(--mohen-palette-warm-081);
+  color: var(--mohen-palette-warm-005);
   font-weight: 750;
   padding: 10px 14px;
   display: flex;
@@ -698,12 +698,12 @@
   white-space: nowrap;
 }
 .mohen-home .mohen-create-primary:hover {
-  background: #f1c5a6;
+  background: var(--mohen-palette-warm-104);
 }
 .mohen-home-hero {
   min-height: 265px;
-  background: #eee7da;
-  color: #2e2d29;
+  background: var(--mohen-palette-warm-112);
+  color: var(--mohen-palette-neutral-032);
   border-radius: 18px;
   display: grid;
   grid-template-columns: minmax(240px, 1fr) minmax(230px, 0.85fr);
@@ -722,7 +722,7 @@
   font-size: 10px;
   letter-spacing: 2px;
   font-weight: 700;
-  color: #ad805f;
+  color: var(--mohen-palette-warm-044);
 }
 .mohen-hero-copy h1 {
   font-size: clamp(32px, 4vw, 54px);
@@ -735,20 +735,20 @@
   max-width: 350px;
   font-size: 13px;
   line-height: 1.75;
-  color: #6d706b;
+  color: var(--mohen-palette-neutral-129);
   margin: 14px 0 18px;
 }
 .mohen-hero-copy button {
   display: inline-flex;
   gap: 25px;
   align-items: center;
-  background: #292d2e;
-  color: #f7ede1;
+  background: var(--mohen-palette-neutral-033);
+  color: var(--mohen-palette-warm-116);
   padding: 9px 14px;
   font-weight: 700;
 }
 .mohen-hero-copy button:hover {
-  background: #465051;
+  background: var(--mohen-palette-neutral-109);
 }
 .mohen-hero-art {
   position: relative;
@@ -760,9 +760,9 @@
   width: 95%;
   max-width: 400px;
   transform: rotate(-5deg);
-  background: #273138;
+  background: var(--mohen-palette-cyan-006);
   border-radius: 11px;
-  box-shadow: 0 24px 55px #61585057;
+  box-shadow: 0 24px 55px var(--mohen-palette-overlay-020);
   padding: 8px;
   position: relative;
   top: 8px;
@@ -771,34 +771,34 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #aaaeb2;
+  color: var(--mohen-palette-neutral-195);
   font: 9px system-ui;
   padding: 5px 3px 9px;
 }
 .mohen-art-chrome i {
   width: 6px;
   height: 6px;
-  background: #c88b68;
+  background: var(--mohen-palette-warm-049);
   border-radius: 50%;
 }
 .mohen-art-chrome i:nth-child(2) {
-  background: #ddbf82;
+  background: var(--mohen-palette-warm-068);
 }
 .mohen-art-chrome i:nth-child(3) {
-  background: #83af9c;
+  background: var(--mohen-palette-green-015);
 }
 .mohen-art-chrome span {
   margin-left: 5px;
 }
 .mohen-art-preview {
-  background: #fbf0dd;
+  background: var(--mohen-palette-warm-117);
   border-radius: 7px;
   height: 120px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 18px;
-  color: #4b555a;
+  color: var(--mohen-palette-neutral-118);
   font-size: 25px;
   line-height: 1.12;
   overflow: hidden;
@@ -806,10 +806,10 @@
 .mohen-art-preview div {
   width: 45%;
   height: 80px;
-  background: #a8b8ab;
+  background: var(--mohen-palette-neutral-198);
   border-radius: 12px;
   transform: rotate(12deg);
-  box-shadow: -15px 14px 0 #d3ac90;
+  box-shadow: -15px 14px 0 var(--mohen-palette-warm-070);
 }
 .mohen-art-track {
   display: flex;
@@ -820,21 +820,21 @@
   height: 10px;
   border-radius: 3px;
   flex: 1;
-  background: #6f8a89;
+  background: var(--mohen-palette-neutral-137);
 }
 .mohen-art-track i:nth-child(2n) {
-  background: #c99c7e;
+  background: var(--mohen-palette-warm-054);
 }
 .mohen-art-track.two i {
   height: 6px;
-  background: #8799aa;
+  background: var(--mohen-palette-blue-065);
 }
 .mohen-art-tag {
   font:
     10px ui-monospace,
     monospace;
   letter-spacing: 2px;
-  color: #806553;
+  color: var(--mohen-palette-warm-039);
   position: absolute;
   bottom: 0;
   right: 0;
@@ -856,11 +856,11 @@
 }
 .mohen-home-section-title p {
   margin: 3px 0 0;
-  color: #8d999f;
+  color: var(--mohen-palette-neutral-169);
   font-size: 12px;
 }
 .mohen-home-section-title > span {
-  color: #8d999f;
+  color: var(--mohen-palette-neutral-169);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -878,27 +878,27 @@
   gap: 6px;
   text-align: center;
   padding: 15px;
-  border: 1px dashed #4b4f52;
+  border: 1px dashed var(--mohen-palette-neutral-116);
   border-radius: 11px;
-  color: #e3e1dc;
-  background: #1e2224;
+  color: var(--mohen-palette-neutral-215);
+  background: var(--mohen-palette-neutral-014);
 }
 .mohen-new-card > span {
-  background: #34322f;
-  color: #e8b28e;
+  background: var(--mohen-palette-neutral-045);
+  color: var(--mohen-palette-warm-082);
   border-radius: 9px;
   padding: 12px;
   margin-bottom: 3px;
 }
 .mohen-new-card small {
-  color: #8d999f;
+  color: var(--mohen-palette-neutral-169);
   font-size: 11px;
 }
 .mohen-project-card {
   overflow: hidden;
-  border: 1px solid #35393b;
+  border: 1px solid var(--mohen-palette-neutral-064);
   border-radius: 11px;
-  background: #202427;
+  background: var(--mohen-palette-neutral-018);
 }
 .mohen-home .mohen-project-thumb {
   width: 100%;
@@ -906,8 +906,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  background: #525d62;
-  color: #b9c7ce;
+  background: var(--mohen-palette-neutral-122);
+  color: var(--mohen-palette-cyan-020);
   border-radius: 0;
   overflow: hidden;
 }
@@ -927,8 +927,8 @@
   align-items: center;
   gap: 4px;
   border-radius: 5px;
-  background: #172024cb;
-  color: #efece5;
+  background: var(--mohen-palette-overlay-034);
+  color: var(--mohen-palette-warm-114);
   font-size: 10px;
 }
 .mohen-project-card-info {
@@ -953,18 +953,18 @@
   overflow: hidden;
 }
 .mohen-project-card-info small {
-  color: #818e96;
+  color: var(--mohen-palette-neutral-147);
   font-size: 10px;
 }
 .mohen-project-card-info button:last-child {
-  color: #deaf8b;
+  color: var(--mohen-palette-warm-074);
   padding: 5px;
 }
 .mohen-home-empty {
   padding: 20px;
-  border: 1px dashed #393f42;
+  border: 1px dashed var(--mohen-palette-neutral-075);
   border-radius: 8px;
-  color: #aab4b9;
+  color: var(--mohen-palette-neutral-199);
 }
 .mohen-tools-grid {
   display: grid;
@@ -976,24 +976,24 @@
   flex-direction: column;
   gap: 12px;
   padding: 20px;
-  border: 1px solid #393e40;
-  background: #222629;
+  border: 1px solid var(--mohen-palette-neutral-072);
+  background: var(--mohen-palette-neutral-020);
   border-radius: 12px;
 }
 .mohen-tools-grid article svg {
-  color: #e6b08d;
+  color: var(--mohen-palette-warm-081);
 }
 .mohen-tools-grid article b {
   font-size: 17px;
 }
 .mohen-tools-grid article p {
-  color: #8d999f;
+  color: var(--mohen-palette-neutral-169);
   margin: 0;
 }
 .mohen-tools-grid article span {
   font-size: 10px;
-  color: #d5b699;
-  background: #3b3630;
+  color: var(--mohen-palette-warm-078);
+  background: var(--mohen-palette-neutral-053);
   align-self: flex-start;
   padding: 4px 8px;
   border-radius: 5px;
@@ -1002,7 +1002,7 @@
   position: fixed;
   inset: 0;
   z-index: 999;
-  background: #0b1116bb;
+  background: var(--mohen-palette-overlay-031);
   display: grid;
   place-items: center;
   padding: 20px;
@@ -1010,10 +1010,10 @@
 .mohen-home-dialog {
   width: min(420px, 100%);
   padding: 23px;
-  background: #222629;
-  border: 1px solid #424649;
+  background: var(--mohen-palette-neutral-020);
+  border: 1px solid var(--mohen-palette-neutral-095);
   border-radius: 14px;
-  box-shadow: 0 20px 100px #000a;
+  box-shadow: 0 20px 100px var(--mohen-palette-overlay-028);
 }
 .mohen-home-dialog header {
   display: flex;
@@ -1027,20 +1027,20 @@
 .mohen-home-dialog label {
   display: grid;
   gap: 6px;
-  color: #afb5b6;
+  color: var(--mohen-palette-neutral-200);
   font-size: 12px;
 }
 .mohen-home-dialog input {
-  background: #191c1d;
-  border: 1px solid #454a4c;
+  background: var(--mohen-palette-neutral-005);
+  border: 1px solid var(--mohen-palette-neutral-102);
   border-radius: 7px;
-  color: #eee;
+  color: var(--mohen-palette-neutral-224);
   font: 14px system-ui;
   padding: 10px;
   outline: none;
 }
 .mohen-home-dialog p {
-  color: #a5afb2;
+  color: var(--mohen-palette-neutral-193);
   font-size: 12px;
   margin: 15px 0 6px;
 }
@@ -1052,17 +1052,17 @@
 }
 .mohen-home .mohen-format-select button {
   padding: 12px 8px;
-  background: #191c1e;
-  border: 1px solid #414547;
+  background: var(--mohen-palette-neutral-006);
+  border: 1px solid var(--mohen-palette-neutral-091);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
 }
 .mohen-home .mohen-format-select button[aria-pressed="true"] {
-  border-color: #e6b08d;
-  color: #f1c3a5;
-  background: #39312e;
+  border-color: var(--mohen-palette-warm-081);
+  color: var(--mohen-palette-warm-103);
+  background: var(--mohen-palette-neutral-048);
 }
 .mohen-format-select i {
   display: block;
@@ -1079,13 +1079,13 @@
 }
 .mohen-format-select small {
   font-size: 10px;
-  color: #8e99a0;
+  color: var(--mohen-palette-neutral-170);
 }
 .mohen-home-dialog .mohen-create-primary {
   width: 100%;
 }
 .mohen-dialog-error {
-  color: #f3b6a5 !important;
+  color: var(--mohen-palette-red-015) !important;
 }
 @media (max-width: 900px) {
   .mohen-home {
@@ -1120,14 +1120,14 @@
   font:
     11px system-ui,
     sans-serif;
-  color: var(--text-2, #aab5bc);
+  color: var(--text-2, var(--mohen-palette-neutral-202));
 }
 .mohen-record-controls button {
-  border: 1px solid var(--border-strong, #484b4f);
+  border: 1px solid var(--border-strong, var(--mohen-palette-neutral-111));
   border-radius: 6px;
   padding: 5px 8px;
-  background: var(--bg-2, #25282a);
-  color: #db9a8e;
+  background: var(--bg-2, var(--mohen-palette-neutral-026));
+  color: var(--mohen-palette-red-011);
   cursor: pointer;
 }
 .mohen-record-controls button:disabled {
@@ -1136,8 +1136,8 @@
 }
 .mohen-record-controls button.mohen-record-active {
   color: white;
-  background: #ae4a3d;
-  border-color: #c16b60;
+  background: var(--mohen-palette-red-007);
+  border-color: var(--mohen-palette-red-008);
 }
 .mohen-record-controls label {
   display: flex;
@@ -1146,7 +1146,7 @@
   cursor: pointer;
 }
 .mohen-record-controls label input {
-  accent-color: #dba680;
+  accent-color: var(--mohen-palette-warm-063);
   margin: 0;
 }
 .mohen-record-error {
@@ -1155,9 +1155,9 @@
   right: 0;
   max-width: 240px;
   white-space: normal;
-  border: 1px solid #865c54;
-  background: #3a2926;
-  color: #f1c0b5;
+  border: 1px solid var(--mohen-palette-red-004);
+  background: var(--mohen-palette-red-002);
+  color: var(--mohen-palette-red-017);
   border-radius: 5px;
   padding: 6px;
   z-index: 300;
@@ -1182,7 +1182,7 @@
   gap: 12px;
   min-height: 26px;
   padding: 0 7px;
-  color: #89939c;
+  color: var(--mohen-palette-neutral-159);
   font-size: 10px;
   letter-spacing: 0.12em;
   text-align: left;
@@ -1220,7 +1220,7 @@
 }
 .mohen-home .mohen-nav-heading {
   padding-top: 10px;
-  border-top: 1px solid #30363d;
+  border-top: 1px solid var(--mohen-palette-neutral-060);
 }
 .mohen-home .mohen-home-main > :is(.mh-page-heading, .mohen-home-hero, .mohen-home-project-section, .mh-home-tools, .mh-home-fav-assets) {
   width: calc(100% - 68px);
@@ -1286,7 +1286,7 @@
   gap: 1px;
   margin-left: 10px;
   padding-left: 8px;
-  border-left: 1px solid #343b42;
+  border-left: 1px solid var(--mohen-palette-neutral-069);
 }
 .mohen-home .mohen-project-tree-chats > button {
   min-width: 0;
@@ -1295,7 +1295,7 @@
   gap: 7px;
 }
 .mohen-home .mohen-project-tree-chats > small {
-  color: #8b95a0;
+  color: var(--mohen-palette-neutral-168);
   padding: 6px 5px;
   font-size: 11px;
 }

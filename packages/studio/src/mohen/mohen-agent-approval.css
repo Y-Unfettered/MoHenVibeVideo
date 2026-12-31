@@ -2,15 +2,15 @@
 .mh-agent-approval {
   margin: 8px 0;
   padding: 10px 12px;
-  border: 1px solid #8a6a4a;
+  border: 1px solid var(--mohen-palette-warm-040);
   border-radius: 12px;
-  background: #241d16;
-  color: #e8e2d9;
+  background: var(--mohen-palette-warm-003);
+  color: var(--mohen-palette-warm-111);
   font-size: 12px;
 }
 .mh-agent-approval[data-risk="high"] {
-  border-color: #9a4a4a;
-  background: #261818;
+  border-color: var(--mohen-palette-red-005);
+  background: var(--mohen-palette-red-001);
 }
 .mh-agent-approval header {
   display: flex;
@@ -28,12 +28,12 @@
   flex: none;
   padding: 1px 7px;
   border-radius: 999px;
-  background: #3a2f22;
-  color: #f0c9a0;
+  background: var(--mohen-palette-warm-015);
+  color: var(--mohen-palette-warm-099);
 }
 .mh-agent-approval[data-risk="high"] .mh-agent-approval-risk {
-  background: #472626;
-  color: #f3b3b3;
+  background: var(--mohen-palette-red-003);
+  color: var(--mohen-palette-red-016);
 }
 .mh-agent-approval dl {
   margin: 8px 0 4px;
@@ -46,7 +46,7 @@
 }
 .mh-agent-approval dt {
   flex: none;
-  color: #a89c8c;
+  color: var(--mohen-palette-warm-050);
 }
 .mh-agent-approval dd {
   margin: 0;
@@ -55,10 +55,10 @@
 }
 .mh-agent-approval p {
   margin: 4px 0 0;
-  color: #bdb2a2;
+  color: var(--mohen-palette-warm-067);
 }
 .mh-agent-approval .mh-agent-approval-denied {
-  color: #f0b9b9;
+  color: var(--mohen-palette-red-018);
 }
 .mh-agent-approval-actions {
   display: flex;
@@ -66,27 +66,27 @@
   margin-top: 9px;
 }
 .mh-agent-approval-actions button {
-  border: 1px solid #55483a;
+  border: 1px solid var(--mohen-palette-warm-024);
   background: transparent;
-  color: #e8e2d9;
+  color: var(--mohen-palette-warm-111);
   border-radius: 8px;
   padding: 5px 12px;
   font: inherit;
   cursor: pointer;
 }
 .mh-agent-approval-actions button:hover:not(:disabled) {
-  background: #38302a;
+  background: var(--mohen-palette-warm-017);
 }
 .mh-agent-approval-actions button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 .mh-agent-approval-actions .mh-agent-accent {
-  background: #edac7c;
+  background: var(--mohen-palette-accent);
   border-color: transparent;
-  color: #30231a;
+  color: var(--mohen-palette-warm-009);
   font-weight: 600;
 }
 .mh-agent-approval-actions .mh-agent-accent:hover:not(:disabled) {
-  background: #f8bc91;
+  background: var(--mohen-palette-accent-hover);
 }

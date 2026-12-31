@@ -16,7 +16,7 @@ import {
   hasCloudGrant,
   revokeCloudGrants,
 } from "./mohenAgentConsent";
-import type { AgentModelCatalog } from "./mohenAgentClient";
+import type { AgentModelCatalog, AgentProviderStatus } from "./mohenAgentClient";
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
@@ -42,16 +42,22 @@ function mount(
   initial = defaultAgentPreferences,
   onChange = vi.fn(),
   onSend = vi.fn(),
-  extra: { sendBlockedReason?: string; catalog?: AgentModelCatalog } = {},
+  extra: {
+    sendBlockedReason?: string;
+    catalog?: AgentModelCatalog;
+    providers?: AgentProviderStatus[];
+  } = {},
 ) {
   function Harness() {
     const [prefs, setPrefs] = useState<AgentComposerPreferences>(initial);
     return (
       <MohenAgentComposer
-        providers={[
-          { id: "codex", label: "Codex", state: "ready", message: "已登录" },
-          { id: "workbuddy", label: "WorkBuddy", state: "signed-out", message: "请先登录" },
-        ]}
+        providers={
+          extra.providers ?? [
+            { id: "codex", label: "Codex", state: "ready", message: "已登录" },
+            { id: "workbuddy", label: "WorkBuddy", state: "signed-out", message: "请先登录" },
+          ]
+        }
         preferences={prefs}
         onPreferences={(next) => {
           setPrefs(next);
@@ -261,6 +267,25 @@ describe("V15-002 WorkBuddy approval and send gate UI", () => {
     click("暂不可发送");
     expect(send).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain("暂不可发送");
+  });
+  it("shows the real send gate in both the WorkBuddy picker and settings", () => {
+    const send = vi.fn();
+    mount(workbuddyPrefs, vi.fn(), send, {
+      catalog: workbuddyCatalog,
+      providers: [{ id: "workbuddy", label: "WorkBuddy", state: "ready", message: "已认证" }],
+    });
+    click("Agent 与模型");
+    click("切换模型");
+    const picker = [
+      ...document.querySelectorAll<HTMLButtonElement>(".mh-agent-picker-grid aside button"),
+    ].find((b) => b.textContent?.includes("WorkBuddy"));
+    expect(picker?.textContent).toContain("不可发送");
+    expect(picker?.textContent).not.toContain("已连接");
+    expect(picker?.querySelector(".mh-agent-dot")?.getAttribute("data-ready")).toBe("false");
+    click("添加 Agent");
+    const dialog = document.querySelector("dialog");
+    expect(dialog?.textContent).toContain("WorkBuddy · 已认证 · 暂不可发送");
+    expect(send).not.toHaveBeenCalled();
   });
   it("labels the catalog max tier from the real catalog", () => {
     mount(workbuddyPrefs, vi.fn(), vi.fn(), { catalog: workbuddyCatalog });

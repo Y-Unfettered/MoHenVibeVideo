@@ -1,131 +1,110 @@
+@import "./mohen-v10-theme.css";
 @import "./mohen-v10-base.css";
-/* ============================================================
-   V12 visual restoration (feat/v12-muse-ui)
-   Source of truth: MoHen-Studio-HTML-prototype-v10 (user supplied).
-   Tokens: --bg #111316 / --panel #191c20 / --surface #202429 /
-   --line #2d3239 / --text #eff1f4 / --muted #969ca8 /
-   --accent #edac7c / --accent2 #c47c51 / radius 9.
-   Scoped to the editor shell so the paper (light) theme no longer
-   splits the workbench into half-dark / half-light; home untouched.
-   Presentation only: no layout state, dock, timeline or chat logic.
-   ============================================================ */
-.mohen-edit-shell{
-  color-scheme:dark;
-  --color-bg-0:#111316;--color-bg-1:#111316;--color-bg-2:#202429;--color-surface:#191c20;--color-surface-alt:#202429;--color-input:#13171b;--color-raised:#262a30;
-  --color-text-0:#eff1f4;--color-text-1:#eff1f4;--color-text-body:#eff1f4;--color-text-2:#cbd0d8;--color-text-3:#aeb6c0;--color-text-muted:#969ca8;--color-text-4:#969ca8;--color-text-5:#818a98;--color-text-off:#6c7480;
-  --color-border:#2d3239;--color-hairline:#2d3239;--color-border-strong:#363d45;--color-border-input:#353b43;--color-hover:#2a2f36;--color-press:#31363d;
-  --color-accent:#edac7c;--color-accent-ink:#f0b68c;--color-accent-hover:#f8bc91;--color-on-accent:#2b211c;--color-on:#3b3028;--color-on-hover:#45372b;--color-ring:#edac7c;--color-selection:#edac7c;--color-playhead:#f3b381;
-  --color-neutral-950:#111316;--color-neutral-900:#191c20;--color-neutral-800:#2d3239;--color-neutral-700:#3c424a;--color-neutral-600:#707a87;--color-neutral-500:#909aa7;--color-neutral-400:#a9b2be;--color-neutral-300:#c2c9d1;--color-neutral-200:#dce1e8;--color-neutral-100:#e8ecf1;--color-neutral-50:#f4f6f8;
-  --panel-shell-bg:#111316;--panel-card-bg:#191c20;--panel-card-border:#2d3239;--panel-strip-bg:#191c20;--panel-tab-bg-hover:#282d32;
-  --timeline-shell-bg:#171a1e;--timeline-shell-border:#2d3239;--timeline-row-bg:#181c20;--timeline-row-border:#282e34;--timeline-gutter-bg:#1c2025;--timeline-gutter-border:#30363d;--timeline-tick-text:#929ca9;--timeline-tick-major:#3d434c;--timeline-tick-minor:#2b3037;
-  --timeline-clip-radius:5px;--timeline-clip-audio-radius:5px;--timeline-clip-band-height:17px;--timeline-clip-band-bg:#364556;--timeline-clip-bg:#354455;--timeline-clip-border:#516b83;--timeline-clip-border-active:#edac7c;--timeline-clip-selection:#edac7c;--timeline-clip-shadow:0 1px 3px #0003;
-  --timeline-clip-audio-bg:#2d4b41;--timeline-clip-audio-border:#3d6b5a;--timeline-clip-audio-bg-hover:#3a6053;--timeline-waveform-bar-rgb:156,221,189;--timeline-waveform-muted-rgb:118,151,144;
-  --studio-preview-bg:#101215;
-  --bg-1:#191c20;--bg-2:#202429;--text-1:#eff1f4;--text-2:#cbd0d8;--text-3:#aeb6c0;--text-4:#969ca8;--border:#2d3239;--border-strong:#363d45;--hover:#2a2f36;
-  background:#111316;color:#eff1f4;font-size:13px;
-}
+/* V10 editor presentation. Theme tokens live at the app root so loading,
+   home, editor and portals use the same palette from the first paint. */
+.mohen-edit-shell{background:var(--color-bg-0);color:var(--color-text-body);font-size:13px}
 /* ---- generic controls (prototype .btn/.iconbtn/fields) ---- */
 .mohen-edit-shell button{transition:background-color .12s ease,color .12s ease,border-color .12s ease}
-.mohen-edit-shell button:focus-visible,.mohen-edit-shell input:focus-visible,.mohen-edit-shell textarea:focus-visible,.mohen-edit-shell select:focus-visible{outline:2px solid #edac7c;outline-offset:1px}
+.mohen-edit-shell button:focus-visible,.mohen-edit-shell input:focus-visible,.mohen-edit-shell textarea:focus-visible,.mohen-edit-shell select:focus-visible{outline:2px solid var(--mohen-palette-accent);outline-offset:1px}
 .mohen-edit-shell button:disabled{opacity:.45;cursor:not-allowed}
-.mohen-edit-shell input[type="text"],.mohen-edit-shell input[type="search"],.mohen-edit-shell input[type="number"],.mohen-edit-shell select,.mohen-edit-shell textarea{background:#111519;border:1px solid #343a43;border-radius:6px;color:#e7e9ec}
-.mohen-edit-shell input::placeholder,.mohen-edit-shell textarea::placeholder{color:#848b95}
-.mohen-edit-shell input[type="range"]{accent-color:#edac7c}
-.mohen-edit-shell input[type="checkbox"],.mohen-edit-shell input[type="radio"]{accent-color:#edac7c}
-.mohen-edit-shell kbd{background:#272b31;border:1px solid #3b4047;border-radius:4px;color:#9eaab6}
+.mohen-edit-shell input[type="text"],.mohen-edit-shell input[type="search"],.mohen-edit-shell input[type="number"],.mohen-edit-shell select,.mohen-edit-shell textarea{background:var(--mohen-palette-blue-004);border:1px solid var(--mohen-palette-blue-043);border-radius:6px;color:var(--mohen-palette-neutral-221)}
+.mohen-edit-shell input::placeholder,.mohen-edit-shell textarea::placeholder{color:var(--mohen-palette-neutral-149)}
+.mohen-edit-shell input[type="range"]{accent-color:var(--mohen-palette-accent)}
+.mohen-edit-shell input[type="checkbox"],.mohen-edit-shell input[type="radio"]{accent-color:var(--mohen-palette-accent)}
+.mohen-edit-shell kbd{background:var(--mohen-palette-neutral-034);border:1px solid var(--mohen-palette-neutral-082);border-radius:4px;color:var(--mohen-palette-blue-073)}
 .mohen-edit-shell ::-webkit-scrollbar{width:10px;height:10px}
-.mohen-edit-shell ::-webkit-scrollbar-thumb{background:#343b43;border-radius:6px;border:2px solid #171a1e}
-.mohen-edit-shell ::-webkit-scrollbar-thumb:hover{background:#454e58}
+.mohen-edit-shell ::-webkit-scrollbar-thumb{background:var(--mohen-palette-blue-042);border-radius:6px;border:2px solid var(--mohen-palette-blue-011)}
+.mohen-edit-shell ::-webkit-scrollbar-thumb:hover{background:var(--mohen-palette-blue-050)}
 .mohen-edit-shell ::-webkit-scrollbar-track{background:transparent}
-.mohen-edit-shell ::selection{background:#edac7c55}
+.mohen-edit-shell ::selection{background:var(--mohen-palette-overlay-019)}
 /* ---- top toolbar (prototype .header 58 / shell 12px padding) ---- */
-.mohen-edit-shell .mh-studio-header{height:56px;background:#181b1f;border-bottom:1px solid #2d3239;padding:0 14px}
+.mohen-edit-shell .mh-studio-header{height:56px;background:var(--mohen-palette-blue-013);border-bottom:1px solid var(--mohen-palette-divider);padding:0 14px}
 .mohen-edit-shell .mh-header-actions button{border-radius:7px;white-space:nowrap}
-.mohen-edit-shell .mh-export{background:#edac7c!important;color:#2b211c!important;border:1px solid #edac7c!important;padding:7px 13px;font-size:13px}
-.mohen-edit-shell .mh-export:hover{background:#f8bc91!important}
-.mohen-edit-shell .mh-icon-btn{width:30px;height:30px;border-radius:6px;color:#969ca8}
-.mohen-edit-shell .mh-icon-btn:hover{background:#2b3036;color:#f8f8fa}
-.mohen-edit-shell .mh-engine-status{color:#969ca8;font-size:11px}
+.mohen-edit-shell .mh-export{background:var(--mohen-palette-accent)!important;color:var(--mohen-palette-on-accent)!important;border:1px solid var(--mohen-palette-accent)!important;padding:7px 13px;font-size:13px}
+.mohen-edit-shell .mh-export:hover{background:var(--mohen-palette-accent-hover)!important}
+.mohen-edit-shell .mh-icon-btn{width:30px;height:30px;border-radius:6px;color:var(--mohen-palette-text-muted)}
+.mohen-edit-shell .mh-icon-btn:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-blue-119)}
+.mohen-edit-shell .mh-engine-status{color:var(--mohen-palette-text-muted);font-size:11px}
 /* ---- stage steps (prototype .steps 44 in shell) ---- */
-.mohen-edit-shell .mh-stage-bar{height:44px;background:#15181b;border-bottom:1px solid #2d3239;padding:0 12px}
-.mohen-edit-shell .mh-step{height:32px;border-radius:7px;font-size:12.5px;color:#969ca8}
-.mohen-edit-shell .mh-step:hover{background:#202429;color:#eff1f4}
-.mohen-edit-shell .mh-step.active{background:#302923;color:#f2b78b}
-.mohen-edit-shell .mh-step.active>span{background:#edac7c;color:#211b18;border-color:#edac7c}
+.mohen-edit-shell .mh-stage-bar{height:44px;background:var(--mohen-palette-blue-005);border-bottom:1px solid var(--mohen-palette-divider);padding:0 12px}
+.mohen-edit-shell .mh-step{height:32px;border-radius:7px;font-size:12.5px;color:var(--mohen-palette-text-muted)}
+.mohen-edit-shell .mh-step:hover{background:var(--mohen-palette-surface);color:var(--mohen-palette-text)}
+.mohen-edit-shell .mh-step.active{background:var(--mohen-palette-warm-011);color:var(--mohen-palette-warm-090)}
+.mohen-edit-shell .mh-step.active>span{background:var(--mohen-palette-accent);color:var(--mohen-palette-warm-002);border-color:var(--mohen-palette-accent)}
 /* ---- dock panels & tabs (prototype .panel/.tabbar 40) ---- */
 .mohen-edit-shell .hf-dock{
-  --dv-group-view-background-color:#191c20;
-  --dv-tabs-and-actions-container-background-color:#191c20;
-  --dv-activegroup-visiblepanel-tab-background-color:#191c20;
-  --dv-activegroup-visiblepanel-tab-color:#eff1f4;
-  --dv-activegroup-hiddenpanel-tab-background-color:#191c20;
-  --dv-activegroup-hiddenpanel-tab-color:#969ca8;
-  --dv-inactivegroup-visiblepanel-tab-background-color:#191c20;
-  --dv-inactivegroup-visiblepanel-tab-color:#cbd0d8;
-  --dv-inactivegroup-hiddenpanel-tab-background-color:#191c20;
-  --dv-inactivegroup-hiddenpanel-tab-color:#969ca8;
-  --dv-tab-divider-color:#2d3239;--dv-separator-border:#2d3239;
-  --dv-sash-color:#2d3239;--dv-active-sash-color:#edac7c;
-  --dv-icon-hover-background-color:#2a2f36;
-  --dv-drag-over-background-color:#edac7c22;--dv-drag-over-border-color:#edac7c;
-  background:#111316;color:#eff1f4;
+  --dv-group-view-background-color:var(--mohen-palette-panel);
+  --dv-tabs-and-actions-container-background-color:var(--mohen-palette-panel);
+  --dv-activegroup-visiblepanel-tab-background-color:var(--mohen-palette-panel);
+  --dv-activegroup-visiblepanel-tab-color:var(--mohen-palette-text);
+  --dv-activegroup-hiddenpanel-tab-background-color:var(--mohen-palette-panel);
+  --dv-activegroup-hiddenpanel-tab-color:var(--mohen-palette-text-muted);
+  --dv-inactivegroup-visiblepanel-tab-background-color:var(--mohen-palette-panel);
+  --dv-inactivegroup-visiblepanel-tab-color:var(--mohen-palette-text-secondary);
+  --dv-inactivegroup-hiddenpanel-tab-background-color:var(--mohen-palette-panel);
+  --dv-inactivegroup-hiddenpanel-tab-color:var(--mohen-palette-text-muted);
+  --dv-tab-divider-color:var(--mohen-palette-divider);--dv-separator-border:var(--mohen-palette-divider);
+  --dv-sash-color:var(--mohen-palette-divider);--dv-active-sash-color:var(--mohen-palette-accent);
+  --dv-icon-hover-background-color:var(--mohen-palette-hover);
+  --dv-drag-over-background-color:var(--mohen-palette-overlay-008);--dv-drag-over-border-color:var(--mohen-palette-accent);
+  background:var(--mohen-palette-shell);color:var(--mohen-palette-text);
 }
-.mohen-edit-shell .hf-dock .dv-groupview{background:#191c20}
-.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container{background:#191c20;border-bottom:1px solid #2d3239}
-.mohen-edit-shell .hf-dock .dv-tab{color:#969ca8;font-size:12.5px}
-.mohen-edit-shell .hf-dock .dv-tab:hover{color:#eff1f4;background:#202429}
-.mohen-edit-shell .hf-dock .dv-tab.dv-active-tab{color:#eff1f4}
-.mohen-edit-shell .hf-dock-tab-fill{background:#edac7c;border-radius:2px}
+.mohen-edit-shell .hf-dock .dv-groupview{background:var(--mohen-palette-panel)}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container{background:var(--mohen-palette-panel);border-bottom:1px solid var(--mohen-palette-divider)}
+.mohen-edit-shell .hf-dock .dv-tab{color:var(--mohen-palette-text-muted);font-size:12.5px}
+.mohen-edit-shell .hf-dock .dv-tab:hover{color:var(--mohen-palette-text);background:var(--mohen-palette-surface)}
+.mohen-edit-shell .hf-dock .dv-tab.dv-active-tab{color:var(--mohen-palette-text)}
+.mohen-edit-shell .hf-dock-tab-fill{background:var(--mohen-palette-accent);border-radius:2px}
 /* ---- left AI chat (prototype .chat-*) ---- */
-.mohen-edit-shell .mohen-native-chat{background:#191d21}
-.mohen-edit-shell .mohen-chat-header{border-bottom:1px solid #2d3239;padding:12px 13px}
-.mohen-edit-shell .mohen-history article{background:#252a30;border:1px solid #373d45;border-radius:8px}
-.mohen-edit-shell .mohen-welcome{background:#20252a;border:1px solid #343b42;border-radius:9px}
-.mohen-edit-shell .mohen-compose{background:#191d21;border-top:1px solid #2d3239;padding:11px}
-.mohen-edit-shell .mohen-compose textarea{background:#20252a;border:1px solid #3a4149;border-radius:10px;padding:10px;font-size:13px;line-height:1.55}
-.mohen-edit-shell .mohen-compose textarea:focus{border-color:#c47c51}
-.mohen-edit-shell .mohen-ref-card{background:#2a3835;border:1px solid #44534e;color:#bad3c9;border-radius:6px}
-.mohen-edit-shell .mohen-native-chat button{border:1px solid #353b43;background:#23272d;border-radius:7px;color:#dbe1e8}
-.mohen-edit-shell .mohen-native-chat button:hover{background:#30363d}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary{background:#edac7c;border-color:#edac7c;color:#2b211c;font-weight:720;border-radius:7px}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover{background:#f8bc91}
+.mohen-edit-shell .mohen-native-chat{background:var(--mohen-palette-blue-015)}
+.mohen-edit-shell .mohen-chat-header{border-bottom:1px solid var(--mohen-palette-divider);padding:12px 13px}
+.mohen-edit-shell .mohen-history article{background:var(--mohen-palette-blue-027);border:1px solid var(--mohen-palette-neutral-076);border-radius:8px}
+.mohen-edit-shell .mohen-welcome{background:var(--mohen-palette-blue-021);border:1px solid var(--mohen-palette-neutral-069);border-radius:9px}
+.mohen-edit-shell .mohen-compose{background:var(--mohen-palette-blue-015);border-top:1px solid var(--mohen-palette-divider);padding:11px}
+.mohen-edit-shell .mohen-compose textarea{background:var(--mohen-palette-blue-021);border:1px solid var(--mohen-palette-neutral-084);border-radius:10px;padding:10px;font-size:13px;line-height:1.55}
+.mohen-edit-shell .mohen-compose textarea:focus{border-color:var(--mohen-palette-warm-045)}
+.mohen-edit-shell .mohen-ref-card{background:var(--mohen-palette-cyan-007);border:1px solid var(--mohen-palette-neutral-108);color:var(--mohen-palette-green-024);border-radius:6px}
+.mohen-edit-shell .mohen-native-chat button{border:1px solid var(--mohen-palette-border-input);background:var(--mohen-palette-blue-025);border-radius:7px;color:var(--mohen-palette-blue-102)}
+.mohen-edit-shell .mohen-native-chat button:hover{background:var(--mohen-palette-neutral-060)}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary{background:var(--mohen-palette-accent);border-color:var(--mohen-palette-accent);color:var(--mohen-palette-on-accent);font-weight:720;border-radius:7px}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover{background:var(--mohen-palette-accent-hover)}
 /* ---- center preview & player (prototype .stage/.player 48) ---- */
-.mohen-edit-shell .mh-native-preview{background:#101215!important}
-.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background:#101215;background-image:radial-gradient(#2a2c32 .7px,transparent .7px);background-size:17px 17px}
-.mohen-edit-shell .mh-native-preview iframe{box-shadow:0 14px 38px #0007;border-radius:2px}
-.mohen-edit-shell .mh-preview-meta{background:#15181c;border-bottom:1px solid #272c32;color:#929aa6}
-.mohen-edit-shell .mh-player-controls{background:#181b1f;border-top:1px solid #252a30;padding:4px 10px 7px}
-.mohen-edit-shell .mh-player-controls button{border-radius:6px;color:#aeb6c0}
-.mohen-edit-shell .mh-player-controls button:hover{background:#2b3036;color:#f8f8fa}
-.mohen-edit-shell .mh-player-controls button[aria-label="Play"],.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]{width:35px!important;height:35px!important;border-radius:50%!important;background:#eaae81!important;color:#2b231d!important;box-shadow:0 2px 10px #0006}
-.mohen-edit-shell .mh-player-controls button[aria-label="Play"]:hover,.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]:hover{background:#f5bd96!important}
-.mohen-edit-shell .mh-player-controls button.font-mono{color:#edac7c;font-weight:650}
+.mohen-edit-shell .mh-native-preview{background:var(--mohen-palette-preview)!important}
+.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background:var(--mohen-palette-preview);background-image:radial-gradient(var(--mohen-palette-neutral-038) .7px,transparent .7px);background-size:17px 17px}
+.mohen-edit-shell .mh-native-preview iframe{box-shadow:0 14px 38px var(--mohen-palette-overlay-023);border-radius:2px}
+.mohen-edit-shell .mh-preview-meta{background:var(--mohen-palette-blue-006);border-bottom:1px solid var(--mohen-palette-blue-029);color:var(--mohen-palette-neutral-175)}
+.mohen-edit-shell .mh-player-controls{background:var(--mohen-palette-blue-013);border-top:1px solid var(--mohen-palette-blue-027);padding:4px 10px 7px}
+.mohen-edit-shell .mh-player-controls button{border-radius:6px;color:var(--mohen-palette-text-subtle)}
+.mohen-edit-shell .mh-player-controls button:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-blue-119)}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"],.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]{width:35px!important;height:35px!important;border-radius:50%!important;background:var(--mohen-palette-warm-075)!important;color:var(--mohen-palette-warm-007)!important;box-shadow:0 2px 10px var(--mohen-palette-overlay-021)}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"]:hover,.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]:hover{background:var(--mohen-palette-warm-096)!important}
+.mohen-edit-shell .mh-player-controls button.font-mono{color:var(--mohen-palette-accent);font-weight:650}
 /* ---- right panels: assets / inspector / captions ---- */
-.mohen-edit-shell .mh-assets-panel{background:#191c20;color:#eff1f4}
-.mohen-edit-shell .mh-assets-panel .mh-asset-card{background:#20242a;border:1px solid #323841;border-radius:8px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-card:hover{border-color:#b98866;background:#282a2d}
-.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"]{background:#111417;border:1px solid #343940;border-radius:6px;color:#e4e7ec;font-size:12.5px}
-.mohen-edit-shell .mohen-caption-panel{background:#191c20;color:#eff1f4}
-.mohen-edit-shell .mohen-cue.selected{background:#282724;border-color:#775941}
-.mohen-edit-shell .mohen-cue.playing .mohen-cue-number{background:#edac7c;color:#27211c}
-.mohen-edit-shell [data-panel-section]{border-bottom:1px solid #2e333a}
-.mohen-edit-shell .mh-right-rail{background:#171b1f;border-left:1px solid #2d3239;width:43px}
-.mohen-edit-shell .mh-right-rail button{color:#939eaa;border-radius:6px}
-.mohen-edit-shell .mh-right-rail button:hover{background:#262b31;color:#eff1f4}
-.mohen-edit-shell .mh-right-rail button.active{background:#33302b;color:#efb38e}
+.mohen-edit-shell .mh-assets-panel{background:var(--mohen-palette-panel);color:var(--mohen-palette-text)}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card{background:var(--mohen-palette-blue-022);border:1px solid var(--mohen-palette-blue-039);border-radius:8px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card:hover{border-color:var(--mohen-palette-warm-047);background:var(--mohen-palette-neutral-031)}
+.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"]{background:var(--mohen-palette-blue-003);border:1px solid var(--mohen-palette-neutral-067);border-radius:6px;color:var(--mohen-palette-blue-108);font-size:12.5px}
+.mohen-edit-shell .mohen-caption-panel{background:var(--mohen-palette-panel);color:var(--mohen-palette-text)}
+.mohen-edit-shell .mohen-cue.selected{background:var(--mohen-palette-neutral-022);border-color:var(--mohen-palette-warm-035)}
+.mohen-edit-shell .mohen-cue.playing .mohen-cue-number{background:var(--mohen-palette-accent);color:var(--mohen-palette-warm-005)}
+.mohen-edit-shell [data-panel-section]{border-bottom:1px solid var(--mohen-palette-neutral-050)}
+.mohen-edit-shell .mh-right-rail{background:var(--mohen-palette-blue-012);border-left:1px solid var(--mohen-palette-divider);width:43px}
+.mohen-edit-shell .mh-right-rail button{color:var(--mohen-palette-neutral-181);border-radius:6px}
+.mohen-edit-shell .mh-right-rail button:hover{background:var(--mohen-palette-blue-028);color:var(--mohen-palette-text)}
+.mohen-edit-shell .mh-right-rail button.active{background:var(--mohen-palette-neutral-040);color:var(--mohen-palette-warm-088)}
 /* ---- timeline (prototype .timeline/.track 40/.clip r5/.playhead) ---- */
-.mohen-edit-shell [data-studio-timeline]{background:#171a1e;color:#d9e1e8;border-top:1px solid #3a3f45}
+.mohen-edit-shell [data-studio-timeline]{background:var(--mohen-palette-blue-011);color:var(--mohen-palette-cyan-025);border-top:1px solid var(--mohen-palette-neutral-078)}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip{border-radius:5px}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip:hover{filter:brightness(1.13)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-selected{border-color:#ffd3a3!important;box-shadow:0 0 0 1px #e5a775 inset!important}
-.mohen-edit-shell [data-mohen-timeline-toolbar] button{border-radius:6px;color:#aeb6c0}
-.mohen-edit-shell [data-mohen-timeline-toolbar] button:hover{background:#2b3036;color:#f8f8fa}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-selected{border-color:var(--mohen-palette-warm-106)!important;box-shadow:0 0 0 1px var(--mohen-palette-warm-062) inset!important}
+.mohen-edit-shell [data-mohen-timeline-toolbar] button{border-radius:6px;color:var(--mohen-palette-text-subtle)}
+.mohen-edit-shell [data-mohen-timeline-toolbar] button:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-blue-119)}
 /* ---- left nav rail (prototype .side-nav) ---- */
-.mohen-edit-shell .mh-editor-nav{background:#15181b;border-right:1px solid #2b3035}
-.mohen-edit-shell .mh-editor-nav button{border-radius:7px;color:#aeb6c0}
-.mohen-edit-shell .mh-editor-nav button:hover{background:#262b31;color:#f0f1f3}
-.mohen-edit-shell .mh-editor-nav button.on{background:#302a25;color:#f0b68d}
-.mohen-edit-shell .mh-brand-mark{background:#edac7c;border-radius:8px;color:#202021}
+.mohen-edit-shell .mh-editor-nav{background:var(--mohen-palette-blue-005);border-right:1px solid var(--mohen-palette-neutral-041)}
+.mohen-edit-shell .mh-editor-nav button{border-radius:7px;color:var(--mohen-palette-text-subtle)}
+.mohen-edit-shell .mh-editor-nav button:hover{background:var(--mohen-palette-blue-028);color:var(--mohen-palette-neutral-226)}
+.mohen-edit-shell .mh-editor-nav button.on{background:var(--mohen-palette-warm-013);color:var(--mohen-palette-warm-089)}
+.mohen-edit-shell .mh-brand-mark{background:var(--mohen-palette-accent);border-radius:8px;color:var(--mohen-palette-neutral-013)}
 /* ---- small widths: keep entries reachable, no wrap/overflow ---- */
 @media(max-width:1400px){
   .mohen-edit-shell .mh-engine-status{display:none}
@@ -139,11 +118,11 @@
   .mohen-edit-shell .mh-stage-label{display:none}
 }
 /* ---- V12 editor-view comparison pass (prototype workspace) ---- */
-.mohen-edit-shell{--timeline-playhead-glow:#edac7c33;--timeline-playhead-shadow:#0009}
+.mohen-edit-shell{--timeline-playhead-glow:var(--mohen-palette-overlay-013);--timeline-playhead-shadow:var(--mohen-palette-overlay-027)}
 .mohen-edit-shell .mh-header-actions button{height:32px;padding:0 11px;font-size:12.5px}
-.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background-image:radial-gradient(#34373e .8px,transparent .8px)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip__label{color:#e8eef4;font-size:11px}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-audio{background:#2d4b41;border-color:#3d6b5a}
+.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background-image:radial-gradient(var(--mohen-palette-neutral-066) .8px,transparent .8px)}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip__label{color:var(--mohen-palette-blue-113);font-size:11px}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-audio{background:var(--mohen-palette-green-004);border-color:var(--mohen-palette-green-008)}
 
 /* ============================================================
    V12 round 2 (Codex review): clip kind colours, chat hierarchy,
@@ -154,50 +133,50 @@
    ============================================================ */
 /* ---- 1. timeline clip kind colours (low saturation) ---- */
 .mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="scene"]{
-  --clip-bg:#2f4356!important;--clip-bg-hover:#38506a!important;--clip-bg-active:#3d5875!important;--clip-bg-dragging:#3d5875!important;
-  --clip-border:#4d6a86!important;--clip-border-hover:#5d7f9e!important;--timeline-clip-band-bg:#3a5068}
+  --clip-bg:var(--mohen-palette-blue-044)!important;--clip-bg-hover:var(--mohen-palette-blue-052)!important;--clip-bg-active:var(--mohen-palette-blue-056)!important;--clip-bg-dragging:var(--mohen-palette-blue-056)!important;
+  --clip-border:var(--mohen-palette-blue-060)!important;--clip-border-hover:var(--mohen-palette-cyan-017)!important;--timeline-clip-band-bg:var(--mohen-palette-blue-053)}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="visual"]{
-  --clip-bg:#413850!important;--clip-bg-hover:#4c4260!important;--clip-bg-active:#544a6a!important;--clip-bg-dragging:#544a6a!important;
-  --clip-border:#605473!important;--clip-border-hover:#72648a!important;--timeline-clip-band-bg:#4a4060}
+  --clip-bg:var(--mohen-palette-blue-045)!important;--clip-bg-hover:var(--mohen-palette-blue-054)!important;--clip-bg-active:var(--mohen-palette-blue-057)!important;--clip-bg-dragging:var(--mohen-palette-blue-057)!important;
+  --clip-border:var(--mohen-palette-blue-059)!important;--clip-border-hover:var(--mohen-palette-blue-062)!important;--timeline-clip-band-bg:var(--mohen-palette-blue-051)}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="subtitle"]{
-  --clip-bg:#52402e!important;--clip-bg-hover:#5f4a35!important;--clip-bg-active:#6b5238!important;--clip-bg-dragging:#6b5238!important;
-  --clip-border:#7a5f42!important;--clip-border-hover:#8f7050!important;--timeline-clip-band-bg:#5d4832}
+  --clip-bg:var(--mohen-palette-warm-020)!important;--clip-bg-hover:var(--mohen-palette-warm-026)!important;--clip-bg-active:var(--mohen-palette-warm-032)!important;--clip-bg-dragging:var(--mohen-palette-warm-032)!important;
+  --clip-border:var(--mohen-palette-warm-036)!important;--clip-border-hover:var(--mohen-palette-warm-041)!important;--timeline-clip-band-bg:var(--mohen-palette-warm-023)}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="audio"]{
-  --clip-bg:#2c4a3e!important;--clip-bg-hover:#35594a!important;--clip-bg-active:#3c6552!important;--clip-bg-dragging:#3c6552!important;
-  --clip-border:#406b58!important;--clip-border-hover:#4f8269!important;
-  --timeline-clip-audio-bg:#2c4a3e;--timeline-clip-audio-border:#406b58;--timeline-clip-audio-bg-hover:#35594a}
+  --clip-bg:var(--mohen-palette-green-003)!important;--clip-bg-hover:var(--mohen-palette-green-005)!important;--clip-bg-active:var(--mohen-palette-green-007)!important;--clip-bg-dragging:var(--mohen-palette-green-007)!important;
+  --clip-border:var(--mohen-palette-green-009)!important;--clip-border-hover:var(--mohen-palette-green-011)!important;
+  --timeline-clip-audio-bg:var(--mohen-palette-green-003);--timeline-clip-audio-border:var(--mohen-palette-green-009);--timeline-clip-audio-bg-hover:var(--mohen-palette-green-005)}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="text"]{
-  --clip-bg:#3d4148!important;--clip-bg-hover:#484d55!important;--clip-bg-active:#51565f!important;--clip-bg-dragging:#51565f!important;
-  --clip-border:#5a6069!important;--clip-border-hover:#6b717b!important;--timeline-clip-band-bg:#464b53}
+  --clip-bg:var(--mohen-palette-neutral-085)!important;--clip-bg-hover:var(--mohen-palette-neutral-117)!important;--clip-bg-active:var(--mohen-palette-neutral-120)!important;--clip-bg-dragging:var(--mohen-palette-neutral-120)!important;
+  --clip-border:var(--mohen-palette-neutral-127)!important;--clip-border-hover:var(--mohen-palette-neutral-131)!important;--timeline-clip-band-bg:var(--mohen-palette-neutral-113)}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="media"]{
-  --clip-bg:#2e4a4c!important;--clip-bg-hover:#37595b!important;--clip-bg-active:#3f6567!important;--clip-bg-dragging:#3f6567!important;
-  --clip-border:#456a6c!important;--clip-border-hover:#548082!important;--timeline-clip-band-bg:#37585a}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="scene"] .timeline-clip__label{color:#cfe0ef}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="visual"] .timeline-clip__label{color:#ddd3ec}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="media"] .timeline-clip__label{color:#c9e4e2}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="audio"] .timeline-clip__label{color:#cfe8d8}
+  --clip-bg:var(--mohen-palette-cyan-008)!important;--clip-bg-hover:var(--mohen-palette-cyan-011)!important;--clip-bg-active:var(--mohen-palette-cyan-013)!important;--clip-bg-dragging:var(--mohen-palette-cyan-013)!important;
+  --clip-border:var(--mohen-palette-cyan-014)!important;--clip-border-hover:var(--mohen-palette-cyan-015)!important;--timeline-clip-band-bg:var(--mohen-palette-cyan-010)}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="scene"] .timeline-clip__label{color:var(--mohen-palette-cyan-024)}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="visual"] .timeline-clip__label{color:var(--mohen-palette-blue-100)}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="media"] .timeline-clip__label{color:var(--mohen-palette-cyan-022)}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="audio"] .timeline-clip__label{color:var(--mohen-palette-green-026)}
 /* ---- 2. left AI chat hierarchy (prototype .chat-*) ---- */
 .mohen-edit-shell .mohen-chat-header{min-height:48px;padding:8px 12px;gap:8px}
-.mohen-edit-shell .mohen-chat-header b{font-size:13.5px;color:#edd1b7}
+.mohen-edit-shell .mohen-chat-header b{font-size:13.5px;color:var(--mohen-palette-warm-107)}
 .mohen-edit-shell .mohen-chat-row{padding:9px 12px 0;gap:6px}
 .mohen-edit-shell .mohen-chat-row select{flex:1;min-width:0;height:32px}
 .mohen-edit-shell .mohen-chat-row button{flex:none;white-space:nowrap;height:32px;min-width:32px}
-.mohen-edit-shell .mohen-scope{margin:10px 12px 0;padding:11px 12px;background:#1c2024;border:1px solid #2c3238;border-radius:9px}
-.mohen-edit-shell .mohen-scope strong{font-size:13px;color:#eff1f4}
-.mohen-edit-shell .mohen-scope small{font-size:11px;color:#8e9aa7;line-height:1.55}
+.mohen-edit-shell .mohen-scope{margin:10px 12px 0;padding:11px 12px;background:var(--mohen-palette-blue-018);border:1px solid var(--mohen-palette-blue-034);border-radius:9px}
+.mohen-edit-shell .mohen-scope strong{font-size:13px;color:var(--mohen-palette-text)}
+.mohen-edit-shell .mohen-scope small{font-size:11px;color:var(--mohen-palette-blue-066);line-height:1.55}
 .mohen-edit-shell .mohen-anchor-buttons{display:flex;gap:6px;margin-top:8px}
 .mohen-edit-shell .mohen-anchor-buttons button{flex:1;min-width:0;white-space:nowrap;height:30px;padding:0 6px;font-size:11.5px}
 .mohen-edit-shell .mohen-history{padding:14px 12px;gap:12px}
-.mohen-edit-shell .mohen-history article{border-left:2px solid #edac7c;border-radius:0 7px 7px 0;background:#24292f;padding:9px 11px}
-.mohen-edit-shell .mohen-history article small{color:#93a0ad;font-size:10.5px;letter-spacing:.02em}
-.mohen-edit-shell .mohen-history article p{margin:5px 0 0;font-size:12.5px;line-height:1.65;color:#d7dde4;overflow-wrap:anywhere}
+.mohen-edit-shell .mohen-history article{border-left:2px solid var(--mohen-palette-accent);border-radius:0 7px 7px 0;background:var(--mohen-palette-blue-026);padding:9px 11px}
+.mohen-edit-shell .mohen-history article small{color:var(--mohen-palette-blue-068);font-size:10.5px;letter-spacing:.02em}
+.mohen-edit-shell .mohen-history article p{margin:5px 0 0;font-size:12.5px;line-height:1.65;color:var(--mohen-palette-blue-099);overflow-wrap:anywhere}
 .mohen-edit-shell .mohen-welcome{padding:13px;border-radius:9px}
 .mohen-edit-shell .mohen-welcome b{font-size:13px}
-.mohen-edit-shell .mohen-welcome p{font-size:12px;line-height:1.65;color:#9aa6b2}
+.mohen-edit-shell .mohen-welcome p{font-size:12px;line-height:1.65;color:var(--mohen-palette-blue-070)}
 .mohen-edit-shell .mh-chat-quick button{white-space:nowrap;min-height:34px;padding:8px 10px}
 .mohen-edit-shell .mh-chat-quick button span{flex:none;margin-left:8px}
-.mohen-edit-shell .mohen-compose{margin:0 10px 12px;border:1px solid #3a4149;background:#20252a;border-radius:10px;padding:9px}
-.mohen-edit-shell .mohen-compose textarea{min-height:84px;background:#13171b;border:1px solid #3c424a}
+.mohen-edit-shell .mohen-compose{margin:0 10px 12px;border:1px solid var(--mohen-palette-neutral-084);background:var(--mohen-palette-blue-021);border-radius:10px;padding:9px}
+.mohen-edit-shell .mohen-compose textarea{min-height:84px;background:var(--mohen-palette-input);border:1px solid var(--mohen-palette-neutral-088)}
 .mohen-edit-shell .mohen-compose-actions{display:flex;align-items:center;gap:6px;margin-top:8px}
 .mohen-edit-shell .mohen-compose-actions button{flex:none;white-space:nowrap;height:32px;padding:0 11px;font-size:12px}
 .mohen-edit-shell .mohen-compose-actions .mohen-primary{margin-left:auto;padding:0 15px}
@@ -209,15 +188,15 @@
 .mohen-edit-shell .mh-header-actions button{white-space:nowrap}
 .mohen-edit-shell .mh-header-actions svg{width:15px;height:15px;flex:none}
 .mohen-edit-shell .mh-icon-btn svg{width:16px;height:16px}
-.mohen-edit-shell [data-studio-timeline] [data-timeline-playhead-layer]>div{filter:drop-shadow(0 0 4px #edac7c66)}
-.mohen-edit-shell [data-studio-timeline] [data-timeline-ruler-label-mask]{background:#171a1e}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-playhead-layer]>div{filter:drop-shadow(0 0 4px var(--mohen-palette-overlay-022))}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-ruler-label-mask]{background:var(--mohen-palette-blue-011)}
 @media(max-width:1400px){
   .mohen-edit-shell .mohen-anchor-buttons button{font-size:11px;padding:0 4px}
   .mohen-edit-shell .mohen-compose-actions button{padding:0 8px;font-size:11.5px}
   .mohen-edit-shell .mohen-compose-actions .mohen-primary{padding:0 12px}
   .mohen-edit-shell .mh-header-actions button{padding:0 8px}
 }
-.mohen-edit-shell .mohen-compose-actions>span{white-space:nowrap;font-size:10.5px;color:#7d8794;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mohen-edit-shell .mohen-compose-actions>span{white-space:nowrap;font-size:10.5px;color:var(--mohen-palette-neutral-144);min-width:0;overflow:hidden;text-overflow:ellipsis}
 .mohen-edit-shell .mohen-chat-header small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1400px){
   .mohen-edit-shell .mohen-compose{margin:0 8px 10px;padding:8px}
@@ -250,7 +229,7 @@
 .mohen-edit-shell .mohen-scope{margin:10px 0 0;padding:11px 12px;border-left:0;border-right:0;border-radius:0}
 .mohen-edit-shell .mohen-history{padding:17px 12px;gap:15px}
 .mohen-edit-shell .mohen-history article p{font-size:13px}
-.mohen-edit-shell .mohen-compose{margin:0;border:0;border-top:1px solid #2d3239;border-radius:0;padding:10px 12px 12px}
+.mohen-edit-shell .mohen-compose{margin:0;border:0;border-top:1px solid var(--mohen-palette-divider);border-radius:0;padding:10px 12px 12px}
 .mohen-edit-shell .mohen-compose textarea{min-height:68px}
 /* preview/player: prototype player 48, stage breathing room */
 .mohen-edit-shell .mh-preview-meta{height:36px;padding:0 15px}
@@ -263,7 +242,7 @@
 .mohen-edit-shell [data-studio-timeline] .timeline-clip{margin-top:1px}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip__label{font-size:11px;font-weight:600;padding:4px 7px}
 .mohen-edit-shell [data-timeline-scroll-viewport]{scrollbar-width:thin}
-.mohen-edit-shell [data-studio-timeline] [data-timeline-grid-cell] span{font-size:10.5px;color:#929ca9}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-grid-cell] span{font-size:10.5px;color:var(--mohen-palette-neutral-180)}
 /* right panel empty state hierarchy (prototype panel-content) */
 .mohen-edit-shell [data-panel-section]{padding:2px 0}
 .mohen-edit-shell .mh-right-rail button{height:46px}
@@ -275,35 +254,13 @@
   .mohen-edit-shell .mohen-history{padding:13px 10px}
 }
 
-/* Base UI portals (menus/popovers/tooltips) mount on <body>, outside the
-   editor shell. The token overrides above already live on :root while the
-   editor is mounted; pinning color-scheme there too makes the remaining
-   light-dark() tokens resolve dark inside portals. Editor-only scope:
-   :has(.mohen-edit-shell) is false on home/native host pages. */
-:root:has(.mohen-edit-shell){color-scheme:dark}
-
-
-/* ============================================================
-   V12-NIGHT-002B: portal dark proofing, crowded tab strip,
-   timeline toolbar scoping, assets density.
-   ============================================================ */
-/* Belt-and-braces for Base UI portals on <body>: token overrides above
-   should already resolve dark, but pin the popup surface itself while
-   the editor is mounted so no light paper surface can leak through.
-   Home/native host have no .mohen-edit-shell and stay untouched. */
-:root:has(.mohen-edit-shell) [role="menu"],
-:root:has(.mohen-edit-shell) [role="listbox"]{
-  background-color:#202429;color:#eff1f4;border-color:#363d45;color-scheme:dark;
-}
-:root:has(.mohen-edit-shell) [role="menu"] [role="menuitem"],
-:root:has(.mohen-edit-shell) [role="menu"] [role="menuitemcheckbox"],
-:root:has(.mohen-edit-shell) [role="menu"] [role="menuitemradio"]{color:#eff1f4}
-:root:has(.mohen-edit-shell) [role="menu"] [data-highlighted]{background-color:#2a2f36;color:#f8f8fa}
+/* Floating panels inherit the root palette. Native Menu/Select and
+   shared menuClasses now own their own fill, border and shadow. */
 /* Crowded dock tab strip (1366 left group): tabs keep their full label
    instead of half-clipping, and the strip scrolls horizontally. */
-.mohen-edit-shell .hf-dock .dv-tabs-container{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3c424a transparent}
+.mohen-edit-shell .hf-dock .dv-tabs-container{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--mohen-palette-neutral-088) transparent}
 .mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar{height:4px}
-.mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar-thumb{background:#3c424a;border-radius:2px}
+.mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar-thumb{background:var(--mohen-palette-neutral-088);border-radius:2px}
 .mohen-edit-shell .hf-dock .dv-tab{flex:0 0 auto}
 @media(max-width:1400px){
   .mohen-edit-shell .hf-dock .dv-tab{padding:0 5px}
@@ -330,24 +287,24 @@
 .mohen-edit-shell .mohen-scope strong{font-size:13.5px}
 .mohen-edit-shell .mohen-anchor-buttons button{height:28px;border-radius:999px}
 /* ---- chat: user bubble (prototype right-aligned message) ---- */
-.mohen-edit-shell .mohen-history article{align-self:flex-end;max-width:88%;background:#2c3138;border:1px solid #3a4048;border-radius:12px 12px 4px 12px;padding:9px 12px 10px}
-.mohen-edit-shell .mohen-history article>small{display:block;text-align:right;color:#93a0ad;font-size:10.5px;margin-bottom:4px}
-.mohen-edit-shell .mohen-history article p{font-size:13px;line-height:1.6;color:#e7ebef}
+.mohen-edit-shell .mohen-history article{align-self:flex-end;max-width:88%;background:var(--mohen-palette-blue-035);border:1px solid var(--mohen-palette-neutral-081);border-radius:12px 12px 4px 12px;padding:9px 12px 10px}
+.mohen-edit-shell .mohen-history article>small{display:block;text-align:right;color:var(--mohen-palette-blue-068);font-size:10.5px;margin-bottom:4px}
+.mohen-edit-shell .mohen-history article p{font-size:13px;line-height:1.6;color:var(--mohen-palette-blue-110)}
 .mohen-edit-shell .mohen-history article .mohen-ref-card{border-radius:8px;margin:4px 0}
 .mohen-edit-shell .mohen-welcome{border-radius:12px}
 .mohen-edit-shell .mh-chat-quick button{border-radius:8px}
 /* ---- chat: compose as one inset card (chips / text / actions) ---- */
-.mohen-edit-shell .mohen-compose{margin:0 12px 12px;padding:10px 10px 8px;background:#20252a;border:1px solid #3a4149;border-radius:12px;gap:6px}
-.mohen-edit-shell .mohen-compose:focus-within{border-color:#c47c51;box-shadow:0 0 0 1px #c47c5155}
+.mohen-edit-shell .mohen-compose{margin:0 12px 12px;padding:10px 10px 8px;background:var(--mohen-palette-blue-021);border:1px solid var(--mohen-palette-neutral-084);border-radius:12px;gap:6px}
+.mohen-edit-shell .mohen-compose:focus-within{border-color:var(--mohen-palette-warm-045);box-shadow:0 0 0 1px var(--mohen-palette-overlay-018)}
 .mohen-edit-shell .mohen-compose textarea{min-height:52px;background:transparent;border:0;border-radius:0;padding:4px 2px;outline:none}
 .mohen-edit-shell .mohen-compose textarea:focus{border:0;outline:none}
 .mohen-edit-shell .mohen-pending{max-height:96px}
 .mohen-edit-shell .mohen-pending .mohen-ref-card{border-radius:8px;padding:6px 9px;margin:0}
-.mohen-edit-shell .mohen-compose-actions{border-top:1px solid #2d333b;padding-top:8px;margin-top:2px}
-.mohen-edit-shell .mohen-compose-actions button{background:transparent;border-color:transparent;color:#aeb6c0;border-radius:8px}
-.mohen-edit-shell .mohen-compose-actions button:hover{background:#2b3036;color:#eff1f4}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary{background:#edac7c;border-color:#edac7c;color:#2b211c;border-radius:999px;padding:0 14px}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover{background:#f8bc91;color:#2b211c}
+.mohen-edit-shell .mohen-compose-actions{border-top:1px solid var(--mohen-palette-blue-036);padding-top:8px;margin-top:2px}
+.mohen-edit-shell .mohen-compose-actions button{background:transparent;border-color:transparent;color:var(--mohen-palette-text-subtle);border-radius:8px}
+.mohen-edit-shell .mohen-compose-actions button:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-text)}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary{background:var(--mohen-palette-accent);border-color:var(--mohen-palette-accent);color:var(--mohen-palette-on-accent);border-radius:999px;padding:0 14px}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover{background:var(--mohen-palette-accent-hover);color:var(--mohen-palette-on-accent)}
 /* ---- captions: search + filter pills, plain ordered cue list ---- */
 .mohen-edit-shell .mohen-caption-header{padding:12px}
 .mohen-edit-shell .mohen-caption-tools{padding:10px 12px 6px;gap:6px}
@@ -355,12 +312,12 @@
 .mohen-edit-shell .mohen-caption-tools button{height:30px;border-radius:999px;padding:0 10px;font-size:11.5px}
 .mohen-edit-shell .mohen-caption-meta{margin:2px 12px 6px}
 .mohen-edit-shell .mohen-caption-list{padding:0 10px 10px}
-.mohen-edit-shell .mohen-cue{grid-template-columns:30px minmax(0,1fr);gap:6px;padding:7px;margin:3px 0;border:1px solid transparent;border-bottom-color:#262b31;border-radius:8px}
-.mohen-edit-shell .mohen-cue:hover{background:#20242a}
-.mohen-edit-shell .mohen-cue.selected{background:#2a2622;border:1px solid #775941}
+.mohen-edit-shell .mohen-cue{grid-template-columns:30px minmax(0,1fr);gap:6px;padding:7px;margin:3px 0;border:1px solid transparent;border-bottom-color:var(--mohen-palette-blue-028);border-radius:8px}
+.mohen-edit-shell .mohen-cue:hover{background:var(--mohen-palette-blue-022)}
+.mohen-edit-shell .mohen-cue.selected{background:var(--mohen-palette-neutral-021);border:1px solid var(--mohen-palette-warm-035)}
 .mohen-edit-shell .mohen-cue .mohen-cue-number{border-radius:6px;min-height:26px;padding:4px 1px;font-variant-numeric:tabular-nums}
 .mohen-edit-shell .mohen-caption-panel .mohen-cue textarea{background:transparent;border:0;border-radius:6px;padding:4px 6px;min-height:28px;font-size:13px;line-height:1.55}
-.mohen-edit-shell .mohen-caption-panel .mohen-cue textarea:focus{background:#1d2126;box-shadow:inset 0 0 0 1px #775941;outline:none}
+.mohen-edit-shell .mohen-caption-panel .mohen-cue textarea:focus{background:var(--mohen-palette-blue-020);box-shadow:inset 0 0 0 1px var(--mohen-palette-warm-035);outline:none}
 .mohen-edit-shell .mohen-caption-footer{padding:9px 12px;gap:6px}
 .mohen-edit-shell .mohen-caption-footer small{line-height:1.45}
 .mohen-edit-shell .mohen-caption-footer button{border-radius:999px;padding:5px 10px}
@@ -368,10 +325,10 @@
 .mohen-edit-shell .mohen-caption-style input,.mohen-edit-shell .mohen-caption-style select{min-height:28px;border-radius:6px}
 .mohen-edit-shell .mohen-preset-row button{border-radius:6px}
 /* ---- property: tighter, even section rhythm ---- */
-.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]{border-bottom:1px solid #2a2f36}
+.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]{border-bottom:1px solid var(--mohen-palette-hover)}
 .mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]>div:first-child{padding:9px 12px}
 .mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]>div:nth-child(2){padding:0 12px 12px}
-.mohen-edit-shell [data-mohen-panel="design"] textarea{background:#13171b;border:1px solid #30363d;border-radius:6px;font-size:12px}
+.mohen-edit-shell [data-mohen-panel="design"] textarea{background:var(--mohen-palette-input);border:1px solid var(--mohen-palette-neutral-060);border-radius:6px;font-size:12px}
 .mohen-edit-shell [data-mohen-panel="design"] select{font-size:12px}
 @media(max-width:1400px){
   .mohen-edit-shell .mohen-compose{margin:0 10px 10px}
@@ -412,25 +369,25 @@
 .mohen-edit-shell .mh-assets-panel>div:first-child{padding:10px 10px 2px}
 .mohen-edit-shell .mh-assets-panel>div:first-child>div:first-child button{height:28px;font-size:12px;border-radius:6px}
 .mohen-edit-shell .mh-assets-panel>div:first-child>button{height:32px;font-size:12px;border-radius:6px;margin-bottom:8px}
-.mohen-edit-shell .mh-assets-panel div:has(>input[aria-label="Search assets"]){background:#111417;border:1px solid #343940;border-radius:6px;padding:7px 9px;gap:8px}
-.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"]{background:transparent;border:0;font-size:13px;color:#e4e7ec;min-width:0}
+.mohen-edit-shell .mh-assets-panel div:has(>input[aria-label="Search assets"]){background:var(--mohen-palette-blue-003);border:1px solid var(--mohen-palette-neutral-067);border-radius:6px;padding:7px 9px;gap:8px}
+.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"]{background:transparent;border:0;font-size:13px;color:var(--mohen-palette-blue-108);min-width:0}
 .mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child{gap:5px;margin-top:2px}
-.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button{padding:5px 8px;font-size:12px;border-radius:6px;background:#23272c;border:1px solid #30363d;color:#969ca8;white-space:nowrap}
-.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button:hover{color:#eff1f4}
-.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button[aria-pressed="true"]{color:#edac7c;border-color:#5c4435;background:#322923}
+.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button{padding:5px 8px;font-size:12px;border-radius:6px;background:var(--mohen-palette-neutral-027);border:1px solid var(--mohen-palette-neutral-060);color:var(--mohen-palette-text-muted);white-space:nowrap}
+.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button:hover{color:var(--mohen-palette-text)}
+.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button[aria-pressed="true"]{color:var(--mohen-palette-accent);border-color:var(--mohen-palette-warm-025);background:var(--mohen-palette-warm-012)}
 /* ---- section titles + card grid ---- */
-.mohen-edit-shell .mh-assets-panel h3{font-size:12px;font-weight:650;color:#a5acb6}
-.mohen-edit-shell .mh-assets-panel h3+span{font-size:11px;color:#6e7885;font-weight:500}
+.mohen-edit-shell .mh-assets-panel h3{font-size:12px;font-weight:650;color:var(--mohen-palette-neutral-194)}
+.mohen-edit-shell .mh-assets-panel h3+span{font-size:11px;color:var(--mohen-palette-neutral-134);font-weight:500}
 .mohen-edit-shell .mh-assets-panel .grid.grid-cols-2{gap:8px;padding:0 10px 10px}
 .mohen-edit-shell .mh-assets-panel .mh-asset-card{border-radius:8px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-card:focus-visible{border-color:#edac7c;outline:2px solid #edac7c66;outline-offset:1px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-thumb{height:59px;min-height:0;aspect-ratio:auto;background:#15181c}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card:focus-visible{border-color:var(--mohen-palette-accent);outline:2px solid var(--mohen-palette-overlay-022);outline-offset:1px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb{height:59px;min-height:0;aspect-ratio:auto;background:var(--mohen-palette-blue-006)}
 /* 006B2: image thumbs contain (full subject, no crop); video frame
    (img alt="") and hover <video> stay cover. Height/title unchanged. */
 .mohen-edit-shell .mh-assets-panel .mh-asset-thumb img{width:100%;height:100%;object-fit:contain}
 .mohen-edit-shell .mh-assets-panel .mh-asset-thumb img[alt=""],.mohen-edit-shell .mh-assets-panel .mh-asset-thumb video{object-fit:cover}
 .mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:5px 7px 6px;min-height:0}
-.mohen-edit-shell .mh-assets-panel .mh-asset-caption span{font-size:12px;font-weight:650;color:#eff1f4}
+.mohen-edit-shell .mh-assets-panel .mh-asset-caption span{font-size:12px;font-weight:650;color:var(--mohen-palette-text)}
 @media(max-height:830px){
   .mohen-edit-shell .mh-assets-panel .mh-asset-thumb{height:55px}
   .mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:4px 6px}
@@ -460,17 +417,17 @@
 /* seek row (006A2): native control, real 24px click/drag target,
    native accent-color played fill kept (no appearance:none) */
 .mohen-edit-shell .mh-player-controls>div:first-child{height:24px;padding:0}
-.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]{height:24px;accent-color:#edac7c}
+.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]{height:24px;accent-color:var(--mohen-palette-accent)}
 .mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]:disabled{opacity:.3}
 /* control row */
 .mohen-edit-shell .mh-player-controls>div:nth-child(2){height:35px;padding:0}
 /* time display (prototype .player-time); scoped so the speed
    button, which also carries .font-mono, is not restyled */
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono{font:600 12px ui-monospace,SFMono-Regular,Consolas,monospace;color:#edac7c}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono:hover{background:transparent;color:#f5bd96}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono{font:600 12px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--mohen-palette-accent)}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono:hover{background:transparent;color:var(--mohen-palette-warm-096)}
 .mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(2){margin:0 3px 0 7px}
 .mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(2),
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(3){font-size:10px;font-weight:500;color:#717a86}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(3){font-size:10px;font-weight:500;color:var(--mohen-palette-neutral-136)}
 /* play (prototype .play 32, icon 17) */
 .mohen-edit-shell .mh-player-controls button[aria-label="Play"],
 .mohen-edit-shell .mh-player-controls button[aria-label="Pause"]{width:32px!important;height:32px!important}
@@ -480,16 +437,16 @@
 .mohen-edit-shell .mh-player-controls button[aria-label="Pause"] svg{width:17px;height:17px}
 /* right group (prototype .right gap 5, .iconbtn 25x27 icon 17) */
 .mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child{gap:5px}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button:not([aria-label="Playback speed"]){width:25px;height:27px;color:#969ca8}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button:not([aria-label="Playback speed"]){width:25px;height:27px;color:var(--mohen-palette-text-muted)}
 .mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button:not([aria-label="Playback speed"]) svg{width:17px;height:17px}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button[aria-pressed="true"]{color:#edac7c}
+.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button[aria-pressed="true"]{color:var(--mohen-palette-accent)}
 /* speed as prototype .select; native menu behaviour unchanged */
-.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]{width:60px;min-width:60px;height:31px;padding:5px 7px;background:#23272d;border:1px solid #363d45;border-radius:6px;color:#b8bec7;font:400 12px Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]:hover{background:#2b3036;color:#f8f8fa}
+.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]{width:60px;min-width:60px;height:31px;padding:5px 7px;background:var(--mohen-palette-blue-025);border:1px solid var(--mohen-palette-border-strong);border-radius:6px;color:var(--mohen-palette-neutral-207);font:400 12px Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-blue-119)}
 /* volume slider fill follows the accent (hover-expand kept) */
-.mohen-edit-shell .mh-player-controls .hf-preview-volume-range{accent-color:#edac7c}
-.mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child{background:#343a43}
-.mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child>div{background:#edac7c}
+.mohen-edit-shell .mh-player-controls .hf-preview-volume-range{accent-color:var(--mohen-palette-accent)}
+.mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child{background:var(--mohen-palette-blue-043)}
+.mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child>div{background:var(--mohen-palette-accent)}
 
 /* V12-NIGHT-006C/006C2 topbar/stage/left-nav parity: proto final
    header 58 (53 @h<=830), stage-bar 44, step 37/13/550 pad11 gap8,
@@ -532,17 +489,17 @@
    ============================================================ */
 .mohen-edit-shell button:focus-visible,.mohen-edit-shell input:focus-visible,.mohen-edit-shell textarea:focus-visible,.mohen-edit-shell select:focus-visible{outline-offset:2px}
 .mohen-edit-shell .mh-preview-meta{height:43px;padding:0 10px;font-size:12px}
-.mohen-edit-shell .mh-preview-meta b{font-size:13px;color:#e5e7eb}
+.mohen-edit-shell .mh-preview-meta b{font-size:13px;color:var(--mohen-palette-blue-106)}
 .mohen-edit-shell [data-mohen-timeline-toolbar]{height:40px}
 .mohen-edit-shell [data-mohen-timeline-toolbar]>div{height:40px;padding:0 10px}
 .mohen-edit-shell [data-studio-timeline] .timeline-clip__label{font-size:11px!important}
-.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn){background:#23272d;border:1px solid #353b43;font-size:13px;font-weight:550}
-.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn):hover{background:#30363d}
+.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn){background:var(--mohen-palette-blue-025);border:1px solid var(--mohen-palette-border-input);font-size:13px;font-weight:550}
+.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn):hover{background:var(--mohen-palette-neutral-060)}
 .mohen-edit-shell .mh-export{font-weight:720!important}
 .mohen-edit-shell .hf-dock .dv-tab{font-size:13px}
 .mohen-edit-shell .hf-dock .dv-tab.dv-active-tab{font-weight:650}
 .mohen-edit-shell .mohen-compose{margin:0 10px 13px;border-radius:10px}
-.mohen-edit-shell .mohen-history article{max-width:95%;background:#30343a;border-color:#414750;border-radius:10px 10px 3px 10px;padding:10px 12px}
+.mohen-edit-shell .mohen-history article{max-width:95%;background:var(--mohen-palette-neutral-052);border-color:var(--mohen-palette-neutral-103);border-radius:10px 10px 3px 10px;padding:10px 12px}
 @media(max-width:1400px){
   .mohen-edit-shell .mohen-compose{margin:0 8px 10px}
   .mohen-edit-shell .hf-dock .hf-dock-tab-label{font-size:12px}

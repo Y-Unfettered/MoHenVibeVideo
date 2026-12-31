@@ -22,6 +22,16 @@ describe("MoHen native subtitle track", () => {
     expect(result.cues.map((x) => x.style.size)).toEqual([62, 62]);
     expect(mergeCue(result.cues, result.nextId)?.cues).toEqual([a]);
   });
+  it("keeps stable project-content colours independent of the workbench palette", () => {
+    const cue = newCue("text", 0, 2, { background: true, stroke: 1 });
+    expect(cue.style.color).toBe("#ffffff");
+    expect(cue.style.emphasis).toBe("#ffd180");
+    expect(cue.style.strokeColor).toBe("#282924");
+    const html = renderMohenCaptions([cue]);
+    expect(html).toContain("text-shadow:0 2px 5px #00000099");
+    expect(html).toContain("background:#00000099");
+    expect(html).not.toContain("var(--mohen-palette");
+  });
   it("remaps surviving highlights after text edits", () => {
     const a = newCue("现在试试", 0, 3);
     a.highlights = [0, 2, 3];
@@ -43,10 +53,10 @@ describe("MoHen native subtitle track", () => {
     expect(next).toContain('data-track-index="7"');
     expect(() => writeCaptionRegion("<div>unmanaged</div>", [a])).toThrow();
   });
-  it("keeps native canvas position when editing a subtitle",()=>{
-    const a=newCue("one",0,2);
-    const html=renderMohenCaptions([a]).replace("left:7%","left:130px;translate:20px 30px");
-    const next=writeCaptionRegion(html,[{...a,text:"two"}]);
+  it("keeps native canvas position when editing a subtitle", () => {
+    const a = newCue("one", 0, 2);
+    const html = renderMohenCaptions([a]).replace("left:7%", "left:130px;translate:20px 30px");
+    const next = writeCaptionRegion(html, [{ ...a, text: "two" }]);
     expect(next).toMatch(/left:\s*130px/);
     expect(next).toMatch(/translate:\s*20px 30px/);
     expect(parseMohenCaptions(next)?.[0]?.text).toBe("two");

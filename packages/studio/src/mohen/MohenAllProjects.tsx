@@ -1,3 +1,4 @@
+import { menuClasses } from "../components/ui/menuStyle";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -210,7 +211,7 @@ export function MohenAllProjects(props: Props) {
               <ArrowsDownUp size={18} />
             </button>
             {menu === "sort" && (
-              <div className="mh-all-projects-menu" role="menu">
+              <div className={`${menuClasses.panel} mh-all-projects-menu`} role="menu">
                 {(["recent", "manual"] as const).map((sort) => (
                   <button
                     type="button"
@@ -240,7 +241,7 @@ export function MohenAllProjects(props: Props) {
               <Plus size={15} /> 新建
             </button>
             {menu === "new" && (
-              <div className="mh-all-projects-menu" role="menu">
+              <div className={`${menuClasses.panel} mh-all-projects-menu`} role="menu">
                 <button
                   type="button"
                   role="menuitem"

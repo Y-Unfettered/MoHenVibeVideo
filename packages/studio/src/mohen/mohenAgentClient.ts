@@ -170,6 +170,18 @@ export function providerSendGate(
     };
   return { allowed: true };
 }
+/** Keep connection labels consistent with the actual provider send gate. */
+export function providerStatusDisplay(
+  provider: AgentProvider,
+  status: AgentStatus | null,
+): { label: string; shortLabel: string; sendable: boolean } {
+  if (!status) return { label: "检测中", shortLabel: "检测中", sendable: false };
+  const sendable = providerSendGate(provider, status).allowed;
+  if (provider === "workbuddy" && status.state === "ready" && !sendable)
+    return { label: "已认证 · 暂不可发送", shortLabel: "不可发送", sendable };
+  const label = agentStatusLabels[status.state];
+  return { label, shortLabel: label, sendable };
+}
 /**
  * The effort actually sent with a run: only a tier the selected model's
  * real catalog entry lists. Without a catalog entry, Codex keeps its known

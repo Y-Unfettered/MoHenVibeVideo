@@ -95,8 +95,8 @@
 }
 .mohen-edit-shell [data-mohen-v121-header] [data-mohen-v14-titlebar] {
   height: 42px;
-  background: #1b2024;
-  border-bottom: 1px solid #2d3239;
+  background: var(--mohen-palette-desktop-header);
+  border-bottom: 1px solid var(--mohen-palette-divider);
   padding: 0 14px;
   gap: 0;
   -webkit-app-region: drag;
@@ -134,7 +134,7 @@ html[data-mohen-titlebar-overlay] .mohen-home[data-mohen-v121-shell] .mohen-home
   );
 }
 html[data-mohen-titlebar-overlay] .mohen-home[data-mohen-v121-shell] .mohen-home-top {
-  background: #1b2024;
+  background: var(--mohen-palette-desktop-header);
   padding-top: 3px;
   padding-bottom: 3px;
   -webkit-app-region: drag;
@@ -161,8 +161,8 @@ html[data-mohen-titlebar-left-controls] [data-mohen-v121-shell] [data-mohen-v121
   min-width: 0;
   flex: none;
   padding: 0 12px;
-  background: #15181b;
-  border-bottom: 1px solid #2d3239;
+  background: var(--mohen-palette-blue-005);
+  border-bottom: 1px solid var(--mohen-palette-divider);
   container: mohen-stage-toolbar / inline-size;
 }
 .mohen-edit-shell [data-mohen-v121-header] .mh-stage-bar {

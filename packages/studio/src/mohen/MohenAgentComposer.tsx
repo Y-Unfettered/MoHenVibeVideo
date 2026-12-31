@@ -1,7 +1,7 @@
 import {
   providerSendGate,
   agentProviderLabels,
-  agentStatusLabels,
+  providerStatusDisplay,
   validAgentModelId,
   loginWorkBuddy,
 } from "./mohenAgentClient";
@@ -381,6 +381,7 @@ export function MohenAgentComposer(props: Props) {
   const gate = providerSendGate(provider, status);
   const ready = gate.allowed;
   const wb = props.providers?.find((item) => item.id === "workbuddy");
+  const wbDisplay = providerStatusDisplay("workbuddy", wb ?? null);
   const [login, setLogin] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
   const busy = props.running || props.sending;
@@ -701,7 +702,10 @@ export function MohenAgentComposer(props: Props) {
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
-                      <b>WorkBuddy · {wb ? agentStatusLabels[wb.state] : "检测中"}</b>
+                      <b>
+                        <i className="mh-agent-dot" data-ready={wbDisplay.sendable} /> WorkBuddy ·{" "}
+                        {wbDisplay.label}
+                      </b>
                       <small>{wb?.message ?? "尚未直接连接，正在检测本机 CLI。"}</small>
                     </div>
                     <button
@@ -979,7 +983,8 @@ export function MohenAgentComposer(props: Props) {
                     title={wb?.message}
                     onClick={() => chooseProvider("workbuddy")}
                   >
-                    WorkBuddy <small>{wb ? agentStatusLabels[wb.state] : "检测中"}</small>
+                    <i className="mh-agent-dot" data-ready={wbDisplay.sendable} /> WorkBuddy{" "}
+                    <small>{wbDisplay.shortLabel}</small>
                   </button>
                   <button onClick={() => openSettings("agents")}>
                     <Plus size={13} /> 更多 Agent
