@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StudioApp } from "../App";
 import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
 import { studioApiFetch } from "../utils/studioApiFetch";
@@ -60,6 +60,14 @@ function MohenHome() {
     [name, setName] = useState(""),
     [format, setFormat] = useState<"landscape" | "portrait">("portrait"),
     [submitting, setSubmitting] = useState(false);
+  const createRecipient = useRef<((project: Project) => void) | null>(null);
+  function requestCreate(recipient?: (project: Project) => void) {
+    createRecipient.current = recipient ?? null;
+    setName("");
+    setFormat("portrait");
+    setCreate(true);
+    setErr("");
+  }
   function showSection(value: Section) {
     setSection(value);
     setQuery("");
@@ -72,7 +80,10 @@ function MohenHome() {
       setSection(
         hash === "#home/inspiration" ? "inspiration" : hash === "#home/tools" ? "tools" : "home",
       );
-      if (hash === "#home/new") setCreate(true);
+      if (hash === "#home/new") {
+        createRecipient.current = null;
+        setCreate(true);
+      }
     };
     window.addEventListener("hashchange", handle);
     return () => window.removeEventListener("hashchange", handle);
@@ -121,8 +132,20 @@ function MohenHome() {
         body: JSON.stringify({ name: name.trim(), format }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "新建项目失败");
-      open(data);
+      if (!res.ok || typeof data.id !== "string") throw new Error(data.error ?? "新建项目失败");
+      const created = { id: data.id, title: data.title ?? name.trim() };
+      const recipient = createRecipient.current;
+      if (recipient) {
+        // The very same dialog can assign a new project to the inspiration
+        // composer without navigating or writing a conversation prematurely.
+        createRecipient.current = null;
+        setProjects((list) => [...list.filter((p) => p.id !== created.id), created]);
+        setCreate(false);
+        setName("");
+        recipient(created);
+      } else {
+        open(created);
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : "新建失败");
     } finally {
@@ -157,10 +180,7 @@ function MohenHome() {
           setQuery(value);
         }}
         onSectionChange={showSection}
-        onCreateProject={() => {
-          setCreate(true);
-          setErr("");
-        }}
+        onCreateProject={() => requestCreate()}
         onChatIntent={open}
       />
       <main className="mohen-home-main">
@@ -194,12 +214,7 @@ function MohenHome() {
                 </h1>
                 <p>项目、素材、AI 对话与制作过程聚在同一个空间。不靠堆积上下文，按镜头工作。</p>
                 <div className="mh-hero-actions">
-                  <button
-                    onClick={() => {
-                      setCreate(true);
-                      setErr("");
-                    }}
-                  >
+                  <button onClick={() => requestCreate()}>
                     <Plus size={16} /> 新建项目
                   </button>
                   <button
@@ -292,13 +307,7 @@ function MohenHome() {
             ) : (
               <div className="mohen-project-grid">
                 {!query && !projects.length && (
-                  <button
-                    className="mohen-new-card"
-                    onClick={() => {
-                      setCreate(true);
-                      setErr("");
-                    }}
-                  >
+                  <button className="mohen-new-card" onClick={() => requestCreate()}>
                     <span>
                       <Plus size={26} />
                     </span>
@@ -363,6 +372,7 @@ function MohenHome() {
             query={query}
             onQueryChange={setQuery}
             onOpenProject={open}
+            onCreateProject={requestCreate}
             projectError={err}
             projectsLoading={busy}
             onRefreshProjects={() => void refresh()}
@@ -382,7 +392,13 @@ function MohenHome() {
       </main>
       {create && (
         <div className="mohen-home-dialog-backdrop">
-          <form className="mohen-home-dialog" onSubmit={createProject}>
+          <form
+            className="mohen-home-dialog"
+            onSubmit={createProject}
+            role="dialog"
+            aria-modal="true"
+            aria-label="新建视频项目"
+          >
             <header>
               <div>
                 <span>NEW PROJECT</span>
@@ -391,7 +407,9 @@ function MohenHome() {
               <button
                 type="button"
                 aria-label="取消新建"
+                disabled={submitting}
                 onClick={() => {
+                  createRecipient.current = null;
                   setCreate(false);
                   if (window.location.hash === "#home/new") {
                     // Cancel is not a new navigation entry; Back must not reopen it.
@@ -437,7 +455,7 @@ function MohenHome() {
               className="mohen-create-primary"
               disabled={!name.trim() || submitting}
             >
-              {submitting ? "创建中…" : "创建并打开工作台"}
+              {submitting ? "创建中…" : createRecipient.current ? "新建项目" : "创建并打开工作台"}
             </button>
           </form>
         </div>
