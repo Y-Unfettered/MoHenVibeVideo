@@ -1,6 +1,12 @@
 # MoHen Studio：Agent 创作执行规范
 
-适用于现在的 Codex、SenseNova、WorkBuddy，以及之后接入的其他 Agent。视频创作是一个长任务，不能把单次模型回复或一次工具调用当成整个任务。
+适用于**全部 Agent**，包括尚未接入的豆包、Claude Code、OpenCode 等。当前已实现的适配器有 Codex、SenseNova、WorkBuddy；例举厂商只是说明测试覆盖范围，并不是策略枚举。视频创作是一个长任务，不能把单次模型回复或一次工具调用当成整个任务。
+
+## 接入契约（代码，而非仅约定）
+
+`packages/studio-server/src/helpers/mohenAgentExecutionPolicy.ts` 是厂商无关的公共规则：`createAgentTaskContext` 创建每个任务的统一 Skill、工程校验、取消信号、任务提示和进展检查；`executeAgentAdapter` 启动传输适配器；`agentHistoryWindow` 控制统一历史生命周期。工作台入口在选择实际传输执行路径前创建上下文，全部现有适配器复用它，完成/失败/停止共用清理逻辑。结构化 API/ACP 工具循环共享 `createAgentProgressGuard`，原生 CLI 由其自身真实工具事件驱动，不凭空制造模型轮次。
+
+新增适配器只负责其登录、模型目录、通信协议/事件转换及能力声明，并在工作台注册经过实际验证的适配器；必须接收公共 `AgentTaskContext`，使用 `task.prompt`、`task.signal`、`task.verify()` 及适用的 `task.progress`，不得另建一套任务限制。未接通的供应商不要假装已经可以使用。测试包含一个任意未来适配器（不加入规则枚举）运行 140 次实际受控动作的合同验收。
 
 ## 长任务
 
