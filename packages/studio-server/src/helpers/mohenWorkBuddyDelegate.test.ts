@@ -11,7 +11,7 @@ afterEach(() =>
     .reverse()
     .forEach((fn) => fn()),
 );
-function fixture(allow = true) {
+function fixture(allow = true, code = 0) {
   const root = mkdtempSync(join(tmpdir(), "mohen-wb-delegate-"));
   cleanup.push(() => rmSync(root, { recursive: true, force: true }));
   const file = join(root, "index.html");
@@ -19,23 +19,25 @@ function fixture(allow = true) {
   writeFileSync(file, "<h1>before</h1>");
   writeFileSync(skillPath, "HyperFrames fixture");
   const signal = new AbortController();
+  const activity: Array<{ label: string; state: string; summary?: string }> = [];
   const bridge = createWorkBuddyDelegate({
     projectDir: root,
     skillPath,
     verify() {},
     native: {
-      runner: async () => ({ code: 0 }),
+      runner: async () => ({ code }),
       signal: signal.signal,
       outputDir: join(root, "renders"),
       projectId: "fixture",
     },
     authorize: async () => allow,
+    activity: (label, state, summary) => activity.push({ label, state, summary }),
   });
   cleanup.push(() => bridge.close());
   bridge.bind("test-session");
   const call = (tool: string, input: Record<string, unknown>, id = tool) =>
     bridge.call({ sessionId: "", toolId: "mohen_" + tool, toolCallId: id, input });
-  return { root, file, bridge, signal, call };
+  return { root, file, bridge, signal, call, activity };
 }
 
 describe("WorkBuddy delegated HyperFrames project tools", () => {
@@ -57,6 +59,16 @@ describe("WorkBuddy delegated HyperFrames project tools", () => {
     f.bridge.commit();
     expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
     expect(await f.call("list_project", {}, "late")).toMatchObject({ status: "error" });
+  });
+
+  it("reports actual native validation failure in the visible trace", async () => {
+    const f = fixture(true, 1);
+    const result = await f.call("run_hyperframes", { command: "lint", times: "" });
+    expect(result).toMatchObject({ status: "success" });
+    expect(f.activity.at(-1)).toMatchObject({
+      state: "failed",
+      summary: "HyperFrames lint · 退出码 1",
+    });
   });
 
   it("refuses foreign session, arbitrary command and duplicate calls", async () => {

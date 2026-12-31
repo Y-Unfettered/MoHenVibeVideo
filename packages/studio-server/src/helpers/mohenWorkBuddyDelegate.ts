@@ -94,7 +94,20 @@ export function createWorkBuddyDelegate({
         const result = await tools.call(name, args);
         if (!active || native.signal.aborted) return denied("任务已停止。");
         verify();
-        activity?.(label, "finished");
+        // The transport can successfully return a native lint/check failure.
+        // Reflect the actual exit status in the visible execution trace.
+        if (
+          name === "run_hyperframes" &&
+          isObject(result) &&
+          "exitCode" in result &&
+          typeof result.exitCode === "number"
+        ) {
+          activity?.(
+            label,
+            result.exitCode === 0 ? "finished" : "failed",
+            "HyperFrames " + String(args.command) + " · 退出码 " + result.exitCode,
+          );
+        } else activity?.(label, "finished");
         return {
           status: "success",
           output: typeof result === "string" ? result : JSON.stringify(result),

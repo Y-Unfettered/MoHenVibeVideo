@@ -7,6 +7,7 @@ import {
   confirmWorkBuddyOption,
   parseWorkBuddyInstruction,
   startWorkBuddyStructuredRun,
+  WORKBUDDY_MAX_MODEL_ROUNDS,
 } from "./mohenWorkBuddyStructured.js";
 import { WorkBuddyFailure, supportsWorkBuddyStructuredMode } from "./mohenWorkBuddyRuntime.js";
 
@@ -17,7 +18,7 @@ afterEach(() =>
     .reverse()
     .forEach((f) => f()),
 );
-function fixture(rogue = false) {
+function fixture(rogue = false, sequence?: unknown[], codes: number[] = []) {
   const root = mkdtempSync(join(tmpdir(), "mohen-workbuddy-structured-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const projectDir = join(root, "project"),
@@ -45,8 +46,11 @@ reply(m,{configOptions:[{id:"model",currentValue:"hy4.1-flash",options:[{value:"
 if(m.method==="session/prompt"){
 n++;
 if(${rogue}){send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"tool_call",status:"in_progress",title:"Bash"}}});return;}
-const response=n===1?{actions:[{tool:"read_project",args:{path:"index.html"}}]}:n===2?{actions:[{tool:"edit_source",args:{path:"index.html",before:"before",after:"after"}}]}:{final:"已完成"};
-if(n===2&&!m.params.prompt[0].text.includes("before"))process.exit(9);
+const scripted=${JSON.stringify(sequence ?? null)};
+const response=scripted?(scripted[n-1]??{final:"已完成"}):n===1?{actions:[{tool:"read_project",args:{path:"index.html"}}]}:n===2?{actions:[{tool:"edit_source",args:{path:"index.html",before:"before",after:"after"}}]}:{final:"已完成"};
+if(!scripted&&n===2&&!m.params.prompt[0].text.includes("before"))process.exit(9);
+if(scripted&&n===${WORKBUDDY_MAX_MODEL_ROUNDS}&&!m.params.prompt[0].text.includes("仅允许返回 final"))process.exit(11);
+
 send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:JSON.stringify(response)}}}});
 reply(m,{stopReason:"end_turn"});
 }
@@ -60,7 +64,7 @@ reply(m,{stopReason:"end_turn"});
     verify() {},
     authorize: async () => true,
     native: {
-      runner: async () => ({ code: 0 }),
+      runner: async () => ({ code: codes.shift() ?? 0 }),
       signal: controller.signal,
       outputDir: join(root, "renders"),
       projectId: "fixture",
@@ -126,6 +130,86 @@ describe("WorkBuddy model-only structured instructions", () => {
     expect((await h.done).stopReason).toBe("end_turn");
     expect(output).toBe("已完成");
     expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
+  const step = (tool: string, args: Record<string, string>) => ({ actions: [{ tool, args }] });
+  const read = step("read_project", { path: "index.html" });
+  const lint = step("run_hyperframes", { command: "lint", times: "" });
+  const edit = (before: string, after: string) =>
+    step("edit_source", { path: "index.html", before, after });
+  const runScript = (f: ReturnType<typeof fixture>, activity: string[] = []) =>
+    startWorkBuddyStructuredRun({
+      ...f,
+      verifiedFixture: true,
+      prompt: "modify and validate",
+      settings: { model: "hy4.1-flash" },
+      callbacks: { onSession() {}, onActivity: (s) => activity.push(s), onText() {} },
+    }).done;
+  it("completes a 12-tool task that needs an eleventh and subsequent model round; re-check after edits is valid", async () => {
+    const f = fixture(false, [
+      step("read_hyperframes", {}),
+      step("list_project", {}),
+      read,
+      edit("before", "first"),
+      lint,
+      read,
+      edit("first", "second"),
+      lint,
+      read,
+      edit("second", "third"),
+      lint,
+      step("run_hyperframes", { command: "check", times: "" }),
+      { final: "完成" },
+    ]);
+    const activity: string[] = [];
+    await expect(runScript(f, activity)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>third</h1>");
+    expect(activity.some((s) => s.includes("第 13/32 次往返") && s.includes("12 项已执行"))).toBe(
+      true,
+    );
+  });
+  it("still stops repeated identical reads without progress", async () => {
+    const f = fixture(false, [read, read, read, { final: "完成" }]);
+    await expect(runScript(f)).rejects.toThrow("重复请求同一操作");
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it("does not let a successful unrelated check mask a failed lint", async () => {
+    const f = fixture(
+      false,
+      [
+        read,
+        edit("before", "after"),
+        lint,
+        step("run_hyperframes", { command: "check", times: "" }),
+        { final: "完成" },
+      ],
+      [1, 0],
+    );
+    await expect(runScript(f)).rejects.toThrow("lint 尚未通过");
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it("allows retrying the failed validation after a repair", async () => {
+    const f = fixture(
+      false,
+      [read, edit("before", "first"), lint, edit("first", "after"), lint, { final: "完成" }],
+      [1, 0],
+    );
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
+  it("reserves a dedicated final-only prompt and never executes actions beyond the budget", async () => {
+    // Distinct valid edits allow the fixture to reach the actual model budget.
+    const rounds = [
+      read,
+      ...Array.from({ length: WORKBUDDY_MAX_MODEL_ROUNDS - 2 }, (_, i) =>
+        edit(i ? "value" + (i - 1) + "!" : "before", "value" + i + "!"),
+      ),
+    ];
+    const good = fixture(false, [...rounds, { final: "完成" }]);
+    await expect(runScript(good)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(good.file, "utf8")).toBe("<h1>value29!</h1>");
+    const bad = fixture(false, [...rounds, edit("value29!", "beyond")]);
+    await expect(runScript(bad)).rejects.toThrow("不是 WorkBuddy 账号额度限制");
+    expect(readFileSync(bad.file, "utf8")).toBe("<h1>before</h1>");
   });
   it("confirms a model immediately when the new session initially has no catalogue", async () => {
     const requests: unknown[] = [];
