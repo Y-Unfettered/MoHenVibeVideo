@@ -60,6 +60,7 @@ import { StudioSplash } from "./components/StudioSplash";
 import { useServerConnection } from "./hooks/useServerConnection";
 import { useStudioSessionStart } from "./hooks/useStudioSessionStart";
 import { useTimelineAddAtPlayhead } from "./hooks/useTimelineAddAtPlayhead";
+import { useAdoptedAssetBridge } from "./hooks/useAdoptedAssetBridge";
 import { readStudioUrlStateFromWindow, resolveMasterCompositionPath } from "./utils/studioUrlState";
 import { useActiveComposition } from "./hooks/useActiveComposition";
 import { requestPreviewReload } from "./player/previewReloading";
@@ -196,6 +197,17 @@ export function StudioApp({ readOnlyPreview = false, readOnlyPreviewReason }: St
     timelineEditing.handleTimelineCompositionDrop,
     projectId,
   );
+  const adoptedAssetBridge = useAdoptedAssetBridge({
+    projectId,
+    compositionPath: activeCompPath,
+    compositionReady:
+      activeCompPathHydrated &&
+      fileManager.fileTreeLoaded &&
+      activeCompPath !== null &&
+      fileManager.compositions.includes(activeCompPath),
+    refreshFileTree: fileManager.refreshFileTree,
+    dropAdoptedAsset: timelineEditing.handleTimelineAdoptedAssetDrop,
+  });
   const blockHandlersResult = useBlockHandlers({
     projectId,
     blockCtxDeps: {
@@ -478,6 +490,7 @@ export function StudioApp({ readOnlyPreview = false, readOnlyPreviewReason }: St
       lintFindingsByFile: lint.findingsByFile,
       lintHasError: lint.hasLintError,
       onAddAssetToTimeline: handleAddAssetAtPlayhead,
+      ...adoptedAssetBridge,
       onAddCompositionToTimeline: handleAddCompositionAtPlayhead,
     },
     {
