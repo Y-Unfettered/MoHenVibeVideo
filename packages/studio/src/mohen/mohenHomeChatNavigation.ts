@@ -8,7 +8,9 @@ import {
   type MohenWorkspace,
 } from "./mohenReferences";
 
-export type HomeChatIntent = { kind: "select"; chatId: string } | { kind: "create"; name?: string };
+export type HomeChatIntent =
+  | { kind: "select"; chatId: string }
+  | { kind: "create"; name?: string; draft?: string; pendingAssets?: string[] };
 export type MohenProject = { id: string; title?: string };
 export function projectDisplayName(id: string, title?: string) {
   return id === "mohen-v10-visual-reference"
@@ -83,11 +85,31 @@ export function takeHomeChatIntent(projectId: string): HomeChatIntent | null {
     ) {
       return null;
     }
-    const intent = item.intent as { kind?: unknown; chatId?: unknown; name?: unknown };
+    const intent = item.intent as {
+      kind?: unknown;
+      chatId?: unknown;
+      name?: unknown;
+      draft?: unknown;
+      pendingAssets?: unknown;
+    };
     if (intent.kind === "create") {
-      return typeof intent.name === "string" && intent.name.trim()
-        ? { kind: "create", name: intent.name.trim() }
-        : { kind: "create" };
+      if (intent.draft !== undefined && typeof intent.draft !== "string") return null;
+      if (
+        intent.pendingAssets !== undefined &&
+        (!Array.isArray(intent.pendingAssets) ||
+          !intent.pendingAssets.every((path) => typeof path === "string" && path.length > 0))
+      )
+        return null;
+      return {
+        kind: "create",
+        ...(typeof intent.name === "string" && intent.name.trim()
+          ? { name: intent.name.trim() }
+          : {}),
+        ...(typeof intent.draft === "string" ? { draft: intent.draft } : {}),
+        ...(Array.isArray(intent.pendingAssets)
+          ? { pendingAssets: [...new Set<string>(intent.pendingAssets)] }
+          : {}),
+      };
     }
     if (intent.kind === "select" && typeof intent.chatId === "string") {
       return { kind: "select", chatId: intent.chatId };
@@ -125,7 +147,14 @@ export function applyLoadedHomeChatIntent(
       : "error";
   }
   const id = globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random();
-  const chat = { id, name: intent.name?.trim() || "新对话", pending: [], messages: [] };
+  const chat = {
+    id,
+    name: intent.name?.trim() || "新对话",
+    pending: [],
+    messages: [],
+    ...(intent.draft !== undefined ? { draft: intent.draft } : {}),
+    ...(intent.pendingAssets?.length ? { pendingAssets: [...new Set(intent.pendingAssets)] } : {}),
+  };
   // A project with no saved conversation has no history to duplicate. Create
   // the explicitly named conversation rather than manufacturing a second one.
   const next = { active: id, chats: [...(stored?.chats ?? []), chat] };
