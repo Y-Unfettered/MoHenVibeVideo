@@ -1,138 +1,174 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   adoptGlobalAsset,
   fetchGlobalAssets,
   saveAssetToGlobal,
   uploadGlobalAssets,
-  RequestGuard,
   type AdoptResult,
   type GlobalAsset,
 } from "./globalAssets";
 
 export type GlobalAssetsStatus = "idle" | "loading" | "ready" | "error";
+export type CompleteAdoption = (result: AdoptResult, isCurrent: () => boolean) => Promise<void>;
 
 export interface UseGlobalAssets {
   status: GlobalAssetsStatus;
   assets: GlobalAsset[];
   error: string | null;
-  /** Asset ids / action keys currently locked against repeat clicks. */
   pending: ReadonlySet<string>;
   reload: () => void;
-  /** Invalidate in-flight callbacks (filter/view changed). */
-  invalidate: () => void;
   save: (path: string) => Promise<GlobalAsset | null>;
   upload: (files: FileList | File[]) => Promise<GlobalAsset[] | null>;
-  adopt: (assetId: string) => Promise<AdoptResult | null>;
+  adopt: (assetId: string, complete?: CompleteAdoption) => Promise<AdoptResult | null>;
+}
+
+interface Session {
+  projectId: string;
+  listGeneration: number;
+  attempted: boolean;
+  actionGeneration: number;
+  pending: Set<string>;
+  mutations: Map<string, GlobalAsset>;
+}
+
+function mergedAssets(existing: GlobalAsset[], incoming: Iterable<GlobalAsset>): GlobalAsset[] {
+  const byId = new Map(existing.map((a) => [a.id, a]));
+  for (const asset of incoming) byId.set(asset.id, asset);
+  return Array.from(byId.values());
 }
 
 /**
- * Global-assets state + actions, bounded by the project that started each
- * request. `enabled` gates the first fetch (global tab open, or a local
- * search with no match). Project switch / unmount invalidates in-flight
- * callbacks so they never insert into the wrong project.
+ * The global list is independent of local filter changes. A project lifetime
+ * owns list requests and save/upload locks; an additional view generation
+ * bounds adoption through its native insertion, including after refresh.
  */
-export function useGlobalAssets(projectId: string, enabled: boolean): UseGlobalAssets {
+export function useGlobalAssets(
+  projectId: string,
+  enabled: boolean,
+  actionScope: string,
+): UseGlobalAssets {
   const [status, setStatus] = useState<GlobalAssetsStatus>("idle");
   const [assets, setAssets] = useState<GlobalAsset[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const guardRef = useRef<RequestGuard | null>(null);
-  // StrictMode remount disposes the first guard; replace it on next render.
-  if (!guardRef.current || guardRef.current.isDisposed) {
-    guardRef.current = new RequestGuard(projectId);
-  }
-  const guard = guardRef.current;
-  const loadedForRef = useRef<string | null>(null);
+  const sessionRef = useRef<Session | null>(null);
 
-  // Project switch: drop the old project's list and invalidate callbacks.
-  useEffect(() => {
-    guard.invalidate(projectId);
-    loadedForRef.current = null;
+  // An actual committed lifetime, not render identity. StrictMode's simulated
+  // teardown invalidates previous promises even if projectId is unchanged.
+  useLayoutEffect(() => {
+    const session: Session = {
+      projectId,
+      listGeneration: 0,
+      attempted: false,
+      actionGeneration: 0,
+      pending: new Set(),
+      mutations: new Map(),
+    };
+    sessionRef.current = session;
     setAssets([]);
     setError(null);
     setStatus("idle");
     setPending(new Set());
-  }, [guard, projectId]);
+    return () => {
+      if (sessionRef.current === session) sessionRef.current = null;
+    };
+  }, [projectId]);
 
-  useEffect(() => () => guard.dispose(), [guard]);
+  useLayoutEffect(() => {
+    if (sessionRef.current) sessionRef.current.actionGeneration++;
+  }, [projectId, actionScope]);
 
   const reload = useCallback(() => {
-    const token = guard.begin();
+    const session = sessionRef.current;
+    if (session?.projectId !== projectId) return;
+    const generation = ++session.listGeneration;
+    // A new authoritative GET supersedes all earlier completed mutations.
+    // Overlay only save/upload completions that race this request.
+    session.mutations.clear();
+    session.attempted = true;
+    const current = () => sessionRef.current === session && session.listGeneration === generation;
     setStatus("loading");
     setError(null);
     fetchGlobalAssets()
       .then((list) => {
-        if (!guard.isCurrent(token)) return;
-        loadedForRef.current = projectId;
-        setAssets(list);
+        if (!current()) return;
+        // A concurrent save/upload can complete while the list is fetching.
+        setAssets(mergedAssets(list, session.mutations.values()));
         setStatus("ready");
       })
       .catch((e: unknown) => {
-        if (!guard.isCurrent(token)) return;
+        if (!current()) return;
         setError(e instanceof Error ? e.message : "加载全局资产失败，请重试");
         setStatus("error");
       });
-  }, [guard, projectId]);
+  }, [projectId]);
 
   useEffect(() => {
-    if (enabled && loadedForRef.current !== projectId && status !== "loading") reload();
-  }, [enabled, projectId, status, reload]);
+    if (enabled && !sessionRef.current?.attempted) reload();
+  }, [enabled, reload]);
 
-  const pendingRef = useRef<Set<string>>(new Set());
-  const lock = useCallback(async <T>(key: string, run: () => Promise<T>): Promise<T | null> => {
-    if (pendingRef.current.has(key)) return null;
-    pendingRef.current.add(key);
-    setPending(new Set(pendingRef.current));
-    try {
-      return await run();
-    } finally {
-      pendingRef.current.delete(key);
-      setPending(new Set(pendingRef.current));
-    }
-  }, []);
+  const lock = useCallback(
+    async <T>(key: string, run: (session: Session) => Promise<T | null>): Promise<T | null> => {
+      const session = sessionRef.current;
+      if (session?.projectId !== projectId || session.pending.has(key)) return null;
+      session.pending.add(key);
+      setPending(new Set(session.pending));
+      try {
+        return await run(session);
+      } catch (e) {
+        if (sessionRef.current !== session) return null;
+        throw e;
+      } finally {
+        session.pending.delete(key);
+        if (sessionRef.current === session) setPending(new Set(session.pending));
+      }
+    },
+    [projectId],
+  );
 
-  const mergeAssets = useCallback((incoming: GlobalAsset[]) => {
-    setAssets((prev) => {
-      const byId = new Map(prev.map((a) => [a.id, a]));
-      for (const a of incoming) byId.set(a.id, a);
-      return Array.from(byId.values());
-    });
-    setStatus("ready");
+  const mergeAssets = useCallback((session: Session, incoming: GlobalAsset[]) => {
+    if (sessionRef.current !== session) return false;
+    for (const asset of incoming) session.mutations.set(asset.id, asset);
+    setAssets((prev) => mergedAssets(prev, incoming));
+    return true;
   }, []);
 
   const save = useCallback(
     (path: string) =>
-      lock(`save:${path}`, async () => {
-        const token = guard.begin();
+      lock(`save:${path}`, async (session) => {
         const asset = await saveAssetToGlobal(projectId, path);
-        if (guard.isCurrent(token)) mergeAssets([asset]);
-        return asset;
+        return mergeAssets(session, [asset]) ? asset : null;
       }),
-    [guard, lock, mergeAssets, projectId],
+    [lock, mergeAssets, projectId],
   );
 
   const upload = useCallback(
     (files: FileList | File[]) =>
-      lock("upload", async () => {
-        const token = guard.begin();
+      lock("upload", async (session) => {
         const list = await uploadGlobalAssets(files);
-        if (guard.isCurrent(token)) mergeAssets(list);
-        return list;
+        return mergeAssets(session, list) ? list : null;
       }),
-    [guard, lock, mergeAssets],
+    [lock, mergeAssets],
   );
 
   const adopt = useCallback(
-    (assetId: string) =>
-      lock(`adopt:${assetId}`, async () => {
-        const token = guard.begin();
-        const result = await adoptGlobalAsset(projectId, assetId);
-        // Boundary check: caller must only insert when still current.
-        return guard.isCurrent(token) ? result : null;
+    (assetId: string, complete?: CompleteAdoption) =>
+      lock(`adopt:${assetId}`, async (session) => {
+        const generation = session.actionGeneration;
+        const isCurrent = () =>
+          sessionRef.current === session && session.actionGeneration === generation;
+        try {
+          const result = await adoptGlobalAsset(projectId, assetId);
+          if (!isCurrent()) return null;
+          await complete?.(result, isCurrent);
+          return isCurrent() ? result : null;
+        } catch (e) {
+          if (!isCurrent()) return null;
+          throw e;
+        }
       }),
-    [guard, lock, projectId],
+    [lock, projectId],
   );
 
-  const invalidate = useCallback(() => guard.invalidate(), [guard]);
-  return { status, assets, error, pending, reload, invalidate, save, upload, adopt };
+  return { status, assets, error, pending, reload, save, upload, adopt };
 }

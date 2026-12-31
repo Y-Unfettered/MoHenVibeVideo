@@ -30,6 +30,12 @@ export function GlobalAssetCard({
   onAdoptOnly,
 }: GlobalAssetCardProps) {
   const [imgError, setImgError] = useState(false);
+  const sourceLabel =
+    asset.source === "managed"
+      ? "全局素材库"
+      : asset.source === "legacy"
+        ? "历史素材"
+        : asset.source;
   const missing = !asset.available || imgError;
   const unsupported = !asset.insertable;
   const insertDisabled = pending || missing || unsupported || !canInsert;
@@ -84,8 +90,8 @@ export function GlobalAssetCard({
         </span>
       </div>
       {asset.source && (
-        <p className="text-[9px] text-center text-panel-text-5 truncate" title={asset.source}>
-          来源：{asset.source}
+        <p className="text-[9px] text-center text-panel-text-5 truncate" title={sourceLabel}>
+          来源：{sourceLabel}
         </p>
       )}
       <div className="mh-global-actions" onClick={(e) => e.stopPropagation()}>

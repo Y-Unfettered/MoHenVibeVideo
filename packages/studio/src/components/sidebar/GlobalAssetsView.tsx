@@ -1,11 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   filterGlobalAssets,
   type AdoptResult,
   type GlobalAsset,
   type GlobalAssetRecord,
 } from "./globalAssets";
-import type { GlobalAssetsStatus } from "./useGlobalAssets";
+import { usePlayerStore } from "../../player/store/playerStore";
+import type { CompleteAdoption, GlobalAssetsStatus } from "./useGlobalAssets";
 import { GlobalAssetCard } from "./GlobalAssetCard";
 import "./globalAssets.css";
 
@@ -44,6 +45,7 @@ export function globalAssetRows(records: GlobalAssetRecord[], query = ""): Globa
 }
 
 export interface GlobalAssetsViewProps {
+  actionScope: string;
   status: GlobalAssetsStatus;
   assets: GlobalAsset[];
   error: string | null;
@@ -54,13 +56,14 @@ export interface GlobalAssetsViewProps {
   showSource?: boolean;
   canInsert: boolean;
   onRetry: () => void;
-  onAdopt: (assetId: string) => Promise<AdoptResult | null>;
+  onAdopt: (assetId: string, complete?: CompleteAdoption) => Promise<AdoptResult | null>;
   onRefreshAssets?: () => void | Promise<void>;
-  onAddAdoptedAssetAtTime?: (path: string) => void;
+  onAddAdoptedAssetAtTime?: (path: string, time: number) => void | Promise<void>;
   onNotice?: (message: string, ok: boolean) => void;
 }
 
 export function GlobalAssetsView({
+  actionScope,
   status,
   assets,
   error,
@@ -78,20 +81,52 @@ export function GlobalAssetsView({
   const [preview, setPreview] = useState<GlobalAsset | null>(null);
   const rows = useMemo(() => filterGlobalAssets(assets, searchQuery), [assets, searchQuery]);
 
+  const viewLifetime = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    const lifetime = {};
+    viewLifetime.current = lifetime;
+    return () => {
+      if (viewLifetime.current === lifetime) viewLifetime.current = null;
+    };
+  }, [actionScope, searchQuery]);
+
   const runAdopt = useCallback(
     async (asset: GlobalAsset, insert: boolean) => {
+      const lifetime = viewLifetime.current;
+      const isLive = () => lifetime !== null && viewLifetime.current === lifetime;
+      // Preserve the click-time playhead and the original host callbacks.
+      const time = usePlayerStore.getState().currentTime;
+      const refresh = onRefreshAssets;
+      const add = onAddAdoptedAssetAtTime;
+      if (!isLive() || (insert && !add)) return;
+      let copied = false;
       try {
-        const result = await onAdopt(asset.id);
-        if (!result) return; // locked repeat click or stale project boundary
-        await onRefreshAssets?.();
-        if (insert) {
-          onAddAdoptedAssetAtTime?.(result.path);
-          onNotice?.(result.reused ? "已复用本期素材并添加到播放头" : "已添加到播放头", true);
-        } else {
-          onNotice?.(result.reused ? "本期已有该素材" : "已加入本期素材", true);
-        }
+        await onAdopt(asset.id, async (result, isCurrent) => {
+          copied = true;
+          const live = () => isLive() && isCurrent();
+          if (!live()) return;
+          await refresh?.();
+          // View, filters, project or lifecycle may have changed during refresh.
+          if (!live()) return;
+          if (insert && add) {
+            await add(result.path, time);
+            if (live()) {
+              onNotice?.(result.reused ? "已复用本期素材并添加到播放头" : "已添加到播放头", true);
+            }
+          } else if (live()) {
+            onNotice?.(result.reused ? "本期已有该素材" : "已加入本期素材", true);
+          }
+        });
       } catch (e) {
-        onNotice?.(e instanceof Error ? e.message : "操作失败，请重试", false);
+        if (isLive()) {
+          const message = e instanceof Error ? e.message : "操作失败，请重试";
+          onNotice?.(
+            copied
+              ? `素材已加入本期，但${insert ? "未能添加到播放头" : "素材列表刷新失败"}：${message}`
+              : message,
+            false,
+          );
+        }
       }
     },
     [onAdopt, onRefreshAssets, onAddAdoptedAssetAtTime, onNotice],

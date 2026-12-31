@@ -31,7 +31,7 @@ interface AssetsTabProps {
   /** Refresh the host asset list after a global adopt lands a local file. */
   onRefreshAssets?: () => void | Promise<void>;
   /** Insert an adopted asset at the playhead. Absent = insertion disabled. */
-  onAddAdoptedAssetAtTime?: (path: string) => void;
+  onAddAdoptedAssetAtTime?: (path: string, time: number) => void | Promise<void>;
 }
 
 export type UsageFilter = "all" | "used" | "unused";
@@ -172,21 +172,18 @@ export const AssetsTab = memo(function AssetsTab({
 
   // Import/drop scope is strict: local view imports into this project,
   // global view uploads to the global library — never cross-routed.
+  const globalActionScope = JSON.stringify([
+    projectId,
+    viewMode,
+    searchQuery,
+    activeFilter,
+    usageFilter,
+  ]);
   const globalAssets = useGlobalAssets(
     projectId,
     viewMode === "global" || (viewMode === "local" && searchQuery.trim().length > 0),
+    globalActionScope,
   );
-  // Filter/view changes invalidate in-flight adopt callbacks.
-  const prevFilterRef = useRef("");
-  useEffect(() => {
-    const key = `${searchQuery}|${activeFilter}|${usageFilter}`;
-    if (prevFilterRef.current === key) return;
-    const first = prevFilterRef.current === "";
-    prevFilterRef.current = key;
-    if (first) return;
-    globalAssets.invalidate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, activeFilter, usageFilter]);
   const handleImport = useCallback(
     async (files: FileList) => {
       setImporting(true);
@@ -433,6 +430,7 @@ export const AssetsTab = memo(function AssetsTab({
       <div className="flex-1 overflow-y-auto mt-1">
         {viewMode === "global" ? (
           <GlobalAssetsView
+            actionScope={globalActionScope}
             status={globalAssets.status}
             assets={globalAssets.assets}
             error={globalAssets.error}
@@ -445,89 +443,98 @@ export const AssetsTab = memo(function AssetsTab({
             onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
             onNotice={showNotice}
           />
-        ) : mediaAssets.length === 0 ? (
-          <>
-            <EmptyState searchQuery={searchQuery} onClearSearch={() => setSearchQuery("")} />
-            {searchQuery.trim() && (
-              <GlobalAssetsView
-                status={globalAssets.status}
-                assets={globalAssets.assets}
-                error={globalAssets.error}
-                searchQuery={searchQuery}
-                pending={globalAssets.pending}
-                heading="全局资产匹配（点击只预览）"
-                showSource
-                canInsert={Boolean(onAddAdoptedAssetAtTime)}
-                onRetry={globalAssets.reload}
-                onAdopt={globalAssets.adopt}
-                onRefreshAssets={onRefreshAssets}
-                onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
-                onNotice={showNotice}
-              />
-            )}
-          </>
         ) : (
-          visibleCategories.map((cat) => (
-            <div key={cat} className="mb-1">
-              {activeFilter === "all" && (
-                <div className="flex items-center gap-2 px-4 py-2 border-t border-panel-border">
-                  <h3 className="text-[12px] font-semibold text-panel-text-1">
-                    {CATEGORY_LABELS[cat]}
-                  </h3>
-                  <span className="text-[11px] text-panel-text-5">{categorized[cat].length}</span>
+          <>
+            {mediaAssets.length === 0 ? (
+              <EmptyState searchQuery={searchQuery} onClearSearch={() => setSearchQuery("")} />
+            ) : (
+              visibleCategories.map((cat) => (
+                <div key={cat} className="mb-1">
+                  {activeFilter === "all" && (
+                    <div className="flex items-center gap-2 px-4 py-2 border-t border-panel-border">
+                      <h3 className="text-[12px] font-semibold text-panel-text-1">
+                        {CATEGORY_LABELS[cat]}
+                      </h3>
+                      <span className="text-[11px] text-panel-text-5">
+                        {categorized[cat].length}
+                      </span>
+                    </div>
+                  )}
+                  {cat === "audio" &&
+                    categorized[cat].map((a) => (
+                      <AudioRow
+                        key={a}
+                        projectId={projectId}
+                        asset={a}
+                        used={usedPaths.has(a)}
+                        meta={manifest.get(a)}
+                        onCopy={handleCopyPath}
+                        copyFeedback={copyFeedback}
+                        onDelete={onDelete}
+                        onRename={onRename}
+                        onAddAssetToTimeline={onAddAssetToTimeline}
+                        {...savePropsFor(a)}
+                      />
+                    ))}
+                  {(cat === "images" || cat === "video") && (
+                    <div className="grid grid-cols-2 gap-1 px-2 pb-1">
+                      {categorized[cat].map((a) => (
+                        <AssetCard
+                          key={a}
+                          projectId={projectId}
+                          asset={a}
+                          used={usedPaths.has(a)}
+                          duration={manifest.get(a)?.duration}
+                          onCopy={handleCopyPath}
+                          copyFeedback={copyFeedback}
+                          onDelete={onDelete}
+                          onRename={onRename}
+                          onAddAssetToTimeline={onAddAssetToTimeline}
+                          {...savePropsFor(a)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {cat === "fonts" &&
+                    categorized[cat].map((a) => (
+                      <FontRow
+                        key={a}
+                        asset={a}
+                        used={usedPaths.has(a)}
+                        onCopy={handleCopyPath}
+                        copyFeedback={copyFeedback}
+                        onDelete={onDelete}
+                        onRename={onRename}
+                        onAddAssetToTimeline={onAddAssetToTimeline}
+                        {...savePropsFor(a)}
+                      />
+                    ))}
                 </div>
+              ))
+            )}
+            {/* A successful copy can make the local list match during refresh.
+                Keep the same fallback view mounted until its native action settles. */}
+            {searchQuery.trim() &&
+              (mediaAssets.length === 0 ||
+                [...globalAssets.pending].some((key) => key.startsWith("adopt:"))) && (
+                <GlobalAssetsView
+                  actionScope={globalActionScope}
+                  status={globalAssets.status}
+                  assets={globalAssets.assets}
+                  error={globalAssets.error}
+                  searchQuery={searchQuery}
+                  pending={globalAssets.pending}
+                  heading="全局资产匹配（点击只预览）"
+                  showSource
+                  canInsert={Boolean(onAddAdoptedAssetAtTime)}
+                  onRetry={globalAssets.reload}
+                  onAdopt={globalAssets.adopt}
+                  onRefreshAssets={onRefreshAssets}
+                  onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
+                  onNotice={showNotice}
+                />
               )}
-              {cat === "audio" &&
-                categorized[cat].map((a) => (
-                  <AudioRow
-                    key={a}
-                    projectId={projectId}
-                    asset={a}
-                    used={usedPaths.has(a)}
-                    meta={manifest.get(a)}
-                    onCopy={handleCopyPath}
-                    copyFeedback={copyFeedback}
-                    onDelete={onDelete}
-                    onRename={onRename}
-                    onAddAssetToTimeline={onAddAssetToTimeline}
-                    {...savePropsFor(a)}
-                  />
-                ))}
-              {(cat === "images" || cat === "video") && (
-                <div className="grid grid-cols-2 gap-1 px-2 pb-1">
-                  {categorized[cat].map((a) => (
-                    <AssetCard
-                      key={a}
-                      projectId={projectId}
-                      asset={a}
-                      used={usedPaths.has(a)}
-                      duration={manifest.get(a)?.duration}
-                      onCopy={handleCopyPath}
-                      copyFeedback={copyFeedback}
-                      onDelete={onDelete}
-                      onRename={onRename}
-                      onAddAssetToTimeline={onAddAssetToTimeline}
-                      {...savePropsFor(a)}
-                    />
-                  ))}
-                </div>
-              )}
-              {cat === "fonts" &&
-                categorized[cat].map((a) => (
-                  <FontRow
-                    key={a}
-                    asset={a}
-                    used={usedPaths.has(a)}
-                    onCopy={handleCopyPath}
-                    copyFeedback={copyFeedback}
-                    onDelete={onDelete}
-                    onRename={onRename}
-                    onAddAssetToTimeline={onAddAssetToTimeline}
-                    {...savePropsFor(a)}
-                  />
-                ))}
-            </div>
-          ))
+          </>
         )}
       </div>
     </div>
