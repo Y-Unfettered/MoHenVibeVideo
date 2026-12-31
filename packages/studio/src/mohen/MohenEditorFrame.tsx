@@ -194,7 +194,7 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
   );
 }
 const steps = ["稿件与配音", "导演与分镜", "全篇简样", "分段精修", "成片验收"] as const;
-export function MohenStageBar() {
+export function MohenStageBar({ actions }: { actions?: ReactNode }) {
   const { projectId } = useStudioShellContext();
   const key = "mohen.stage.v1." + projectId;
   const [stage, setStage] = useState(() => {
@@ -218,26 +218,27 @@ export function MohenStageBar() {
     }
   }
   return (
-    <nav className="mh-stage-bar" aria-label="制作阶段">
-      <span className="mh-stage-label">制作流程</span>
-      {steps.map((label, i) => (
-        <div key={label} className="mh-step-wrap">
-          {i > 0 && <CaretRight size={11} className="mh-step-sep" />}
-          <button
-            className={"mh-step" + (i === stage ? " active" : "")}
-            title="手动标记当前制作阶段"
-            aria-current={i === stage ? "step" : undefined}
-            onClick={() => change(i)}
-          >
-            <span>{i + 1}</span>
-            {label}
-          </button>
-        </div>
-      ))}
-      <span className="mh-stage-state">
-        <i /> {steps[stage]} · 手动阶段
-      </span>
-    </nav>
+    <div className="mh-stage-toolbar">
+      <nav className="mh-stage-bar" aria-label="制作阶段">
+        <span className="mh-stage-label">制作流程</span>
+        {steps.map((label, i) => (
+          <div key={label} className="mh-step-wrap">
+            {i > 0 && <CaretRight size={11} className="mh-step-sep" />}
+            <button
+              className={"mh-step" + (i === stage ? " active" : "")}
+              title={label + " · 手动标记当前制作阶段"}
+              aria-label={label}
+              aria-current={i === stage ? "step" : undefined}
+              onClick={() => change(i)}
+            >
+              <span>{i + 1}</span>
+              <small className="mh-step-caption">{label}</small>
+            </button>
+          </div>
+        ))}
+      </nav>
+      {actions}
+    </div>
   );
 }
 // Keep the former module export as a compatibility alias, not a second UI.

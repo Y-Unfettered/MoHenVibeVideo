@@ -46,7 +46,7 @@ import {
 } from "./hooks/useStudioContextValue";
 import type { DomEditSelection } from "./components/editor/domEditing";
 import { StudioHeader } from "./components/StudioHeader";
-import { MohenEditorFrame, MohenStageBar } from "./mohen/MohenEditorFrame";
+import { MohenEditorFrame } from "./mohen/MohenEditorFrame";
 import { useGestureCommit } from "./hooks/useGestureCommit";
 import { useGestureTrailOverlay } from "./hooks/useGestureTrailOverlay";
 import { EditorShell } from "./components/EditorShell";
@@ -549,7 +549,6 @@ export function StudioApp({ readOnlyPreview = false, readOnlyPreviewReason }: St
                     onExport={handleExport}
                     beforeShare={previewPersistence.waitForPendingDomEditSaves}
                   />
-                  <MohenStageBar key={projectId} />
                   {previewPersistence.domEditSaveQueuePaused && !externalFileChanges.blocked && (
                     <SaveQueuePausedBanner
                       message={previewPersistence.domEditSaveQueuePaused}

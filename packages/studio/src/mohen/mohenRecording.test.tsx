@@ -122,6 +122,22 @@ afterEach(() => {
 });
 
 describe("MoHen recording lifecycle (mocked media, no real screen capture)", () => {
+  it("does not request screen capture or enable auto recording in Electron", async () => {
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("MoHen Electron/45.8.3");
+    try {
+      await act(async () => {
+        api.setAutoRecording(true);
+        api.startAutoRecordingOnOpen("project-A");
+        expect(await api.startScreenRecording("project-A")).toBe(false);
+      });
+      expect(picker).not.toHaveBeenCalled();
+      expect(observed.auto).toBe(false);
+      expect(observed.error).toBe(api.DESKTOP_RECORDING_MESSAGE);
+      expect(TestRecorder.instances).toHaveLength(0);
+    } finally {
+      ua.mockRestore();
+    }
+  });
   it("never starts a late-granted stream after the pending request was cancelled", async () => {
     const pending = deferred<MediaStream>();
     const media = testStream();
