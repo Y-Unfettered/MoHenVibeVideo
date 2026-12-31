@@ -1,0 +1,236 @@
+/* MoHen's dedicated project gallery reuses the workspace's warm dark palette. */
+.mohen-home .mh-all-projects {
+  width: calc(100% - 68px);
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 27px 0 38px;
+}
+.mh-all-projects-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #30363d;
+}
+.mh-all-projects-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.mh-all-projects-heading h1 {
+  font-size: 26px;
+  font-weight: 740;
+  letter-spacing: -0.7px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mohen-home .mh-all-projects-heading button {
+  color: #9ca6b1;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+}
+.mh-all-projects-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mh-all-projects-menu-anchor {
+  position: relative;
+}
+.mohen-home .mh-all-projects-sort {
+  padding: 9px;
+  display: grid;
+  place-items: center;
+  color: #9ca6b1;
+}
+.mohen-home .mh-all-projects-new {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  background: #edac7c;
+  border-radius: 9px;
+  color: #30231c;
+  font-size: 13px;
+  font-weight: 680;
+}
+.mh-all-projects-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  width: 170px;
+  z-index: 20;
+  background: #25282c;
+  border: 1px solid #3b4046;
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 12px 30px #0007;
+}
+.mohen-home .mh-all-projects-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #e9e9e9;
+  padding: 8px 10px;
+  text-align: left;
+}
+.mh-all-projects-menu button > svg:last-child:not(:first-child) {
+  margin-left: auto;
+  color: #edac7c;
+}
+.mh-all-projects-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #a0aab5;
+  font-size: 12px;
+  margin: 18px 0 12px;
+}
+.mh-all-projects-meta span {
+  color: #7d8996;
+}
+.mh-all-projects-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 23px 16px;
+}
+.mh-all-projects-card {
+  min-width: 0;
+}
+.mohen-home .mh-all-projects-thumb {
+  width: 100%;
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border: 1px solid #292e35;
+  border-radius: 14px;
+  background: #1b1f24;
+  color: #85909d;
+  overflow: hidden;
+  padding: 0;
+}
+.mohen-home .mh-all-projects-thumb:hover {
+  border-color: #ad825e;
+  background: #252a2e;
+}
+.mh-all-projects-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mh-all-projects-pin {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: #edac7c;
+  background: #111316bb;
+  border-radius: 4px;
+  padding: 2px;
+}
+.mohen-home .mh-all-projects-group {
+  background: #202429;
+  color: #aa9b8c;
+}
+.mh-all-projects-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 9px 1px 0;
+}
+.mh-all-projects-caption div {
+  min-width: 0;
+  flex: 1;
+}
+.mh-all-projects-caption b,
+.mh-all-projects-caption small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mh-all-projects-caption b {
+  font-size: 13px;
+  font-weight: 650;
+  color: #edece7;
+}
+.mh-all-projects-caption small {
+  font-size: 11px;
+  color: #87929e;
+  margin-top: 3px;
+}
+.mohen-home .mh-all-projects-caption button {
+  padding: 5px;
+  color: #d7ae92;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.mh-all-projects-error {
+  color: #edab90;
+  font-size: 12px;
+}
+.mh-all-projects-error button {
+  text-decoration: underline;
+}
+.mh-all-projects-empty {
+  display: flex;
+  min-height: 235px;
+  gap: 12px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #343941;
+  border-radius: 12px;
+  color: #99a4ad;
+  margin-top: 10px;
+}
+.mohen-home .mh-all-projects-empty button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 7px 12px;
+  color: #edac7c;
+  background: #302a25;
+  border: 1px solid #5e4b3f;
+}
+@media (max-width: 1350px) {
+  .mh-all-projects-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1050px) {
+  .mohen-home .mh-all-projects {
+    width: calc(100% - 44px);
+  }
+  .mh-all-projects-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .mohen-home .mh-all-projects {
+    width: calc(100% - 32px);
+  }
+  .mh-all-projects-grid {
+    grid-template-columns: 1fr;
+  }
+  .mh-all-projects-title {
+    gap: 5px;
+  }
+  .mh-all-projects-heading h1 {
+    font-size: 21px;
+  }
+  .mh-all-projects-actions {
+    gap: 4px;
+  }
+}
