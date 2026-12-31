@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { CaretDown, CaretUp, ChatCircleDots, Plus } from "@phosphor-icons/react";
 import {
   useFileManagerContext,
   useFileManagerContextOptional,
@@ -15,16 +16,16 @@ import {
   setMohenChatDraft,
   serializeMohenWorkspace,
   MOHEN_EVENT,
-  newMohenChat,
   readMohenWorkspace,
-  readStoredMohenWorkspace,
   recordMohenMessage,
   writeMohenWorkspace,
   type MohenAnchorRole,
   type MohenReference,
 } from "./mohenReferences";
 import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
-import { selectLoadedHomeChat, takeHomeChatIntent } from "./mohenHomeChatNavigation";
+import { matchesMohenChatTarget, projectDisplayName } from "./mohenHomeChatNavigation";
+import { MohenProjectTitleContext } from "./MohenWorkspaceNavigation";
+import "./mohen-v12-1-chat.css";
 import "./mohen.css";
 
 function clock(seconds: number) {
@@ -105,6 +106,7 @@ function MohenPanel() {
     waitForPendingDomEditSaves,
     previewIframeRef,
   } = useStudioShellContext();
+  const projectTitle = useContext(MohenProjectTitleContext) ?? projectDisplayName(projectId);
   const { domEditSelection, domEditSelectionRef } = useDomEditSelectionContext();
   const { buildDomSelectionFromTarget, applyDomSelection } = useDomEditActionsContext();
   const { uploadProjectFiles, projectIdRef } = useFileManagerContext();
@@ -113,8 +115,7 @@ function MohenPanel() {
   const playing = usePlayerStore((s) => s.isPlaying);
   const [workspace, setWorkspace] = useState(() => readMohenWorkspace(projectId));
   const syncStatus = useMohenWorkspaceStatus(projectId);
-  const [nameDraft, setNameDraft] = useState("");
-  const [creating, setCreating] = useState(false);
+  const handoffRef = useRef<HTMLDetailsElement>(null);
   const chat = activeMohenChat(workspace);
   const draft = chat.draft ?? "";
   const setDraft = (value: string) => setMohenChatDraft(projectId, chat.id, value);
@@ -134,34 +135,15 @@ function MohenPanel() {
     window.addEventListener(MOHEN_EVENT, refresh);
     return () => window.removeEventListener(MOHEN_EVENT, refresh);
   }, [projectId]);
-  useEffect(() => {
-    if (syncStatus === "loading" || syncStatus === "saving") return;
-    // Defer one turn so a persisted "saved" status from a previous editor mount
-    // cannot consume the intent before the current persistence effect sets loading.
-    const timer = window.setTimeout(() => {
-      const intent = takeHomeChatIntent(projectId);
-      if (!intent) return;
-      if (syncStatus === "conflict") {
-        showToast("工程对话存在保存冲突，请先处理后再切换。", "error");
-        return;
-      }
-      const current = readStoredMohenWorkspace(projectId);
-      if (intent.kind === "create") {
-        setCreating(true);
-        return;
-      }
-      const selected = current && selectLoadedHomeChat(current, intent.chatId);
-      if (!selected) {
-        showToast("未找到该对话，请在工程内选择。", "info");
-        return;
-      }
-      if (current?.active !== selected.active) writeMohenWorkspace(projectId, selected);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [projectId, syncStatus, showToast]);
   async function capture(role: MohenAnchorRole) {
+    if (syncStatus === "loading") return showToast("工程对话正在读取，请稍后重试。", "info");
     if (playing) return showToast("先暂停播放，再记录准确位置。", "info");
+    const targetChat = chat.id;
+    const targetIsCurrent = () =>
+      matchesMohenChatTarget(projectId, targetChat, projectIdRef.current);
+    if (!targetIsCurrent()) return showToast("对话已切换，请重新引用。", "info");
     await waitForPendingDomEditSaves();
+    if (!targetIsCurrent()) return showToast("对话已切换，请重新引用。", "info");
     const selection = domEditSelectionRef.current;
     if (!selection) return showToast("请先在画布中选中元素。", "info");
     const time = usePlayerStore.getState().currentTime;
@@ -173,6 +155,7 @@ function MohenPanel() {
         skipSourceProbe: true,
         previous: selection,
       }));
+    if (!targetIsCurrent()) return showToast("对话已切换，请重新引用。", "info");
     if (
       !live ||
       usePlayerStore.getState().isPlaying ||
@@ -201,7 +184,7 @@ function MohenPanel() {
       if (target && paths.length) {
         target.pendingAssets = [...new Set([...(target.pendingAssets ?? []), ...paths])];
         writeMohenWorkspace(projectId, next);
-        showToast("素材已上传并附加到当前对话", "info");
+        showToast(`素材已上传并附加到「${target.name}」`, "info");
       }
     } finally {
       setUploading(false);
@@ -214,13 +197,17 @@ function MohenPanel() {
     writeMohenWorkspace(projectId, next);
   }
   function submit() {
+    if (!matchesMohenChatTarget(projectId, chat.id, projectIdRef.current)) {
+      return showToast("对话已切换，请在目标对话中重新记录。", "info");
+    }
     if (
       recordMohenMessage(projectId, draft, {
         composition: activeCompPath ?? "index.html",
         time: usePlayerStore.getState().currentTime,
       })
     ) {
-      showToast("已记录本轮指令与原生元素引用。", "info");
+      showToast("指令已保存到本对话，未发送给 AI。", "info");
+      if (handoffRef.current) handoffRef.current.open = false;
     }
   }
   function downloadLocalBackup() {
@@ -244,17 +231,18 @@ function MohenPanel() {
     if (!payload) return showToast("先写一条修改指令或引用元素。", "info");
     try {
       await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-      showToast("已复制结构化请求，可粘贴给 Codex。", "info");
+      showToast("已复制结构化请求，可手动粘贴给 Codex。", "info");
+      if (handoffRef.current) handoffRef.current.open = false;
     } catch {
       showToast("剪贴板不可用。", "error");
     }
   }
   return (
-    <div className="mohen-native-chat">
+    <div className="mohen-native-chat" data-mohen-v121="chat">
       <header className="mohen-chat-header">
         <div>
-          <b>MoHen · 创作协作</b>
-          <small>原生 HyperFrames 工作台</small>
+          <b title={chat.name}>{chat.name}</b>
+          <small title={projectTitle}>{projectTitle} · 独立对话</small>
         </div>
         <span
           className={syncStatus === "local" || syncStatus === "conflict" ? "mohen-sync-warn" : ""}
@@ -268,59 +256,18 @@ function MohenPanel() {
         </span>
       </header>
       {(syncStatus === "local" || syncStatus === "conflict") && (
-        <button
-          className="mohen-sync-backup"
-          onClick={downloadLocalBackup}
-          title="导出本地对话与草稿，不覆盖工程文件"
-        >
-          导出本地对话备份
-        </button>
+        <p data-mohen-v121="chat-sync-notice" role="status">
+          {syncStatus === "conflict"
+            ? "工程对话存在保存冲突，已保留本地副本。"
+            : "当前内容仅存于本地缓存。"}
+          可在手动交接中导出备份。
+        </p>
       )}
-      <div className="mohen-chat-row">
-        <select
-          aria-label="项目内对话"
-          value={workspace.active}
-          onChange={(e) => {
-            const next = readMohenWorkspace(projectId);
-            next.active = e.target.value;
-            writeMohenWorkspace(projectId, next);
-          }}
-        >
-          {workspace.chats.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <button onClick={() => setCreating(!creating)}>＋</button>
-      </div>
-      {creating && (
-        <div className="mohen-chat-row">
-          <input
-            placeholder="新对话名称"
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                newMohenChat(projectId, nameDraft);
-                setNameDraft("");
-                setCreating(false);
-              }
-            }}
-          />
-          <button
-            onClick={() => {
-              newMohenChat(projectId, nameDraft);
-              setNameDraft("");
-              setCreating(false);
-            }}
-          >
-            创建
-          </button>
-        </div>
-      )}
-      <div className="mohen-scope">
-        <small>当前工程 · {activeCompPath ?? "index.html"}</small>
+      <details className="mohen-scope" data-mohen-v121="chat-scope">
+        <summary>
+          <span>当前上下文 · {activeCompPath ?? "index.html"}</span>
+          <CaretDown size={14} />
+        </summary>
         <strong>{domEditSelection?.label ?? "尚未选中元素"}</strong>
         <small>
           {domEditSelection
@@ -328,31 +275,33 @@ function MohenPanel() {
             : "从真实画布或图层选择元素"}
         </small>
         <div className="mohen-anchor-buttons">
-          <button disabled={!domEditSelection || playing} onClick={() => void capture("point")}>
+          <button
+            disabled={!domEditSelection || playing || syncStatus === "loading"}
+            onClick={() => void capture("point")}
+          >
             引用位置
           </button>
-          <button disabled={!domEditSelection || playing} onClick={() => void capture("A")}>
+          <button
+            disabled={!domEditSelection || playing || syncStatus === "loading"}
+            onClick={() => void capture("A")}
+          >
             起点 A
           </button>
-          <button disabled={!domEditSelection || playing} onClick={() => void capture("B")}>
+          <button
+            disabled={!domEditSelection || playing || syncStatus === "loading"}
+            onClick={() => void capture("B")}
+          >
             终点 B
           </button>
         </div>
-      </div>
+      </details>
       <main className="mohen-history">
         {!chat.messages.length && (
-          <div className="mohen-welcome">
-            <b>先选中，再精修。</b>
-            <p>选中画布元素，右键引用当前时间和位置，或上传素材一起讨论。</p>
-            <div className="mh-chat-quick">
-              <button onClick={() => setDraft("帮我优化这一段画面的布局，使信息更清晰。")}>
-                优化画面布局 <span>↗</span>
-              </button>
-              <button onClick={() => setDraft("根据 A、B 两个运动锚点，设计自然的过渡动效。")}>
-                设计运动曲线 <span>↗</span>
-              </button>
-            </div>
-            <small>本地记录 · AI 执行尚未连接</small>
+          <div className="mohen-welcome" data-mohen-v121="chat-empty">
+            <ChatCircleDots size={24} />
+            <b>开始本轮创作</b>
+            <p>描述想要调整的内容。可从真实画布右键引用时间和位置，也能上传素材。</p>
+            <small>每段对话独立保存，不携带其他对话历史。</small>
           </div>
         )}
         {chat.messages.map((message) => (
@@ -384,13 +333,14 @@ function MohenPanel() {
         </div>
         <textarea
           aria-label="AI 修改指令"
-          placeholder="描述这一段想怎么改…"
+          placeholder="给 AI 描述本段要调整的内容…"
+          disabled={syncStatus === "loading"}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              submit();
+              if (handoffRef.current) handoffRef.current.open = true;
             }
           }}
         />
@@ -398,10 +348,10 @@ function MohenPanel() {
           <button
             aria-label="上传素材"
             title="上传素材并附加到对话"
-            disabled={uploading}
+            disabled={uploading || syncStatus === "loading"}
             onClick={() => filesRef.current?.click()}
           >
-            {uploading ? "…" : "＋"}
+            {uploading ? "…" : <Plus size={16} />}
           </button>
           <input
             ref={filesRef}
@@ -416,16 +366,33 @@ function MohenPanel() {
               }
             }}
           />
-          <button
-            title="复制本轮指令与当前对话最近五条历史，不包含其他对话"
-            onClick={() => void copyRequest()}
-          >
-            复制请求
-          </button>
-          <span>Codex · 待接入</span>
-          <button className="mohen-primary" onClick={submit}>
-            记录指令 ↑
-          </button>
+          <span title="没有连接真实 AI 模型，当前只能手动交接">Codex · 未连接</span>
+          <details ref={handoffRef} data-mohen-v121="handoff">
+            <summary className="mohen-primary" aria-label="手动交接">
+              手动交接 <CaretUp size={13} />
+            </summary>
+            <div data-mohen-v121="handoff-menu">
+              <small>AI 未连接，不执行自动发送。</small>
+              <button
+                type="button"
+                disabled={syncStatus === "loading"}
+                title="复制本轮指令与当前对话最近五条历史，不包含其他对话"
+                onClick={() => void copyRequest()}
+              >
+                复制请求
+              </button>
+              <button type="button" disabled={syncStatus === "loading"} onClick={submit}>
+                记录指令
+              </button>
+              <button
+                type="button"
+                title="导出本地对话与草稿，不覆盖工程文件"
+                onClick={downloadLocalBackup}
+              >
+                导出对话备份
+              </button>
+            </div>
+          </details>
         </div>
       </footer>
     </div>

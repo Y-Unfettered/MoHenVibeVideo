@@ -1,20 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { StudioApp } from "../App";
 import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
 import { studioApiFetch } from "../utils/studioApiFetch";
 import {
   House,
-  Sparkle,
-  Toolbox,
-  MagnifyingGlass,
   Plus,
-  SidebarSimple,
   ArrowUpRight,
   FilmSlate,
-  FolderOpen,
-  CaretRight,
-  CaretDown,
-  ChatCircleDots,
   Star,
   X,
   Waveform,
@@ -22,12 +14,16 @@ import {
   Stack,
 } from "@phosphor-icons/react";
 import "./mohen.css";
-import { WorkMark, projectDisplayName } from "./MohenEditorFrame";
+import { MohenWorkspaceNavigation } from "./MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "./MohenRecordingControls";
 import { startAutoRecordingOnOpen } from "./mohenRecording";
-import { loadHomeChats, setHomeChatIntent, type HomeChatIntent, type HomeChatList } from "./mohenHomeChatNavigation";
+import {
+  projectDisplayName,
+  setHomeChatIntent,
+  type HomeChatIntent,
+  type MohenProject as Project,
+} from "./mohenHomeChatNavigation";
 
-type Project = { id: string; title?: string };
 type Section = "home" | "inspiration" | "tools";
 const recentKey = "mohen.recent-projects.v1",
   favoriteKey = "mohen.inspiration-projects.v1";
@@ -65,48 +61,31 @@ function MohenHome() {
     ),
     [collapsed, setCollapsed] = useState(false),
     [query, setQuery] = useState("");
-  const [expandedProjects, setExpandedProjects] = useState<Set<string>>(() => new Set());
-  const [projectChats, setProjectChats] = useState<Record<string, HomeChatList | "loading" | "error">>({});
-  const chatRequests = useRef(new Map<string, number>());
   const [projects, setProjects] = useState<Project[]>([]),
     [busy, setBusy] = useState(true),
     [err, setErr] = useState(""),
     [favorites, setFavorites] = useState(() => stored(favoriteKey));
-  const [create, setCreate] = useState(false),
+  const [create, setCreate] = useState(() => window.location.hash === "#home/new"),
     [name, setName] = useState(""),
     [format, setFormat] = useState<"landscape" | "portrait">("portrait"),
     [submitting, setSubmitting] = useState(false);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const projectsRef = useRef<HTMLElement>(null);
-  const projectsRequested = useRef(false);
-  const searchRequested = useRef(false);
-  const openProjectSearch = useCallback(() => {
-    if (searchRef.current) searchRef.current.focus();
-    else {
-      searchRequested.current = true;
-      setCollapsed(false);
-    }
-  }, []);
-  useEffect(() => {
-    if (!collapsed && searchRequested.current) {
-      searchRequested.current = false;
-      searchRef.current?.focus();
-    }
-  }, [collapsed]);
-  useEffect(() => {
-    if (section === "home" && projectsRequested.current) {
-      projectsRequested.current = false;
-      projectsRef.current?.scrollIntoView({ block: "start" });
-    }
-  }, [section]);
-  function showProjects() {
+  function showSection(value: Section) {
+    setSection(value);
     setQuery("");
-    if (section === "home") projectsRef.current?.scrollIntoView({ block: "start" });
-    else {
-      projectsRequested.current = true;
-      setSection("home");
-    }
+    window.location.hash = value === "home" ? "#home" : "#home/" + value;
   }
+  useEffect(() => {
+    const handle = () => {
+      const hash = window.location.hash;
+      if (parseProjectIdFromHash(hash)) return;
+      setSection(
+        hash === "#home/inspiration" ? "inspiration" : hash === "#home/tools" ? "tools" : "home",
+      );
+      if (hash === "#home/new") setCreate(true);
+    };
+    window.addEventListener("hashchange", handle);
+    return () => window.removeEventListener("hashchange", handle);
+  }, []);
   async function refresh() {
     setBusy(true);
     setErr("");
@@ -124,48 +103,14 @@ function MohenHome() {
   useEffect(() => {
     void refresh();
   }, []);
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        openProjectSearch();
-      }
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [openProjectSearch]);
   function open(p: Project, intent?: HomeChatIntent) {
     if (!setHomeChatIntent(p.id, intent) && intent) {
-      setErr("无法传递对话选择，请打开工程后手动切换。");
+      setErr("无法传递对话选择，请检查浏览器会话存储后重试。");
       return;
     }
     startAutoRecordingOnOpen(p.id);
     setStored(recentKey, [p.id, ...stored(recentKey).filter((x) => x !== p.id)].slice(0, 20));
     window.location.hash = buildProjectHash(p.id);
-  }
-  function loadProjectChats(id: string) {
-    const request = (chatRequests.current.get(id) ?? 0) + 1;
-    chatRequests.current.set(id, request);
-    setProjectChats((prev) => ({ ...prev, [id]: "loading" }));
-    void loadHomeChats(id)
-      .then((list) => {
-        if (chatRequests.current.get(id) === request) setProjectChats((prev) => ({ ...prev, [id]: list }));
-      })
-      .catch(() => {
-        if (chatRequests.current.get(id) === request) setProjectChats((prev) => ({ ...prev, [id]: "error" }));
-      });
-  }
-  function toggleProjectChats(id: string) {
-    if (expandedProjects.has(id)) {
-      setExpandedProjects((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    } else {
-      setExpandedProjects((prev) => new Set([...prev, id]));
-      loadProjectChats(id);
-    }
   }
   function favorite(id: string) {
     const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
@@ -205,164 +150,27 @@ function MohenHome() {
         (recent.indexOf(b.id) < 0 ? 1e6 : recent.indexOf(b.id)),
     );
   return (
-    <div className={"mohen-home" + (collapsed ? " collapsed" : "")}>
-      <aside className="mohen-home-nav">
-        <button
-          className="mohen-home-nav-toggle"
-          title={collapsed ? "展开导航" : "收起导航"}
-          aria-label={collapsed ? "展开导航" : "收起导航"}
-          aria-expanded={!collapsed}
-          onClick={() => setCollapsed(!collapsed)}
-        >
-          <SidebarSimple size={18} />
-          {!collapsed && <span>WORKSPACE</span>}
-        </button>
-        <div className="mohen-home-brand">
-          <WorkMark />
-          {!collapsed && (
-            <div>
-              <b>MoHen Studio</b>
-              <small>个人视频创作工作台</small>
-            </div>
-          )}
-        </div>
-        {!collapsed ? (
-          <div className="mohen-home-search">
-            <MagnifyingGlass size={17} />
-            <input
-              ref={searchRef}
-              aria-label="搜索项目"
-              placeholder="搜索项目…"
-              value={query}
-              onChange={(e) => {
-                if (section === "tools") setSection("home");
-                setQuery(e.target.value);
-              }}
-            />
-            <kbd>Ctrl + K</kbd>
-          </div>
-        ) : (
-          <button
-            className="mohen-home-search-trigger"
-            title="搜索项目"
-            aria-label="搜索项目"
-            onClick={openProjectSearch}
-          >
-            <MagnifyingGlass size={19} />
-          </button>
-        )}
-        <div className="mohen-home-navlinks">
-          {(
-            [
-              ["home", "首页", House],
-              ["inspiration", "灵感", Sparkle],
-              ["tools", "自定义", Toolbox],
-            ] as const
-          ).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              title={label}
-              className={section === id ? "current" : ""}
-              onClick={() => {
-                setSection(id);
-                setQuery("");
-              }}
-            >
-              <Icon size={19} />
-              {!collapsed && <span>{label}</span>}
-            </button>
-          ))}
-          <button title="项目" aria-label="项目" onClick={showProjects}>
-            <FolderOpen size={19} />
-            {!collapsed && <span>项目</span>}
-          </button>
-        </div>
-        <button
-          className="mohen-create-primary mohen-home-nav-create"
-          aria-label="新建项目"
-          title="新建项目"
-          onClick={() => {
-            setCreate(true);
-            setErr("");
-          }}
-        >
-          <Plus size={17} />
-          {!collapsed && <span>新建项目</span>}
-        </button>
-        {!collapsed && (
-          <>
-            <div className="mohen-nav-heading">
-              项目{" "}
-              <button
-                aria-label="新建项目"
-                onClick={() => {
-                  setCreate(true);
-                  setErr("");
-                }}
-              >
-                <Plus size={15} />
-              </button>
-            </div>
-            <div className="mohen-nav-projects">
-              {projects.filter(filter).map((p) => {
-                const label = projectDisplayName(p.id, p.title);
-                const expanded = expandedProjects.has(p.id);
-                const list = projectChats[p.id];
-                return (
-                  <div className="mohen-project-tree-node" key={p.id}>
-                    <div className="mohen-project-tree-row">
-                      <button
-                        title={expanded ? "收起对话" : "展开对话"}
-                        aria-label={(expanded ? "收起对话：" : "展开对话：") + label}
-                        aria-expanded={expanded}
-                        onClick={() => toggleProjectChats(p.id)}
-                      >
-                        {expanded ? <CaretDown size={13} /> : <CaretRight size={13} />}
-                      </button>
-                      <button className="mohen-project-tree-open" onClick={() => open(p)} title={label}>
-                        <FolderOpen size={15} />
-                        <span>{label}</span>
-                      </button>
-                      <button title="新对话" aria-label={"新对话：" + label} onClick={() => open(p, { kind: "create" })}>
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                    {expanded && (
-                      <div className="mohen-project-tree-chats" aria-label={label + "的对话"}>
-                        {list === "loading" || !list ? (
-                          <small>读取工程对话…</small>
-                        ) : list === "error" ? (
-                          <button onClick={() => loadProjectChats(p.id)}>读取失败 · 重试</button>
-                        ) : (
-                          <>
-                            {list.source === "local" && <small>本地对话缓存</small>}
-                            {list.chats.map((chat) => (
-                              <button
-                                key={chat.id}
-                                title={chat.name}
-                                onClick={() => open(p, { kind: "select", chatId: chat.id })}
-                              >
-                                <ChatCircleDots size={14} />
-                                <span>{chat.name}</span>
-                              </button>
-                            ))}
-                            {!list.chats.length && <small>暂无已保存对话</small>}
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <div className="mohen-home-foot">
-              <span className="mohen-status-dot" /> HyperFrames v0.10.15
-              <br />
-              <small>云端 · 本地工作流</small>
-            </div>
-          </>
-        )}
-      </aside>
+    <div data-mohen-v121-shell className={"mohen-home" + (collapsed ? " collapsed" : "")}>
+      <MohenWorkspaceNavigation
+        section={section}
+        projects={projects}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
+        query={query}
+        onQueryChange={(value) => {
+          if (section === "tools") {
+            setSection("home");
+            window.location.hash = "#home";
+          }
+          setQuery(value);
+        }}
+        onSectionChange={showSection}
+        onCreateProject={() => {
+          setCreate(true);
+          setErr("");
+        }}
+        onChatIntent={open}
+      />
       <main className="mohen-home-main">
         <header className="mohen-home-top">
           <div className="mh-home-crumb">
@@ -375,15 +183,6 @@ function MohenHome() {
             <i /> 本地工作空间
           </div>
           <MohenRecordingControls />
-          <button
-            className="mohen-create-primary"
-            onClick={() => {
-              setCreate(true);
-              setErr("");
-            }}
-          >
-            <Plus size={17} /> 新建项目
-          </button>
         </header>
         {section === "home" && (
           <>
@@ -483,7 +282,7 @@ function MohenHome() {
           </>
         )}
         {section !== "tools" ? (
-          <section className="mohen-home-project-section" ref={section === "home" ? projectsRef : undefined}>
+          <section className="mohen-home-project-section">
             <div className="mohen-home-section-title">
               <div>
                 <span>{section === "inspiration" ? "SAVED / 收藏" : "WORKSPACE / 工作区"}</span>
@@ -597,7 +396,7 @@ function MohenHome() {
                 <h2>我的创作工具</h2>
                 <p>本地模型与工具入口，连接器尚待接入。</p>
               </div>
-              <button onClick={() => setSection("tools")}>管理工具 ›</button>
+              <button onClick={() => showSection("tools")}>管理工具 ›</button>
             </div>
             <div className="mh-tool-quick">
               {[
@@ -607,7 +406,7 @@ function MohenHome() {
               ].map(([name, detail, Icon]) => {
                 const ToolIcon = Icon as typeof Waveform;
                 return (
-                  <button key={name as string} onClick={() => setSection("tools")}>
+                  <button key={name as string} onClick={() => showSection("tools")}>
                     <span className="mh-tool-icon">
                       <ToolIcon size={20} />
                     </span>
@@ -631,7 +430,14 @@ function MohenHome() {
                 <span>NEW PROJECT</span>
                 <h2>新建视频项目</h2>
               </div>
-              <button type="button" aria-label="取消新建" onClick={() => setCreate(false)}>
+              <button
+                type="button"
+                aria-label="取消新建"
+                onClick={() => {
+                  setCreate(false);
+                  if (window.location.hash === "#home/new") window.location.hash = "#home";
+                }}
+              >
                 <X size={20} />
               </button>
             </header>

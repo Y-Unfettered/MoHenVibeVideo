@@ -1,0 +1,287 @@
+/* The same product navigation is rendered on both home and editor surfaces.
+ * Explicitly scoped so embedded native Studio and other Dock panels are unaffected. */
+.mohen-home[data-mohen-v121-shell]:not(.collapsed),
+.mohen-edit-shell[data-mohen-v121-shell].nav-expanded {
+  grid-template-columns: 246px minmax(0, 1fr);
+}
+.mohen-home[data-mohen-v121-shell].collapsed,
+.mohen-edit-shell[data-mohen-v121-shell]:not(.nav-expanded) {
+  grid-template-columns: 57px minmax(0, 1fr);
+}
+@media (min-width: 1650px) {
+  .mohen-home[data-mohen-v121-shell]:not(.collapsed),
+  .mohen-edit-shell[data-mohen-v121-shell].nav-expanded {
+    grid-template-columns: 258px minmax(0, 1fr);
+  }
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav"] {
+  /* MoHen V10 palette; component semantic tokens shared by both routes. */
+  --nav-foreground: oklch(0.77305 0.01683 253.93);
+  --nav-subtle: oklch(0.64621 0.02265 254.97);
+  --nav-border: oklch(0.32998 0.01489 252.31);
+  --nav-accent: oklch(0.79501 0.09918 57.19);
+  --nav-background: oklch(0.21971 0.00991 248.28);
+  --nav-hover: oklch(0.29783 0.01378 248.29);
+  --nav-text: oklch(0.95747 0.00456 258.32);
+  --nav-brand-muted: oklch(0.74929 0.01277 259.82);
+  --nav-input: oklch(0.19728 0.00866 240.37);
+  --nav-active-bg: oklch(0.28662 0.01489 62.79);
+  --nav-active-text: oklch(0.82334 0.08991 57.82);
+  --nav-accent-ink: oklch(0.24897 0.01185 55.78);
+  --nav-accent-hover: oklch(0.8399 0.08969 56.78);
+  --nav-warm-text: oklch(0.83472 0.0736 55.7);
+  --nav-avatar-bg: oklch(0.32324 0.00541 301.22);
+  --nav-foot-text: oklch(0.8397 0.01591 257.2);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 6px;
+  background: var(--nav-background);
+  color: var(--nav-foreground);
+  border-right: 1px solid var(--nav-border);
+  padding: 11px 12px 8px;
+  font:
+    13px/1.4 Inter,
+    "PingFang SC",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav"] button {
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-width: 0;
+  white-space: nowrap;
+  text-align: left;
+  padding: 7px 8px;
+  font: inherit;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav"] button:hover {
+  background: var(--nav-hover);
+  color: var(--nav-text);
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav"] button:focus-visible,
+[data-mohen-v121-shell] [data-mohen-v121="nav"] input:focus-visible {
+  outline: 2px solid var(--nav-accent);
+  outline-offset: -2px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav"] button svg {
+  flex: none;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-toggle"] {
+  min-height: 33px;
+  color: var(--nav-subtle);
+  font-size: 11px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-brand"] {
+  min-height: 42px;
+  margin-bottom: 4px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-brand"] strong {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--nav-text);
+  letter-spacing: -0.4px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-brand"] strong span {
+  font-weight: 400;
+  color: var(--nav-brand-muted);
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-search"] {
+  height: 35px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--nav-subtle);
+  border: 1px solid var(--nav-border);
+  background: var(--nav-input);
+  border-radius: 7px;
+  padding: 0 8px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-search"] input {
+  min-width: 0;
+  flex: 1;
+  font: inherit;
+  color: var(--nav-text);
+  background: transparent;
+  outline: none;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-search"] kbd {
+  color: var(--nav-subtle);
+  border: 1px solid var(--nav-border);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-links"] {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-links"] button {
+  height: 40px;
+  width: 100%;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-links"] button[aria-current="page"] {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-text);
+  font-weight: 650;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav"] button[data-mohen-v121="nav-new"] {
+  background: var(--nav-accent);
+  color: var(--nav-accent-ink);
+  font-weight: 700;
+  justify-content: center;
+  min-height: 39px;
+  margin: 9px 0;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav"] button[data-mohen-v121="nav-new"]:hover {
+  background: var(--nav-accent-hover);
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-heading"] {
+  font-size: 12px;
+  padding: 7px 4px 3px;
+  border-top: 1px solid var(--nav-border);
+  color: var(--nav-subtle);
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-tree"] {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-tree"] small {
+  display: block;
+  padding: 5px 8px;
+  color: var(--nav-subtle);
+}
+[data-mohen-v121-shell] [data-mohen-v121="project"] {
+  min-width: 0;
+  margin-bottom: 3px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="project-row"],
+[data-mohen-v121-shell] [data-mohen-v121="chat-row"] {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="project-row"][data-mohen-current="true"] {
+  color: var(--nav-warm-text);
+}
+[data-mohen-v121-shell] [data-mohen-v121="project-folder"],
+[data-mohen-v121-shell] [data-mohen-v121="chat-open"] {
+  flex: 1;
+  min-width: 0;
+}
+[data-mohen-v121-shell] [data-mohen-v121="project-folder"] span,
+[data-mohen-v121-shell] [data-mohen-v121="chat-open"] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-mohen-v121-shell] [data-mohen-v121="project-add"],
+[data-mohen-v121-shell] [data-mohen-v121="chat-rename"] {
+  justify-content: center;
+  padding: 6px;
+  flex: none;
+}
+[data-mohen-v121-shell] [data-mohen-v121="project-chats"] {
+  margin-left: 17px;
+  padding-left: 5px;
+  border-left: 1px solid var(--nav-border);
+}
+[data-mohen-v121-shell] [data-mohen-v121="chat-open"] {
+  font-size: 12px;
+  min-height: 31px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="chat-open"][aria-current="true"] {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-text);
+  font-weight: 650;
+}
+[data-mohen-v121-shell] [data-mohen-v121="chat-rename"] {
+  opacity: 0;
+}
+[data-mohen-v121-shell] [data-mohen-v121="chat-row"]:hover [data-mohen-v121="chat-rename"],
+[data-mohen-v121-shell] [data-mohen-v121="chat-row"]:focus-within [data-mohen-v121="chat-rename"] {
+  opacity: 1;
+}
+[data-mohen-v121-shell] [data-mohen-v121="chat-name-form"] {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="chat-name-form"] input {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--nav-border);
+  border-radius: 5px;
+  padding: 7px;
+  color: var(--nav-text);
+  background: var(--nav-input);
+  font-size: 11px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="chat-name-form"] button {
+  padding: 4px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="chat-name-form"] button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-foot"] {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 2px 0;
+  border-top: 1px solid var(--nav-border);
+  color: var(--nav-foot-text);
+  font-size: 11px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-avatar"] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: var(--nav-avatar-bg);
+  color: var(--nav-warm-text);
+  font-weight: 700;
+  font-size: 12px;
+}
+[data-mohen-v121-shell] [data-mohen-v121="nav-foot"] small {
+  display: block;
+  color: var(--nav-subtle);
+  font-size: 10px;
+}
+.mohen-home.collapsed [data-mohen-v121="nav"],
+.mohen-edit-shell:not(.nav-expanded) [data-mohen-v121="nav"] {
+  align-items: center;
+  padding: 11px 7px 8px;
+}
+.mohen-home.collapsed [data-mohen-v121="nav"] button,
+.mohen-edit-shell:not(.nav-expanded) [data-mohen-v121="nav"] button {
+  width: 39px;
+  min-height: 33px;
+  justify-content: center;
+  padding: 5px;
+}
+.mohen-home.collapsed [data-mohen-v121="nav-foot"],
+.mohen-edit-shell:not(.nav-expanded) [data-mohen-v121="nav-foot"] {
+  justify-content: center;
+  width: 100%;
+}
