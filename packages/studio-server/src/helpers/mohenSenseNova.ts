@@ -5,6 +5,8 @@ import {
 } from "./mohenProjectTools.js";
 import { validModelId, type AgentModel, type AgentModelCatalog } from "./mohenCodexModels.js";
 
+import type { SenseNovaVault } from "./mohenSenseNovaVault.js";
+
 export const SENSENOVA_MODEL = "sensenova-6.8-flash-lite";
 const documentedResponses: Record<string, string> = {
   "sensenova-6.8-flash-lite": "SenseNova 6.8 Flash Lite",
@@ -78,20 +80,33 @@ export type SenseNovaConnection = {
 };
 const absent: SenseNovaConnection = {
   state: "signed-out",
-  message: "请添加商汤 API Key；密钥只保存在本次本机工作台进程内。",
+  message: "请添加商汤 API Key；支持系统加密的电脑会在本机安全保存密钥。",
 };
 const unavailable = (message: string): SenseNovaConnection => ({ state: "unavailable", message });
 
 /** Only the official origin is contacted. No credentials in returned metadata or project files. */
-export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
+export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: SenseNovaVault) {
   let retryAt = 0;
   let key: string | undefined;
   let generation = 0;
   let connection: SenseNovaConnection = absent;
   let discovered: AgentModel[] = [];
-  async function connect(value: unknown) {
+  let restored = false;
+  let pendingRestore: Promise<SenseNovaConnection> | undefined;
+  let retainedKey: string | undefined;
+  let savedOnDisk = false;
+  function clearVault() {
+    try {
+      return !vault || vault.clear();
+    } catch {
+      return false;
+    }
+  }
+  async function connect(value: unknown, persist = true) {
+    restored = true;
     const attempt = ++generation;
     key = undefined;
+    if (persist) retainedKey = undefined;
     discovered = [];
     if (!validKey(value)) {
       connection = unavailable("API Key 格式无效。");
@@ -106,6 +121,11 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
       });
       if (generation !== attempt) return connection;
       if (!response.ok) {
+        if (!persist && (response.status === 401 || response.status === 403)) {
+          retainedKey = undefined;
+          savedOnDisk = false;
+          clearVault();
+        }
         connection = unavailable(
           response.status === 401 || response.status === 403
             ? "商汤 API Key 无效或账户无权限。"
@@ -148,10 +168,18 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
       }
       discovered = [...unique.values()];
       key = value;
+      retainedKey = value;
+      if (persist && vault) {
+        savedOnDisk = false;
+        try {
+          savedOnDisk = vault.save(value);
+        } catch {}
+        if (!savedOnDisk) clearVault();
+      }
       connection = discovered.some((m) => m.selectable)
         ? {
             state: "ready",
-            message: `商汤真实目录已验证：${discovered.length} 个模型，${discovered.filter((m) => m.selectable).length} 个支持 Responses 且可选。实际套餐额度以账户为准。`,
+            message: `商汤真实目录已验证：${discovered.length} 个模型，${discovered.filter((m) => m.selectable).length} 个支持 Responses 且可选。实际套餐额度以账户为准。${savedOnDisk ? " 密钥已由 Windows 系统加密保存。" : " 密钥仅在本次进程内保留。"}`,
           }
         : unavailable("已读取商汤目录，但没有兼容 Responses 的订阅模型。");
       return connection;
@@ -162,15 +190,48 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
   }
   return {
     connect,
+    async restore() {
+      if (pendingRestore) return pendingRestore;
+      if (!restored) {
+        restored = true;
+        try {
+          const stored = vault?.load();
+          if (validKey(stored)) {
+            retainedKey = stored;
+            savedOnDisk = true;
+            pendingRestore = connect(stored, false);
+            try {
+              return await pendingRestore;
+            } finally {
+              pendingRestore = undefined;
+            }
+          }
+        } catch {}
+      }
+      return connection;
+    },
     refresh() {
-      return key ? connect(key) : Promise.resolve(connection);
+      return key || retainedKey ? connect(key ?? retainedKey, false) : Promise.resolve(connection);
     },
     disconnect() {
       generation++;
+      restored = true;
       key = undefined;
+      retainedKey = undefined;
+      savedOnDisk = false;
+      discovered = [];
+      connection = clearVault()
+        ? absent
+        : unavailable("已断开内存会话，但无法删除本机加密密钥，请检查系统权限。");
+      return connection;
+    },
+    close() {
+      generation++;
+      restored = true;
+      key = undefined;
+      retainedKey = undefined;
       discovered = [];
       connection = absent;
-      return connection;
     },
     status: () => connection,
     catalog(): AgentModelCatalog {

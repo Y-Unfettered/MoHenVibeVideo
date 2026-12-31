@@ -49,6 +49,7 @@ import {
 } from "./mohenCodexModels.js";
 
 import { createSenseNovaProvider } from "./mohenSenseNova.js";
+import { defaultSenseNovaVault } from "./mohenSenseNovaVault.js";
 import { ProjectToolError } from "./mohenProjectTools.js";
 
 export type AgentStatus = {
@@ -279,7 +280,10 @@ export function createMohenCodexAgent({
   const approvals = new PendingApprovalRegistry();
   const wbConfigDir = workBuddyConfigDir ?? join(stateDir, "workbuddy-profile");
   const wbProbeDir = join(stateDir, "workbuddy-probe");
-  const senseNova = createSenseNovaProvider(senseNovaFetch);
+  const senseNova = createSenseNovaProvider(
+    senseNovaFetch,
+    enabled && senseNovaFetch === fetch ? defaultSenseNovaVault() : undefined,
+  );
   const nativeRunner =
     nativeRepoRoot && nativeOutputDir
       ? createNativeProjectRunner(nativeRepoRoot, nativeBrowserPath)
@@ -487,7 +491,7 @@ export function createMohenCodexAgent({
   }
   async function senseStatus(): Promise<AgentStatus> {
     if (!enabled) return { state: "disabled", message: "请从桌面工作台启用本机 Agent。" };
-    return senseNova.status();
+    return senseNova.restore();
   }
   async function status(provider: AgentProvider = "codex"): Promise<AgentStatus> {
     if (provider === "workbuddy") return (await workBuddyProbe()).status;
@@ -1106,7 +1110,7 @@ export function createMohenCodexAgent({
       return active.has(dir);
     },
     close() {
-      senseNova.disconnect();
+      senseNova.close();
       approvals.cancelAll();
       for (const entry of active.values()) kill(entry);
     },

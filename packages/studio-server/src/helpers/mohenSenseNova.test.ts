@@ -286,3 +286,71 @@ function providerFor(responses: Response[], requests: string[] = []) {
     return response;
   });
 }
+
+describe("SenseNova encrypted credential lifecycle", () => {
+  function fixtureVault() {
+    let stored: string | undefined;
+    return {
+      load: vi.fn(() => stored),
+      save: vi.fn((value: string) => {
+        stored = value;
+        return true;
+      }),
+      clear: vi.fn(() => {
+        stored = undefined;
+        return true;
+      }),
+    };
+  }
+  it("restores and revalidates once after normal close; explicit disconnect clears", async () => {
+    const vault = fixtureVault();
+    const fake = vi.fn(async () => directory()) as typeof fetch;
+    const first = createSenseNovaProvider(fake, vault);
+    await first.connect(fixtureKey);
+    expect(vault.save).toHaveBeenCalledOnce();
+    first.close();
+    expect(vault.clear).not.toHaveBeenCalled();
+    const next = createSenseNovaProvider(fake, vault);
+    await Promise.all([next.restore(), next.restore(), next.restore()]);
+    expect(fake).toHaveBeenCalledTimes(2);
+    expect(vault.save).toHaveBeenCalledOnce();
+    expect(next.status().state).toBe("ready");
+    expect(JSON.stringify(next.catalog())).not.toContain(fixtureKey);
+    expect(next.disconnect().state).toBe("signed-out");
+    expect(vault.load()).toBeUndefined();
+    expect((await next.restore()).state).toBe("signed-out");
+  });
+  it("keeps the saved key on transient restore failure and allows refresh", async () => {
+    const vault = fixtureVault();
+    vault.save(fixtureKey);
+    const fake = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 429 }))
+      .mockResolvedValueOnce(directory());
+    const provider = createSenseNovaProvider(fake as typeof fetch, vault);
+    expect((await provider.restore()).state).toBe("unavailable");
+    expect(vault.load()).toBe(fixtureKey);
+    expect((await provider.refresh()).state).toBe("ready");
+  });
+  it("does not persist a late successful validation after disconnect", async () => {
+    const vault = fixtureVault();
+    let finish!: (r: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const provider = createSenseNovaProvider(() => pending, vault);
+    const connecting = provider.connect(fixtureKey);
+    provider.disconnect();
+    finish(directory());
+    expect((await connecting).state).toBe("signed-out");
+    expect(vault.save).not.toHaveBeenCalled();
+  });
+  it("uses only process memory when encryption fails", async () => {
+    const vault = fixtureVault();
+    vault.save.mockReturnValue(false);
+    const provider = createSenseNovaProvider(async () => directory(), vault);
+    expect((await provider.connect(fixtureKey)).message).toContain("仅在本次进程");
+    expect((await provider.refresh()).message).toContain("仅在本次进程");
+    expect(vault.clear).toHaveBeenCalledOnce();
+  });
+});
