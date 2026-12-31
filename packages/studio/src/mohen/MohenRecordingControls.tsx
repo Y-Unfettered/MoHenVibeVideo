@@ -6,6 +6,8 @@ import {
   stopRecordingForProjectChange,
   setAutoRecording,
   desktopRecordingUnavailable,
+  isElectronDesktop,
+  DESKTOP_RECORDING_DESCRIPTION,
   DESKTOP_RECORDING_MESSAGE,
 } from "./mohenRecording";
 import "./mohen.css";
@@ -32,16 +34,20 @@ export function MohenRecordingControls({ project }: { project?: string }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [record.status]);
-  const desktop = desktopRecordingUnavailable();
+  const unavailable = desktopRecordingUnavailable();
+  const desktop = isElectronDesktop();
   const clock =
     String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
   return (
     <div
       className="mohen-record-controls"
       title={
-        desktop
+        unavailable
           ? DESKTOP_RECORDING_MESSAGE
-          : (record.error ?? "录制制作界面，停止后下载 WebM 视频（不录制音频）。")
+          : (record.error ??
+            (desktop
+              ? DESKTOP_RECORDING_DESCRIPTION
+              : "录制制作界面，停止后下载 WebM 视频（不录制音频）。"))
       }
     >
       {record.status === "recording" ? (
@@ -50,30 +56,48 @@ export function MohenRecordingControls({ project }: { project?: string }) {
         </button>
       ) : project ? (
         <button
-          disabled={desktop || record.status !== "idle"}
-          title={desktop ? DESKTOP_RECORDING_MESSAGE : undefined}
-          aria-label={desktop ? DESKTOP_RECORDING_MESSAGE : undefined}
-          onClick={() => project && void startScreenRecording(project)}
+          disabled={
+            unavailable || (desktop ? record.status === "stopping" : record.status !== "idle")
+          }
+          title={
+            unavailable
+              ? DESKTOP_RECORDING_MESSAGE
+              : desktop
+                ? DESKTOP_RECORDING_DESCRIPTION
+                : undefined
+          }
+          aria-label={unavailable ? DESKTOP_RECORDING_MESSAGE : undefined}
+          onClick={() =>
+            record.status === "requesting"
+              ? stopScreenRecording()
+              : project && void startScreenRecording(project)
+          }
         >
           {record.status === "requesting"
-            ? "等待授权…"
+            ? desktop
+              ? "取消授权…"
+              : "等待授权…"
             : record.status === "stopping"
-              ? "保存录屏…"
+              ? desktop
+                ? "准备下载…"
+                : "保存录屏…"
               : "● 录屏"}
         </button>
       ) : null}
       <label
         title={
-          desktop
+          unavailable
             ? DESKTOP_RECORDING_MESSAGE
-            : "进入项目时主动请求开始录屏；浏览器仍要求选择录制范围。"
+            : desktop
+              ? "主动进入项目时请求录屏；每次都需原生确认，仅录工作台内容。"
+              : "进入项目时主动请求开始录屏；浏览器仍要求选择录制范围。"
         }
       >
         <input
           type="checkbox"
-          checked={!desktop && record.auto}
-          disabled={desktop}
-          aria-label={desktop ? DESKTOP_RECORDING_MESSAGE : undefined}
+          checked={!unavailable && record.auto}
+          disabled={unavailable}
+          aria-label={unavailable ? DESKTOP_RECORDING_MESSAGE : undefined}
           onChange={(e) => setAutoRecording(e.target.checked)}
         />{" "}
         自动录屏
