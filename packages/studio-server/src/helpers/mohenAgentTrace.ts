@@ -23,6 +23,7 @@ export interface AgentTraceLog {
 }
 const MAX_ENTRIES = 200;
 const MAX_TRACE_BYTES = 48_000;
+// oxlint-disable-next-line no-control-regex -- strip ANSI escapes and non-printing bytes from tool logs
 const CONTROL = /\x1b\[[0-?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f]/g;
 const SECRET =
   /(?:api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|client[-_ ]?secret|password|passwd|authorization|bearer\s|private[-_ ]?key|cookie|sk-[\w-]{12,}|gh[pousr]_[\w-]{12,}|-----BEGIN|\.env(?:\b|\.)|\.ssh[\\/]|\.codex[\\/](?:auth|sessions)|credential|(?:^|[;&|\s])(?:printenv|env|set)\s*(?:[;&|]|$)|https?:\/\/[^\s/]+:[^\s/]+@)/i;
@@ -57,7 +58,7 @@ function safePath(value: unknown, projectDir: string): string {
     isAbsolute(rel)
   )
     return "（项目外路径已隐藏）";
-  if (rel === "" || /(^|\/)\.(?:git|codex|hyperframes)(?:\/|$)/i.test(rel))
+  if (rel === "" || /(^|\/)\.(?:git|codex|codebuddy|workbuddy|hyperframes)(?:\/|$)/i.test(rel))
     return "（内部路径已隐藏）";
   return safeDetail(rel, 240);
 }
@@ -275,4 +276,124 @@ export function validAgentTrace(log: AgentTraceLog): boolean {
               typeof t.completed === "boolean",
           ))),
   );
+}
+
+function appendTrace(log: AgentTraceLog, next: AgentTraceEntry): boolean {
+  const trace = log.trace ?? (log.trace = []);
+  const index = trace.findIndex((entry) => entry.id === next.id);
+  const previous = index >= 0 ? trace[index] : undefined;
+  if (previous && previous.state !== "running" && next.state === "running") return false;
+  const merged: AgentTraceEntry = {
+    ...next,
+    startedAt: previous?.startedAt ?? next.startedAt,
+    ...(next.state !== "running" && { endedAt: previous?.endedAt ?? next.endedAt }),
+  };
+  if (previous && JSON.stringify(previous) === JSON.stringify(merged)) return false;
+  if (previous) trace[index] = merged;
+  else trace.push(merged);
+  while (
+    trace.length > MAX_ENTRIES ||
+    Buffer.byteLength(JSON.stringify(trace), "utf8") > MAX_TRACE_BYTES
+  ) {
+    const removable = trace.findIndex((item) => item.state !== "running");
+    trace.splice(removable < 0 ? 0 : removable, 1);
+    log.traceOmitted = (log.traceOmitted ?? 0) + 1;
+  }
+  return true;
+}
+
+/**
+ * Redacted projection of ACP session/update notifications. Thought chunks,
+ * raw tool input/output, diffs and unknown update kinds are never stored.
+ */
+export function recordAcpTrace(
+  log: AgentTraceLog,
+  params: unknown,
+  projectDir: string,
+  now = Date.now(),
+): boolean {
+  if (!isObject(params) || !isObject(params.update)) return false;
+  const update = params.update;
+  if (update.sessionUpdate === "plan") {
+    const entries = Array.isArray(update.entries) ? update.entries : [];
+    const tasks = entries
+      .slice(0, 20)
+      .filter((t) => isObject(t) && typeof t.content === "string")
+      .map((t) => ({
+        text: safeDetail((t as JsonRecord).content, 180),
+        completed: (t as JsonRecord).status === "completed",
+      }));
+    if (!tasks.length) return false;
+    return appendTrace(log, {
+      id: "acp:plan",
+      kind: "plan",
+      state: tasks.every((t) => t.completed) ? "finished" : "running",
+      startedAt: now,
+      ...(tasks.every((t) => t.completed) ? { endedAt: now } : {}),
+      label: "任务清单",
+      tasks,
+      count: entries.length,
+    });
+  }
+  if (update.sessionUpdate !== "tool_call" && update.sessionUpdate !== "tool_call_update")
+    return false;
+  const toolCallId =
+    typeof update.toolCallId === "string" && /^[a-zA-Z0-9_.:-]{1,128}$/.test(update.toolCallId)
+      ? update.toolCallId
+      : null;
+  if (!toolCallId) return false;
+  const status = typeof update.status === "string" ? update.status : "pending";
+  const state: AgentTraceState =
+    status === "completed"
+      ? "finished"
+      : status === "failed"
+        ? "failed"
+        : status === "cancelled"
+          ? "interrupted"
+          : "running";
+  const title = safeDetail(update.title, 160) || "工具调用";
+  const kind = typeof update.kind === "string" ? update.kind : "other";
+  const locations = Array.isArray(update.locations) ? update.locations : [];
+  const files = locations
+    .slice(0, 24)
+    .filter((l) => isObject(l))
+    .map((l) => ({
+      path: safePath((l as JsonRecord).path, projectDir),
+      action: (kind === "delete" ? "delete" : "change") as "delete" | "change",
+    }));
+  const traceKind: AgentTraceKind =
+    kind === "execute"
+      ? "command"
+      : kind === "edit" || kind === "delete" || kind === "move"
+        ? "files"
+        : kind === "search" || kind === "fetch"
+          ? "search"
+          : "tool";
+  return appendTrace(log, {
+    id: "acp:tool:" + toolCallId,
+    kind: traceKind,
+    state,
+    startedAt: now,
+    ...(state !== "running" ? { endedAt: now } : {}),
+    label: traceKind === "command" ? "本机命令" : title,
+    ...(traceKind === "command" ? { command: title } : {}),
+    ...(files.length ? { files, count: locations.length } : {}),
+  });
+}
+
+type JsonRecord = Record<string, unknown>;
+
+/** One public message entry for a completed ACP turn (chunks are not stored). */
+export function recordAcpMessage(log: AgentTraceLog, text: string, now = Date.now()): boolean {
+  const cleaned = text.replace(CONTROL, "").trim();
+  if (!cleaned) return false;
+  return appendTrace(log, {
+    id: "acp:message:" + now + ":" + (log.trace?.length ?? 0),
+    kind: "message",
+    state: "finished",
+    startedAt: now,
+    endedAt: now,
+    label: "WorkBuddy",
+    text: cleaned.length > 12_000 ? cleaned.slice(0, 12_000) + "\n（本条显示已截断）" : cleaned,
+  });
 }

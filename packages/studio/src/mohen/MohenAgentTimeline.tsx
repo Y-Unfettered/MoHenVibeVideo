@@ -193,7 +193,12 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
   return (
     <article className="mohen-agent-response mh-agent-timeline">
       <small className="mh-agent-turn-state" role="status">
-        {run.provider === "sensenova" ? "SenseNova" : "Codex"} · {run.activity}
+        {run.provider === "sensenova"
+          ? "SenseNova"
+          : run.provider === "workbuddy"
+            ? "WorkBuddy"
+            : "Codex"}{" "}
+        · {run.activity}
         {elapsed && chunks.length === 0 && !run.traceOmitted ? " · " + elapsed : ""}
       </small>
       {(chunks.length > 0 || !!run.traceOmitted) && (

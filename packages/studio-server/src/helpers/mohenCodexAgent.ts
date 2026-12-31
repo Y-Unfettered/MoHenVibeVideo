@@ -8,10 +8,34 @@ import type { ProjectHistory, HistoryWindow } from "../history/projectHistory.js
 import type { ResolvedProject } from "../types.js";
 import {
   recordAgentTrace,
+  recordAcpTrace,
+  recordAcpMessage,
   interruptOpenTrace,
   validAgentTrace,
   type AgentTraceLog,
 } from "./mohenAgentTrace.js";
+import {
+  findWorkBuddy,
+  probeWorkBuddy,
+  startWorkBuddyRun,
+  WorkBuddyFailure,
+  type WorkBuddyLaunch,
+  type WorkBuddyProbe,
+} from "./mohenWorkBuddyAgent.js";
+import {
+  ApprovalRegistryError,
+  PendingApprovalRegistry,
+  type AgentApprovalBinding,
+  type AgentApprovalDecision,
+  type AgentApprovalOutcome,
+  type AgentApprovalRequest,
+} from "./mohenAgentApproval.js";
+export type {
+  AgentApprovalBinding,
+  AgentApprovalDecision,
+  AgentApprovalOutcome,
+  AgentApprovalRequest,
+};
 
 import {
   discoverCodexModels,
@@ -23,16 +47,16 @@ import {
   validAgentProvider,
 } from "./mohenCodexModels.js";
 
-import {
-  createSenseNovaProvider,
-  senseNovaCodexConfig,
-  SENSENOVA_PROXY_TOKEN,
-} from "./mohenSenseNova.js";
+import { createSenseNovaProvider } from "./mohenSenseNova.js";
+import { ProjectToolError } from "./mohenProjectTools.js";
 
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
+  executionIsolation?: boolean;
 };
+export type { AgentProvider };
+export type AgentProviderStatus = AgentStatus & { id: AgentProvider; label: string };
 export type AgentRun = AgentTraceLog &
   AgentModelSettings & {
     id: string;
@@ -94,7 +118,7 @@ const neutralError = (text: string) =>
           : "Codex 执行失败；请检查本机 Codex、网络、权限及项目文件。";
 export class AgentFailure extends Error {
   constructor(
-    public status: 400 | 403 | 404 | 409 | 503,
+    public status: 400 | 403 | 404 | 409 | 410 | 503,
     message: string,
   ) {
     super(message);
@@ -126,7 +150,6 @@ export function codexArgs(
   sessionId?: string,
   projectDir?: string,
   settings: AgentModelSettings = {},
-  providerArgs: string[] = [],
 ): string[] {
   if (!validModelSettings(settings)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
   // Explicit policy overrides even a permissive user default. No full-access option.
@@ -139,7 +162,6 @@ export function codexArgs(
     "sandbox_workspace_write.network_access=false",
     "-c",
     "sandbox_workspace_write.writable_roots=[]",
-    ...providerArgs,
     "exec",
     "--json",
     "--skip-git-repo-check",
@@ -155,6 +177,8 @@ export function codexArgs(
     "-",
   ];
 }
+const providerName = (provider?: AgentProvider) =>
+  provider === "workbuddy" ? "WorkBuddy" : provider === "sensenova" ? "SenseNova" : "Codex";
 function promptFor(request: AgentRequest, skill: string, resume: boolean): string {
   const context = { ...request.context };
   if (resume) {
@@ -164,7 +188,7 @@ function promptFor(request: AgentRequest, skill: string, resume: boolean): strin
   // Context is the user's current conversation only. Assets and source anchors are
   // project-relative references, not executable parameters.
   return [
-    `你是 MoHen Studio 当前项目的 ${request.provider === "sensenova" ? "SenseNova" : "Codex"} 视频制作 Agent。使用中文回答。`,
+    `你是 MoHen Studio 当前项目的 ${providerName(request.provider)} 视频制作 Agent。使用中文回答。`,
     "任务模式：内容创作，而非软件开发。即便修改 HyperFrames 的 HTML/CSS/JS、GSAP 动画等代码，也是在创作当前视频，不是开发 MoHen Studio 本身。不要调用 dev-workflow 或套用开发六步法，不创建开发任务文档、看板、文件占用登记、开发 Git 分支或开发归档。",
     "仅当用户明确要求在当前视频项目内做可逆创作修改时，直接执行、预览检查、必要时迭代，再简洁汇报；无需为每个小步骤重复确认。普通问答只回答，关键创作意图不明确时再询问。若用户要求开发工作台或系统、跨项目修改、删除项目、安装软件或对外发布，停止并说明需要在独立开发会话或获得对应授权后处理；本模式不扩大权限。",
     "工作目录是本视频项目。仅修改本项目需要修改的创作文件；不要更改 mohen-workspace.json、.hyperframes、配置/凭证、其他项目或外部文件。不要自行安装程序、发布文件、删除项目或请求扩大权限。",
@@ -178,6 +202,7 @@ export interface MohenCodexAgent {
   status(provider?: AgentProvider): Promise<AgentStatus>;
   models(provider?: AgentProvider): Promise<AgentModelCatalog>;
   providers(): Promise<Array<AgentStatus & { id: AgentProvider; label: string }>>;
+  loginWorkBuddy(): Promise<AgentStatus>;
   connectSenseNova(key: unknown): Promise<AgentStatus>;
   refreshSenseNova(): Promise<AgentStatus>;
   disconnectSenseNova(): AgentStatus;
@@ -188,6 +213,22 @@ export interface MohenCodexAgent {
     history?: ProjectHistory | null,
   ): Promise<AgentRun>;
   stop(project: ResolvedProject, chatId: string, id: string): AgentRun;
+  listApprovals(
+    project: ResolvedProject,
+    chatId: string,
+    runId: string,
+  ): Array<AgentApprovalRequest & { binding: AgentApprovalBinding }>;
+  decideApproval(
+    project: ResolvedProject,
+    chatId: string,
+    runId: string,
+    approvalId: string,
+    input: unknown,
+  ): {
+    approval: AgentApprovalRequest & { binding: AgentApprovalBinding };
+    decision: AgentApprovalDecision;
+    outcome: AgentApprovalOutcome;
+  };
   busy(dir: string): boolean;
   close(): void;
 }
@@ -197,6 +238,9 @@ export function createMohenCodexAgent({
   skillPath,
   enabled,
   locate = findCodex,
+  locateWorkBuddy = findWorkBuddy,
+  workBuddyConfigDir,
+  approvalTtlMs,
   spawnProcess = spawn,
   senseNovaFetch = fetch,
   registeredCoreHosted = process.platform === "win32" &&
@@ -207,6 +251,9 @@ export function createMohenCodexAgent({
   skillPath: string;
   enabled: boolean;
   locate?: () => Launch | null;
+  locateWorkBuddy?: () => WorkBuddyLaunch | null;
+  workBuddyConfigDir?: string;
+  approvalTtlMs?: number;
   spawnProcess?: typeof spawn;
   senseNovaFetch?: typeof fetch;
   registeredCoreHosted?: boolean;
@@ -218,12 +265,16 @@ export function createMohenCodexAgent({
       child?: ChildProcessWithoutNullStreams;
       cancel: boolean;
       scope: Scope;
-      closeRelay?: () => void;
+      cancelRun?: () => void;
     }
   >();
+  const approvals = new PendingApprovalRegistry();
+  const wbConfigDir = workBuddyConfigDir ?? join(stateDir, "workbuddy-profile");
+  const wbProbeDir = join(stateDir, "workbuddy-probe");
   const senseNova = createSenseNovaProvider(senseNovaFetch);
   let modelCache: { until: number; promise: Promise<AgentModelCatalog> } | undefined;
   let statusCache: { until: number; promise: Promise<AgentStatus> } | undefined;
+  let workBuddyCache: { until: number; promise: Promise<WorkBuddyProbe> } | undefined;
 
   function scopeFor(project: ResolvedProject): Scope {
     try {
@@ -278,9 +329,12 @@ export function createMohenCodexAgent({
             typeof r.activity !== "string" ||
             !runStates.has(r.state) ||
             (r.error !== undefined && typeof r.error !== "string") ||
-            (r.sessionId !== undefined && !uuid.test(r.sessionId)) ||
             (r.provider !== undefined && !validAgentProvider(r.provider)) ||
-            !validModelSettings(r) ||
+            (r.sessionId !== undefined &&
+              (typeof r.sessionId !== "string" ||
+                (r.provider !== "workbuddy" && !uuid.test(r.sessionId)) ||
+                !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(r.sessionId))) ||
+            !validModelSettings(r, r.provider ?? "codex") ||
             !validAgentTrace(r),
         )
       )
@@ -379,16 +433,56 @@ export function createMohenCodexAgent({
     modelCache = { until: Date.now() + 30_000, promise };
     return promise;
   }
+  let workBuddyLogin: Promise<WorkBuddyProbe> | undefined;
+  function workBuddyProbe(interactiveLogin = false): Promise<WorkBuddyProbe> {
+    if (!enabled)
+      return Promise.resolve({
+        status: {
+          state: "disabled",
+          message:
+            "本机 Agent 尚未启用。仅用于可信本地项目。停止工作台后运行 bun run studio:agent。",
+        },
+        catalog: unavailableModelCatalog("本机 Agent 尚未启用。"),
+      });
+    if (workBuddyLogin) {
+      if (interactiveLogin) return workBuddyLogin;
+      const message = "等待 WorkBuddy 独立登录，暂不可发送。";
+      return Promise.resolve({
+        status: { state: "unavailable", message },
+        catalog: unavailableModelCatalog(message),
+      });
+    }
+    if (!interactiveLogin && workBuddyCache && workBuddyCache.until > Date.now())
+      return workBuddyCache.promise;
+    const promise = probeWorkBuddy({
+      launch: locateWorkBuddy(),
+      configDir: wbConfigDir,
+      probeDir: wbProbeDir,
+      interactiveLogin,
+      spawnProcess,
+    });
+    if (interactiveLogin) {
+      workBuddyLogin = promise;
+      void promise
+        .finally(() => {
+          workBuddyLogin = undefined;
+          workBuddyCache = undefined;
+        })
+        .catch(() => {});
+    }
+    workBuddyCache = { until: Date.now() + 30_000, promise };
+    return promise;
+  }
   async function senseStatus(): Promise<AgentStatus> {
     if (!enabled) return { state: "disabled", message: "请从桌面工作台启用本机 Agent。" };
-    if (registeredCoreHosted) return { state: "unavailable", message: registeredCoreMessage };
-    if (!locate()) return { state: "missing", message: "商汤需要本机 Codex CLI 运行器。" };
     return senseNova.status();
   }
   async function status(provider: AgentProvider = "codex"): Promise<AgentStatus> {
+    if (provider === "workbuddy") return (await workBuddyProbe()).status;
     return provider === "sensenova" ? senseStatus() : codexStatus();
   }
   async function models(provider: AgentProvider = "codex"): Promise<AgentModelCatalog> {
+    if (provider === "workbuddy") return (await workBuddyProbe()).catalog;
     if (provider === "sensenova") {
       const result = await senseStatus();
       const catalog = senseNova.catalog();
@@ -397,99 +491,28 @@ export function createMohenCodexAgent({
     return codexModels();
   }
   async function connectSenseNova(key: unknown): Promise<AgentStatus> {
-    const current = await senseStatus();
-    if (current.state === "disabled" || current.state === "missing" || registeredCoreHosted)
-      return current;
-    const launch = locate();
-    if (!launch) return { state: "missing", message: "未检测到 Codex CLI。" };
-    const supported = await new Promise<boolean>((done) => {
-      let result = "";
-      let proc: ReturnType<typeof spawn>;
-      try {
-        proc = spawnProcess(launch.command, [...launch.prefix, "--version"], {
-          cwd: dirname(skillPath),
-          windowsHide: true,
-          shell: false,
-          stdio: ["ignore", "pipe", "pipe"],
-        });
-      } catch {
-        done(false);
-        return;
-      }
-      const timer = setTimeout(() => {
-        proc.kill();
-        done(false);
-      }, 8000);
-      proc.stdout?.on("data", (chunk) => {
-        result = bounded(result + String(chunk), 1000);
-      });
-      proc.stderr?.resume();
-      proc.once("error", () => {
-        clearTimeout(timer);
-        done(false);
-      });
-      proc.once("close", (code) => {
-        clearTimeout(timer);
-        const match = /codex-cli (\d+)\.(\d+)\.(\d+)/.exec(result);
-        const major = Number(match?.[1] ?? 0),
-          minor = Number(match?.[2] ?? 0),
-          patch = Number(match?.[3] ?? 0);
-        done(code === 0 && (major > 0 || minor > 156 || (minor === 156 && patch >= 1)));
-      });
-    });
-    if (!supported)
-      return {
-        state: "unavailable",
-        message: "需要 Codex CLI 0.156.1 或更新版本；未进行 API 调用。",
-      };
+    if (!enabled) return senseStatus();
     return senseNova.connect(key);
   }
   async function providers() {
-    const [codex, sensenova] = await Promise.all([codexStatus(), senseStatus()]);
+    const [codex, sensenova, workbuddy] = await Promise.all([
+      codexStatus(),
+      senseStatus(),
+      status("workbuddy"),
+    ]);
     return [
       { id: "codex" as const, label: "Codex", ...codex },
       { id: "sensenova" as const, label: "商汤 SenseNova", ...sensenova },
+      { id: "workbuddy" as const, label: "WorkBuddy", ...workbuddy },
     ];
-  }
-  function senseEnv(token: string) {
-    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
-    if (lstatSync(stateDir).isSymbolicLink() || realpathSync(stateDir) !== resolve(stateDir))
-      throw new AgentFailure(503, "商汤运行目录异常。");
-    const home = join(stateDir, "sensenova-codex-home");
-    mkdirSync(home, { recursive: true, mode: 0o700 });
-    if (lstatSync(home).isSymbolicLink() || realpathSync(home) !== resolve(home))
-      throw new AgentFailure(503, "商汤独立运行目录异常。");
-    const env: NodeJS.ProcessEnv = {};
-    for (const name of [
-      "PATH",
-      "Path",
-      "PATHEXT",
-      "SystemRoot",
-      "windir",
-      "SystemDrive",
-      "ComSpec",
-      "TEMP",
-      "TMP",
-      "LANG",
-      "TZ",
-    ]) {
-      if (process.env[name] !== undefined) env[name] = process.env[name];
-    }
-    return {
-      ...env,
-      CODEX_HOME: home,
-      HOME: home,
-      USERPROFILE: home,
-      [SENSENOVA_PROXY_TOKEN]: token,
-    };
   }
   function kill(entry: {
     child?: ChildProcessWithoutNullStreams;
     cancel: boolean;
-    closeRelay?: () => void;
+    cancelRun?: () => void;
   }) {
     entry.cancel = true;
-    entry.closeRelay?.();
+    entry.cancelRun?.();
     const child = entry.child;
     if (!child?.pid) return;
     if (process.platform === "win32") {
@@ -498,7 +521,13 @@ export function createMohenCodexAgent({
         windowsHide: true,
         stdio: "ignore",
       });
-      killer.once("error", () => child.kill());
+      const fallback = () => {
+        if (child.exitCode === null && child.signalCode === null) child.kill();
+      };
+      killer.once("error", fallback);
+      killer.once("exit", (code) => {
+        if (code !== 0) fallback();
+      });
     } else {
       try {
         process.kill(-child.pid, "SIGTERM");
@@ -527,8 +556,9 @@ export function createMohenCodexAgent({
       (request.cloudConsent !== true || request.reasoningEffort !== undefined)
     )
       throw new AgentFailure(400, "商汤每次发送须确认云端处理，思考程度暂使用模型默认。");
-    if (!enabled) throw new AgentFailure(503, "请先启用本机 Codex Agent。");
-    if (registeredCoreHosted) throw new AgentFailure(503, registeredCoreMessage);
+    if (!enabled) throw new AgentFailure(503, "请先启用本机 Agent。");
+    if (provider === "codex" && registeredCoreHosted)
+      throw new AgentFailure(503, registeredCoreMessage);
     if (
       !uuid.test(request.id) ||
       !validChat(request.chatId) ||
@@ -537,7 +567,8 @@ export function createMohenCodexAgent({
       JSON.stringify(request.context).length > 120000
     )
       throw new AgentFailure(400, "请求无效或上下文太长。");
-    if (!validModelSettings(request)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
+    if (!validModelSettings(request, provider))
+      throw new AgentFailure(400, "模型 ID 或思考强度无效。");
     const scope = scopeFor(project),
       data = load(scope);
     const existing = data.runs.find((r) => r.id === request.id);
@@ -564,7 +595,7 @@ export function createMohenCodexAgent({
       createdAt: new Date().toISOString(),
       state: "running",
       output: "",
-      activity: provider === "sensenova" ? "正在启动商汤 Agent…" : "正在启动 Codex…",
+      activity: "正在启动 " + providerName(provider) + "…",
       trace: [],
       ...(request.model !== undefined ? { model: request.model } : {}),
       ...(request.reasoningEffort !== undefined
@@ -576,20 +607,29 @@ export function createMohenCodexAgent({
       child?: ChildProcessWithoutNullStreams;
       cancel: boolean;
       scope: Scope;
-      closeRelay?: () => void;
+      cancelRun?: () => void;
     };
     active.set(scope.dir, entry);
     let window: HistoryWindow | undefined;
     try {
       const ready = await status(provider);
-      if (ready.state !== "ready") throw new AgentFailure(503, ready.message);
+      if (
+        ready.state !== "ready" ||
+        (provider === "workbuddy" && ready.executionIsolation !== true)
+      )
+        throw new AgentFailure(503, ready.message);
       const senseModel =
         provider === "sensenova" ? senseNova.resolveModel(request.model) : undefined;
       if (provider === "sensenova" && !senseModel)
         throw new AgentFailure(400, "请选择商汤真实目录中支持 Responses 的订阅模型。");
-      const launch = locate();
-      if (!launch || scopeFor(project).key !== scope.key)
-        throw new AgentFailure(409, "项目或 Codex 已变化，请重试。");
+      const launch = provider === "codex" ? locate() : null;
+      const workBuddyLaunch = provider === "workbuddy" ? locateWorkBuddy() : null;
+      if (
+        (provider === "codex" && !launch) ||
+        (provider === "workbuddy" && !workBuddyLaunch) ||
+        scopeFor(project).key !== scope.key
+      )
+        throw new AgentFailure(409, "项目或 Agent CLI 已变化，请重试。");
       // If the picker already discovered this explicit model, enforce its
       // advertised options. An unlisted custom ID is still verified by Codex.
       if (
@@ -606,10 +646,8 @@ export function createMohenCodexAgent({
       }
       if (!history) throw new AgentFailure(503, "项目历史不可用，不能安全启动 Agent。");
       window = await history.beginWindow(
-        { kind: "agent", name: provider === "sensenova" ? "SenseNova" : "Codex" },
-        (provider === "sensenova" ? "SenseNova" : "Codex") +
-          " · " +
-          request.instruction.slice(0, 60),
+        { kind: "agent", name: providerName(provider) },
+        providerName(provider) + " · " + request.instruction.slice(0, 60),
         { idleMs: 600000 },
       );
       if (entry.cancel) throw new AgentFailure(409, "任务已取消。");
@@ -623,33 +661,187 @@ export function createMohenCodexAgent({
             r.state === "completed" &&
             r.sessionId,
         );
-      const session = provider === "sensenova" ? undefined : previous?.sessionId;
-      let providerArgs: string[] = [];
-      let env: NodeJS.ProcessEnv | undefined;
-      let senseDiagnostic: (() => string) | undefined;
-      if (provider === "sensenova" && senseModel) {
-        const relay = await senseNova.relay(senseModel);
-        senseDiagnostic = relay.diagnostic;
-        entry.closeRelay = relay.close;
-        providerArgs = senseNovaCodexConfig(relay.baseUrl);
-        env = senseEnv(relay.token);
-      }
-      if (entry.cancel) throw new AgentFailure(409, "任务已取消。");
+      const session = previous?.sessionId;
       persist(scope, run);
+      if (provider === "sensenova" && senseModel) {
+        const controller = new AbortController();
+        const deadline = setTimeout(() => controller.abort(), 600_000);
+        entry.cancelRun = () => controller.abort();
+        void senseNova
+          .run({
+            model: senseModel,
+            projectDir: scope.dir,
+            skillPath,
+            signal: controller.signal,
+            prompt: JSON.stringify({ ...request.context, instruction: request.instruction }),
+            verify() {
+              if (
+                entry.cancel ||
+                active.get(scope.dir) !== entry ||
+                scopeFor(project).key !== scope.key
+              )
+                throw new ProjectToolError("工程已变化，本轮已停止。");
+            },
+            activity(label) {
+              const now = Date.now();
+              run.activity = label;
+              run.trace?.push({
+                id: "sense-" + run.trace.length,
+                kind: "tool",
+                state: "finished",
+                label,
+                startedAt: now,
+                endedAt: now,
+              });
+              persist(scope, run);
+            },
+          })
+          .then((answer) => {
+            if (entry.cancel) return;
+            run.output = bounded(answer);
+            run.state = "completed";
+            run.activity = "回复完成";
+          })
+          .catch((error: unknown) => {
+            if (entry.cancel) return;
+            run.state = "failed";
+            run.activity = "执行失败";
+            run.error =
+              error instanceof ProjectToolError
+                ? error.message
+                : "商汤请求超时或工程操作失败，已停止。";
+          })
+          .finally(async () => {
+            clearTimeout(deadline);
+            if (entry.cancel) {
+              run.state = "cancelled";
+              run.activity = "已停止";
+            }
+            run.finishedAt = new Date().toISOString();
+            try {
+              await window?.close();
+            } catch {
+              run.error = "项目历史保存失败，请检查修改后手动备份。";
+              if (run.state === "completed") run.state = "failed";
+            }
+            try {
+              persist(scope, run);
+            } finally {
+              if (active.get(scope.dir) === entry) active.delete(scope.dir);
+            }
+          })
+          .catch(() => {});
+        return run;
+      }
+      if (provider === "workbuddy") {
+        if (!workBuddyLaunch) throw new AgentFailure(409, "WorkBuddy CLI 已变化，请重试。");
+        let persistTimer: NodeJS.Timeout | undefined;
+        const schedulePersist = () => {
+          if (persistTimer) return;
+          persistTimer = setTimeout(() => {
+            persistTimer = undefined;
+            try {
+              persist(scope, run);
+            } catch {
+              run.error = "无法保存 Agent 记录，已请求停止以保护项目。";
+              kill(entry);
+            }
+          }, 250);
+          persistTimer.unref();
+        };
+        const handle = startWorkBuddyRun({
+          launch: workBuddyLaunch,
+          configDir: wbConfigDir,
+          projectDir: scope.dir,
+          prompt: promptFor(request, skillPath, !!session),
+          settings: request,
+          previousSessionId: session,
+          spawnProcess,
+          ...(approvalTtlMs !== undefined ? { approvalTtlMs } : {}),
+          callbacks: {
+            onSession(sessionId) {
+              run.sessionId = sessionId;
+              schedulePersist();
+            },
+            onText(text) {
+              run.output = bounded(run.output + text);
+              schedulePersist();
+            },
+            onActivity(activity) {
+              run.activity = activity;
+              schedulePersist();
+            },
+            onUpdate(params) {
+              if (recordAcpTrace(run, params, scope.dir)) schedulePersist();
+            },
+            onPermissionRejected() {
+              run.activity = "WorkBuddy 请求了未授权操作，已拒绝";
+              schedulePersist();
+            },
+            onApprovalRequest(approval) {
+              run.activity = "WorkBuddy 请求逐项授权，等待确认…";
+              schedulePersist();
+              return approvals.request(approval, {
+                projectId: project.id,
+                chatId: run.chatId,
+                runId: run.id,
+              });
+            },
+          },
+        });
+        entry.cancelRun = handle.cancel;
+        const deadline = setTimeout(() => {
+          run.error = "运行超过 20 分钟，已要求停止。";
+          kill(entry);
+        }, 20 * 60_000);
+        deadline.unref();
+        void handle.done
+          .then(async () => {
+            run.state = entry.cancel ? "cancelled" : "completed";
+            run.activity = run.state === "completed" ? "回复完成" : "已停止";
+            if (run.state === "completed") recordAcpMessage(run, run.output);
+          })
+          .catch(async (error: unknown) => {
+            const cancelled =
+              entry.cancel || (error instanceof WorkBuddyFailure && error.kind === "cancelled");
+            run.state = cancelled ? "cancelled" : "failed";
+            run.activity = cancelled
+              ? "已停止"
+              : error instanceof WorkBuddyFailure && error.kind === "permission"
+                ? "需要授权，未完成"
+                : "执行失败";
+            if (!cancelled)
+              run.error ??=
+                error instanceof WorkBuddyFailure
+                  ? error.message
+                  : "WorkBuddy 执行失败；请检查本机 CLI、登录、网络、权限及项目文件。";
+          })
+          .finally(async () => {
+            clearTimeout(deadline);
+            if (persistTimer) clearTimeout(persistTimer);
+            run.finishedAt = new Date().toISOString();
+            interruptOpenTrace(run);
+            try {
+              await window?.close();
+            } catch {
+              run.error = "项目历史保存失败，请检查修改后手动备份。";
+              if (run.state === "completed") run.state = "failed";
+            }
+            approvals.cancel({ projectId: project.id, chatId: run.chatId, runId: run.id });
+            try {
+              persist(scope, run);
+            } finally {
+              if (active.get(scope.dir) === entry) active.delete(scope.dir);
+            }
+          });
+        return run;
+      }
+      if (!launch) throw new AgentFailure(409, "Codex CLI 已变化，请重试。");
       const child = spawnProcess(
         launch.command,
-        [
-          ...launch.prefix,
-          ...codexArgs(
-            session,
-            scope.dir,
-            provider === "sensenova" && senseModel ? { model: senseModel } : request,
-            providerArgs,
-          ),
-        ],
+        [...launch.prefix, ...codexArgs(session, scope.dir, request)],
         {
           cwd: scope.dir,
-          ...(env ? { env } : {}),
           windowsHide: true,
           shell: false,
           detached: process.platform !== "win32",
@@ -666,7 +858,6 @@ export function createMohenCodexAgent({
         if (closed) return;
         closed = true;
         clearTimeout(deadline);
-        entry.closeRelay?.();
         if (isRegisteredCoreError(stderr)) {
           fatalSandbox = true;
           run.error = registeredCoreMessage;
@@ -685,9 +876,7 @@ export function createMohenCodexAgent({
               ? "已停止"
               : "执行失败";
         if (run.state === "failed") {
-          if (provider === "sensenova" && !fatalSandbox)
-            run.error = senseDiagnostic?.() ?? "商汤执行启动失败。";
-          else run.error ??= neutralError(stderr);
+          run.error ??= neutralError(stderr);
         }
         run.finishedAt = new Date().toISOString();
         interruptOpenTrace(run);
@@ -756,10 +945,7 @@ export function createMohenCodexAgent({
           if (event.type === "turn.completed") completed = true;
           if (event.type === "turn.failed" || event.type === "error") {
             failed = true;
-            run.error =
-              provider === "sensenova"
-                ? (senseDiagnostic?.() ?? "商汤执行启动失败。")
-                : neutralError(String(event.error?.message ?? event.message ?? ""));
+            run.error = neutralError(String(event.error?.message ?? event.message ?? ""));
           }
           if (
             traceChanged ||
@@ -784,8 +970,7 @@ export function createMohenCodexAgent({
       child.stdin.end(promptFor(request, skillPath, !!session), "utf8");
       return run;
     } catch (e) {
-      entry.closeRelay?.();
-      if (entry.child) kill(entry);
+      if (entry.child || entry.cancelRun) kill(entry);
       await window?.close().catch(() => {});
       if (active.get(scope.dir) === entry) active.delete(scope.dir);
       throw e;
@@ -795,6 +980,9 @@ export function createMohenCodexAgent({
     status,
     models,
     providers,
+    async loginWorkBuddy() {
+      return (await workBuddyProbe(true)).status;
+    },
     connectSenseNova,
     refreshSenseNova() {
       return senseNova.refresh();
@@ -818,15 +1006,47 @@ export function createMohenCodexAgent({
         throw new AgentFailure(409, "该对话没有正在运行的任务。");
       entry.run.state = "stopping";
       entry.run.activity = "正在停止…";
+      approvals.cancel({ projectId: project.id, chatId, runId: id });
       kill(entry);
       persist(scope, entry.run);
       return entry.run;
+    },
+    listApprovals(project, chatId, runId) {
+      if (!validChat(chatId) || !uuid.test(runId)) throw new AgentFailure(400, "审批绑定无效。");
+      const scope = scopeFor(project);
+      const known =
+        (active.get(scope.dir)?.run.id === runId && active.get(scope.dir)?.run.chatId === chatId) ||
+        load(scope).runs.some((r) => r.id === runId && r.chatId === chatId);
+      if (!known) throw new AgentFailure(404, "运行不存在。");
+      return approvals.list({ projectId: project.id, chatId, runId });
+    },
+    decideApproval(project, chatId, runId, approvalId, input) {
+      if (!validChat(chatId) || !uuid.test(runId) || !approvalId || approvalId.length > 128)
+        throw new AgentFailure(400, "审批绑定无效。");
+      const scope = scopeFor(project);
+      const current = active.get(scope.dir);
+      if (
+        !current ||
+        current.scope.key !== scope.key ||
+        current.run.chatId !== chatId ||
+        current.run.id !== runId ||
+        current.run.state !== "running" ||
+        current.cancel
+      )
+        throw new AgentFailure(404, "审批已失效。");
+      try {
+        return approvals.decide({ projectId: project.id, chatId, runId }, approvalId, input);
+      } catch (e) {
+        if (e instanceof ApprovalRegistryError) throw new AgentFailure(e.status, e.message);
+        throw e;
+      }
     },
     busy(dir) {
       return active.has(dir);
     },
     close() {
       senseNova.disconnect();
+      approvals.cancelAll();
       for (const entry of active.values()) kill(entry);
     },
   };

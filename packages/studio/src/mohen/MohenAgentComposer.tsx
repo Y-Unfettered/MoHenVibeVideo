@@ -1,3 +1,10 @@
+import {
+  providerSendGate,
+  agentProviderLabels,
+  agentStatusLabels,
+  validAgentModelId,
+  loginWorkBuddy,
+} from "./mohenAgentClient";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -55,22 +62,30 @@ const effortLabels: Record<AgentEffort, string> = {
   medium: "中",
   high: "高",
   xhigh: "更高",
+  max: "最高",
+  auto: "自动",
 };
 export function readAgentPreferences(): AgentComposerPreferences {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     if (value && typeof value === "object")
       return {
-        provider: value.provider === "sensenova" ? "sensenova" : "codex",
+        provider:
+          value.provider === "sensenova" || value.provider === "workbuddy"
+            ? value.provider
+            : "codex",
         approval: value.approval === "confirm" ? "confirm" : "project",
         ...(value.cloudApproval === "project" || value.cloudApproval === "confirm"
           ? { cloudApproval: value.cloudApproval }
           : {}),
-        model:
-          typeof value.model === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value.model)
-            ? value.model
-            : "",
-        effort: Object.hasOwn(effortLabels, value.effort) ? value.effort : "default",
+        model: validAgentModelId(value.model) ? value.model : "",
+        effort:
+          typeof value.effort === "string" &&
+          (value.provider === "workbuddy"
+            ? /^[a-z][a-z0-9_-]{0,31}$/.test(value.effort)
+            : Object.hasOwn(effortLabels, value.effort))
+            ? value.effort
+            : "default",
       };
   } catch {
     /* preferences are optional */
@@ -87,6 +102,15 @@ export function useAgentPreferences() {
     return () => window.removeEventListener(preferenceEvent, sync);
   }, []);
   function update(next: AgentComposerPreferences) {
+    const id = next.provider ?? "codex";
+    try {
+      localStorage.setItem(
+        storageKey + "-" + id,
+        JSON.stringify({ model: next.model, effort: next.effort }),
+      );
+    } catch {
+      /* session only */
+    }
     if (next.cloudApproval !== "project") revokeCloudGrants();
     setPreferences(next);
     try {
@@ -99,6 +123,7 @@ export function useAgentPreferences() {
   return [preferences, update] as const;
 }
 export function selectedApproval(prefs: AgentComposerPreferences) {
+  if (prefs.provider === "workbuddy") return "confirm";
   return prefs.provider === "sensenova" ? (prefs.cloudApproval ?? "confirm") : prefs.approval;
 }
 type Menu = "approval" | "model" | "models" | null;
@@ -207,11 +232,19 @@ export function AgentPermissionDialog({
 }) {
   return (
     <AgentDialog label="确认发送" close={onClose} compact>
-      <h2>{provider === "sensenova" ? "发送给商汤 SenseNova？" : "发送给本机 Codex？"}</h2>
+      <h2>
+        {provider === "sensenova"
+          ? "发送给商汤 SenseNova？"
+          : provider === "workbuddy"
+            ? "发送给 WorkBuddy？"
+            : "发送给本机 Codex？"}
+      </h2>
       <p>
         {provider === "sensenova"
-          ? `本轮对话及 Agent 读取的相关项目内容将发送至商汤云端模型 ${model ?? "（请先选择）"}。模型目录不代表免费权限，请确认您的 Token Plan 套餐包含该模型；不会自动充值或切换模型。执行仍在本机项目沙盒内。`
-          : "本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。"}
+          ? `本轮对话及 Agent 读取的相关项目内容将发送至商汤云端模型 ${model ?? "（请先选择）"}。模型目录不代表免费权限，请确认您的 Token Plan 套餐包含该模型；不会自动充值或切换模型。仅支持工程源码和字幕读取、素材名称查看与画面文案替换。无法执行终端、预览或导出。`
+          : provider === "workbuddy"
+            ? "本轮对话将交给 WorkBuddy 所选模型，可能消耗该账号额度。工程内文件操作需要逐项批准。"
+            : "本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。"}
       </p>
       {provider === "sensenova" && remember && (
         <p>
@@ -309,8 +342,24 @@ export function MohenAgentComposer(props: Props) {
   const senseStatus = props.providers?.find((p) => p.id === "sensenova");
   function chooseProvider(id: AgentProvider) {
     if (id === provider || props.sending || props.running) return;
-    update({ ...prefs, provider: id, model: "", effort: "default" });
-    setCustomModel("");
+    let model = "",
+      effort = "default";
+    try {
+      localStorage.setItem(
+        storageKey + "-" + provider,
+        JSON.stringify({ model: prefs.model, effort: prefs.effort }),
+      );
+      const saved = JSON.parse(localStorage.getItem(storageKey + "-" + id) ?? "null");
+      if (saved && (!saved.model || validAgentModelId(saved.model))) {
+        model = saved.model || "";
+        if (typeof saved.effort === "string" && /^[a-z][a-z0-9_-]{0,31}$/.test(saved.effort))
+          effort = saved.effort;
+      }
+    } catch {
+      /* discard malformed saved settings */
+    }
+    update({ ...prefs, provider: id, model, effort });
+    setCustomModel(model);
   }
   const [menu, setMenu] = useState<Menu>(null);
   const [settings, setSettings] = useState<Settings | null>(props.settingsOnly ? "agents" : null);
@@ -321,8 +370,15 @@ export function MohenAgentComposer(props: Props) {
   const approvalRef = useRef<HTMLButtonElement>(null);
   const modelRef = useRef<HTMLButtonElement>(null);
   const activeApproval = selectedApproval(prefs);
-  const approved = approvals.find((a) => a.id === activeApproval) ?? approvals[0];
-  const ready = status?.state === "ready";
+  const approved =
+    provider === "workbuddy"
+      ? { label: "逐项批准", description: "每次只授权当前操作", Icon: ShieldCheck }
+      : (approvals.find((a) => a.id === activeApproval) ?? approvals[0]);
+  const gate = providerSendGate(provider, status);
+  const ready = gate.allowed;
+  const wb = props.providers?.find((item) => item.id === "workbuddy");
+  const [login, setLogin] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
   const busy = props.running || props.sending;
   const [detecting, setDetecting] = useState(false);
   async function detect() {
@@ -356,7 +412,9 @@ export function MohenAgentComposer(props: Props) {
     ? selectedEntry?.label || prefs.model
     : provider === "sensenova"
       ? (selectedEntry?.label ?? "选择商汤模型")
-      : "Codex 默认";
+      : provider === "workbuddy"
+        ? (selectedEntry?.label ?? "WorkBuddy")
+        : "Codex 默认";
   const supportedEfforts: AgentEffort[] = [
     "default",
     ...(selectedEntry?.reasoningEfforts ??
@@ -366,8 +424,15 @@ export function MohenAgentComposer(props: Props) {
   useEffect(() => {
     if (selectedEntry && prefs.effort !== effectiveEffort)
       update({ ...prefs, effort: effectiveEffort });
-  }, [effectiveEffort, prefs.effort]);
+  }, [effectiveEffort, prefs, selectedEntry, update]);
   function approvalOptions() {
+    if (provider === "workbuddy")
+      return (
+        <div className="mh-agent-catalog-note">
+          <b>逐项批准</b>
+          <p>每次操作可选允许一次、拒绝或取消。超时自动拒绝。命令、外部网络和项目外路径不放行。</p>
+        </div>
+      );
     return (
       <>
         {approvals.map((a) => (
@@ -441,7 +506,7 @@ export function MohenAgentComposer(props: Props) {
               <>
                 <h2>批准与权限</h2>
                 <p>调整发送任务的方式。权限始终受到本机 Agent 的项目沙箱限制。</p>
-                <h3>{provider === "sensenova" ? "商汤 SenseNova" : "Codex"} · 默认批准模式</h3>
+                <h3>{agentProviderLabels[provider]} · 默认批准模式</h3>
                 <div className="mh-agent-settings-card">{approvalOptions()}</div>
                 <h3>Agent 可以用的</h3>
                 <div className="mh-agent-settings-card">
@@ -472,6 +537,9 @@ export function MohenAgentComposer(props: Props) {
             {settings === "agents" && (
               <>
                 <h2>Agent</h2>
+                {provider === "workbuddy" && !ready && (
+                  <p role="status">WorkBuddy 暂不可发送 · {status?.message ?? gate.reason}</p>
+                )}
                 <p>连接本机 Agent 或云端 API，使用独立的账户和额度。</p>
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
@@ -557,7 +625,7 @@ export function MohenAgentComposer(props: Props) {
                         />{" "}
                         商汤 SenseNova
                       </b>
-                      <small>云端 API · 本机 Codex 运行器 · 真实模型目录</small>
+                      <small>云端 API · 可读工程、改画面文案 · 不支持终端和预览</small>
                     </div>
                     <button
                       disabled={busy || senseBusy}
@@ -629,13 +697,41 @@ export function MohenAgentComposer(props: Props) {
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
-                      <b>WorkBuddy</b>
-                      <small>ACP 接入待联调；可先复制请求交给 WorkBuddy。</small>
+                      <b>WorkBuddy · {wb ? agentStatusLabels[wb.state] : "检测中"}</b>
+                      <small>{wb?.message ?? "尚未直接连接，正在检测本机 CLI。"}</small>
                     </div>
-                    <button disabled={props.handoffDisabled} onClick={props.onCopy}>
-                      复制请求
+                    <button
+                      disabled={busy || detecting || loggingIn}
+                      onClick={() =>
+                        provider === "workbuddy" ? void detect() : chooseProvider("workbuddy")
+                      }
+                    >
+                      {provider === "workbuddy" ? "重新检测" : "选择"}
                     </button>
                   </div>
+                  {wb?.state === "signed-out" && (
+                    <div className="mh-agent-setting-row">
+                      <small>{login || "只使用 MoHen 独立配置，登录后仍需验证工具隔离。"}</small>
+                      <button
+                        disabled={busy || loggingIn}
+                        onClick={async () => {
+                          setLoggingIn(true);
+                          setLogin("请在官方窗口完成登录。");
+                          try {
+                            const result = await loginWorkBuddy();
+                            setLogin(result.message);
+                            await detect();
+                          } catch {
+                            setLogin("登录未完成。请检查官方登录窗口和网络后重试。");
+                          } finally {
+                            setLoggingIn(false);
+                          }
+                        }}
+                      >
+                        {loggingIn ? "等待登录…" : "独立登录"}
+                      </button>
+                    </div>
+                  )}
                   <div className="mh-agent-setting-row">
                     <div>
                       <b>Claude Code / OpenCode / Copilot</b>
@@ -645,8 +741,7 @@ export function MohenAgentComposer(props: Props) {
                   </div>
                 </div>
                 <p className="mh-agent-catalog-note">
-                  WorkBuddy 尚未直接连接。优先使用官方 CodeBuddy CLI 的 ACP
-                  登录，需验证账号、额度与权限；不复用桌面登录凭据。
+                  WorkBuddy 使用独立账户，不复用其他软件的登录信息。可用额度请在官方账户中确认。
                 </p>
               </>
             )}
@@ -736,19 +831,35 @@ export function MohenAgentComposer(props: Props) {
           className="mh-agent-model-trigger"
           aria-label="Agent 与模型"
           aria-expanded={menu === "model" || menu === "models"}
-          title={`${selectedModel} · 思考程度${effortLabels[effectiveEffort]} · ${status?.message ?? "正在检测"}`}
+          title={`${selectedModel} · 思考程度${effortLabels[effectiveEffort] ?? effectiveEffort} · ${status?.message ?? "正在检测"}`}
           disabled={busy}
           onClick={() => setMenu(menu === "model" || menu === "models" ? null : "model")}
         >
           <i className="mh-agent-dot" data-ready={ready} />
           <span>{selectedModel}</span>
-          <small>{effortLabels[effectiveEffort]}</small>
+          <small>{effortLabels[effectiveEffort] ?? effectiveEffort}</small>
           <CaretDown size={12} />
         </button>
         <button
           className="mh-agent-send"
-          aria-label={props.running ? "停止" : ready ? "发送" : "连接 Agent"}
-          title={props.running ? "停止" : ready ? "发送 · Ctrl+Enter" : "连接 Agent"}
+          aria-label={
+            props.running
+              ? "停止"
+              : ready
+                ? "发送"
+                : provider === "workbuddy"
+                  ? "暂不可发送"
+                  : "连接 Agent"
+          }
+          title={
+            props.running
+              ? "停止"
+              : ready
+                ? "发送 · Ctrl+Enter"
+                : provider === "workbuddy"
+                  ? "暂不可发送 · " + (status?.message ?? gate.reason)
+                  : "连接 Agent"
+          }
           disabled={props.running ? props.stopping : props.sendDisabled}
           onClick={
             props.running ? props.onStop : ready ? props.onSend : () => openSettings("agents")
@@ -793,7 +904,7 @@ export function MohenAgentComposer(props: Props) {
               </div>
               <div className="mh-agent-effort-label">
                 <span>思考程度</span>
-                <strong>{effortLabels[effectiveEffort]}</strong>
+                <strong>{effortLabels[effectiveEffort] ?? effectiveEffort}</strong>
               </div>
               <div
                 className="mh-agent-efforts"
@@ -808,14 +919,16 @@ export function MohenAgentComposer(props: Props) {
                     data-active={effectiveEffort === e}
                     onClick={() => update({ ...prefs, effort: e })}
                   >
-                    {effortLabels[e]}
+                    {effortLabels[e] ?? e}
                   </button>
                 ))}
               </div>
-              <div className="mh-agent-effort-range">
-                <span>更快</span>
-                <span>更久</span>
-              </div>
+              {supportedEfforts.length > 1 && (
+                <div className="mh-agent-effort-range">
+                  <span>更快</span>
+                  <span>更久</span>
+                </div>
+              )}
               {!selectedEntry && (
                 <div className="mh-agent-catalog-note">
                   {provider === "sensenova"
@@ -856,8 +969,13 @@ export function MohenAgentComposer(props: Props) {
                     <i className="mh-agent-dot" data-ready={provider === "sensenova" && ready} />{" "}
                     SenseNova
                   </button>
-                  <button title="尚未接入 WorkBuddy" onClick={() => openSettings("agents")}>
-                    WorkBuddy <small>待验证</small>
+                  <button
+                    data-active={provider === "workbuddy"}
+                    disabled={busy}
+                    title={wb?.message}
+                    onClick={() => chooseProvider("workbuddy")}
+                  >
+                    WorkBuddy <small>{wb ? agentStatusLabels[wb.state] : "检测中"}</small>
                   </button>
                   <button onClick={() => openSettings("agents")}>
                     <Plus size={13} /> 更多 Agent
@@ -877,13 +995,15 @@ export function MohenAgentComposer(props: Props) {
                   {catalog?.models.map((m) => {
                     const selected = prefs.model
                       ? prefs.model === m.id
-                      : provider === "sensenova" && m.isDefault;
+                      : provider !== "codex" && m.isDefault;
                     return (
                       <button
                         key={m.id}
                         className="mh-agent-option"
                         aria-pressed={selected}
-                        disabled={m.selectable === false}
+                        disabled={
+                          busy || m.selectable === false || (provider === "workbuddy" && !ready)
+                        }
                         onClick={() => chooseModel(m.id)}
                         title={m.note ?? m.id}
                       >
@@ -908,13 +1028,15 @@ export function MohenAgentComposer(props: Props) {
                       </button>
                     )}
                   <div className="mh-agent-catalog-note">
-                    {catalog?.source === "sensenova"
-                      ? `商汤真实目录：${catalog.models.length} 个模型。标注未兼容或按量计费的模型不可选，实际免费额度以账户为准。`
-                      : catalog?.source === "codex"
-                        ? "来自本机 CLI 目录，实际账户可用性以发送结果为准。"
-                        : provider === "sensenova"
-                          ? "添加并验证商汤后可用。"
-                          : "未取得模型目录，可使用本机默认或自定义 ID。"}
+                    {provider === "workbuddy"
+                      ? (status?.message ?? "正在检测 WorkBuddy…")
+                      : catalog?.source === "sensenova"
+                        ? `商汤真实目录：${catalog.models.length} 个模型。标注未兼容或按量计费的模型不可选，实际免费额度以账户为准。`
+                        : catalog?.source === "codex"
+                          ? "来自本机 CLI 目录，实际账户可用性以发送结果为准。"
+                          : provider === "sensenova"
+                            ? "添加并验证商汤后可用。"
+                            : "未取得模型目录，可使用本机默认或自定义 ID。"}
                   </div>
                   {provider === "sensenova" ? (
                     <button
@@ -937,7 +1059,7 @@ export function MohenAgentComposer(props: Props) {
                     </button>
                   ) : (
                     <button className="mh-agent-option" onClick={() => openSettings("agents")}>
-                      <strong>自定义模型 ID</strong>
+                      <strong>{provider === "workbuddy" ? "连接与权限" : "自定义模型 ID"}</strong>
                       <CaretRight size={13} />
                     </button>
                   )}

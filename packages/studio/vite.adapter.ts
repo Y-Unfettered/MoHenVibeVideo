@@ -139,6 +139,8 @@ export function createViteAdapter(
   const mohenAgent = createMohenCodexAgent({
     projectsDir: dataDir,
     stateDir: resolve(dataDir, "../.mohen-agent-runs"),
+    // Dedicated WorkBuddy profile: never reuse a desktop app login/config.
+    workBuddyConfigDir: resolve(dataDir, "../.mohen-workbuddy-profile"),
     skillPath: resolve(__dirname, "../../skills/hyperframes/SKILL.md"),
     enabled: localAgentHost && process.env.MOHEN_ENABLE_CODEX === "1",
   });

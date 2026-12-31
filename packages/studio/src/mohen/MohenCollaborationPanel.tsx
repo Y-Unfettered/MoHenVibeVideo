@@ -1,3 +1,10 @@
+import { MohenAgentApprovalCard } from "./MohenAgentApproval";
+import {
+  providerSendGate,
+  agentProviderLabels,
+  resolveSendEffort,
+  type AgentApprovalDecision,
+} from "./mohenAgentClient";
 import { useContext, useEffect, useRef, useState } from "react";
 import { CaretDown, ChatCircleDots } from "@phosphor-icons/react";
 import {
@@ -152,7 +159,17 @@ function MohenPanel() {
       : undefined;
   const approval = selectedApproval(preferences);
   const confirmKey =
-    chat.id + "\0" + provider + "\0" + (selectedSense?.id ?? preferences.model) + "\0" + approval;
+    projectId +
+    "\0" +
+    chat.id +
+    "\0" +
+    preferences.effort +
+    "\0" +
+    provider +
+    "\0" +
+    (selectedSense?.id ?? preferences.model) +
+    "\0" +
+    approval;
   const confirmKeyRef = useRef(confirmKey);
   confirmKeyRef.current = confirmKey;
   const [confirmChat, setConfirmChat] = useState<string | null>(null);
@@ -161,7 +178,16 @@ function MohenPanel() {
     setConnectSignal(0);
   }, [confirmKey]);
   const activeRun = agent.runs.find((r) => runningAgentRun(r));
-  const ready = agent.status?.state === "ready";
+  const ready = providerSendGate(provider, agent.status).allowed;
+  const [decidingApprovals, setDecidingApprovals] = useState<ReadonlySet<string>>(new Set());
+  const workModel =
+    provider === "workbuddy"
+      ? agent.catalog?.models.find(
+          (m) =>
+            m.selectable !== false &&
+            (preferences.model ? m.id === preferences.model : m.isDefault),
+        )
+      : undefined;
   const sentIds = new Set(agent.runs.map((r) => r.id));
   const hasDraft = Boolean(draft.trim() || chat.pending.length || chat.pendingAssets?.length);
   useEffect(() => {
@@ -173,6 +199,8 @@ function MohenPanel() {
       setConnectSignal((v) => v + 1);
       return;
     }
+    if (provider === "workbuddy" && !workModel)
+      return showToast("请从当前 WorkBuddy 目录选择可用模型。", "info");
     if (provider === "sensenova" && !selectedSense) {
       showToast("请从真实商汤目录选择支持 Responses 的模型。", "info");
       return;
@@ -193,11 +221,12 @@ function MohenPanel() {
       activeRun ||
       !ready ||
       !hasDraft ||
+      (provider === "workbuddy" && !workModel) ||
       (provider === "sensenova" && (!cloudConsent || !selectedSense))
     )
       return;
     if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
-      return showToast("请先解决工程保存问题，再发送给 Codex。", "error");
+      return showToast("请先解决工程保存问题，再发送给 Agent。", "error");
     const chatId = chat.id;
     const consentRevision = cloudConsentRevision();
     const payload = buildMohenRequest(
@@ -222,14 +251,10 @@ function MohenPanel() {
         crypto.randomUUID(),
         payload.instruction,
         payload,
-        provider === "sensenova" ? selectedSense?.id : preferences.model || undefined,
-        provider === "sensenova" ||
-          preferences.effort === "default" ||
-          agent.catalog?.models
-            .find((m) => (preferences.model ? m.id === preferences.model : m.isDefault))
-            ?.reasoningEfforts.some((e) => e === preferences.effort) === false
-          ? undefined
-          : preferences.effort,
+        provider === "sensenova"
+          ? selectedSense?.id
+          : (workModel?.id ?? (preferences.model || undefined)),
+        resolveSendEffort(provider, agent.catalog, preferences.model, preferences.effort),
         provider,
         cloudConsent,
       );
@@ -241,6 +266,25 @@ function MohenPanel() {
       setSending(false);
     }
   }
+  async function decideApproval(approvalId: string, decision: AgentApprovalDecision) {
+    setDecidingApprovals((prev) => new Set(prev).add(approvalId));
+    try {
+      await agent.decideApproval(approvalId, decision);
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "审批提交失败，请求仍按拒绝处理。",
+        "error",
+      );
+      await agent.refreshApprovals().catch(() => {});
+    } finally {
+      setDecidingApprovals((prev) => {
+        const next = new Set(prev);
+        next.delete(approvalId);
+        return next;
+      });
+    }
+  }
+
   async function stopAgent() {
     if (!activeRun) return;
     try {
@@ -443,9 +487,7 @@ function MohenPanel() {
             >
               <small>
                 {message.role === "assistant"
-                  ? message.provider === "sensenova"
-                    ? "SenseNova"
-                    : "Codex"
+                  ? agentProviderLabels[message.provider ?? "codex"]
                   : "你 · 已记录"}
               </small>
               {message.references.map((ref) => (
@@ -474,6 +516,19 @@ function MohenPanel() {
         {agent.error && agent.status?.state === "ready" && (
           <small role="status" className="mohen-agent-error">
             {agent.error}
+          </small>
+        )}
+        {agent.approvals.map((approval) => (
+          <MohenAgentApprovalCard
+            key={approval.id}
+            approval={approval}
+            deciding={decidingApprovals.has(approval.id)}
+            onDecide={(approvalId, decision) => void decideApproval(approvalId, decision)}
+          />
+        ))}
+        {provider === "workbuddy" && !ready && (
+          <small role="status" className="mohen-agent-error">
+            WorkBuddy 暂不可发送 · {agent.status?.message ?? "正在检测登录和项目隔离"}
           </small>
         )}
       </main>
@@ -561,7 +616,7 @@ function MohenPanel() {
         {confirmChat === confirmKey && (
           <AgentPermissionDialog
             provider={provider}
-            model={selectedSense?.label}
+            model={selectedSense?.label ?? workModel?.label}
             remember={provider === "sensenova" && approval === "project"}
             projectName={projectTitle}
             onClose={() => setConfirmChat(null)}

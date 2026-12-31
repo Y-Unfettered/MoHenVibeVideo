@@ -57,6 +57,17 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
     if (!validAgentProvider(provider)) return c.json({ error: "Agent provider 无效。" }, 400);
     return c.json(await adapter.mohenAgent!.models(provider));
   });
+  api.post("/mohen/agent/workbuddy/login", async (c) => {
+    if (!c.req.header("content-type")?.startsWith("application/json"))
+      return c.json({ error: "无效请求。" }, 400);
+    const body = await c.req.json().catch(() => null);
+    if (body?.methodId !== "external") return c.json({ error: "登录方式无效。" }, 400);
+    try {
+      return c.json(await adapter.mohenAgent!.loginWorkBuddy());
+    } catch {
+      return c.json({ error: "WorkBuddy 独立登录失败，请检查安装和网络。" }, 503);
+    }
+  });
   api.post("/mohen/agent/sensenova/connect", async (c) => {
     if (!c.req.header("content-type")?.startsWith("application/json"))
       return c.json({ error: "请求无效。" }, 400);
@@ -82,7 +93,7 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
       return e instanceof AgentFailure ||
         (e instanceof Error &&
           e.name === "MohenAgentFailure" &&
-          [400, 403, 404, 409, 503].includes((e as AgentFailure).status))
+          [400, 403, 404, 409, 410, 503].includes((e as AgentFailure).status))
         ? c.json({ error: e.message }, (e as AgentFailure).status)
         : c.json({ error: "本机 Agent 操作失败，请检查工程和 Codex。" }, 503);
     }
@@ -123,7 +134,8 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
         throw new AgentFailure(400, "无效请求。");
       if (body.provider !== undefined && !validAgentProvider(body.provider))
         throw new AgentFailure(400, "Agent provider 无效。");
-      if (!validModelSettings(body)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
+      if (!validModelSettings(body, body.provider ?? "codex"))
+        throw new AgentFailure(400, "模型 ID 或思考强度无效。");
       const project = await projectFor(c);
       return {
         run: publicRun(
@@ -145,6 +157,44 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
           ),
         ),
       };
+    }),
+  );
+  // Per-item tool approvals, bound to one run/project/chat. GET lists the
+  // safe projection of pending requests; POST stamps a single-use decision
+  // (allow_once | reject | cancelled). Hard-denied requests (server risk
+  // high) stay denied even on allow_once; see mohenAgentApproval.
+  api.get(
+    "/mohen/agent/projects/:id/chats/:chat/:run/approvals",
+    guarded(async (c) => ({
+      approvals: adapter.mohenAgent!.listApprovals(
+        await projectFor(c),
+        c.req.param("chat") ?? "",
+        c.req.param("run") ?? "",
+      ),
+    })),
+  );
+  api.post(
+    "/mohen/agent/projects/:id/chats/:chat/:run/approvals/:approval/decision",
+    guarded(async (c) => {
+      if (!c.req.header("content-type")?.startsWith("application/json"))
+        throw new AgentFailure(400, "无效请求。");
+      const raw = await c.req.text();
+      if (raw.length > 4096) throw new AgentFailure(400, "请求过长。");
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        throw new AgentFailure(400, "无效请求。");
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body))
+        throw new AgentFailure(400, "无效请求。");
+      return adapter.mohenAgent!.decideApproval(
+        await projectFor(c),
+        c.req.param("chat") ?? "",
+        c.req.param("run") ?? "",
+        c.req.param("approval") ?? "",
+        body,
+      );
     }),
   );
   api.post(

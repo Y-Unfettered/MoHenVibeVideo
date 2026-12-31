@@ -141,4 +141,21 @@ describe("MoHen Codex transcript", () => {
     expect(ws.chats[1].messages).toHaveLength(0);
     expect(parseMohenWorkspace(serializeMohenWorkspace(ws))).toEqual(ws);
   });
+  it("records the actual provider on the final assistant message", async () => {
+    const { recordMohenAgentReplies } = await import("./mohenReferences");
+    setMohenChatDraft("demo", "main", "任务");
+    recordMohenAgentReplies("demo", "main", [
+      {
+        id: "run-wb",
+        instruction: "任务",
+        state: "completed",
+        output: "",
+        createdAt: "2026-12-31T00:00:00Z",
+        provider: "workbuddy" as const,
+      },
+    ]);
+    const reply = readMohenWorkspace("demo").chats[0].messages.find((m) => m.role === "assistant");
+    expect(reply?.provider).toBe("workbuddy");
+    expect(reply?.text).toContain("WorkBuddy");
+  });
 });

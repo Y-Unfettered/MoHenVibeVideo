@@ -101,7 +101,10 @@ setTimeout(()=>{emit({type:"turn.completed"});},80);
       enabled,
       registeredCoreHosted,
       locate: () => ({ command: process.execPath, prefix: [cli] }),
-      senseNovaFetch: async () => Response.json({ data: [{ id: "sensenova-6.8-flash-lite" }] }),
+      senseNovaFetch: async (url) =>
+        String(url).endsWith("/responses")
+          ? Response.json({ output_text: "from SenseNova" })
+          : Response.json({ data: [{ id: "sensenova-6.8-flash-lite" }] }),
     });
   const agent = make();
   cleanups.push(() => agent.close());
@@ -286,8 +289,23 @@ describe("MoHen Codex local runner", () => {
       status: 503,
     });
     const enabled = fixture();
+    expect(() => enabled.agent.list({ id: enabled.a.id, dir: enabled.b.dir }, "main")).toThrow();
+  });
+  it("rejects a symlinked project", async ({ skip }) => {
+    const enabled = fixture();
     const link = join(enabled.projectsDir, "linked");
-    symlinkSync(enabled.a.dir, link, "dir");
+    try {
+      symlinkSync(enabled.a.dir, link, "dir");
+    } catch (error) {
+      if (
+        process.platform === "win32" &&
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "EPERM"
+      )
+        skip("Windows cannot create test symlinks");
+      throw error;
+    }
     await expect(
       enabled.agent.start({ id: "linked", dir: link }, enabled.req("main", "no"), enabled.history),
     ).rejects.toMatchObject({ status: 403 });
@@ -338,7 +356,7 @@ describe("MoHen Codex local runner", () => {
   });
 });
 
-describe("SenseNova provider through Codex runtime", () => {
+describe("SenseNova provider without a Codex subprocess", () => {
   it("requires explicit cloud consent, keeps provider sessions isolated and never passes the actual API key", async () => {
     const f = fixture();
     const fakeKey = "sk-fixture-only-fake-key";
@@ -350,11 +368,9 @@ describe("SenseNova provider through Codex runtime", () => {
     const runs = await f.done(f.agent, f.a, "sense-chat");
     expect(runs[0]?.state).toBe("completed");
     expect(runs[0]?.provider).toBe("sensenova");
-    const args = f.args().join(" ");
-    expect(args).toContain('model_provider="mohen_sensenova"');
-    expect(args).toContain("workspace-write");
-    expect(args).toContain("sensenova-6.8-flash-lite");
-    expect(args).not.toContain(fakeKey);
+    expect(runs[0]?.output).toBe("from SenseNova");
+    expect(JSON.stringify(runs)).not.toContain(fakeKey);
+    expect(f.args).toThrow();
     f.agent.disconnectSenseNova();
     await expect(
       f.agent.start(
