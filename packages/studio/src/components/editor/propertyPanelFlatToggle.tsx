@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 /* ------------------------------------------------------------------ */
 /*  FlatToggle — 24×14 pill switch                                     */
 /*  (split out of propertyPanelFlatPrimitives.tsx to stay under the    */
@@ -17,6 +18,7 @@ export function FlatToggle({
   disabled?: boolean;
   onChange: (next: boolean) => void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   return (
     <div className="flex min-h-[30px] items-center justify-between">
@@ -24,14 +26,14 @@ export function FlatToggle({
         data-flat-toggle-label="true"
         className={`text-[11px] ${checked ? "text-panel-text-2" : "text-panel-text-3"}`}
       >
-        {label}
+        {t(label)}
       </span>
       <button
         type="button"
         data-flat-toggle="true"
         role="switch"
         aria-checked={checked}
-        aria-label={label}
+        aria-label={t(label)}
         disabled={disabled}
         onClick={() => {
           track("toggle", label);

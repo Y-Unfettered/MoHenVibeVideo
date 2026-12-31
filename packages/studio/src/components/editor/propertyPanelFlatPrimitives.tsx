@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 import { RotateCcw } from "../../icons/SystemIcons";
@@ -42,10 +43,14 @@ export function FlatRow({
   onCommit: (nextValue: string) => void | Promise<unknown>;
   onReset?: () => void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   return (
-    <div className="group flex min-h-[30px] items-center justify-between gap-3" title={tooltip}>
-      <span className={`text-[11px] ${VALUE_TIER_LABEL_CLASS[tier]}`}>{label}</span>
+    <div
+      className="group flex min-h-[30px] items-center justify-between gap-3"
+      title={tooltip ? t(tooltip) : undefined}
+    >
+      <span className={`text-[11px] ${VALUE_TIER_LABEL_CLASS[tier]}`}>{t(label)}</span>
       <span className="flex min-w-0 shrink-0 items-center gap-1.5">
         <span
           data-flat-row-value="true"
@@ -72,7 +77,7 @@ export function FlatRow({
           <button
             type="button"
             data-flat-row-reset="true"
-            title="Remove and fall back to default"
+            title={t("Remove and fall back to default")}
             onClick={() => {
               track("button", `Reset ${label}`);
               onReset();
@@ -127,17 +132,18 @@ export function FlatSegmentedRow({
   spacerAfterIndex?: number;
   onChange: (nextKey: string) => void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   return (
     <div className="flex min-h-[32px] items-center justify-between">
-      <span className="text-[11px] text-panel-text-3">{label}</span>
+      <span className="text-[11px] text-panel-text-3">{t(label)}</span>
       <span className="flex items-center gap-0.5">
         {options.map((option, index) => (
           <span key={option.key} className="flex items-center">
             <button
               type="button"
               data-flat-segment="true"
-              aria-label={option.label}
+              aria-label={t(option.label)}
               aria-pressed={option.active}
               disabled={disabled}
               onClick={() => {
@@ -150,7 +156,7 @@ export function FlatSegmentedRow({
                   : "border-b-2 border-transparent text-panel-text-4 hover:text-panel-text-2"
               }`}
             >
-              {option.node}
+              {typeof option.node === "string" ? t(option.node) : option.node}
             </button>
             {spacerAfterIndex === index && <span className="w-3" aria-hidden="true" />}
           </span>
@@ -194,6 +200,7 @@ export function FlatGroupHeader({
    *  that sibling actually changed — gating explicitly avoids that replay. */
   animateEntrance?: boolean;
 }) {
+  const t = useFlatInspectorText();
   if (!isOpen) {
     return (
       <button
@@ -203,7 +210,7 @@ export function FlatGroupHeader({
         className={`${animateEntrance ? "hf-flat-group-enter " : ""}flex min-h-10 w-full shrink-0 items-center justify-between gap-2 border-b border-panel-hairline bg-panel-bg px-4 text-left`}
       >
         <span className="flex min-w-0 items-center gap-2">
-          <span className="text-[12px] font-medium text-panel-text-2">{title}</span>
+          <span className="text-[12px] font-medium text-panel-text-2">{t(title)}</span>
           {summary && (
             <span className="min-w-0 truncate font-mono text-[9px] text-panel-text-4">
               {summary}
@@ -227,10 +234,15 @@ export function FlatGroupHeader({
     <div
       className={`${animateEntrance ? "hf-flat-group-enter " : ""}flex min-h-10 shrink-0 items-center justify-between bg-panel-bg px-4`}
     >
-      <span className="text-[12px] font-semibold text-panel-text-0">{title}</span>
+      <span className="text-[12px] font-semibold text-panel-text-0">{t(title)}</span>
       <span className="flex items-center gap-2.5 text-panel-text-5">
         {accessory}
-        <button type="button" onClick={onToggleOpen} title="Collapse" className="text-panel-text-3">
+        <button
+          type="button"
+          onClick={onToggleOpen}
+          title={t("Collapse")}
+          className="text-panel-text-3"
+        >
           <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
             <path d="M2 4l4 4 4-4z" />
           </svg>
@@ -295,6 +307,7 @@ export function FlatSlider({
   /** Typed readout: return false to refuse the text, keep the field open, and mark it invalid. */
   onCommitText?: (text: string) => boolean | void;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   // `draft` gives the knob instant, drag-local visual feedback. `onCommit` is
   // throttled (not debounced) to at most once per 40ms: a real drag fires
@@ -422,11 +435,11 @@ export function FlatSlider({
 
   return (
     <div className="flex min-h-[28px] items-center gap-2.5">
-      <span className="w-[86px] shrink-0 text-[11px] text-panel-text-3">{label}</span>
+      <span className="w-[86px] shrink-0 text-[11px] text-panel-text-3">{t(label)}</span>
       <div
         data-flat-slider-track="true"
         role="slider"
-        aria-label={label}
+        aria-label={t(label)}
         aria-valuenow={draft}
         aria-valuemin={min}
         aria-valuemax={max}
@@ -556,7 +569,7 @@ export function FlatSlider({
             <button
               type="button"
               data-flat-slider-reset="true"
-              title="Remove and fall back to default"
+              title={t("Remove and fall back to default")}
               disabled={disabled}
               onClick={() => {
                 track("button", `Reset ${label}`);

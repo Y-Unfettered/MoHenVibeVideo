@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import { useEffect, useState } from "react";
 import { isVideoAudible } from "../../player/lib/timelineElementHelpers";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
@@ -77,6 +78,7 @@ export function FlatMediaSection({
     },
   ) => Promise<BackgroundRemovalResult>;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   const isVideo = element.tagName === "video";
   const isAudio = element.tagName === "audio";
@@ -176,16 +178,16 @@ export function FlatMediaSection({
           className="flex shrink-0 items-center gap-1 text-[10px] text-panel-text-3 hover:text-panel-text-1"
         >
           {copied ? <Check size={11} /> : <ClipboardList size={11} />}
-          {copied ? "Copied" : "Copy"}
+          {t(copied ? "Copied" : "Copy")}
         </button>
       </div>
       {isVisualMedia && (
         <div className="ml-px border-l-2 border-panel-border-input py-1 pl-[10px]">
           <div className="flex min-h-6 items-center justify-between">
             <span className="flex items-baseline gap-[7px]">
-              <span className="text-[11px] font-semibold text-panel-text-1">Cutout</span>
+              <span className="text-[11px] font-semibold text-panel-text-1">{t("Cutout")}</span>
               <span className="font-mono text-[9px] text-panel-text-4">
-                transparent {isVideo ? "WebM" : "PNG"}
+                {t("transparent")} {isVideo ? "WebM" : "PNG"}
               </span>
             </span>
             <button
@@ -194,13 +196,13 @@ export function FlatMediaSection({
               disabled={!canRemoveBackground || removeBusy}
               onClick={() => void runBackgroundRemoval()}
               className="flex items-center gap-1 text-[10px] font-medium text-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
-              title={
+              title={t(
                 canRemoveBackground
                   ? "Remove background and save a transparent asset"
-                  : "Select a project-local image or video asset"
-              }
+                  : "Select a project-local image or video asset",
+              )}
             >
-              {removeBusy ? "Working" : "Remove BG"}
+              {t(removeBusy ? "Working" : "Remove BG")}
             </button>
           </div>
           <FlatSelectRow

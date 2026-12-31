@@ -77,6 +77,21 @@ describe("PropertyPanelFlatHeader", () => {
     expect(withUngroup.querySelector('[aria-label="Ungroup"]')).not.toBeNull();
   });
 
+  it("switches between ordinary and grouped selections without changing the hook order", () => {
+    const { host, root, props } = renderHeader();
+    const onUngroup = vi.fn();
+    act(() =>
+      root.render(<PropertyPanelFlatHeader {...props} showUngroup onUngroup={onUngroup} />),
+    );
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="Ungroup"]');
+    expect(button).not.toBeNull();
+    act(() => button?.click());
+    expect(onUngroup).toHaveBeenCalledOnce();
+    act(() => root.render(<PropertyPanelFlatHeader {...props} />));
+    expect(host.querySelector('[aria-label="Ungroup"]')).toBeNull();
+    act(() => root.unmount());
+  });
+
   it("renders no visibility control when its caller withholds the handler", () => {
     const { host } = renderHeader({ onToggleHidden: undefined });
     const labels = Array.from(host.querySelectorAll("button")).map((b) =>

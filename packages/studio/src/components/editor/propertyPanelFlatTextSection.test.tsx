@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { FlatInspectorChinese } from "./flatInspectorLocale";
 import React, { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { compile } from "tailwindcss";
@@ -189,6 +190,33 @@ function segmentedRowButtons(host: HTMLElement, label: string): HTMLButtonElemen
 }
 
 describe("FlatTextFieldEditor controls", () => {
+  it("localizes MoHen text controls but preserves text and CSS commit values", () => {
+    const onSetTextFieldStyle = vi.fn();
+    const { host, root } = renderInto(
+      <FlatInspectorChinese.Provider value>
+        <FlatTextSection
+          element={makeSingleFieldElement({ value: "Headline" })}
+          styles={{}}
+          fontAssets={[]}
+          onSetText={vi.fn()}
+          onSetTextFieldStyle={onSetTextFieldStyle}
+          onAddTextField={vi.fn()}
+          onRemoveTextField={vi.fn()}
+        />
+      </FlatInspectorChinese.Provider>,
+    );
+    expect(host.textContent).toContain("字体");
+    expect(host.textContent).toContain("字号");
+    expect(host.textContent).toContain("字距");
+    expect(host.textContent).toContain("行距");
+    expect(host.querySelector("textarea")?.value).toBe("Headline");
+    const italic = host.querySelector<HTMLButtonElement>('button[aria-label="斜体"]');
+    expect(italic).not.toBeNull();
+    act(() => italic?.click());
+    expect(onSetTextFieldStyle).toHaveBeenCalledWith("a", "font-style", "italic");
+    act(() => root.unmount());
+  });
+
   it("commits text-transform: capitalize when the new 'Ag' case button is clicked", () => {
     const onSetTextFieldStyle = vi.fn();
     const { host, root } = renderInto(

@@ -1,3 +1,4 @@
+import { useFlatInspectorText } from "./flatInspectorLocale";
 import { scopedElementKey } from "../../hooks/gsapKeyframeCacheHelpers";
 import type { GsapAnimation } from "@hyperframes/core/gsap-parser";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
@@ -25,6 +26,7 @@ export function FlatTimingRow({
    *  documented below) when the caller doesn't wire it up. */
   onSetAttributes?: (selection: DomEditSelection, attrs: Record<string, string>) => Promise<void>;
 }) {
+  const t = useFlatInspectorText();
   const track = useTrackDesignInput();
   const { start, duration, inferred: derived } = deriveElementTiming(element, animations);
   const end = start + duration;
@@ -80,7 +82,7 @@ export function FlatTimingRow({
 
   const cell = (label: string, value: string, onCommit: (next: string) => void) => (
     <div className="grid gap-px">
-      <span className="text-[9px] text-panel-text-4">{label}</span>
+      <span className="text-[9px] text-panel-text-4">{t(label)}</span>
       <span className="border-b border-panel-border-input/50 font-mono text-[11px] text-panel-text-0 hover:border-panel-border-input">
         <CommitField
           value={value}
@@ -100,7 +102,7 @@ export function FlatTimingRow({
       {cell("Duration", formatTimingValue(duration), commitDuration)}
       {derived && (
         <p className="col-span-3 mt-1 text-[10px] leading-snug text-panel-text-3">
-          Inferred from this element's animation. Edit to pin an explicit clip range.
+          {t("Inferred from this element's animation. Edit to pin an explicit clip range.")}
         </p>
       )}
     </div>
