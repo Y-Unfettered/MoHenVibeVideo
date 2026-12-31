@@ -23,6 +23,8 @@ interface StudioLeftPanelsProps {
   lintHasError?: boolean;
   lintFindingsByFile?: Map<string, { count: number; messages: string[] }>;
   onAddAssetToTimeline?: (path: string) => void;
+  onRefreshAssets?: () => void | Promise<void>;
+  onAddAdoptedAssetAtTime?: (path: string, time: number) => void | Promise<void>;
   onAddCompositionToTimeline?: (path: string) => void;
 }
 
@@ -57,6 +59,8 @@ export const StudioLeftPanels = memo(function StudioLeftPanels({
   lintHasError,
   lintFindingsByFile,
   onAddAssetToTimeline,
+  onRefreshAssets,
+  onAddAdoptedAssetAtTime,
   onAddCompositionToTimeline,
 }: StudioLeftPanelsProps) {
   const { projectId, renderQueue, waitForPendingDomEditSaves } = useStudioShellContext();
@@ -146,6 +150,7 @@ export const StudioLeftPanels = memo(function StudioLeftPanels({
             onDelete={handleDeleteFile}
             onRename={handleRenameFile}
             onAddAssetToTimeline={onAddAssetToTimeline}
+            {...{ onRefreshAssets, onAddAdoptedAssetAtTime }}
           />
         </PanelColumn>
       </Dock.Panel>
