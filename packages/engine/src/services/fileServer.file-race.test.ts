@@ -128,10 +128,25 @@ describe("file server checked reads", () => {
     expectClosed();
   });
 
-  it.skipIf(process.platform === "win32")("falls back from a compiled Unix socket", async () => {
+  it.skipIf(process.platform === "win32")("falls back from a compiled Unix socket", async (ctx) => {
     fs.writeFileSync(join(projectDir, "file.bin"), "project bytes");
     const socket = createServer();
-    await new Promise<void>((resolve) => socket.listen(join(compiledDir, "file.bin"), resolve));
+    try {
+      await new Promise<void>((resolve, reject) => {
+        socket.once("error", reject);
+        socket.listen(join(compiledDir, "file.bin"), () => {
+          socket.off("error", reject);
+          resolve();
+        });
+      });
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === "EPERM" || code === "ENOSYS" || code === "EAFNOSUPPORT") {
+        ctx.skip("This host does not permit Unix domain socket fixtures");
+        return;
+      }
+      throw error;
+    }
     try {
       server = await createFileServer({ projectDir, compiledDir });
       const response = await fetch(`${server.url}/file.bin`);
