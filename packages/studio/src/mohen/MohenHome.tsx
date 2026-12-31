@@ -6,7 +6,7 @@ import { House, Plus, ArrowUpRight, FilmSlate, Star, X } from "@phosphor-icons/r
 import "./mohen.css";
 import { MohenWorkspaceNavigation, useMohenNavigationCollapsed } from "./MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "./MohenRecordingControls";
-import { GlobalFavoriteAssets } from "../components/sidebar/GlobalFavoriteAssets";
+import { MohenInspiration } from "./MohenInspiration";
 import { startAutoRecordingOnOpen } from "./mohenRecording";
 import {
   projectDisplayName,
@@ -97,11 +97,12 @@ function MohenHome() {
   function open(p: Project, intent?: HomeChatIntent) {
     if (!setHomeChatIntent(p.id, intent) && intent) {
       setErr("无法传递对话选择，请检查浏览器会话存储后重试。");
-      return;
+      return false;
     }
     startAutoRecordingOnOpen(p.id);
     setStored(recentKey, [p.id, ...stored(recentKey).filter((x) => x !== p.id)].slice(0, 20));
     window.location.hash = buildProjectHash(p.id);
+    return true;
   }
   function favorite(id: string) {
     const next = favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id];
@@ -134,7 +135,7 @@ function MohenHome() {
         .toLowerCase()
         .includes(query.trim().toLowerCase());
   const shown = [...projects]
-    .filter((p) => filter(p) && (section !== "inspiration" || favorites.includes(p.id)))
+    .filter(filter)
     .sort(
       (a, b) =>
         (recent.indexOf(a.id) < 0 ? 1e6 : recent.indexOf(a.id)) -
@@ -272,17 +273,13 @@ function MohenHome() {
             </section>
           </>
         )}
-        {section !== "tools" ? (
+        {section === "home" ? (
           <section className="mohen-home-project-section">
             <div className="mohen-home-section-title">
               <div>
-                <span>{section === "inspiration" ? "SAVED / 收藏" : "WORKSPACE / 工作区"}</span>
-                <h2>{section === "inspiration" ? "我的灵感" : "最近项目"}</h2>
-                <p>
-                  {section === "inspiration"
-                    ? "收藏自己的作品，日后快速复用。"
-                    : "每一期视频是一份独立的工程，进入后可建立分段对话。"}
-                </p>
+                <span>WORKSPACE / 工作区</span>
+                <h2>最近项目</h2>
+                <p>每一期视频是一份独立的工程，进入后可建立分段对话。</p>
               </div>
               <span>{shown.length} 项</span>
             </div>
@@ -294,7 +291,7 @@ function MohenHome() {
               </p>
             ) : (
               <div className="mohen-project-grid">
-                {section === "home" && !query && !projects.length && (
+                {!query && !projects.length && (
                   <button
                     className="mohen-new-card"
                     onClick={() => {
@@ -344,15 +341,11 @@ function MohenHome() {
                     </div>
                   </article>
                 ))}
-                {!shown.length && (section === "inspiration" || query) && (
-                  <p className="mohen-home-empty">
-                    {query ? "没有匹配项目" : "点击首页项目卡片上的星标，即可收藏到灵感。"}
-                  </p>
-                )}
+                {!shown.length && query && <p className="mohen-home-empty">没有匹配项目</p>}
               </div>
             )}
           </section>
-        ) : (
+        ) : section === "tools" ? (
           <section className="mohen-home-project-section">
             <div className="mohen-home-section-title">
               <div>
@@ -362,8 +355,19 @@ function MohenHome() {
               </div>
             </div>
           </section>
+        ) : (
+          <MohenInspiration
+            projects={projects}
+            projectFavorites={favorites}
+            onFavoriteProject={favorite}
+            query={query}
+            onQueryChange={setQuery}
+            onOpenProject={open}
+            projectError={err}
+            projectsLoading={busy}
+            onRefreshProjects={() => void refresh()}
+          />
         )}
-        {section === "inspiration" && <GlobalFavoriteAssets query={query} />}
         {section === "home" && (
           <section className="mh-home-tools">
             <div className="mohen-home-section-title">
