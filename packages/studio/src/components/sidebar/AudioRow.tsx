@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { classifyWebAudioMediaRoute } from "@hyperframes/core/runtime/web-audio-route";
 import { ContextMenu } from "./AssetContextMenu";
-import { basename, getAudioSubtype, type CopyFeedback } from "./assetHelpers";
+import { basename, ext, filename, getAudioSubtype, type CopyFeedback } from "./assetHelpers";
 import { TIMELINE_ASSET_MIME } from "../../utils/timelineAssetDrop";
 import { usePlayerStore } from "../../player/store/playerStore";
 import { useAssetPreviewStore } from "../../utils/assetPreviewStore";
@@ -50,6 +50,11 @@ export function AudioRow({
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const animRef = useRef<number>(0);
   const name = basename(asset);
+  // Full filename (with extension) distinguishes same-stem files such as
+  // bgm.wav vs bgm.mp3 in tooltips / assistive labels; the visible format
+  // tag below does the same at a glance. Actions still key on `asset`.
+  const fullName = filename(asset);
+  const format = ext(asset);
   const subtype = getAudioSubtype(asset);
   const serveUrl = resolveMediaPreviewUrl(asset, projectId);
   const isCopied = copyFeedback?.path === asset && copyFeedback.ok;
@@ -216,7 +221,8 @@ export function AudioRow({
         onPointerUp={handlePointerUp}
         role="button"
         tabIndex={0}
-        aria-label={`${name}: open, drag to timeline, right-click for actions`}
+        title={fullName}
+        aria-label={`${fullName}: open, drag to timeline, right-click for actions`}
         onKeyDown={(e) => {
           // Only when the row itself is focused — keydowns bubbling from the
           // inner controls (play button) must keep their native activation.
@@ -248,7 +254,7 @@ export function AudioRow({
         }`}
       >
         <button
-          aria-label={playing ? `Pause preview of ${name}` : `Play preview of ${name}`}
+          aria-label={playing ? `Pause preview of ${fullName}` : `Play preview of ${fullName}`}
           aria-pressed={playing}
           className={`w-7 h-7 rounded-md shrink-0 flex items-center justify-center transition-colors active:scale-[0.95] ${
             playing
@@ -278,6 +284,7 @@ export function AudioRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span
+              title={fullName}
               className={`text-[12px] font-medium truncate ${used ? "text-panel-text-1" : "text-panel-text-3"}`}
             >
               {name}
@@ -285,6 +292,7 @@ export function AudioRow({
             {!playing && (
               <span className="text-[11px] text-panel-text-5 shrink-0">
                 {meta?.duration ? `${meta.duration}s · ` : ""}
+                {format ? `${format} · ` : ""}
                 {subtype}
               </span>
             )}

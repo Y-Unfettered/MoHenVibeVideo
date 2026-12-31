@@ -108,6 +108,23 @@ describe("AudioRow click behavior", () => {
     expect(useAssetPreviewStore.getState().previewAsset).toBe("assets/bgm.mp3");
   });
 
+  it("002B: same-stem WAV/MP3 rows are distinguishable by format, title and aria", () => {
+    const host = mount(
+      <>
+        <AudioRow {...rowProps} asset="assets/bgm.wav" used={false} />
+        <AudioRow {...rowProps} asset="assets/bgm.mp3" used={false} />
+      </>,
+    );
+    expect(host.textContent).toContain("WAV");
+    expect(host.textContent).toContain("MP3");
+    expect(host.querySelector('[title="bgm.wav"]')).not.toBeNull();
+    expect(host.querySelector('[title="bgm.mp3"]')).not.toBeNull();
+    expect(
+      host.querySelector('[aria-label="bgm.wav: open, drag to timeline, right-click for actions"]'),
+    ).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Play preview of bgm.mp3"]')).not.toBeNull();
+  });
+
   it.each([false, true])(
     "keeps the row action separate from its nested play button (used=%s)",
     (used) => {
@@ -117,7 +134,7 @@ describe("AudioRow click behavior", () => {
       usePlayerStore.getState().setSelectedElementId("other");
       useAssetPreviewStore.getState().setPreviewAsset("assets/other.mp3", "p1");
       const host = mount(<AudioRow {...rowProps} asset="assets/bgm.mp3" used={used} />);
-      const button = host.querySelector('button[aria-label="Play preview of bgm"]');
+      const button = host.querySelector('button[aria-label="Play preview of bgm.mp3"]');
       if (!button) throw new Error("Expected the inner preview button");
       const PointerCtor =
         (window as { PointerEvent?: typeof MouseEvent }).PointerEvent ?? MouseEvent;

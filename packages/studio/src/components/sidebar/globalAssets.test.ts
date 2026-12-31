@@ -8,6 +8,8 @@ import {
   normalizeGlobalAsset,
   RequestGuard,
   saveAssetToGlobal,
+  updateGlobalAssetMetadata,
+  parseTagsInput,
   uploadGlobalAssets,
 } from "./globalAssets";
 
@@ -19,12 +21,21 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("isGlobalWritablePath", () => {
-  it("only PNG/SVG are writable in the first batch", () => {
-    expect(isGlobalWritablePath("assets/logo.png")).toBe(true);
-    expect(isGlobalWritablePath("assets/icon.SVG")).toBe(true);
-    expect(isGlobalWritablePath("assets/clip.mp4")).toBe(false);
-    expect(isGlobalWritablePath("assets/bgm.mp3")).toBe(false);
-    expect(isGlobalWritablePath("assets/photo.jpg")).toBe(false);
+  it("second batch formats are writable", () => {
+    for (const f of [
+      "logo.png",
+      "icon.SVG",
+      "photo.jpg",
+      "photo.JPEG",
+      "a.webp",
+      "clip.mp4",
+      "c.webm",
+      "bgm.mp3",
+      "v.wav",
+    ])
+      expect(isGlobalWritablePath(`assets/${f}`)).toBe(true);
+    expect(isGlobalWritablePath("assets/font.woff2")).toBe(false);
+    expect(isGlobalWritablePath("assets/clip.mov")).toBe(false);
   });
 });
 
@@ -40,10 +51,43 @@ describe("normalizeGlobalAsset / filterGlobalAssets", () => {
     });
     expect(a).toMatchObject({ id: "g1", label: "logo.png", available: true, insertable: true });
     const b = normalizeGlobalAsset({ id: "g2", type: "video", name: "clip.mp4", available: false });
-    expect(b.insertable).toBe(false);
+    expect(b.insertable).toBe(true);
+    expect(b.kind).toBe("video");
+    expect(b.favorite).toBe(false); // legacy record without metadata
+    expect(b.tags).toEqual([]);
     expect(b.available).toBe(false);
     expect(filterGlobalAssets([a, b], "项目a").map((x) => x.id)).toEqual(["g1"]);
     expect(filterGlobalAssets([a, b], "clip").map((x) => x.id)).toEqual(["g2"]);
+  });
+
+  it("search includes tags; favorite/tag filters; parseTagsInput", () => {
+    const fav = normalizeGlobalAsset({
+      id: "g3",
+      type: "audio",
+      name: "bgm.mp3",
+      favorite: true,
+      tags: ["开场", "燃"],
+      durationSeconds: 12,
+    });
+    expect(fav.kind).toBe("audio");
+    expect(filterGlobalAssets([fav], "开场")).toHaveLength(1);
+    expect(filterGlobalAssets([fav], "", { favoritesOnly: true })).toHaveLength(1);
+    expect(filterGlobalAssets([fav], "", { tag: "燃" })).toHaveLength(1);
+    expect(filterGlobalAssets([fav], "", { tag: "静" })).toHaveLength(0);
+    expect(parseTagsInput("开场, 燃")).toEqual(["开场", "燃"]);
+  });
+
+  it("parseTagsInput keeps space-containing tags and all 20 tags, comma/newline only", () => {
+    const tags = ["motion graphics", ...Array.from({ length: 19 }, (_, i) => `tag ${i + 2}`)];
+    expect(tags).toHaveLength(20);
+    // Round-trip: opening the editor joins with ", " and saving unchanged
+    // must not split multi-word tags or drop tags 13-20.
+    expect(parseTagsInput(tags.join(", "))).toEqual(tags);
+    expect(parseTagsInput("motion graphics\n开场，燃, motion graphics")).toEqual([
+      "motion graphics",
+      "开场",
+      "燃",
+    ]);
   });
 });
 
@@ -94,6 +138,24 @@ describe("global assets API contract", () => {
     const init = fetchFn.mock.calls[0][1] as RequestInit;
     expect(init.method).toBe("POST");
     expect(init.body).toBeInstanceOf(FormData);
+  });
+
+  it("PATCH metadata sends favorite/tags and returns server record", async () => {
+    const fetchFn = vi.fn(async () =>
+      jsonResponse({ asset: { id: "g1", name: "a.png", favorite: true, tags: ["x"] } }),
+    );
+    const a = await updateGlobalAssetMetadata(
+      "g1",
+      { favorite: true, tags: ["x"] },
+      fetchFn as never,
+    );
+    expect(a.favorite).toBe(true);
+    expect(fetchFn.mock.calls[0][0]).toBe("/api/assets/global/g1/metadata");
+    expect((fetchFn.mock.calls[0][1] as RequestInit).method).toBe("PATCH");
+    const fail = vi.fn(async () => jsonResponse({ error: "保存失败" }, 500));
+    await expect(
+      updateGlobalAssetMetadata("g1", { favorite: true }, fail as never),
+    ).rejects.toThrow("保存失败");
   });
 
   it("non-2xx {error} surfaces as Chinese retryable message", async () => {

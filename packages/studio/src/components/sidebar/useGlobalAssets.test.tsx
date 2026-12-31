@@ -8,6 +8,10 @@ import {
   fetchGlobalAssets,
   normalizeGlobalAsset,
   saveAssetToGlobal,
+  updateGlobalAssetMetadata,
+  broadcastGlobalAsset,
+  GLOBAL_ASSET_METADATA_EVENT,
+  type GlobalAsset,
 } from "./globalAssets";
 
 vi.mock("./globalAssets", async (importOriginal) => ({
@@ -15,6 +19,7 @@ vi.mock("./globalAssets", async (importOriginal) => ({
   adoptGlobalAsset: vi.fn(),
   fetchGlobalAssets: vi.fn(),
   saveAssetToGlobal: vi.fn(),
+  updateGlobalAssetMetadata: vi.fn(),
 }));
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -229,4 +234,49 @@ it("action generation A → B → A during delayed adopt still invalidates it", 
   await act(async () => copy.resolve({ path: "assets/logo.png", reused: false }));
   expect(await request).toBeNull();
   expect(consume).not.toHaveBeenCalled();
+});
+
+describe("metadata sync", () => {
+  it("updateMetadata merges server record; same-id broadcast syncs other surface", async () => {
+    vi.mocked(fetchGlobalAssets).mockResolvedValue([asset]);
+    render();
+    await act(async () => {});
+    expect(state.assets[0].favorite).toBe(false);
+    const fav = { ...asset, favorite: true, tags: ["开场"] };
+    vi.mocked(updateGlobalAssetMetadata).mockResolvedValue(fav);
+    await act(async () => {
+      await state.updateMetadata("png", { favorite: true, tags: ["开场"] });
+    });
+    expect(state.assets[0].favorite).toBe(true);
+    // Home surface unfavorites same id -> workspace state follows.
+    await act(async () => broadcastGlobalAsset({ ...asset, favorite: false, tags: [] }));
+    expect(state.assets[0].favorite).toBe(false);
+    // Reload keeps server metadata.
+    vi.mocked(fetchGlobalAssets).mockResolvedValue([fav]);
+    await act(async () => state.reload());
+    await act(async () => {});
+    expect(state.assets[0].tags).toEqual(["开场"]);
+  });
+});
+
+it("002B: PATCH confirmed after project unmount still broadcasts the global record", async () => {
+  vi.mocked(fetchGlobalAssets).mockResolvedValue([asset]);
+  const patch = deferred<typeof asset>();
+  vi.mocked(updateGlobalAssetMetadata).mockReturnValue(patch.promise);
+  render();
+  await act(async () => {});
+  const seen: GlobalAsset[] = [];
+  const onMeta = (e: Event) => seen.push((e as CustomEvent<GlobalAsset>).detail);
+  window.addEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
+  let request!: Promise<unknown>;
+  act(() => {
+    request = state.updateMetadata("png", { favorite: true });
+  });
+  act(() => root?.unmount());
+  root = null;
+  const confirmed = { ...asset, favorite: true };
+  await act(async () => patch.resolve(confirmed));
+  window.removeEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
+  expect(await request).toBeNull();
+  expect(seen).toEqual([confirmed]);
 });

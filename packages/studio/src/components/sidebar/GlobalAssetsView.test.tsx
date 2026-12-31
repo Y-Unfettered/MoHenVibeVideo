@@ -33,7 +33,23 @@ const png = normalizeGlobalAsset({
   source: "项目A",
   previewUrl: "/preview/logo.png",
 });
-const mp4 = normalizeGlobalAsset({ id: "g2", type: "video", name: "clip.mp4" });
+const mp4 = normalizeGlobalAsset({
+  id: "g2",
+  type: "video",
+  name: "clip.mp4",
+  previewUrl: "/preview/clip.mp4",
+  durationSeconds: 12,
+});
+const gif = normalizeGlobalAsset({ id: "g4", type: "image", name: "anim.gif" });
+const mp3 = normalizeGlobalAsset({
+  id: "g5",
+  type: "audio",
+  name: "bgm.mp3",
+  previewUrl: "/preview/bgm.mp3",
+  favorite: true,
+  tags: ["开场"],
+  durationSeconds: 65,
+});
 const missing = normalizeGlobalAsset({
   id: "g3",
   type: "image",
@@ -127,12 +143,145 @@ describe("GlobalAssetsView actions", () => {
   });
 
   it("unsupported format and missing file are read-only with reasons", () => {
-    const host = mount(<GlobalAssetsView {...props({ assets: [mp4, missing] })} />);
+    const host = mount(<GlobalAssetsView {...props({ assets: [gif, missing] })} />);
     expect(host.textContent).toContain("暂未支持");
     expect(host.textContent).toContain("文件丢失");
-    for (const b of Array.from(host.querySelectorAll("button"))) {
+    for (const b of Array.from(
+      host.querySelectorAll<HTMLButtonElement>(".mh-global-actions button"),
+    )) {
       expect(b.disabled).toBe(true);
     }
+  });
+
+  it("video thumbnail does not autoplay; click preview has controls; audio preview too", async () => {
+    const host = mount(<GlobalAssetsView {...props({ assets: [mp4, mp3] })} />);
+    const thumb = host.querySelector("video")!;
+    expect(thumb.hasAttribute("autoplay")).toBe(false);
+    expect(thumb.getAttribute("preload")).toBe("metadata");
+    expect(host.textContent).toContain("00:12");
+    expect(host.textContent).toContain("01:05");
+    const card = Array.from(host.querySelectorAll(".mh-global-card"))[0] as HTMLElement;
+    await act(async () => card.click());
+    expect(host.querySelector(".mh-global-preview video")?.hasAttribute("controls")).toBe(true);
+    const audioCard = Array.from(host.querySelectorAll(".mh-global-card"))[1] as HTMLElement;
+    await act(async () => audioCard.click());
+    expect(host.querySelector(".mh-global-preview audio")?.hasAttribute("controls")).toBe(true);
+  });
+
+  it("favorite filter, tag filter and metadata callbacks", async () => {
+    const onUpdateMetadata = vi.fn(async () => undefined);
+    const host = mount(<GlobalAssetsView {...props({ assets: [png, mp3], onUpdateMetadata })} />);
+    await act(async () => button(host, "★ 收藏").click());
+    expect(host.textContent).toContain("bgm.mp3");
+    expect(host.textContent).not.toContain("logo.png");
+    await act(async () => button(host, "开场").click());
+    expect(host.textContent).toContain("bgm.mp3");
+    const star = host.querySelector('[aria-label="取消收藏 bgm.mp3"]') as HTMLButtonElement;
+    await act(async () => star.click());
+    expect(onUpdateMetadata).toHaveBeenCalledWith("g5", { favorite: false });
+  });
+
+  it("metadata error surfaces notice, no fake success", async () => {
+    const p = props({
+      assets: [mp3],
+      onUpdateMetadata: vi.fn(async () => {
+        throw new Error("保存失败，请重试");
+      }),
+    });
+    const host = mount(<GlobalAssetsView {...p} />);
+    const star = host.querySelector('[aria-label="取消收藏 bgm.mp3"]') as HTMLButtonElement;
+    await act(async () => star.click());
+    expect(p.onNotice).toHaveBeenCalledWith("保存失败，请重试", false);
+  });
+
+  it("verificationPending shows 等待验证, not 文件丢失, actions disabled, preview refresh", async () => {
+    const pendingAsset = normalizeGlobalAsset({
+      id: "g6",
+      type: "video",
+      name: "new.mp4",
+      available: false,
+      verificationPending: true,
+    });
+    const p = props({ assets: [pendingAsset] });
+    const host = mount(<GlobalAssetsView {...p} />);
+    expect(host.textContent).toContain("等待验证");
+    expect(host.textContent).not.toContain("文件丢失");
+    for (const b of Array.from(host.querySelectorAll(".mh-global-actions button")))
+      expect((b as HTMLButtonElement).disabled).toBe(true);
+    const card = host.querySelector(".mh-global-card") as HTMLElement;
+    await act(async () => card.click());
+    await act(async () => button(host, "刷新").click());
+    expect(p.onRetry).toHaveBeenCalled();
+  });
+
+  it("002B: no favorites -> ★ filter keeps controls reachable, 清空筛选 recovers", async () => {
+    const host = mount(<GlobalAssetsView {...props({ assets: [png] })} />);
+    await act(async () => button(host, "★ 收藏").click());
+    expect(host.textContent).toContain("还没有收藏的全局资产");
+    // Filter bar must not vanish with the empty result.
+    expect(button(host, "全部")).toBeTruthy();
+    expect(button(host, "★ 收藏")).toBeTruthy();
+    await act(async () => button(host, "清空筛选").click());
+    expect(host.textContent).toContain("logo.png");
+  });
+
+  it("002B: unfavoriting the last favorite keeps filters reachable", async () => {
+    const p = props({ assets: [mp3] });
+    const host = mount(<GlobalAssetsView {...p} />);
+    await act(async () => button(host, "★ 收藏").click());
+    expect(host.textContent).toContain("bgm.mp3");
+    act(() => root?.render(<GlobalAssetsView {...p} assets={[{ ...mp3, favorite: false }]} />));
+    expect(host.textContent).toContain("还没有收藏的全局资产");
+    await act(async () => button(host, "全部").click());
+    expect(host.textContent).toContain("bgm.mp3");
+  });
+
+  it("002B: pending preview refreshes to the same id's available record without reselecting", async () => {
+    const pendingAsset = normalizeGlobalAsset({
+      id: "g6",
+      type: "video",
+      name: "new.mp4",
+      available: false,
+      verificationPending: true,
+    });
+    const p = props({ assets: [pendingAsset] });
+    const host = mount(<GlobalAssetsView {...p} />);
+    const card = host.querySelector(".mh-global-card") as HTMLElement;
+    await act(async () => card.click());
+    expect(host.querySelector(".mh-global-preview")?.textContent).toContain("等待验证");
+    const ready = normalizeGlobalAsset({
+      id: "g6",
+      type: "video",
+      name: "new.mp4",
+      previewUrl: "/preview/new.mp4",
+    });
+    act(() => root?.render(<GlobalAssetsView {...p} assets={[ready]} />));
+    expect(host.querySelector(".mh-global-preview video")).toBeTruthy();
+    expect(host.querySelector(".mh-global-preview")?.textContent).not.toContain("等待验证");
+    // Deleted record clears the preview safely.
+    act(() => root?.render(<GlobalAssetsView {...p} assets={[png]} />));
+    expect(host.querySelector(".mh-global-preview")).toBeNull();
+  });
+
+  it("002B: tag editor round-trips space tags and >=13 tags; server error keeps draft", async () => {
+    const tags = ["motion graphics", ...Array.from({ length: 14 }, (_, i) => `tag ${i + 2}`)];
+    const tagged = { ...png, tags };
+    const onUpdateMetadata = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("标签不合法，请修改后重试"))
+      .mockResolvedValue(undefined);
+    const host = mount(<GlobalAssetsView {...props({ assets: [tagged], onUpdateMetadata })} />);
+    await act(async () => button(host, "编辑标签").click());
+    const input = host.querySelector("input") as HTMLInputElement;
+    expect(input.value).toContain("motion graphics");
+    await act(async () => button(host, "保存").click());
+    expect(onUpdateMetadata).toHaveBeenCalledWith("g1", { tags });
+    // Draft retained with the server error for correction/retry.
+    expect(host.querySelector("input")).toBeTruthy();
+    expect(host.textContent).toContain("标签不合法，请修改后重试");
+    await act(async () => button(host, "保存").click());
+    expect(onUpdateMetadata).toHaveBeenCalledTimes(2);
+    expect(host.querySelector("input")).toBeNull();
   });
 
   it("pending locks repeat clicks", () => {

@@ -16,6 +16,7 @@ import {
 import "./mohen.css";
 import { MohenWorkspaceNavigation, useMohenNavigationCollapsed } from "./MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "./MohenRecordingControls";
+import { GlobalFavoriteAssets } from "../components/sidebar/GlobalFavoriteAssets";
 import { startAutoRecordingOnOpen } from "./mohenRecording";
 import {
   projectDisplayName,
@@ -389,6 +390,7 @@ function MohenHome() {
             </div>
           </section>
         )}
+        {section === "inspiration" && <GlobalFavoriteAssets query={query} />}
         {section === "home" && (
           <section className="mh-home-tools">
             <div className="mohen-home-section-title">

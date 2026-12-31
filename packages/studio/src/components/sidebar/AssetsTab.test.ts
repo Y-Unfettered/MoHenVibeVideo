@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterByUsage, countUsage, deriveUsedPaths } from "./AssetsTab";
+import { filterByUsage, countUsage, deriveUsedPaths, matchesAssetSearch } from "./AssetsTab";
 import { truncateMiddle, formatDuration } from "./assetHelpers";
 import { globalAssetRows } from "./GlobalAssetsView";
 
@@ -22,6 +22,33 @@ describe("filterByUsage", () => {
   it("treats everything as unused when nothing is referenced", () => {
     expect(filterByUsage(assets, new Set(), "used")).toEqual([]);
     expect(filterByUsage(assets, new Set(), "unused")).toEqual(assets);
+  });
+});
+
+describe("matchesAssetSearch (002B full filename)", () => {
+  const pool = ["assets/小帧-角色.svg", "assets/bgm.wav", "assets/bgm.mp3", "assets/logo.png"];
+
+  it("matches the complete filename including extension", () => {
+    expect(pool.filter((a) => matchesAssetSearch(a, "小帧-角色.svg"))).toEqual([
+      "assets/小帧-角色.svg",
+    ]);
+    expect(pool.filter((a) => matchesAssetSearch(a, ".svg"))).toEqual(["assets/小帧-角色.svg"]);
+  });
+
+  it("distinguishes same-stem files by extension", () => {
+    expect(pool.filter((a) => matchesAssetSearch(a, "bgm.wav"))).toEqual(["assets/bgm.wav"]);
+    expect(pool.filter((a) => matchesAssetSearch(a, "bgm.mp3"))).toEqual(["assets/bgm.mp3"]);
+    expect(pool.filter((a) => matchesAssetSearch(a, "bgm"))).toEqual([
+      "assets/bgm.wav",
+      "assets/bgm.mp3",
+    ]);
+  });
+
+  it("keeps short-name and description matching, case-insensitively", () => {
+    expect(matchesAssetSearch("assets/Logo.PNG", "logo")).toBe(true);
+    expect(matchesAssetSearch("assets/logo.png", "brand mark", "Brand mark v2")).toBe(true);
+    expect(matchesAssetSearch("assets/logo.png", "missing")).toBe(false);
+    expect(matchesAssetSearch("assets/logo.png", "  ")).toBe(true);
   });
 });
 
