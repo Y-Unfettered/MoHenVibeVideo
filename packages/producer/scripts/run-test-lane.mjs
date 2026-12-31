@@ -17,11 +17,14 @@ const tests = discoverProducerTests().filter(
 
 const noNetwork = new URL("./no-network.mjs", import.meta.url);
 const unit = lane === "unit";
+// Node 22+ can route HTTP through an environment proxy before the DNS guard
+// runs. Unit tests must remain offline regardless of the host proxy settings.
+const offlineEnv = unit ? { NODE_USE_ENV_PROXY: "0" } : {};
 
 function run(args, env = {}) {
   const result = spawnSync("bun", args, {
     cwd: PRODUCER_ROOT,
-    env: { ...process.env, HYPERFRAMES_TEST_LANE: lane, ...env },
+    env: { ...process.env, ...offlineEnv, HYPERFRAMES_TEST_LANE: lane, ...env },
     stdio: "inherit",
   });
   if (result.error) throw result.error;
