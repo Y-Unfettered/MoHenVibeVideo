@@ -148,6 +148,9 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
               context: body.context,
               ...(body.provider !== undefined ? { provider: body.provider } : {}),
               ...(body.cloudConsent === true ? { cloudConsent: true } : {}),
+              ...(body.provider === "sensenova" && body.projectApproval === true
+                ? { projectApproval: true }
+                : {}),
               ...(body.model !== undefined ? { model: body.model } : {}),
               ...(body.reasoningEffort !== undefined
                 ? { reasoningEffort: body.reasoningEffort }
