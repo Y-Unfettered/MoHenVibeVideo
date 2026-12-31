@@ -8,10 +8,20 @@ import type { ProjectHistory, HistoryWindow } from "../history/projectHistory.js
 import type { ResolvedProject } from "../types.js";
 import {
   recordAgentTrace,
+  recordAcpTrace,
+  recordAcpMessage,
   interruptOpenTrace,
   validAgentTrace,
   type AgentTraceLog,
 } from "./mohenAgentTrace.js";
+import {
+  findWorkBuddy,
+  probeWorkBuddy,
+  startWorkBuddyRun,
+  WorkBuddyFailure,
+  type WorkBuddyLaunch,
+  type WorkBuddyProbe,
+} from "./mohenWorkBuddyAgent.js";
 
 import {
   discoverCodexModels,
@@ -19,14 +29,18 @@ import {
   validModelSettings,
   type AgentModelCatalog,
   type AgentModelSettings,
+  type AgentProvider,
 } from "./mohenCodexModels.js";
 
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
 };
+export type { AgentProvider };
+export type AgentProviderStatus = AgentStatus & { id: AgentProvider; label: string };
 export type AgentRun = AgentTraceLog &
   AgentModelSettings & {
+    provider?: AgentProvider;
     id: string;
     chatId: string;
     instruction: string;
@@ -39,6 +53,7 @@ export type AgentRun = AgentTraceLog &
     finishedAt?: string;
   };
 export type AgentRequest = AgentModelSettings & {
+  provider?: AgentProvider;
   id: string;
   chatId: string;
   instruction: string;
@@ -142,7 +157,7 @@ export function codexArgs(
     "-",
   ];
 }
-function promptFor(request: AgentRequest, skill: string, resume: boolean): string {
+function promptFor(request: AgentRequest, skill: string, resume: boolean, provider: AgentProvider = "codex"): string {
   const context = { ...request.context };
   if (resume) {
     delete context.messages;
@@ -151,7 +166,7 @@ function promptFor(request: AgentRequest, skill: string, resume: boolean): strin
   // Context is the user's current conversation only. Assets and source anchors are
   // project-relative references, not executable parameters.
   return [
-    "你是 MoHen Studio 当前项目的 Codex 视频制作 Agent。使用中文回答。",
+    `你是 MoHen Studio 当前项目的 ${provider === "workbuddy" ? "WorkBuddy" : "Codex"} 视频制作 Agent。使用中文回答。`,
     "任务模式：内容创作，而非软件开发。即便修改 HyperFrames 的 HTML/CSS/JS、GSAP 动画等代码，也是在创作当前视频，不是开发 MoHen Studio 本身。不要调用 dev-workflow 或套用开发六步法，不创建开发任务文档、看板、文件占用登记、开发 Git 分支或开发归档。",
     "仅当用户明确要求在当前视频项目内做可逆创作修改时，直接执行、预览检查、必要时迭代，再简洁汇报；无需为每个小步骤重复确认。普通问答只回答，关键创作意图不明确时再询问。若用户要求开发工作台或系统、跨项目修改、删除项目、安装软件或对外发布，停止并说明需要在独立开发会话或获得对应授权后处理；本模式不扩大权限。",
     "工作目录是本视频项目。仅修改本项目需要修改的创作文件；不要更改 mohen-workspace.json、.hyperframes、配置/凭证、其他项目或外部文件。不要自行安装程序、发布文件、删除项目或请求扩大权限。",
@@ -162,8 +177,9 @@ function promptFor(request: AgentRequest, skill: string, resume: boolean): strin
 }
 
 export interface MohenCodexAgent {
-  status(): Promise<AgentStatus>;
-  models(): Promise<AgentModelCatalog>;
+  status(provider?: AgentProvider): Promise<AgentStatus>;
+  models(provider?: AgentProvider): Promise<AgentModelCatalog>;
+  providers(): Promise<AgentProviderStatus[]>;
   list(project: ResolvedProject, chatId: string): AgentRun[];
   start(
     project: ResolvedProject,
@@ -180,6 +196,8 @@ export function createMohenCodexAgent({
   skillPath,
   enabled,
   locate = findCodex,
+  locateWorkBuddy = findWorkBuddy,
+  workBuddyConfigDir,
   spawnProcess = spawn,
   registeredCoreHosted = process.platform === "win32" &&
     process.env.CODEX_WINDOWS_REGISTERED_CORE === "1",
@@ -189,15 +207,26 @@ export function createMohenCodexAgent({
   skillPath: string;
   enabled: boolean;
   locate?: () => Launch | null;
+  locateWorkBuddy?: () => WorkBuddyLaunch | null;
+  workBuddyConfigDir?: string;
   spawnProcess?: typeof spawn;
   registeredCoreHosted?: boolean;
 }): MohenCodexAgent {
   const active = new Map<
     string,
-    { run: AgentRun; child?: ChildProcessWithoutNullStreams; cancel: boolean; scope: Scope }
+    {
+      run: AgentRun;
+      child?: ChildProcessWithoutNullStreams;
+      cancel: boolean;
+      scope: Scope;
+      cancelRun?: () => void;
+    }
   >();
+  const wbConfigDir = workBuddyConfigDir ?? join(stateDir, "workbuddy-profile");
+  const wbProbeDir = join(stateDir, "workbuddy-probe");
   let modelCache: { until: number; promise: Promise<AgentModelCatalog> } | undefined;
   let statusCache: { until: number; promise: Promise<AgentStatus> } | undefined;
+  let workBuddyCache: { until: number; promise: Promise<WorkBuddyProbe> } | undefined;
 
   function scopeFor(project: ResolvedProject): Scope {
     try {
@@ -252,7 +281,10 @@ export function createMohenCodexAgent({
             typeof r.activity !== "string" ||
             !runStates.has(r.state) ||
             (r.error !== undefined && typeof r.error !== "string") ||
-            (r.sessionId !== undefined && !uuid.test(r.sessionId)) ||
+            (r.provider !== undefined && r.provider !== "codex" && r.provider !== "workbuddy") ||
+            (r.sessionId !== undefined &&
+              (typeof r.sessionId !== "string" ||
+                !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(r.sessionId))) ||
             !validModelSettings(r) ||
             !validAgentTrace(r),
         )
@@ -292,7 +324,7 @@ export function createMohenCodexAgent({
     else data.runs[index] = run;
     save(scope, data);
   }
-  async function status(): Promise<AgentStatus> {
+  async function codexStatus(): Promise<AgentStatus> {
     if (!enabled)
       return {
         state: "disabled",
@@ -342,8 +374,8 @@ export function createMohenCodexAgent({
     statusCache = { until: Date.now() + 5000, promise };
     return promise;
   }
-  async function models(): Promise<AgentModelCatalog> {
-    const ready = await status();
+  async function codexModels(): Promise<AgentModelCatalog> {
+    const ready = await codexStatus();
     if (ready.state !== "ready") return unavailableModelCatalog(ready.message);
     const launch = locate();
     if (!launch) return unavailableModelCatalog("未检测到 Codex CLI。");
@@ -352,8 +384,48 @@ export function createMohenCodexAgent({
     modelCache = { until: Date.now() + 30_000, promise };
     return promise;
   }
-  function kill(entry: { child?: ChildProcessWithoutNullStreams; cancel: boolean }) {
+  function workBuddyProbe(): Promise<WorkBuddyProbe> {
+    if (!enabled)
+      return Promise.resolve({
+        status: {
+          state: "disabled",
+          message: "本机 Agent 尚未启用。仅用于可信本地项目。停止工作台后运行 bun run studio:agent。",
+        },
+        catalog: unavailableModelCatalog("本机 Agent 尚未启用。"),
+      });
+    if (workBuddyCache && workBuddyCache.until > Date.now()) return workBuddyCache.promise;
+    const promise = probeWorkBuddy({
+      launch: locateWorkBuddy(),
+      configDir: wbConfigDir,
+      probeDir: wbProbeDir,
+      spawnProcess,
+    });
+    workBuddyCache = { until: Date.now() + 15_000, promise };
+    return promise;
+  }
+  async function status(provider: AgentProvider = "codex"): Promise<AgentStatus> {
+    return provider === "workbuddy" ? (await workBuddyProbe()).status : codexStatus();
+  }
+  async function models(provider: AgentProvider = "codex"): Promise<AgentModelCatalog> {
+    return provider === "workbuddy" ? (await workBuddyProbe()).catalog : codexModels();
+  }
+  async function providers(): Promise<AgentProviderStatus[]> {
+    const [codex, workbuddy] = await Promise.all([codexStatus(), status("workbuddy")]);
+    return [
+      { id: "codex", label: "Codex", ...codex },
+      { id: "workbuddy", label: "WorkBuddy", ...workbuddy },
+    ];
+  }
+  function kill(entry: {
+    child?: ChildProcessWithoutNullStreams;
+    cancel: boolean;
+    cancelRun?: () => void;
+  }) {
     entry.cancel = true;
+    if (entry.cancelRun) {
+      entry.cancelRun();
+      return;
+    }
     const child = entry.child;
     if (!child?.pid) return;
     if (process.platform === "win32") {
@@ -384,8 +456,12 @@ export function createMohenCodexAgent({
     request: AgentRequest,
     history?: ProjectHistory | null,
   ): Promise<AgentRun> {
-    if (!enabled) throw new AgentFailure(503, "请先启用本机 Codex Agent。");
-    if (registeredCoreHosted) throw new AgentFailure(503, registeredCoreMessage);
+    const provider: AgentProvider = request.provider ?? "codex";
+    if (provider !== "codex" && provider !== "workbuddy")
+      throw new AgentFailure(400, "Agent provider 无效。");
+    if (!enabled) throw new AgentFailure(503, "请先启用本机 Agent。");
+    if (provider === "codex" && registeredCoreHosted)
+      throw new AgentFailure(503, registeredCoreMessage);
     if (
       !uuid.test(request.id) ||
       !validChat(request.chatId) ||
@@ -402,6 +478,7 @@ export function createMohenCodexAgent({
       if (
         existing.chatId !== request.chatId ||
         existing.instruction !== request.instruction ||
+        (existing.provider ?? "codex") !== provider ||
         existing.model !== request.model ||
         existing.reasoningEffort !== request.reasoningEffort
       )
@@ -413,13 +490,14 @@ export function createMohenCodexAgent({
     if (active.has(scope.dir))
       throw new AgentFailure(409, "该项目已有 Agent 正在执行，请等待或停止它。");
     const run: AgentRun = {
+      provider,
       id: request.id,
       chatId: request.chatId,
       instruction: request.instruction,
       createdAt: new Date().toISOString(),
       state: "running",
       output: "",
-      activity: "正在启动 Codex…",
+      activity: provider === "workbuddy" ? "正在启动 WorkBuddy…" : "正在启动 Codex…",
       trace: [],
       ...(request.model !== undefined ? { model: request.model } : {}),
       ...(request.reasoningEffort !== undefined
@@ -431,18 +509,30 @@ export function createMohenCodexAgent({
       child?: ChildProcessWithoutNullStreams;
       cancel: boolean;
       scope: Scope;
+      cancelRun?: () => void;
     };
     active.set(scope.dir, entry);
     let window: HistoryWindow | undefined;
     try {
-      const ready = await status();
+      const ready = await status(provider);
       if (ready.state !== "ready") throw new AgentFailure(503, ready.message);
-      const launch = locate();
-      if (!launch || scopeFor(project).key !== scope.key)
-        throw new AgentFailure(409, "项目或 Codex 已变化，请重试。");
+      const launch = provider === "codex" ? locate() : null;
+      const workBuddyLaunch = provider === "workbuddy" ? locateWorkBuddy() : null;
+      if (
+        (provider === "codex" && !launch) ||
+        (provider === "workbuddy" && !workBuddyLaunch) ||
+        scopeFor(project).key !== scope.key
+      )
+        throw new AgentFailure(409, "项目或 Agent CLI 已变化，请重试。");
       // If the picker already discovered this explicit model, enforce its
       // advertised options. An unlisted custom ID is still verified by Codex.
-      if (request.model && request.reasoningEffort && modelCache && modelCache.until > Date.now()) {
+      if (
+        provider === "codex" &&
+        request.model &&
+        request.reasoningEffort &&
+        modelCache &&
+        modelCache.until > Date.now()
+      ) {
         const catalog = await modelCache.promise;
         const model = catalog.models.find((item) => item.id === request.model);
         if (model && !model.reasoningEfforts.includes(request.reasoningEffort))
@@ -450,17 +540,118 @@ export function createMohenCodexAgent({
       }
       if (!history) throw new AgentFailure(503, "项目历史不可用，不能安全启动 Agent。");
       window = await history.beginWindow(
-        { kind: "agent", name: "Codex" },
-        "Codex · " + request.instruction.slice(0, 60),
+        { kind: "agent", name: provider === "workbuddy" ? "WorkBuddy" : "Codex" },
+        (provider === "workbuddy" ? "WorkBuddy · " : "Codex · ") +
+          request.instruction.slice(0, 60),
         { idleMs: 600000 },
       );
       if (entry.cancel) throw new AgentFailure(409, "任务已取消。");
       const previous = data.runs
         .slice()
         .reverse()
-        .find((r) => r.chatId === request.chatId && r.state === "completed" && r.sessionId);
+        .find(
+          (r) =>
+            r.chatId === request.chatId &&
+            (r.provider ?? "codex") === provider &&
+            r.state === "completed" &&
+            r.sessionId,
+        );
       const session = previous?.sessionId;
       persist(scope, run);
+      if (provider === "workbuddy") {
+        if (!workBuddyLaunch) throw new AgentFailure(409, "WorkBuddy CLI 已变化，请重试。");
+        let persistTimer: NodeJS.Timeout | undefined;
+        const schedulePersist = () => {
+          if (persistTimer) return;
+          persistTimer = setTimeout(() => {
+            persistTimer = undefined;
+            try {
+              persist(scope, run);
+            } catch {
+              run.error = "无法保存 Agent 记录，已请求停止以保护项目。";
+              kill(entry);
+            }
+          }, 250);
+          persistTimer.unref();
+        };
+        const handle = startWorkBuddyRun({
+          launch: workBuddyLaunch,
+          configDir: wbConfigDir,
+          projectDir: scope.dir,
+          prompt: promptFor(request, skillPath, !!session, provider),
+          settings: request,
+          previousSessionId: session,
+          spawnProcess,
+          callbacks: {
+            onSession(sessionId) {
+              run.sessionId = sessionId;
+              schedulePersist();
+            },
+            onText(text) {
+              run.output = bounded(run.output + text);
+              schedulePersist();
+            },
+            onActivity(activity) {
+              run.activity = activity;
+              schedulePersist();
+            },
+            onUpdate(params) {
+              if (recordAcpTrace(run, params, scope.dir)) schedulePersist();
+            },
+            onPermissionRejected() {
+              run.activity = "WorkBuddy 请求了未授权操作，已拒绝";
+              schedulePersist();
+            },
+          },
+        });
+        entry.cancelRun = handle.cancel;
+        const deadline = setTimeout(() => {
+          run.error = "运行超过 20 分钟，已要求停止。";
+          kill(entry);
+        }, 20 * 60_000);
+        deadline.unref();
+        void handle.done
+          .then(async () => {
+            run.state = entry.cancel ? "cancelled" : "completed";
+            run.activity = run.state === "completed" ? "回复完成" : "已停止";
+            if (run.state === "completed") recordAcpMessage(run, run.output);
+          })
+          .catch(async (error: unknown) => {
+            const cancelled =
+              entry.cancel ||
+              (error instanceof WorkBuddyFailure && error.kind === "cancelled");
+            run.state = cancelled ? "cancelled" : "failed";
+            run.activity = cancelled
+              ? "已停止"
+              : error instanceof WorkBuddyFailure && error.kind === "permission"
+                ? "需要授权，未完成"
+                : "执行失败";
+            if (!cancelled)
+              run.error ??=
+                error instanceof WorkBuddyFailure
+                  ? error.message
+                  : "WorkBuddy 执行失败；请检查本机 CLI、登录、网络、权限及项目文件。";
+          })
+          .finally(async () => {
+            clearTimeout(deadline);
+            if (persistTimer) clearTimeout(persistTimer);
+            run.finishedAt = new Date().toISOString();
+            interruptOpenTrace(run);
+            try {
+              await window?.close();
+            } catch {
+              run.error = "项目历史保存失败，请检查修改后手动备份。";
+              if (run.state === "completed") run.state = "failed";
+            }
+            try {
+              persist(scope, run);
+            } finally {
+              if (active.get(scope.dir) === entry) active.delete(scope.dir);
+            }
+          });
+        return run;
+      }
+      if (!launch) throw new AgentFailure(409, "Codex CLI 已变化，请重试。");
       const child = spawnProcess(
         launch.command,
         [...launch.prefix, ...codexArgs(session, scope.dir, request)],
@@ -592,7 +783,7 @@ export function createMohenCodexAgent({
       child.stdin.end(promptFor(request, skillPath, !!session), "utf8");
       return run;
     } catch (e) {
-      if (entry.child) kill(entry);
+      if (entry.child || entry.cancelRun) kill(entry);
       await window?.close().catch(() => {});
       if (active.get(scope.dir) === entry) active.delete(scope.dir);
       throw e;
@@ -601,6 +792,7 @@ export function createMohenCodexAgent({
   return {
     status,
     models,
+    providers,
     list(project, chatId) {
       if (!validChat(chatId)) throw new AgentFailure(400, "对话 ID 无效。");
       const scope = scopeFor(project);

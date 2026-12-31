@@ -11,8 +11,11 @@ export type AgentModel = {
   reasoningEfforts: ReasoningEffort[];
   defaultReasoningEffort?: ReasoningEffort;
 };
+export type AgentProvider = "codex" | "workbuddy";
+export const validAgentProvider = (value: unknown): value is AgentProvider =>
+  value === "codex" || value === "workbuddy";
 export type AgentModelCatalog = {
-  source: "codex" | "unavailable";
+  source: AgentProvider | "unavailable";
   models: AgentModel[];
   message?: string;
 };
@@ -21,7 +24,11 @@ export type AgentModelCatalog = {
 // Unknown but syntactically valid IDs may be explicitly selected; CLI verifies
 // actual availability. The app-server catalog is not an entitlement check.
 export const validModelId = (value: unknown): value is string =>
-  typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\s\S])/.test(value);
+  typeof value === "string" &&
+  /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value) &&
+  !value.includes("://") &&
+  !value.includes("..") &&
+  !value.endsWith("/");
 export const validReasoningEffort = (value: unknown): value is ReasoningEffort =>
   reasoningEfforts.includes(value as ReasoningEffort);
 export const validModelSettings = (value: { model?: unknown; reasoningEffort?: unknown }) =>
