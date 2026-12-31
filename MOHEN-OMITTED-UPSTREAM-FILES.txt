@@ -802,12 +802,8 @@ packages/cli/src/commands/__fixtures__/rotated-portrait.mp4
 packages/cli/src/commands/__fixtures__/silent.mp4
 packages/cli/src/commands/__fixtures__/square.mp4
 packages/cli/src/commands/__fixtures__/three-four.mp4
-packages/engine/src/utils/__fixtures__/lying-container/honest.mp4
-packages/engine/src/utils/__fixtures__/lying-container/lying.mp4
-packages/engine/src/utils/__fixtures__/lying-container/overclaim.aac
 packages/player/tests/perf/fixtures/10-video-grid/sample.mp4
 packages/player/tests/perf/fixtures/sealed-audio-bare/tone.m4a
-packages/player/tests/perf/fixtures/sealed-audio/tone.m4a
 packages/producer/tests/animejs-adapter/output/compiled.html
 packages/producer/tests/animejs-adapter/output/output.mp4
 packages/producer/tests/audio-mux-parity/output/compiled.html
@@ -1066,10 +1062,6 @@ packages/producer/tests/wysiwyg-subcomp-css/output/output.mp4
 packages/studio/tests/e2e/fixtures/aroll-backdrop/assets/aroll.mp4
 packages/studio/tests/e2e/fixtures/design-panel-qa/assets/test.mp4
 packages/studio/tests/e2e/fixtures/fade-handles/assets/tone.wav
-packages/studio/tests/e2e/fixtures/graded-video-transitions/assets/blue.mp4
-packages/studio/tests/e2e/fixtures/graded-video-transitions/assets/green.mp4
-packages/studio/tests/e2e/fixtures/graded-video-transitions/assets/red.mp4
-packages/studio/tests/fixtures/clip-600s.webm
 registry/blocks/apple-money-count/assets/sfx-production.wav
 registry/blocks/blue-sweater-intro-video/assets/sfx/integrated-melodic-tech-mix.wav
 registry/blocks/nyc-paris-flight/assets/sfx-mix.wav
@@ -1095,7 +1087,6 @@ skills/media-use/audio/assets/sfx/whoosh-short.mp3
 skills/media-use/audio/assets/sfx/whoosh.mp3
 
 # Upstream LFS pointer-only test assets (not actual files; excluded from Git upload)
-packages/producer/tests/hdr-regression/src/hdr-photo-pq.png
 packages/producer/tests/heygen-promo-preview-assets/src/feature-strip.png
 packages/producer/tests/heygen-promo-preview-assets/src/hero-prism.png
 packages/producer/tests/heygen-promo-preview-assets/src/heygen-homepage.png
