@@ -56,6 +56,19 @@ let input="";process.stdin.setEncoding("utf8");process.stdin.on("data",s=>input+
 if(!input.includes("任务模式：内容创作，而非软件开发")||!input.includes("不要调用 dev-workflow")||!input.includes("本模式不扩大权限")||!input.includes("普通问答只回答"))process.exit(13);
 const p=JSON.parse(input.split("\\n\\n").at(-1));const emit=(x)=>console.log(JSON.stringify(x));
 emit({type:"thread.started",thread_id:thread});emit({type:"turn.started"});
+if(p.instruction==="trace-test"){
+emit({type:"item.completed",item:{id:"s1",type:"agent_message",text:"先检查标题"}});
+emit({type:"item.started",item:{id:"c1",type:"command_execution",command:"Get-Content index.html",status:"in_progress"}});
+emit({type:"item.updated",item:{id:"c1",type:"command_execution",command:"Get-Content index.html",aggregated_output:"PRIVATE_STDOUT",status:"in_progress"}});
+emit({type:"item.completed",item:{id:"c1",type:"command_execution",command:"Get-Content index.html",exit_code:0,status:"completed",aggregated_output:"PRIVATE_STDOUT"}});
+emit({type:"item.completed",item:{id:"r1",type:"reasoning",text:"PRIVATE_REASONING"}});
+emit({type:"item.started",item:{id:"f1",type:"file_change",status:"in_progress",changes:[{path:"index.html",kind:"update"}]}});
+fs.writeFileSync("index.html","trace-test");
+emit({type:"item.completed",item:{id:"f1",type:"file_change",status:"completed",changes:[{path:"index.html",kind:"update"}]}});
+emit({type:"item.completed",item:{id:"s2",type:"agent_message",text:"已修改标题"}});
+setTimeout(()=>emit({type:"turn.completed"}),50);return;
+}
+
 emit({type:"item.started",item:{type:"command_execution"}});
 if(p.instruction==="hold"){setInterval(()=>{},1000);return;}
 if(p.instruction==="sandbox-refusal"){emit({type:"item.completed",item:{type:"command_execution",aggregated_output:"registered Core process has no package identity",exit_code:-1}});setInterval(()=>{},1000);return;}
@@ -198,6 +211,20 @@ describe("MoHen Codex local runner", () => {
     expect(run.state).toBe("failed");
     expect(run.error).toContain("Windows");
     expect(readFileSync(join(f.a.dir, "index.html"), "utf8")).toBe("before");
+  });
+  it("persists real public JSONL tool chronology across reload without raw output or reasoning", async () => {
+    const f = fixture();
+    await f.agent.start(f.a, f.req("main", "trace-test"), f.history);
+    const run = (await f.done(f.agent, f.a, "main")).at(-1)!;
+    expect(run.trace?.map((x) => x.kind)).toEqual(["message", "command", "files", "message"]);
+    expect(run.output).toBe("先检查标题\n\n已修改标题");
+    expect(JSON.stringify(run)).not.toContain("PRIVATE_STDOUT");
+    expect(JSON.stringify(run)).not.toContain("PRIVATE_REASONING");
+    expect(run.trace?.[1]).toMatchObject({ state: "finished", exitCode: 0 });
+    const reopened = f.make();
+    cleanups.push(() => reopened.close());
+    expect(reopened.list(f.a, "main").at(-1)?.trace).toEqual(run.trace);
+    expect(reopened.list(f.a, "other")).toEqual([]);
   });
   it("never starts a writer without native project history", async () => {
     const f = fixture();

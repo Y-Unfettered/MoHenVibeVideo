@@ -28,6 +28,7 @@ import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
 import { matchesMohenChatTarget, projectDisplayName } from "./mohenHomeChatNavigation";
 import { MohenProjectTitleContext } from "./MohenWorkspaceNavigation";
 import { useMohenAgent, startAgentRun, stopAgentRun, runningAgentRun } from "./mohenAgentClient";
+import { MohenAgentTimeline } from "./MohenAgentTimeline";
 import "./mohen-agent.css";
 import "./mohen-v12-1-chat.css";
 import "./mohen.css";
@@ -387,21 +388,7 @@ function MohenPanel() {
                 ))}
               <p>{run.instruction}</p>
             </article>
-            <article className="mohen-agent-response" aria-live="polite">
-              <small>Codex · {run.activity}</small>
-              {run.output && <p>{run.output}</p>}
-              {runningAgentRun(run) && (
-                <div className="mohen-agent-running">
-                  <i />
-                  正在本机执行
-                </div>
-              )}
-              {run.error && (
-                <p role="alert" className="mohen-agent-error">
-                  {run.error}
-                </p>
-              )}
-            </article>
+            <MohenAgentTimeline run={run} />
           </div>
         ))}
         {agent.error && agent.status?.state === "ready" && (

@@ -6,12 +6,18 @@ import { createInterface } from "node:readline";
 import { replaceFileAtomically } from "@hyperframes/core/atomic-file";
 import type { ProjectHistory, HistoryWindow } from "../history/projectHistory.js";
 import type { ResolvedProject } from "../types.js";
+import {
+  recordAgentTrace,
+  interruptOpenTrace,
+  validAgentTrace,
+  type AgentTraceLog,
+} from "./mohenAgentTrace.js";
 
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
 };
-export type AgentRun = {
+export type AgentRun = AgentTraceLog & {
   id: string;
   chatId: string;
   instruction: string;
@@ -36,6 +42,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const validChat = (id: string) => /^[a-zA-Z0-9._-]{1,128}$/.test(id);
 const maxOutput = 40_000;
 const maxRuns = 250;
+const maxLedgerBytes = 48_000_000;
 const runStates = new Set([
   "running",
   "stopping",
@@ -205,7 +212,7 @@ export function createMohenCodexAgent({
   function read(scope: Scope): Ledger {
     try {
       const s = lstatSync(scope.file);
-      if (!s.isFile() || s.isSymbolicLink() || s.size > 24_000_000) throw Error();
+      if (!s.isFile() || s.isSymbolicLink() || s.size > maxLedgerBytes) throw Error();
       const data = JSON.parse(readFileSync(scope.file, "utf8")) as Ledger;
       if (
         data.version !== 1 ||
@@ -221,7 +228,8 @@ export function createMohenCodexAgent({
             typeof r.activity !== "string" ||
             !runStates.has(r.state) ||
             (r.error !== undefined && typeof r.error !== "string") ||
-            (r.sessionId !== undefined && !uuid.test(r.sessionId)),
+            (r.sessionId !== undefined && !uuid.test(r.sessionId)) ||
+            !validAgentTrace(r),
         )
       )
         throw Error();
@@ -235,7 +243,10 @@ export function createMohenCodexAgent({
     mkdirSync(stateDir, { recursive: true, mode: 0o700 });
     if (lstatSync(stateDir).isSymbolicLink() || realpathSync(stateDir) !== resolve(stateDir))
       throw new AgentFailure(503, "Agent 记录目录异常。");
-    replaceFileAtomically(scope.file, JSON.stringify(data) + "\n", 0o600);
+    const raw = JSON.stringify(data) + "\n";
+    if (Buffer.byteLength(raw, "utf8") > maxLedgerBytes)
+      throw new AgentFailure(503, "Agent 记录达到存储上限，保留原记录。");
+    replaceFileAtomically(scope.file, raw, 0o600);
   }
   function load(scope: Scope): Ledger {
     const data = read(scope);
@@ -244,6 +255,7 @@ export function createMohenCodexAgent({
         run.state = "interrupted";
         run.error = "工作台已重启；上一次执行已中断，请检查项目文件。";
         run.finishedAt = new Date().toISOString();
+        interruptOpenTrace(run);
       }
     }
     return data;
@@ -367,6 +379,7 @@ export function createMohenCodexAgent({
       state: "running",
       output: "",
       activity: "正在启动 Codex…",
+      trace: [],
     };
     const entry = { run, cancel: false, scope } as {
       run: AgentRun;
@@ -435,6 +448,7 @@ export function createMohenCodexAgent({
               : "执行失败";
         if (run.state === "failed") run.error ??= neutralError(stderr);
         run.finishedAt = new Date().toISOString();
+        interruptOpenTrace(run);
         try {
           await window?.close();
         } catch {
@@ -466,6 +480,7 @@ export function createMohenCodexAgent({
         if (closed || line.length > 2_000_000) return;
         try {
           const event = JSON.parse(line);
+          const traceChanged = recordAgentTrace(run, event, scope.dir);
           if (event.type === "thread.started" && uuid.test(event.thread_id))
             run.sessionId = event.thread_id;
           if (event.type === "turn.started") run.activity = "正在理解任务…";
@@ -473,6 +488,7 @@ export function createMohenCodexAgent({
             run.activity =
               event.item?.type === "command_execution" ? "正在执行本机工具…" : "正在处理创作任务…";
           if (
+            traceChanged &&
             event.type === "item.completed" &&
             event.item?.type === "agent_message" &&
             typeof event.item.text === "string"
@@ -501,6 +517,7 @@ export function createMohenCodexAgent({
             run.error = neutralError(String(event.error?.message ?? event.message ?? ""));
           }
           if (
+            traceChanged ||
             [
               "thread.started",
               "turn.started",

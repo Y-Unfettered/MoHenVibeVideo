@@ -1,0 +1,223 @@
+/* Activity is actual tool telemetry, with quiet disclosure rather than heavy chat cards. */
+.mohen-edit-shell .mohen-history article.mh-agent-timeline {
+  width: 100%;
+  max-width: 100%;
+  margin-right: 0;
+  min-width: 0;
+  padding-inline: 4px;
+}
+.mh-agent-timeline .mh-agent-turn-state {
+  color: #9cadab;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.mh-agent-trace-root,
+.mh-agent-trace-batch,
+.mh-agent-trace-step,
+.mh-agent-trace-full-reply {
+  min-width: 0;
+}
+.mh-agent-trace-root > summary,
+.mh-agent-trace-batch > summary,
+.mh-agent-trace-step > summary,
+.mh-agent-trace-full-reply > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.45;
+  color: var(--color-text-3, #9da5ae);
+  border-radius: 6px;
+  padding: 5px 4px;
+  font-size: 11px;
+}
+.mh-agent-trace-root summary::-webkit-details-marker,
+.mh-agent-trace-batch summary::-webkit-details-marker,
+.mh-agent-trace-step summary::-webkit-details-marker,
+.mh-agent-trace-full-reply summary::-webkit-details-marker {
+  display: none;
+}
+.mh-agent-trace-root > summary:hover,
+.mh-agent-trace-batch > summary:hover,
+.mh-agent-trace-step > summary:hover,
+.mh-agent-trace-full-reply > summary:hover {
+  background: #ffffff08;
+  color: #d0d5dc;
+}
+.mh-agent-trace-root summary:focus-visible,
+.mh-agent-trace-batch summary:focus-visible,
+.mh-agent-trace-step summary:focus-visible {
+  outline: 1px solid #edac7c;
+  outline-offset: -1px;
+}
+.mh-agent-trace-caret {
+  flex: none;
+  transition: transform 120ms ease;
+}
+.mh-agent-trace-root[open] > summary > .mh-agent-trace-caret,
+.mh-agent-trace-batch[open] > summary > .mh-agent-trace-caret,
+.mh-agent-trace-step[open] > summary > .mh-agent-trace-caret {
+  transform: rotate(90deg);
+}
+.mh-agent-trace-count {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--color-text-4, #87919a);
+  font-variant-numeric: tabular-nums;
+}
+.mh-agent-trace-content {
+  margin: 3px 0 5px 9px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid #3d4249;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.mohen-edit-shell .mohen-history article.mh-agent-timeline p.mh-agent-trace-narrative {
+  margin: 3px 0 5px;
+  color: #d7dce0;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.mohen-edit-shell .mohen-history article.mh-agent-timeline p.mh-agent-final-reply {
+  margin: 8px 0 3px;
+  color: #ebedf1;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.mh-agent-trace-batch > summary {
+  gap: 5px;
+  padding: 5px 2px;
+}
+.mh-agent-batch-label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mh-agent-batch-running {
+  color: #8bb3a0;
+  font-size: 10px;
+  white-space: nowrap;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.mh-agent-batch-running i {
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+  background: #83b99a;
+  display: inline-block;
+  animation: mohen-agent-pulse 1.2s infinite alternate;
+}
+.mh-agent-trace-batch-list {
+  margin: 2px 0 4px 11px;
+  border-left: 1px solid #3d4249;
+  padding-left: 5px;
+}
+.mh-agent-trace-step > summary {
+  padding: 5px 3px;
+  gap: 4px;
+  min-height: 24px;
+}
+.mh-agent-trace-step-title {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: #b4bcc5;
+}
+.mh-agent-trace-status {
+  font-size: 10px;
+  color: #929da7;
+  white-space: nowrap;
+  flex: none;
+}
+.mh-agent-trace-status[data-state="running"] {
+  color: #8bb3a0;
+}
+.mh-agent-trace-status[data-state="failed"],
+.mh-agent-trace-status[data-state="declined"] {
+  color: #e4a69a;
+}
+.mh-agent-trace-detail {
+  padding: 4px 5px 8px 20px;
+  min-width: 0;
+}
+.mh-agent-trace-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10px;
+  color: #939da7;
+  margin: 2px 0 5px;
+}
+.mh-agent-trace-command {
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 4px 0;
+  padding: 7px 8px;
+  border: 1px solid #3a4048;
+  border-radius: 6px;
+  background: #15191d;
+  color: #d5dae0;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.mh-agent-trace-file-list {
+  list-style: none;
+  padding: 0;
+  margin: 5px 0;
+  display: grid;
+  gap: 5px;
+  font-size: 11px;
+  color: #c3cbd3;
+}
+.mh-agent-trace-file-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.mh-agent-trace-file-list li > span:first-child {
+  font-size: 10px;
+  color: #aab4be;
+  flex: none;
+}
+.mh-agent-trace-file-list li > span[data-action="add"] {
+  color: #83b99a;
+}
+.mh-agent-trace-file-list li > span[data-action="delete"] {
+  color: #e4a69a;
+}
+.mh-agent-trace-file-list code,
+.mh-agent-trace-file-list li > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mh-agent-trace-detail > small,
+.mh-agent-trace-truncated {
+  color: #919aa3;
+  font-size: 10px;
+  line-height: 1.5;
+  display: block;
+}
+.mh-agent-trace-full-reply > summary {
+  font-size: 11px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mh-agent-trace-caret {
+    transition: none;
+  }
+  .mh-agent-batch-running i {
+    animation: none;
+  }
+}

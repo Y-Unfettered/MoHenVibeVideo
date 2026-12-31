@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { AgentTraceLog } from "@hyperframes/studio-server";
 import { studioApiFetch } from "../utils/studioApiFetch";
 
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
 };
-export type AgentRun = {
+export type AgentRun = AgentTraceLog & {
   id: string;
   chatId: string;
   instruction: string;
