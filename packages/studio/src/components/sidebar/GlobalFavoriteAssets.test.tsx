@@ -45,10 +45,18 @@ describe("GlobalFavoriteAssets (home)", () => {
     expect(host.textContent).toContain("clip.mp4");
     expect(host.textContent).not.toContain("logo.png");
     expect(host.textContent).toContain("开场");
+    expect(host.querySelector(".mh-home-fav-head.mohen-home-section-title")).not.toBeNull();
+    expect(host.querySelector(".mh-home-fav-grid.mohen-project-grid")).not.toBeNull();
+    expect(host.querySelector(".mh-home-fav-card.mohen-project-card")).not.toBeNull();
+    expect(host.querySelector(".mh-home-fav-thumb.mohen-project-thumb")).not.toBeNull();
+    expect(host.querySelector(".mh-home-fav-info.mohen-project-card-info")).not.toBeNull();
     const btn = host.querySelector('[aria-label="取消收藏 clip.mp4"]') as HTMLButtonElement;
     await act(async () => btn.click());
     expect(updateGlobalAssetMetadata).toHaveBeenCalledWith("g1", { favorite: false });
     expect(host.textContent).toContain("点星标");
+    expect(
+      host.querySelector(".mohen-project-grid > .mh-home-fav-empty.mohen-home-empty"),
+    ).not.toBeNull();
   });
 
   it("002B: confirmed favorite during first GET survives the late stale list", async () => {
