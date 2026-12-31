@@ -4,7 +4,6 @@ import { IconContext } from "@phosphor-icons/react";
 import { MohenWorkspace } from "./mohen/MohenHome";
 import { bindMohenTitlebarOverlay } from "./mohen/mohenTitlebarOverlay";
 import "./mohen/mohen-v10.css";
-import { ShowThemeToggle } from "./components/ThemeToggle";
 import { StudioErrorBoundary } from "./components/StudioErrorBoundary";
 import { readIconTokens } from "./styles/iconTokens";
 import { trackStudioEvent } from "./utils/studioTelemetry";
@@ -123,9 +122,9 @@ void dropServiceWorkers().then(() =>
         Icons that pass their own size or weight still win. */}
       <IconContext.Provider value={readIconTokens()}>
         <StudioErrorBoundary>
-          <ShowThemeToggle.Provider value>
-            <MohenWorkspace />
-          </ShowThemeToggle.Provider>
+          {/* The MoHen host owns one coherent dark theme. Do not expose the native
+              paper toggle: it cannot change the host's own dark layout. */}
+          <MohenWorkspace />
         </StudioErrorBoundary>
       </IconContext.Provider>
     </StrictMode>,
