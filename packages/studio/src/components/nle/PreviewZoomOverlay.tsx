@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { useMohenPreviewPresentation } from "../editor/MohenPreviewPresentation";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import {
   DEFAULT_PREVIEW_ZOOM,
@@ -171,7 +173,9 @@ export function PreviewZoomOverlay({
   controls: PreviewZoomOverlayControls;
 }) {
   const [editing, setEditing] = useState(false);
-  if (isPreviewAtFit(zoom)) return null;
+  const target = useMohenPreviewPresentation()?.zoomTarget;
+  const atFit = isPreviewAtFit(zoom);
+  if (atFit && !target) return null;
   const { viewportRef } = controls;
   const zoomTo = (zoomPercent: number) => {
     const rect = viewportRef.current?.getBoundingClientRect();
@@ -187,71 +191,105 @@ export function PreviewZoomOverlay({
     );
     viewportRef.current?.focus();
   };
-  return (
-    <>
-      <div
-        ref={controls.setGrid}
-        hidden
-        aria-hidden="true"
-        className="pointer-events-none absolute z-10"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, var(--color-pixel-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--color-pixel-grid) 1px, transparent 1px)",
-        }}
-        data-testid="preview-pixel-grid"
-      />
-      <div
-        className="absolute top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1.5 rounded-md py-1 pl-2.5 pr-1 text-xs text-white/80 bg-black/60 backdrop-blur-xs"
-        data-testid="preview-zoom-chip"
-        // The pane clears the timeline selection on a pointerdown outside the frame.
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        {editing ? (
-          <ZoomPercentInput
-            zoomPercent={zoom.zoomPercent}
-            onSubmit={zoomTo}
-            onDone={() => setEditing(false)}
-          />
-        ) : (
-          <button
-            type="button"
-            className="rounded px-1 py-0.5 tabular-nums hover:bg-white/10 transition-colors"
-            onClick={() => setEditing(true)}
-            aria-label="Type a zoom percentage"
-            data-testid="preview-zoom-readout"
-          >
-            {zoomChipLabel(zoom.zoomPercent)}
-          </button>
-        )}
-        <span aria-hidden="true" className="text-white/30">
-          ·
-        </span>
+  const chip = (
+    <div
+      className={
+        target
+          ? "mh-preview-zoom-tools"
+          : "absolute top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1.5 rounded-md py-1 pl-2.5 pr-1 text-xs text-white/80 bg-black/60 backdrop-blur-xs"
+      }
+      data-testid="preview-zoom-chip"
+      // The pane clears the timeline selection on a pointerdown outside the frame.
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      {editing ? (
+        <ZoomPercentInput
+          zoomPercent={zoom.zoomPercent}
+          onSubmit={zoomTo}
+          onDone={() => setEditing(false)}
+        />
+      ) : (
         <button
           type="button"
-          className="rounded px-1.5 py-0.5 font-medium text-accent-ink hover:bg-white/10 transition-colors"
-          onClick={() => {
-            onZoom(DEFAULT_PREVIEW_ZOOM);
-            viewportRef.current?.focus();
-          }}
-          aria-label="Fit the whole frame in view"
-          data-testid="preview-zoom-fit"
+          className={
+            target
+              ? "mh-preview-tool-trigger"
+              : "rounded px-1 py-0.5 tabular-nums hover:bg-white/10 transition-colors"
+          }
+          title={target ? "输入画布缩放比例" : undefined}
+          data-mohen-preview-control="zoom-percentage"
+          onClick={() => setEditing(true)}
+          aria-label="Type a zoom percentage"
+          data-testid="preview-zoom-readout"
         >
-          Fit
+          {target
+            ? atFit
+              ? "适应 ▾"
+              : `${Math.round(zoom.zoomPercent)}% ▾`
+            : zoomChipLabel(zoom.zoomPercent)}
         </button>
-      </div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-3 right-3 z-50 rounded-md p-1.5 bg-black/60 backdrop-blur-xs"
-        data-testid="preview-zoom-navigator"
-      >
-        <div className="relative overflow-hidden bg-white/10" style={navigatorFrameSize(stageSize)}>
+      )}
+      {(!target || !atFit) && (
+        <>
+          <span aria-hidden="true" className="text-white/30">
+            ·
+          </span>
+          <button
+            type="button"
+            className={
+              target
+                ? "mh-preview-tool-trigger"
+                : "rounded px-1.5 py-0.5 font-medium text-accent-ink hover:bg-white/10 transition-colors"
+            }
+            data-mohen-preview-control="zoom-fit"
+            title={target ? "适应画布" : undefined}
+            onClick={() => {
+              onZoom(DEFAULT_PREVIEW_ZOOM);
+              viewportRef.current?.focus();
+            }}
+            aria-label="Fit the whole frame in view"
+            data-testid="preview-zoom-fit"
+          >
+            {target ? "适应" : "Fit"}
+          </button>
+        </>
+      )}
+    </div>
+  );
+  return (
+    <>
+      {target ? createPortal(chip, target) : chip}
+      {!atFit && (
+        <>
           <div
-            ref={controls.setRegion}
-            className="absolute rounded-[1px] border border-studio-accent bg-studio-accent/15"
-            data-testid="preview-zoom-navigator-region"
+            ref={controls.setGrid}
+            hidden
+            aria-hidden="true"
+            className="pointer-events-none absolute z-10"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, var(--color-pixel-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--color-pixel-grid) 1px, transparent 1px)",
+            }}
+            data-testid="preview-pixel-grid"
           />
-        </div>
-      </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-3 right-3 z-50 rounded-md p-1.5 bg-black/60 backdrop-blur-xs"
+            data-testid="preview-zoom-navigator"
+          >
+            <div
+              className="relative overflow-hidden bg-white/10"
+              style={navigatorFrameSize(stageSize)}
+            >
+              <div
+                ref={controls.setRegion}
+                className="absolute rounded-[1px] border border-studio-accent bg-studio-accent/15"
+                data-testid="preview-zoom-navigator-region"
+              />
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }

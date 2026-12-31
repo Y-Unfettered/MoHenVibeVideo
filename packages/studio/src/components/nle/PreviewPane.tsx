@@ -1,4 +1,11 @@
-import { useCallback, useRef, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { PlayerControls } from "../../player";
 import type { TimelineElement } from "../../player";
 import { NLEPreview } from "./NLEPreview";
@@ -8,6 +15,8 @@ import { useNLEContext } from "./NLEContext";
 import { AssetPreviewOverlay } from "./AssetPreviewOverlay";
 import { PreviewGuides } from "../editor/PreviewGuides";
 import { PreviewOverlayProvider } from "../editor/PreviewOverlayProvider";
+import { MohenPreviewPresentation } from "../editor/MohenPreviewPresentation";
+import "./mohen-preview-presentation.css";
 import { STUDIO_OPAQUE_PREVIEW_ENABLED } from "../editor/manualEditingAvailability";
 
 function subscribeFullscreen(cb: () => void) {
@@ -110,84 +119,100 @@ export function PreviewPane({
     }
   }, []);
 
+  const [auxiliaryTarget, setAuxiliaryTarget] = useState<HTMLDivElement | null>(null);
+  const [zoomTarget, setZoomTarget] = useState<HTMLDivElement | null>(null);
+  const presentation = useMemo(
+    () => ({ auxiliaryTarget, zoomTarget }),
+    [auxiliaryTarget, zoomTarget],
+  );
+
   const currentLevel = compositionStack[compositionStack.length - 1];
   const directUrl = compositionStack.length > 1 ? currentLevel.previewUrl : undefined;
 
   return (
-    <div
-      ref={containerRef}
-      // A recessed well inset in its dock card; dropped in fullscreen so the
-      // preview fills the screen edge-to-edge. The player stays dark in both themes.
-      className={`mh-native-preview scheme-dark flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--studio-preview-bg,var(--color-neutral-950))] ${
-        isFullscreen ? "" : "mh-preview-inset"
-      }`}
-      data-studio-fullscreen-target=""
-    >
-      {!isFullscreen && (
-        <div className="mh-preview-meta">
-          <span>画布</span>
-          <b>
-            {previewCompositionSize
-              ? previewCompositionSize.width + " × " + previewCompositionSize.height
-              : "载入中"}
-          </b>
-          <span className="mh-preview-meta-right">原生预览 · 点击选中 / 拖动 / 右键引用</span>
-        </div>
-      )}
+    <MohenPreviewPresentation.Provider value={presentation}>
       <div
-        className="flex-1 min-h-0 relative overflow-hidden"
-        data-preview-pan-surface="true"
-        onPointerDown={(e) =>
-          deselectIfPointerOutsideFrame(e, iframeRef.current, onSelectTimelineElement)
-        }
-        onDragEnter={handlePreviewDragEnter}
-        onDragOver={handlePreviewDragOver}
-        onDragLeave={handlePreviewDragLeave}
-        onDrop={handlePreviewDrop}
+        ref={containerRef}
+        // A recessed well inset in its dock card; dropped in fullscreen so the
+        // preview fills the screen edge-to-edge. The player stays dark in both themes.
+        className={`mh-native-preview scheme-dark flex-1 min-h-0 flex flex-col overflow-hidden bg-[var(--studio-preview-bg,var(--color-neutral-950))] ${
+          isFullscreen ? "" : "mh-preview-inset"
+        }`}
+        data-studio-fullscreen-target=""
+        data-mohen-preview-chrome=""
       >
-        <div className="absolute inset-0 overflow-hidden">
-          <NLEPreview
-            projectId={projectId}
-            iframeRef={iframeRef}
-            onIframeLoad={onIframeLoad}
-            previewSlots={previewSlots}
-            onShadowIframeLoad={onShadowIframeLoad}
-            onShadowReadyChange={onShadowReadyChange}
-            onShadowError={onShadowError}
-            setShadowIframeNode={setShadowIframeNode}
-            resetPreviewSlots={resetPreviewSlots}
-            onCompositionLoadingChange={setCompositionLoading}
-            portrait={portrait}
-            directUrl={directUrl}
-            suppressLoadingOverlay={hasLoadedOnceRef.current}
-            onStageRef={handleStageRef}
-            onCompositionSizeChange={setPreviewCompositionSize}
-            sandboxOrigin={STUDIO_OPAQUE_PREVIEW_ENABLED ? "opaque" : undefined}
-          />
-          {previewDragOver && (
-            <div className="absolute inset-2 z-40 rounded-lg border-2 border-dashed border-studio-accent/50 bg-studio-accent/4 pointer-events-none" />
-          )}
-          <AssetPreviewOverlay />
-        </div>
-        <PreviewOverlayProvider>
-          <PreviewGuides />
-          {!isFullscreen && previewOverlay}
-        </PreviewOverlayProvider>
-      </div>
-      {/* Transport row: no own background or border — the controls sit flat on
-          the preview panel's surface (CapCut-style). */}
-      <div className="shrink-0">
-        {!isFullscreen && compositionStack.length > 1 && (
-          <CompositionBreadcrumb stack={compositionStack} onNavigate={handleNavigateComposition} />
+        {!isFullscreen && (
+          <div className="mh-preview-meta">
+            <span>画布</span>
+            <b>
+              {previewCompositionSize
+                ? previewCompositionSize.width + " × " + previewCompositionSize.height
+                : "载入中"}
+            </b>
+            <div className="mh-preview-meta-right mh-preview-toolbar">
+              <div ref={setAuxiliaryTarget} data-mohen-preview-auxiliary-slot="" />
+              <div ref={setZoomTarget} data-mohen-preview-zoom-slot="" />
+            </div>
+          </div>
         )}
-        <PlayerControls
-          onTogglePlay={togglePlay}
-          onSeek={seek}
-          disabled={timelineDisabled}
-          isFullscreen={isFullscreen}
-          onToggleFullscreen={toggleFullscreen}
-        />
+        <div
+          className="flex-1 min-h-0 relative overflow-hidden"
+          data-preview-pan-surface="true"
+          onPointerDown={(e) =>
+            deselectIfPointerOutsideFrame(e, iframeRef.current, onSelectTimelineElement)
+          }
+          onDragEnter={handlePreviewDragEnter}
+          onDragOver={handlePreviewDragOver}
+          onDragLeave={handlePreviewDragLeave}
+          onDrop={handlePreviewDrop}
+        >
+          <div className="absolute inset-0 overflow-hidden">
+            <NLEPreview
+              projectId={projectId}
+              iframeRef={iframeRef}
+              onIframeLoad={onIframeLoad}
+              previewSlots={previewSlots}
+              onShadowIframeLoad={onShadowIframeLoad}
+              onShadowReadyChange={onShadowReadyChange}
+              onShadowError={onShadowError}
+              setShadowIframeNode={setShadowIframeNode}
+              resetPreviewSlots={resetPreviewSlots}
+              onCompositionLoadingChange={setCompositionLoading}
+              portrait={portrait}
+              directUrl={directUrl}
+              suppressLoadingOverlay={hasLoadedOnceRef.current}
+              onStageRef={handleStageRef}
+              onCompositionSizeChange={setPreviewCompositionSize}
+              sandboxOrigin={STUDIO_OPAQUE_PREVIEW_ENABLED ? "opaque" : undefined}
+            />
+            {previewDragOver && (
+              <div className="absolute inset-2 z-40 rounded-lg border-2 border-dashed border-studio-accent/50 bg-studio-accent/4 pointer-events-none" />
+            )}
+            <AssetPreviewOverlay />
+          </div>
+          <PreviewOverlayProvider>
+            <PreviewGuides />
+            {!isFullscreen && previewOverlay}
+          </PreviewOverlayProvider>
+        </div>
+        {/* Transport row: no own background or border — the controls sit flat on
+          the preview panel's surface (CapCut-style). */}
+        <div className="shrink-0">
+          {!isFullscreen && compositionStack.length > 1 && (
+            <CompositionBreadcrumb
+              stack={compositionStack}
+              onNavigate={handleNavigateComposition}
+            />
+          )}
+          <PlayerControls
+            onTogglePlay={togglePlay}
+            onSeek={seek}
+            disabled={timelineDisabled}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={toggleFullscreen}
+          />
+        </div>
       </div>
-    </div>
+    </MohenPreviewPresentation.Provider>
   );
 }

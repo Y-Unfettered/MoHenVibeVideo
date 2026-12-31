@@ -1,0 +1,255 @@
+/* V12.1: preview chrome only. The native stage and its coordinate surface keep
+   their geometry, resizing and hit testing. */
+[data-mohen-preview-chrome] .mh-preview-meta {
+  position: relative;
+  z-index: 65;
+}
+[data-mohen-preview-chrome] .mh-preview-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+[data-mohen-preview-chrome] .mh-preview-tool-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--color-text-2);
+  background: transparent;
+  cursor: pointer;
+}
+[data-mohen-preview-chrome] .mh-preview-tool-trigger:hover,
+[data-mohen-preview-chrome] .mh-preview-tool-trigger[aria-expanded="true"] {
+  color: var(--color-text-1);
+  background: var(--color-hover);
+  border-color: var(--color-border);
+}
+[data-mohen-preview-chrome] .mh-preview-tool-trigger[aria-pressed="true"],
+[data-mohen-preview-chrome] .mh-preview-tool-trigger[data-active="true"] {
+  color: var(--color-accent-ink);
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 196px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-raised);
+  color: var(--color-text-1);
+  box-shadow: var(--shadow-menu);
+  text-align: left;
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 29px;
+  gap: 8px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-option:hover,
+[data-mohen-preview-chrome] .mh-preview-auxiliary-option:focus-visible {
+  background: var(--color-hover);
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-option > span:nth-child(2) {
+  flex: 1;
+  text-align: left;
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-check {
+  width: 14px;
+  color: var(--color-accent-ink);
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-option kbd {
+  color: var(--color-text-3);
+  font-size: 10px;
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-settings {
+  margin-top: 4px;
+  border-top: 1px solid var(--color-border);
+  padding: 5px 7px 1px;
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-settings label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 30px;
+  font-size: 11px;
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-settings input[type="number"] {
+  width: 58px;
+  padding: 3px 4px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 4px;
+  color: var(--color-text-1);
+  background: var(--color-input);
+  font-variant-numeric: tabular-nums;
+}
+[data-mohen-preview-chrome] .mh-preview-auxiliary-settings input[type="checkbox"] {
+  accent-color: var(--color-studio-accent);
+}
+[data-mohen-preview-chrome] .mh-preview-zoom-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-raised);
+}
+[data-mohen-preview-chrome] .mh-preview-zoom-tools button {
+  white-space: nowrap;
+}
+[data-mohen-preview-chrome] .mh-preview-meta > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Responsive sizing belongs to the chrome, never to the native pan/stage
+   container (which also owns the editor's coordinate and hit-test surface). */
+[data-mohen-preview-chrome] .mh-preview-meta,
+[data-mohen-preview-chrome] [data-mohen-preview-transport="true"] {
+  container-type: inline-size;
+}
+@container (max-width: 360px) {
+  [data-mohen-preview-chrome] .mh-preview-auxiliary-label {
+    display: none;
+  }
+}
+
+[data-mohen-preview-chrome] [data-mohen-preview-volume="true"] {
+  position: relative;
+}
+[data-mohen-preview-chrome] [data-mohen-preview-volume="true"] [data-mohen-preview-volume-popover] {
+  position: absolute;
+  width: 68px;
+  padding: 2px 6px;
+  bottom: 100%;
+  right: -12px;
+  z-index: 51;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-raised);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+[data-mohen-preview-chrome]
+  [data-mohen-preview-volume="true"]:hover
+  [data-mohen-preview-volume-popover],
+[data-mohen-preview-chrome]
+  [data-mohen-preview-volume="true"]:focus-within
+  [data-mohen-preview-volume-popover] {
+  opacity: 1;
+  pointer-events: auto;
+}
+@container (max-width: 410px) {
+  [data-mohen-preview-chrome] [data-mohen-preview-transport-row] {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 4px;
+  }
+  [data-mohen-preview-chrome] [data-mohen-preview-secondary-controls] {
+    gap: 2px !important;
+  }
+  [data-mohen-preview-chrome] [data-mohen-preview-control="speed"] {
+    width: 42px !important;
+    min-width: 42px !important;
+  }
+  [data-mohen-preview-chrome] [data-mohen-preview-control="time-display"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10px;
+  }
+}
+
+[data-mohen-preview-chrome] .mh-preview-transport-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+[data-mohen-preview-chrome] .mh-preview-frame-navigation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 23px;
+  height: 27px;
+  border-radius: 5px;
+  color: var(--color-text-3);
+}
+[data-mohen-preview-chrome] .mh-preview-frame-navigation:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+[data-mohen-preview-chrome] .mh-preview-frame-navigation:not(:disabled):hover {
+  color: var(--color-text-1);
+  background: var(--color-hover);
+}
+/* Before the minimum-width layout, an asymmetric row keeps the native
+   clock and the wider secondary button group from crossing the play group. */
+@container (max-width: 520px) {
+  [data-mohen-preview-chrome] [data-mohen-preview-transport-row] {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 4px;
+  }
+}
+/* A user can resize the pane down to 360px. Keep every real action usable;
+   only the transport row wraps at that extreme, not the native canvas. */
+@container (max-width: 430px) {
+  [data-mohen-preview-chrome] [data-mohen-preview-transport-row] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 30px 32px;
+    height: 62px !important;
+    gap: 0 4px;
+  }
+  [data-mohen-preview-chrome] [data-mohen-preview-control="time-display"] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  [data-mohen-preview-chrome] [data-mohen-preview-secondary-controls] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  [data-mohen-preview-chrome] .mh-preview-transport-primary {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+[data-mohen-preview-chrome] [data-mohen-preview-speed-menu="true"] {
+  background: var(--color-raised);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-menu);
+}
+[data-mohen-preview-chrome]
+  [data-mohen-preview-speed-menu="true"]
+  [data-mohen-preview-speed-option] {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 27px;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+[data-mohen-preview-chrome] [data-mohen-preview-speed-option][aria-checked="true"] {
+  color: var(--color-accent-ink) !important;
+  background: var(--color-hover);
+  font-weight: 600;
+}
