@@ -1,4 +1,5 @@
 import type { RenderJob } from "./useRenderQueue";
+import { renderLabels, type RenderLocale } from "./renderLabels";
 
 function formatDuration(ms: number): string {
   if (ms < 1000) return `${ms}ms`;
@@ -6,14 +7,16 @@ function formatDuration(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
-function formatTimeAgo(timestamp: number): string {
+function formatTimeAgo(timestamp: number, locale: RenderLocale): string {
+  const t = renderLabels(locale);
   const diff = Date.now() - timestamp;
-  if (diff < 60000) return "just now";
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
-  return `${Math.floor(diff / 3600000)}h ago`;
+  if (diff < 60000) return t.justNow;
+  if (diff < 3600000) return t.minutesAgo(Math.floor(diff / 60000));
+  return t.hoursAgo(Math.floor(diff / 3600000));
 }
 
-export function RenderQueueInfo({ job }: { job: RenderJob }) {
+export function RenderQueueInfo({ job, locale = "en" }: { job: RenderJob; locale?: RenderLocale }) {
+  const t = renderLabels(locale);
   const isRendering = job.status === "rendering";
   return (
     <div className="flex-1 min-w-0">
@@ -27,7 +30,9 @@ export function RenderQueueInfo({ job }: { job: RenderJob }) {
       {isRendering && (
         <div className="mt-1">
           <div className="flex items-center justify-between mb-0.5">
-            <span className="text-step-9 text-text-4">{job.stage || "Rendering"}</span>
+            <span className="text-step-9 text-text-4">
+              {job.stage || t.rendering.replace("…", "")}
+            </span>
             <span className="text-step-9 font-mono text-accent-ink">{job.progress}%</span>
           </div>
           <div
@@ -36,7 +41,7 @@ export function RenderQueueInfo({ job }: { job: RenderJob }) {
             aria-valuenow={job.progress}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label={`Render progress: ${job.progress}%`}
+            aria-label={t.progress(job.progress)}
           >
             <div
               className="h-full bg-accent rounded-full transition-all duration-300"
@@ -50,11 +55,11 @@ export function RenderQueueInfo({ job }: { job: RenderJob }) {
         <span className="text-step-9 text-danger-ink mt-0.5 block">{job.error}</span>
       )}
       {job.status === "cancelled" && (
-        <span className="text-step-9 text-text-4 mt-0.5 block">Cancelled</span>
+        <span className="text-step-9 text-text-4 mt-0.5 block">{t.cancelled}</span>
       )}
 
       {!isRendering && (
-        <span className="text-step-9 text-text-5">{formatTimeAgo(job.createdAt)}</span>
+        <span className="text-step-9 text-text-5">{formatTimeAgo(job.createdAt, locale)}</span>
       )}
     </div>
   );

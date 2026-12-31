@@ -7,23 +7,27 @@ function isValidGifLoop(value: string): boolean {
   return value.trim() !== "" && Number.isInteger(count) && count >= 0 && count <= 65535;
 }
 
+import { renderLabels, type RenderLocale } from "./renderLabels";
+
 export function GifLoopInput({
   format,
   value,
   disabled,
   invalid,
   onChange,
+  locale = "en",
 }: {
   format: string;
   value: string;
   disabled: boolean;
   invalid: boolean;
   onChange: (value: string) => void;
+  locale?: RenderLocale;
 }) {
   if (format !== "gif") return null;
   return (
     <label className="flex flex-col gap-1 text-step-10 text-text-4">
-      GIF loop count (0 = forever, max 65535)
+      {renderLabels(locale).gifLoop}
       <input
         type="number"
         min={0}

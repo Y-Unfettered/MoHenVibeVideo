@@ -36,6 +36,7 @@ afterEach(() => {
 function mountRenderQueue(
   onStartRender: Mock<StartRenderHandler>,
   compositionDimensions = { width: 1920, height: 1080 },
+  locale?: "en" | "zh",
 ) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -53,6 +54,7 @@ function mountRenderQueue(
         ffmpeg={ffmpegStatus}
         ffmpegChecking={false}
         onRecheckFfmpeg={recheck}
+        locale={locale}
       />,
     );
   });
@@ -98,6 +100,19 @@ function exportButtonIn(host: HTMLElement): HTMLButtonElement {
 }
 
 describe("RenderQueue controls", () => {
+  it("defaults to English and localizes to Chinese for MoHen", () => {
+    const en = mountRenderQueue(vi.fn());
+    expect(exportButtonIn(en).textContent).toContain("Export");
+    expect(en.textContent).toContain("No renders yet");
+    act(() => root?.unmount());
+    const zh = mountRenderQueue(vi.fn(), { width: 1920, height: 1080 }, "zh");
+    expect(exportButtonIn(zh).textContent).toContain("导出");
+    expect(zh.textContent).toContain("格式");
+    expect(zh.textContent).toContain("分辨率");
+    expect(zh.textContent).toContain("暂无渲染记录");
+    expect(triggerFor(zh, "格式")).toBeTruthy();
+  });
+
   it("has no native select left in the panel", () => {
     // R8. The four format / resolution / frame-rate / quality controls are the
     // shared Select now; a native one would bring back an OS popup that no

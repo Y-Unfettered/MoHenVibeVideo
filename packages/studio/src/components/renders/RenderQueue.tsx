@@ -24,6 +24,7 @@ import {
 import { GpuEncodingToggle } from "./GpuEncodingToggle";
 import { GifLoopInput, isInvalidGifLoop } from "./GifLoopInput";
 import { trackStudioEvent } from "../../utils/studioTelemetry";
+import { renderLabels, type RenderLocale } from "./renderLabels";
 
 export interface CompositionDimensions {
   width: number;
@@ -67,6 +68,8 @@ export interface RenderQueueProps {
   ffmpeg: FfmpegStatus | null;
   ffmpegChecking: boolean;
   onRecheckFfmpeg: () => void;
+  /** UI language. Defaults to English (native standalone); MoHen passes "zh". */
+  locale?: RenderLocale;
 }
 
 // Orientation is derived from the composition's authored aspect ratio,
@@ -76,11 +79,10 @@ type RenderScale = "auto" | "1080p" | "4k";
 
 const SCALE_OPTION_ORDER: RenderScale[] = ["auto", "1080p", "4k"];
 
-const SCALE_LABEL: Record<RenderScale, string> = {
-  auto: "Auto",
-  "1080p": "1080p",
-  "4k": "4K",
-};
+function scaleLabel(scale: RenderScale, locale: RenderLocale): string {
+  if (scale === "auto") return renderLabels(locale).auto;
+  return scale === "1080p" ? "1080p" : "4K";
+}
 
 type CompAspect = "landscape" | "portrait" | "square";
 
@@ -131,13 +133,13 @@ function scaleApplies(scale: RenderScale, dims: CompositionDimensions | null | u
 function scaleOptionLabel(
   scale: RenderScale,
   dims: CompositionDimensions | null | undefined,
+  locale: RenderLocale,
 ): string {
   const resolved = resolvedDimensions(scale, dims);
-  const base = resolved
-    ? `${SCALE_LABEL[scale]} · ${resolved.width}×${resolved.height}`
-    : SCALE_LABEL[scale];
+  const label = scaleLabel(scale, locale);
+  const base = resolved ? `${label} · ${resolved.width}×${resolved.height}` : label;
   if (dims && !scaleApplies(scale, dims)) {
-    return `${base} (not the shape of ${dims.width}×${dims.height})`;
+    return `${base} ${renderLabels(locale).notShape(`${dims.width}×${dims.height}`)}`;
   }
   return base;
 }
@@ -152,7 +154,14 @@ const FORMAT_PANEL_SIZE = { width: 208, height: 210 };
 // for the one-line ui/Tooltip primitive, so this stays a local popover.
 // It renders in a portal because the right panel is overflow-hidden: an
 // in-flow absolute panel gets clipped at the panel edge.
-function FormatInfoTooltip({ format }: { format: "mp4" | "webm" | "mov" | "gif" }) {
+function FormatInfoTooltip({
+  format,
+  locale = "en",
+}: {
+  format: "mp4" | "webm" | "mov" | "gif";
+  locale?: RenderLocale;
+}) {
+  const t = renderLabels(locale);
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<FloatingPosition | null>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -200,7 +209,7 @@ function FormatInfoTooltip({ format }: { format: "mp4" | "webm" | "mov" | "gif" 
     <div ref={triggerRef} className="relative" onPointerEnter={show} onPointerLeave={hide}>
       <button
         type="button"
-        aria-label="About video formats"
+        aria-label={t.aboutFormats}
         aria-expanded={open}
         aria-describedby={open ? panelId : undefined}
         onFocus={show}
@@ -235,7 +244,7 @@ function FormatInfoTooltip({ format }: { format: "mp4" | "webm" | "mov" | "gif" 
             style={{ left: position?.left ?? -9999, top: position?.top ?? -9999 }}
           >
             <p className="text-step-10 font-semibold text-text-1 mb-0.5">{info.label}</p>
-            <p className="text-step-9 text-text-3 leading-tight">{info.desc}</p>
+            <p className="text-step-9 text-text-3 leading-tight">{t.formatDesc[format]}</p>
             <div className="mt-1.5 pt-1.5 border-t border-border">
               {(["mp4", "mov", "webm", "gif"] as const)
                 .filter((f) => f !== format)
@@ -243,7 +252,7 @@ function FormatInfoTooltip({ format }: { format: "mp4" | "webm" | "mov" | "gif" 
                   <p key={f} className="text-step-9 text-text-4 leading-relaxed">
                     <span className="text-text-3 font-medium">{FORMAT_INFO[f].label}</span>
                     {": "}
-                    {FORMAT_INFO[f].desc}
+                    {t.formatDesc[f]}
                   </p>
                 ))}
             </div>
@@ -261,11 +270,14 @@ const FORMAT_OPTIONS: SelectOption[] = [
   { value: "gif", label: "GIF" },
 ];
 
-const QUALITY_OPTIONS: SelectOption[] = [
-  { value: "draft", label: "Draft" },
-  { value: "standard", label: "Standard" },
-  { value: "high", label: "High Quality" },
-];
+function qualityOptions(locale: RenderLocale): SelectOption[] {
+  const t = renderLabels(locale);
+  return [
+    { value: "draft", label: t.qualityDraft },
+    { value: "standard", label: t.qualityStandard },
+    { value: "high", label: t.qualityHigh },
+  ];
+}
 
 function FormatExportButton({
   onStartRender,
@@ -275,7 +287,9 @@ function FormatExportButton({
   ffmpeg,
   ffmpegChecking,
   onRecheckFfmpeg,
+  locale = "en",
 }: {
+  locale?: RenderLocale;
   onStartRender: StartRenderHandler;
   isRendering: boolean;
   compositionDimensions?: CompositionDimensions | null;
@@ -284,6 +298,7 @@ function FormatExportButton({
   ffmpegChecking: boolean;
   onRecheckFfmpeg: () => void;
 }) {
+  const t = renderLabels(locale);
   const persisted = getPersistedRenderSettings();
   const [format, setFormat] = useState<"mp4" | "webm" | "mov" | "gif">(persisted.format);
   const [quality, setQuality] = useState<"draft" | "standard" | "high">(persisted.quality);
@@ -312,16 +327,17 @@ function FormatExportButton({
           status={missingFfmpeg}
           checking={ffmpegChecking}
           onRecheck={onRecheckFfmpeg}
+          locale={locale}
         />
       )}
       <div className="grid grid-cols-2 gap-2">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1">
-            <span className="text-step-10 text-text-4">Format</span>
-            <FormatInfoTooltip format={format} />
+            <span className="text-step-10 text-text-4">{t.format}</span>
+            <FormatInfoTooltip format={format} locale={locale} />
           </div>
           <Select
-            label="Format"
+            label={t.format}
             value={format}
             options={FORMAT_OPTIONS}
             disabled={isRendering}
@@ -333,13 +349,13 @@ function FormatExportButton({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-step-10 text-text-4">Resolution</span>
+          <span className="text-step-10 text-text-4">{t.resolution}</span>
           <Select
-            label="Resolution"
+            label={t.resolution}
             value={resolution}
             options={SCALE_OPTION_ORDER.map((value) => ({
               value,
-              label: scaleOptionLabel(value, compositionDimensions),
+              label: scaleOptionLabel(value, compositionDimensions, locale),
               disabled: !scaleApplies(value, compositionDimensions),
             }))}
             disabled={isRendering}
@@ -347,9 +363,9 @@ function FormatExportButton({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-step-10 text-text-4">Frame rate</span>
+          <span className="text-step-10 text-text-4">{t.frameRate}</span>
           <Select
-            label="Frame rate"
+            label={t.frameRate}
             value={String(fps)}
             options={getRenderFpsOptions(format)}
             disabled={isRendering}
@@ -362,11 +378,11 @@ function FormatExportButton({
         </div>
         {showQuality && (
           <div className="flex flex-col gap-1">
-            <span className="text-step-10 text-text-4">Quality</span>
+            <span className="text-step-10 text-text-4">{t.quality}</span>
             <Select
-              label="Quality"
+              label={t.quality}
               value={quality}
-              options={QUALITY_OPTIONS}
+              options={qualityOptions(locale)}
               disabled={isRendering}
               onCommit={(next) => {
                 const v = next as "draft" | "standard" | "high";
@@ -378,6 +394,7 @@ function FormatExportButton({
         )}
       </div>
       <GifLoopInput
+        locale={locale}
         format={format}
         value={gifLoop}
         disabled={isRendering}
@@ -385,6 +402,7 @@ function FormatExportButton({
         onChange={setGifLoop}
       />
       <GpuEncodingToggle
+        locale={locale}
         format={format}
         checked={gpu}
         disabled={isRendering}
@@ -399,7 +417,7 @@ function FormatExportButton({
         data-testid="renders-export"
         loading={isRendering}
         disabled={exportBlocked}
-        title={missingFfmpeg ? "Install FFmpeg to export. See the note above." : undefined}
+        title={missingFfmpeg ? t.exportTitleMissingFfmpeg : undefined}
         onClick={() => {
           // loading already disables the button; this guard also stops a
           // double-click in the same frame from enqueueing two renders.
@@ -420,9 +438,13 @@ function FormatExportButton({
         // (AE3), which is exactly what it used to do.
         className="w-full"
       >
-        {isRendering ? "Rendering…" : "Export"}
+        {isRendering ? t.rendering : t.export}
       </Button>
-      <RenderDurationNote durationMs={lastRenderDurationMs} isRendering={isRendering} />
+      <RenderDurationNote
+        durationMs={lastRenderDurationMs}
+        isRendering={isRendering}
+        locale={locale}
+      />
     </div>
   );
 }
@@ -443,7 +465,9 @@ export const RenderQueue = memo(function RenderQueue({
   ffmpeg,
   ffmpegChecking,
   onRecheckFfmpeg,
+  locale = "en",
 }: RenderQueueProps) {
+  const t = renderLabels(locale);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom when new jobs are added.
@@ -470,6 +494,7 @@ export const RenderQueue = memo(function RenderQueue({
           ffmpeg={ffmpeg}
           ffmpegChecking={ffmpegChecking}
           onRecheckFfmpeg={onRecheckFfmpeg}
+          locale={locale}
         />
       </div>
 
@@ -483,7 +508,7 @@ export const RenderQueue = memo(function RenderQueue({
             <IconButton
               size="sm"
               onClick={onDismissActionError}
-              aria-label="Dismiss error"
+              aria-label={t.dismissError}
               className="shrink-0"
               icon={
                 <svg
@@ -511,7 +536,7 @@ export const RenderQueue = memo(function RenderQueue({
             <p className="text-step-10 text-danger-ink text-center">{loadError}</p>
             {onRetryLoad && (
               <Button size="sm" variant="secondary" onClick={onRetryLoad}>
-                Retry
+                {t.retry}
               </Button>
             )}
           </div>
@@ -542,20 +567,18 @@ export const RenderQueue = memo(function RenderQueue({
                 strokeLinejoin="round"
               />
             </svg>
-            <p className="text-step-10 text-text-5 text-center">No renders yet</p>
+            <p className="text-step-10 text-text-5 text-center">{t.noRenders}</p>
           </div>
         ) : (
           <div>
             {completedCount > 0 && (
               <div className="flex items-center justify-between px-3 py-1.5 border-b border-border">
-                <span className="text-step-10 text-text-4">
-                  {jobs.length} render{jobs.length === 1 ? "" : "s"}
-                </span>
+                <span className="text-step-10 text-text-4">{t.renderCount(jobs.length)}</span>
                 {/* "Hide", not "Clear": files stay on disk (delete is per-row
                     and confirmed); hidden rows don't resurrect on reload. */}
-                <Tooltip label="Hide finished renders from this list (files stay on disk)">
+                <Tooltip label={t.hideFinishedTip}>
                   <Button size="sm" variant="ghost" onClick={onClearCompleted}>
-                    Hide finished
+                    {t.hideFinished}
                   </Button>
                 </Tooltip>
               </div>
@@ -567,6 +590,7 @@ export const RenderQueue = memo(function RenderQueue({
                 projectId={projectId}
                 onDelete={() => onDelete(job.id)}
                 onCancel={() => onCancel?.(job.id)}
+                locale={locale}
               />
             ))}
           </div>
