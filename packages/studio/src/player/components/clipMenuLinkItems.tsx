@@ -117,12 +117,26 @@ export function resolveLinkMenuItems(input: {
   return items;
 }
 
+const MOHEN_LINK_LABELS: Record<string, string> = {
+  "Detach audio": "分离音频",
+  Link: "联动片段",
+  "Link to audio": "联动音频",
+  "Link to video": "联动画面",
+  Unlink: "解除联动",
+  "Unlink from audio": "解除与音频联动",
+  "Unlink from video": "解除与画面联动",
+  "Merge audio back into video": "将音频合并回视频",
+  "Delete this clip only": "仅删除此片段",
+};
+
 export function ClipMenuLinkItems({
   part,
+  mohen = false,
   element,
   onClose,
 }: {
   part: "link" | "delete";
+  mohen?: boolean;
   element: TimelineElement;
   onClose: () => void;
 }) {
@@ -145,7 +159,11 @@ export function ClipMenuLinkItems({
           type="button"
           role="menuitem"
           disabled={item.disabledReason !== undefined}
-          title={item.disabledReason}
+          title={
+            mohen && item.disabledReason === "Move into Sync first"
+              ? "请先使音画同步"
+              : item.disabledReason
+          }
           className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left outline-hidden ${
             item.disabledReason !== undefined
               ? "text-neutral-600 cursor-not-allowed"
@@ -156,7 +174,7 @@ export function ClipMenuLinkItems({
             onClose();
           }}
         >
-          <span>{item.label}</span>
+          <span>{mohen ? (MOHEN_LINK_LABELS[item.label] ?? item.label) : item.label}</span>
           {item.shortcut && (
             <span className="text-neutral-500 text-[10px] ml-3">{item.shortcut}</span>
           )}

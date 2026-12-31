@@ -1,6 +1,7 @@
-import { memo, useEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowsOutLineHorizontal,
+  DotsThree,
   FrameCorners,
   Image,
   Magnet,
@@ -26,7 +27,9 @@ import {
   zoomTimelineToSelectedClips,
 } from "../player/components/timelineZoomInput";
 import { usePlayerStore, type TimelineElement } from "../player";
-import { Tooltip } from "./ui";
+import { Menu, MenuCheckboxItem, MenuItem, MenuSeparator, Tooltip } from "./ui";
+import { cn } from "./ui/cn";
+import { useLinkedClipPreferences } from "../utils/linkedClipPreferences";
 import { AudioMetersIcon } from "./icons/AudioMetersIcon";
 import { RippleEditIcon } from "./icons/RippleEditIcon";
 import { flatActive, flatBtn, flatDisabled, flatIdle } from "./timelineToolbarStyles";
@@ -40,7 +43,7 @@ import { LinkedSelectionToggle } from "./LinkedSelectionToggle";
 import { useProjectHasAudio } from "../utils/audioMeterMath";
 import { canAddBeatAt, addBeatAtCompositionTime } from "../utils/beatEditActions";
 import { isTypingTarget } from "@hyperframes/core/typing-target";
-import { keyHint, matchesKey, useStudioKeys } from "../player/components/studioShortcuts";
+import { heldHint, keyHint, matchesKey, useStudioKeys } from "../player/components/studioShortcuts";
 import type { TimelineProps } from "../player/components/TimelineTypes";
 
 interface DomEditSessionSlice extends EnableKeyframesSession {
@@ -126,10 +129,16 @@ function isKeyframeable(element: TimelineElement | undefined): boolean {
   return element?.tag !== "audio";
 }
 
-function splitTooltip(canSplit: boolean, splittable: boolean, shortcut: string) {
-  if (canSplit) return { label: "Split at playhead", shortcut };
+function splitTooltip(canSplit: boolean, splittable: boolean, shortcut: string, mohen = false) {
+  if (canSplit) return { label: mohen ? "在播放头处分割" : "Split at playhead", shortcut };
   return {
-    label: splittable ? "Move the playhead inside the clip to split" : "Select a clip to split",
+    label: mohen
+      ? splittable
+        ? "将播放头移至片段内"
+        : "请选择要分割的片段"
+      : splittable
+        ? "Move the playhead inside the clip to split"
+        : "Select a clip to split",
   };
 }
 
@@ -155,6 +164,122 @@ function useKeyframeToggle(session?: DomEditSessionSlice) {
   };
 }
 
+/** Low-frequency controls still use precisely the native stores and commands. */
+function MohenTimelineTools({
+  ripple,
+  setRipple,
+  thumbnails,
+  toggleThumbnails,
+  canZoomSelection,
+  zoomShortcut,
+  audio,
+  meters,
+  setMeters,
+  beatReady,
+  canAddBeat,
+  addBeat,
+}: {
+  ripple: boolean;
+  setRipple: (value: boolean) => void;
+  thumbnails: boolean;
+  toggleThumbnails: (value: boolean) => void;
+  canZoomSelection: boolean;
+  zoomShortcut: string;
+  audio: boolean;
+  meters: boolean;
+  setMeters: (value: boolean) => void;
+  beatReady: boolean;
+  canAddBeat: boolean;
+  addBeat: () => void;
+}) {
+  const linked = useLinkedClipPreferences((s) => s.linkedSelection);
+  const setLinked = useLinkedClipPreferences((s) => s.setLinkedSelection);
+  const sync = useLinkedClipPreferences((s) => s.syncIndicatorsVisible);
+  const setSync = useLinkedClipPreferences((s) => s.setSyncIndicatorsVisible);
+  const status = [linked ? "联动开启" : "联动关闭", ripple ? "波纹编辑开启" : "波纹编辑关闭"].join(
+    " · ",
+  );
+  return (
+    <Menu
+      aria-label="时间线辅助工具"
+      side="top"
+      align="start"
+      trigger={
+        <button
+          type="button"
+          aria-label="时间线工具"
+          title={status}
+          aria-description={status}
+          className={cn(flatIdle, "w-auto min-w-7 px-1 gap-0.5")}
+          data-mohen-timeline-tools=""
+        >
+          <DotsThree size={18} weight="bold" aria-hidden="true" />
+          {(linked || ripple) && (
+            <span className="text-[10px] text-accent-ink" aria-hidden="true">
+              {linked ? "联" : ""}
+              {ripple ? "波" : ""}
+            </span>
+          )}
+        </button>
+      }
+    >
+      <MenuCheckboxItem
+        checked={linked}
+        onCheckedChange={setLinked}
+        data-mohen-timeline-action="linked"
+        title={
+          linked
+            ? `同时选择音画联动片段；按 ${heldHint({ alt: true }, "click", "-")} 单独选择`
+            : "单独选择片段"
+        }
+      >
+        联动选择
+      </MenuCheckboxItem>
+      <MenuCheckboxItem checked={sync} onCheckedChange={setSync} data-mohen-timeline-action="sync">
+        显示音画不同步提示
+      </MenuCheckboxItem>
+      <MenuCheckboxItem
+        checked={ripple}
+        onCheckedChange={setRipple}
+        data-mohen-timeline-action="ripple"
+      >
+        波纹编辑（自动闭合主轨空隙）
+      </MenuCheckboxItem>
+      <MenuSeparator />
+      <MenuCheckboxItem
+        checked={thumbnails}
+        onCheckedChange={toggleThumbnails}
+        data-mohen-timeline-action="thumbnails"
+      >
+        显示片段缩略图
+      </MenuCheckboxItem>
+      <MenuItem
+        disabled={!canZoomSelection}
+        shortcut={zoomShortcut}
+        onClick={() => zoomTimelineToSelectedClips()}
+        data-mohen-timeline-action="zoom-selection"
+      >
+        缩放至选中片段
+      </MenuItem>
+      {(audio || beatReady) && <MenuSeparator />}
+      {audio && (
+        <MenuCheckboxItem
+          checked={meters}
+          onCheckedChange={setMeters}
+          data-mohen-timeline-action="audio-meters"
+        >
+          显示音频电平表
+        </MenuCheckboxItem>
+      )}
+      {beatReady && (
+        <MenuItem disabled={!canAddBeat} onClick={addBeat} data-mohen-timeline-action="beat">
+          在播放头处添加节拍
+        </MenuItem>
+      )}
+    </Menu>
+  );
+}
+
 // fallow-ignore-next-line complexity
 export const TimelineToolbar = memo(function TimelineToolbar({
   domEditSession,
@@ -167,6 +292,11 @@ export const TimelineToolbar = memo(function TimelineToolbar({
   showKeyframes = true,
   rightActions,
 }: TimelineToolbarProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [mohen, setMohen] = useState(false);
+  useLayoutEffect(() => {
+    setMohen(Boolean(rootRef.current?.closest(".mohen-edit-shell")));
+  }, []);
   const keys = useStudioKeys();
   const kf = keyHint("addKeyframe", keys);
   const timelineSnapEnabled = usePlayerStore((s) => s.timelineSnapEnabled);
@@ -230,16 +360,24 @@ export const TimelineToolbar = memo(function TimelineToolbar({
   }, []);
 
   return (
-    <div className="border-b border-neutral-800/60">
+    <div ref={rootRef} className="border-b border-neutral-800/60">
       <div className="flex items-center justify-between px-2 py-0.5">
         <div className="flex items-center gap-0.5">
-          {showHistory && <TimelineHistoryButtons {...history} />}
-          <TimelineToolPicker showSelectAroundPlayhead={showSelectAroundPlayhead} />
+          {showHistory && <TimelineHistoryButtons {...history} mohen={mohen} />}
+          <TimelineToolPicker showSelectAroundPlayhead={showSelectAroundPlayhead} mohen={mohen} />
           {/* Divider: tool-mode | editing-actions */}
           <div aria-hidden="true" className="mx-1 h-4 w-px bg-neutral-800" />
-          <LinkedSelectionToggle />
+          {!mohen && <LinkedSelectionToggle />}
           <Tooltip
-            label={timelineSnapEnabled ? "Snapping on" : "Snapping off"}
+            label={
+              mohen
+                ? timelineSnapEnabled
+                  ? "吸附已开启"
+                  : "吸附已关闭"
+                : timelineSnapEnabled
+                  ? "Snapping on"
+                  : "Snapping off"
+            }
             shortcut={keyHint("timelineSnap", keys)}
           >
             <button
@@ -252,24 +390,26 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <Magnet size={16} weight="bold" aria-hidden="true" />
             </button>
           </Tooltip>
-          <Tooltip
-            label={
-              rippleEditEnabled
-                ? "Ripple on: keeps the main track gapless"
-                : "Ripple off: deleting a main-track clip leaves a gap"
-            }
-          >
-            <button
-              type="button"
-              onClick={() => setRippleEditEnabled(!rippleEditEnabled)}
-              aria-label="Toggle ripple edit"
-              aria-pressed={rippleEditEnabled}
-              className={rippleEditEnabled ? flatActive : flatIdle}
+          {!mohen && (
+            <Tooltip
+              label={
+                rippleEditEnabled
+                  ? "Ripple on: keeps the main track gapless"
+                  : "Ripple off: deleting a main-track clip leaves a gap"
+              }
             >
-              <RippleEditIcon size={16} />
-            </button>
-          </Tooltip>
-          {projectHasAudio && (
+              <button
+                type="button"
+                onClick={() => setRippleEditEnabled(!rippleEditEnabled)}
+                aria-label="Toggle ripple edit"
+                aria-pressed={rippleEditEnabled}
+                className={rippleEditEnabled ? flatActive : flatIdle}
+              >
+                <RippleEditIcon size={16} />
+              </button>
+            </Tooltip>
+          )}
+          {!mohen && projectHasAudio && (
             <Tooltip label={audioMetersVisible ? "Hide audio meters" : "Show audio meters"}>
               <button
                 type="button"
@@ -289,22 +429,40 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <Tooltip
                 label={
                   keyframePathEndpoint
-                    ? "Motion path endpoints cannot be removed"
+                    ? mohen
+                      ? "无法删除运动路径的端点"
+                      : "Motion path endpoints cannot be removed"
                     : !onToggleKeyframe
-                      ? "Select an animated element to add keyframes"
+                      ? mohen
+                        ? "选择动画元素以添加关键帧"
+                        : "Select an animated element to add keyframes"
                       : keyframeIsMotionPath
                         ? keyframeWillExtend
-                          ? "Extend motion path to playhead"
+                          ? mohen
+                            ? "将运动路径延伸至播放头"
+                            : "Extend motion path to playhead"
                           : keyframeState === "active"
-                            ? "Remove waypoint from motion path"
-                            : "Add waypoint to motion path"
+                            ? mohen
+                              ? "移除运动路径的途经点"
+                              : "Remove waypoint from motion path"
+                            : mohen
+                              ? "添加运动路径的途经点"
+                              : "Add waypoint to motion path"
                         : keyframeState === "active"
-                          ? "Remove keyframe at playhead"
+                          ? mohen
+                            ? "移除播放头处的关键帧"
+                            : "Remove keyframe at playhead"
                           : keyframeState === "inactive"
                             ? keyframeWillExtend
-                              ? "Add keyframe at playhead, extends animation"
-                              : "Add keyframe at playhead"
-                            : "Add keyframe"
+                              ? mohen
+                                ? "在播放头处添加关键帧并延长动画"
+                                : "Add keyframe at playhead, extends animation"
+                              : mohen
+                                ? "在播放头处添加关键帧"
+                                : "Add keyframe at playhead"
+                            : mohen
+                              ? "添加关键帧"
+                              : "Add keyframe"
                 }
                 shortcut={keyframePathEndpoint || !onToggleKeyframe ? undefined : kf}
               >
@@ -354,8 +512,12 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <Tooltip
                 label={
                   autoKeyframeEnabled
-                    ? "Auto-record manual edits as keyframes (click to turn off)"
-                    : "Manual edits will not be recorded as keyframes (click to turn on)"
+                    ? mohen
+                      ? "自动记录修改为关键帧（点击关闭）"
+                      : "Auto-record manual edits as keyframes (click to turn off)"
+                    : mohen
+                      ? "不自动记录修改为关键帧（点击开启）"
+                      : "Manual edits will not be recorded as keyframes (click to turn on)"
                 }
               >
                 <button
@@ -400,7 +562,12 @@ export const TimelineToolbar = memo(function TimelineToolbar({
                 splittable && currentTime > el.start && currentTime < el.start + el.duration;
               return (
                 <Tooltip
-                  {...splitTooltip(canSplit, splittable, splitShortcut ?? keyHint("split", keys))}
+                  {...splitTooltip(
+                    canSplit,
+                    splittable,
+                    splitShortcut ?? keyHint("split", keys),
+                    mohen,
+                  )}
                 >
                   <button
                     type="button"
@@ -433,7 +600,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               );
             })()}
           {(() => {
-            if (!showAddBeat) return null;
+            if (mohen || !showAddBeat) return null;
             // Rendered whenever shown (CapCut-style): before beat analysis loads (or when
             // the project has no analyzed music) the button fades to a disabled
             // state instead of unmounting, so the toolbar layout never shifts.
@@ -474,53 +641,77 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               </Tooltip>
             );
           })()}
+          {mohen && (
+            <MohenTimelineTools
+              ripple={rippleEditEnabled}
+              setRipple={setRippleEditEnabled}
+              thumbnails={thumbnailsVisible}
+              toggleThumbnails={(visible) => setThumbnailMode(visible ? "adaptive" : "hidden")}
+              canZoomSelection={canZoomSelection}
+              zoomShortcut={keyHint("zoomSelection", keys)}
+              audio={projectHasAudio}
+              meters={audioMetersVisible}
+              setMeters={setAudioMetersVisible}
+              beatReady={showAddBeat && beatAnalysisReady}
+              canAddBeat={beatAnalysisReady && canAddBeatAt(currentTime)}
+              addBeat={() => {
+                if (canAddBeatAt(currentTime)) addBeatAtCompositionTime(currentTime);
+              }}
+            />
+          )}
         </div>
         <div className="flex items-center gap-0.5">
           {rightActions}
-          <Tooltip
-            label={
-              thumbnailsVisible
-                ? "Hide thumbnails: labels only"
-                : "Show thumbnails: posters stay visible; richer previews appear on interaction"
-            }
-          >
-            <button
-              type="button"
-              aria-label={
-                thumbnailsVisible
-                  ? "Hide thumbnails: labels only"
-                  : "Show thumbnails: posters stay visible; richer previews appear on interaction"
-              }
-              aria-pressed={thumbnailsVisible}
-              onClick={() => setThumbnailMode(thumbnailsVisible ? "hidden" : "adaptive")}
-              className={`h-7 px-2 rounded-md text-[11px] font-medium transition-colors ${
-                thumbnailsVisible
-                  ? "bg-studio-accent/10 text-accent-ink"
-                  : "text-neutral-400 hover:bg-hover hover:text-neutral-200"
-              }`}
-            >
-              <Image size={16} aria-hidden="true" />
-            </button>
-          </Tooltip>
-          <Tooltip
-            label={
-              canZoomSelection ? "Zoom to selected clips" : "Select a clip to zoom the timeline"
-            }
-            shortcut={canZoomSelection ? keyHint("zoomSelection", keys) : undefined}
-          >
-            <button
-              type="button"
-              disabled={!canZoomSelection}
-              aria-label={
-                canZoomSelection ? "Zoom to selected clips" : "Select a clip to zoom the timeline"
-              }
-              onClick={() => zoomTimelineToSelectedClips()}
-              className={canZoomSelection ? flatIdle : flatDisabled}
-            >
-              <FrameCorners size={16} aria-hidden="true" />
-            </button>
-          </Tooltip>
-          <Tooltip label="Fit timeline to width">
+          {!mohen && (
+            <>
+              <Tooltip
+                label={
+                  thumbnailsVisible
+                    ? "Hide thumbnails: labels only"
+                    : "Show thumbnails: posters stay visible; richer previews appear on interaction"
+                }
+              >
+                <button
+                  type="button"
+                  aria-label={
+                    thumbnailsVisible
+                      ? "Hide thumbnails: labels only"
+                      : "Show thumbnails: posters stay visible; richer previews appear on interaction"
+                  }
+                  aria-pressed={thumbnailsVisible}
+                  onClick={() => setThumbnailMode(thumbnailsVisible ? "hidden" : "adaptive")}
+                  className={`h-7 px-2 rounded-md text-[11px] font-medium transition-colors ${
+                    thumbnailsVisible
+                      ? "bg-studio-accent/10 text-accent-ink"
+                      : "text-neutral-400 hover:bg-hover hover:text-neutral-200"
+                  }`}
+                >
+                  <Image size={16} aria-hidden="true" />
+                </button>
+              </Tooltip>
+              <Tooltip
+                label={
+                  canZoomSelection ? "Zoom to selected clips" : "Select a clip to zoom the timeline"
+                }
+                shortcut={canZoomSelection ? keyHint("zoomSelection", keys) : undefined}
+              >
+                <button
+                  type="button"
+                  disabled={!canZoomSelection}
+                  aria-label={
+                    canZoomSelection
+                      ? "Zoom to selected clips"
+                      : "Select a clip to zoom the timeline"
+                  }
+                  onClick={() => zoomTimelineToSelectedClips()}
+                  className={canZoomSelection ? flatIdle : flatDisabled}
+                >
+                  <FrameCorners size={16} aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </>
+          )}
+          <Tooltip label={mohen ? "适应时间线宽度" : "Fit timeline to width"}>
             <button
               type="button"
               onClick={() => setZoomMode("fit")}
@@ -535,7 +726,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
               <ArrowsOutLineHorizontal size={16} aria-hidden="true" />
             </button>
           </Tooltip>
-          <Tooltip label="Zoom out">
+          <Tooltip label={mohen ? "缩小时间线" : "Zoom out"}>
             <button
               type="button"
               aria-label="Zoom out"
@@ -561,7 +752,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
             // track stays 2px and the thumb 10px, only the pointer box grows.
             className="mx-1 h-6 w-[96px] cursor-pointer appearance-none bg-transparent [&::-webkit-slider-runnable-track]:h-[2px] [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-neutral-700 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-[10px] [&::-webkit-slider-thumb]:h-[10px] [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-text-0 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:shadow-[0_0_0_2px_#0a0a0a,0_1px_3px_rgba(0,0,0,0.5)] [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb:active]:cursor-grabbing"
           />
-          <Tooltip label="Zoom in">
+          <Tooltip label={mohen ? "放大时间线" : "Zoom in"}>
             <button
               type="button"
               aria-label="Zoom in"
@@ -576,7 +767,7 @@ export const TimelineToolbar = memo(function TimelineToolbar({
             className="ml-1 w-[38px] text-right font-mono text-[11px] tabular-nums text-neutral-500 select-none"
             aria-label="Timeline zoom level"
           >
-            {showsFit ? "Fit" : `${displayedTimelineZoomPercent}%`}
+            {showsFit ? (mohen ? "适应" : "Fit") : `${displayedTimelineZoomPercent}%`}
           </span>
         </div>
       </div>

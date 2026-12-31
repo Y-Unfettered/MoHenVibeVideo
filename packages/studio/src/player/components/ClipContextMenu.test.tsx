@@ -8,9 +8,20 @@ import { pointAnchor } from "../../components/ui/menuPosition";
 import type { TimelineClipMenuItem } from "./TimelineTypes";
 import { TimelineEditProvider } from "../../contexts/TimelineEditContext";
 
+const shellState = vi.hoisted(() => ({ iframe: null as HTMLIFrameElement | null }));
+vi.mock("../../contexts/StudioContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../contexts/StudioContext")>();
+  return {
+    ...actual,
+    useStudioShellContextOptional: () =>
+      shellState.iframe ? { previewIframeRef: { current: shellState.iframe } } : null,
+  };
+});
+
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 afterEach(() => {
+  shellState.iframe = null;
   document.body.innerHTML = "";
   vi.restoreAllMocks();
 });
@@ -296,5 +307,70 @@ describe("ClipContextMenu row fill", () => {
     expect(menu.className).not.toMatch(spacing);
     for (const group of menu.querySelectorAll<HTMLElement>("[role=group]"))
       expect(group.className).not.toMatch(spacing);
+  });
+});
+
+describe("MoHen clip actions", () => {
+  it("localizes and groups host actions while preserving selection and native callbacks", () => {
+    const shell = document.createElement("div");
+    shell.className = "mohen-edit-shell";
+    // The preview can be detached from the workbench; the original click
+    // must still drive product-scoped presentation for the body portal.
+    shellState.iframe = document.createElement("iframe");
+    document.body.append(shell, shellState.iframe);
+    const clipTarget = document.createElement("div");
+    shell.append(clipTarget);
+    vi.spyOn(document, "elementFromPoint").mockReturnValue(clipTarget);
+    const onDelete = vi.fn();
+    const onSplit = vi.fn();
+    const onCopy = vi.fn(() => true);
+    const onClose = vi.fn();
+    const onPaste = vi.fn(async () => {});
+    const onDuplicate = vi.fn(async () => true);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const clip = { ...element, domId: "title", tag: "img", src: "demo.png" } as TimelineElement;
+    act(() =>
+      root.render(
+        <ClipContextMenu
+          anchor={pointAnchor(10, 10)}
+          element={clip}
+          currentTime={1}
+          onClose={onClose}
+          onSplit={onSplit}
+          onDelete={onDelete}
+          onCopy={onCopy}
+          onPaste={onPaste}
+          canPaste={false}
+          onDuplicate={onDuplicate}
+        />,
+      ),
+    );
+    const menu = document.querySelector("[data-mohen-clip-menu]")!;
+    expect(menu.getAttribute("aria-label")).toBe("Clip actions");
+    expect(
+      menu.querySelector('[aria-label="Time"][data-mohen-group-label="时间编辑"]'),
+    ).not.toBeNull();
+    expect(
+      menu.querySelector('[aria-label="Clipboard"][data-mohen-group-label="复制与粘贴"]'),
+    ).not.toBeNull();
+    const item = (label: string) =>
+      Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find((button) =>
+        button.textContent?.startsWith(label),
+      )!;
+    expect(item("粘贴").disabled).toBe(true);
+    act(() => item("粘贴").click());
+    expect(onPaste).not.toHaveBeenCalled();
+    act(() => item("在 1.00 秒处分割").click());
+    expect(onSplit).toHaveBeenCalledWith(clip, 1);
+    act(() => item("复制").click());
+    expect(onCopy).toHaveBeenCalledOnce();
+    act(() => item("创建副本").click());
+    expect(onDuplicate).toHaveBeenCalledOnce();
+    act(() => item("删除").click());
+    expect(onDelete).toHaveBeenCalledWith(clip);
+    expect(onClose).toHaveBeenCalledTimes(4);
+    act(() => root.unmount());
   });
 });

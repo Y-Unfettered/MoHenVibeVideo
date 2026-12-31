@@ -24,7 +24,7 @@ interface ToolRow {
 }
 
 /** One button for the active timeline tool; its menu switches tools or selects clips around the playhead. */
-export function TimelineToolPicker({ showSelectAroundPlayhead = true }) {
+export function TimelineToolPicker({ showSelectAroundPlayhead = true, mohen = false }) {
   const activeTool = usePlayerStore((s) => s.activeTool);
   const keys = useStudioKeys();
   const store = () => usePlayerStore.getState();
@@ -62,6 +62,12 @@ export function TimelineToolPicker({ showSelectAroundPlayhead = true }) {
       },
     );
   }
+  const localizedLabels: Record<string, string> = {
+    Select: "选择工具",
+    Split: "切割工具",
+    "Select leftward": "选择播放头左侧片段",
+    "Select rightward": "选择播放头右侧片段",
+  };
   const current = rows.find((row) => row.active) ?? rows[0];
   return (
     <Menu
@@ -70,6 +76,7 @@ export function TimelineToolPicker({ showSelectAroundPlayhead = true }) {
         <button
           type="button"
           aria-label={`Timeline tool: ${current.label}`}
+          title={mohen ? localizedLabels[current.label] : undefined}
           className={cn(flatIdle, "gap-0.5")}
         >
           {current.icon}
@@ -87,7 +94,7 @@ export function TimelineToolPicker({ showSelectAroundPlayhead = true }) {
         >
           <span className="flex items-center gap-2">
             {row.icon}
-            {row.label}
+            {mohen ? localizedLabels[row.label] : row.label}
           </span>
         </MenuItem>
       ))}

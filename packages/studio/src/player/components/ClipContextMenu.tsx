@@ -10,6 +10,7 @@ import { ClipMenuAudioItems } from "./clipMenuAudioItems";
 import { ClipMenuLinkItems } from "./clipMenuLinkItems";
 import { ClipMenuMohenReference } from "./clipMenuMohenReference";
 import { menuClasses } from "../../components/ui/menuStyle";
+import { useStudioShellContextOptional } from "../../contexts/StudioContext";
 import { useTimelineEditContextOptional } from "../../contexts/TimelineEditContext";
 import { keyHint, useStudioKeys } from "./studioShortcuts";
 import { placeMenu, type MenuAnchor } from "../../components/ui/menuPosition";
@@ -98,6 +99,20 @@ export const ClipContextMenu = memo(function ClipContextMenu({
   splitShortcut,
 }: ClipContextMenuProps) {
   const keys = useStudioKeys();
+  const shell = useStudioShellContextOptional();
+  // The popup renders into body, and the preview may be in a detached dock.
+  // Capture the right-click's original host before the popup covers that point.
+  const [mohen] = useState(() =>
+    Boolean(
+      shell?.previewIframeRef?.current?.closest(".mohen-edit-shell") ||
+      document
+        .elementFromPoint?.(anchor.left, (anchor.top + anchor.bottom) / 2)
+        ?.closest(".mohen-edit-shell"),
+    ),
+  );
+  const groupClass = mohen
+    ? `${menuClasses.group} before:block before:px-3 before:pt-1.5 before:text-[10px] before:text-text-2 before:content-[attr(data-mohen-group-label)]`
+    : menuClasses.group;
   const menuRef = useContextMenuDismiss(onClose);
   useMenuKeyboardNav(menuRef);
   const tools = useTimelineEditContextOptional().clipMenuTools !== false;
@@ -118,30 +133,45 @@ export const ClipContextMenu = memo(function ClipContextMenu({
   const splitLabel = !isSplittable
     ? null
     : canSplit
-      ? `Split at ${currentTime.toFixed(2)}s`
-      : "Split (move playhead inside clip)";
+      ? mohen
+        ? `在 ${currentTime.toFixed(2)} 秒处分割`
+        : `Split at ${currentTime.toFixed(2)}s`
+      : mohen
+        ? "分割（将播放头移至片段内）"
+        : "Split (move playhead inside clip)";
 
   const height = useMeasuredHeight(
     menuRef,
     `${anchor.left},${anchor.top},${anchor.bottom},${element.key ?? element.id}`,
   );
-  const { left, top } = placeMenu(anchor, { width: 200, height });
+  const { left, top } = placeMenu(anchor, { width: mohen ? 220 : 200, height });
 
   return createPortal(
     <div
       ref={menuRef}
       role="menu"
       aria-label="Clip actions"
-      className={`${menuClasses.panel} fixed z-200 min-w-[180px]`}
+      data-mohen-clip-menu={mohen || undefined}
+      className={`${menuClasses.panel} fixed z-200 min-w-[180px]${mohen ? " w-[220px] max-h-[calc(100dvh-16px)] overflow-y-auto" : ""}`}
       style={{ left, top }}
     >
       {hostItems.length > 0 && (
-        <div role="group" aria-label="Host" className={menuClasses.group}>
+        <div
+          role="group"
+          aria-label="Host"
+          data-mohen-group-label={mohen ? "扩展操作" : undefined}
+          className={groupClass}
+        >
           <HostItems items={hostItems} onClose={onClose} />
         </div>
       )}
       <ClipMenuMohenReference element={element} currentTime={currentTime} onClose={onClose} />
-      <div role="group" aria-label="Time" className={menuClasses.group}>
+      <div
+        role="group"
+        aria-label="Time"
+        data-mohen-group-label={mohen ? "时间编辑" : undefined}
+        className={groupClass}
+      >
         {splitLabel && (
           <button
             type="button"
@@ -167,6 +197,7 @@ export const ClipContextMenu = memo(function ClipContextMenu({
         )}
         {tools && splitLabel && (
           <ClipMenuToolItems
+            mohen={mohen}
             group="time"
             element={element}
             currentTime={currentTime}
@@ -175,25 +206,37 @@ export const ClipContextMenu = memo(function ClipContextMenu({
         )}
       </div>
 
-      <div role="group" aria-label="Sound" className={menuClasses.group}>
+      <div
+        role="group"
+        aria-label="Sound"
+        data-mohen-group-label={mohen ? "声音" : undefined}
+        className={groupClass}
+      >
         {tools && (
           <>
-            <ClipMenuAudioItems part="gain" element={element} onClose={onClose} />
+            <ClipMenuAudioItems mohen={mohen} part="gain" element={element} onClose={onClose} />
             <ClipMenuToolItems
+              mohen={mohen}
               group="sound"
               element={element}
               currentTime={currentTime}
               onClose={onClose}
             />
-            <ClipMenuLinkItems part="link" element={element} onClose={onClose} />
-            <ClipMenuAudioItems part="duck" element={element} onClose={onClose} />
+            <ClipMenuLinkItems mohen={mohen} part="link" element={element} onClose={onClose} />
+            <ClipMenuAudioItems mohen={mohen} part="duck" element={element} onClose={onClose} />
           </>
         )}
       </div>
 
-      <div role="group" aria-label="Picture" className={menuClasses.group}>
+      <div
+        role="group"
+        aria-label="Picture"
+        data-mohen-group-label={mohen ? "画面" : undefined}
+        className={groupClass}
+      >
         {tools && (
           <ClipMenuToolItems
+            mohen={mohen}
             group="picture"
             element={element}
             currentTime={currentTime}
@@ -202,7 +245,12 @@ export const ClipContextMenu = memo(function ClipContextMenu({
         )}
       </div>
 
-      <div role="group" aria-label="Clipboard" className={menuClasses.group}>
+      <div
+        role="group"
+        aria-label="Clipboard"
+        data-mohen-group-label={mohen ? "复制与粘贴" : undefined}
+        className={groupClass}
+      >
         {onCopy && (
           <button
             type="button"
@@ -213,7 +261,15 @@ export const ClipContextMenu = memo(function ClipContextMenu({
               onClose();
             }}
           >
-            <span>{selectionSize > 1 ? `Copy ${selectionSize} clips` : "Copy"}</span>
+            <span>
+              {mohen
+                ? selectionSize > 1
+                  ? `复制 ${selectionSize} 个片段`
+                  : "复制"
+                : selectionSize > 1
+                  ? `Copy ${selectionSize} clips`
+                  : "Copy"}
+            </span>
             <span className="text-neutral-500 text-[10px] ml-3">{keyHint("copy", keys)}</span>
           </button>
         )}
@@ -229,7 +285,7 @@ export const ClipContextMenu = memo(function ClipContextMenu({
               onClose();
             }}
           >
-            <span>Paste</span>
+            <span>{mohen ? "粘贴" : "Paste"}</span>
             <span className="text-neutral-500 text-[10px] ml-3">{keyHint("paste", keys)}</span>
           </button>
         )}
@@ -243,7 +299,15 @@ export const ClipContextMenu = memo(function ClipContextMenu({
               onClose();
             }}
           >
-            <span>{selectionSize > 1 ? `Duplicate ${selectionSize} clips` : "Duplicate"}</span>
+            <span>
+              {mohen
+                ? selectionSize > 1
+                  ? `创建 ${selectionSize} 个片段的副本`
+                  : "创建副本"
+                : selectionSize > 1
+                  ? `Duplicate ${selectionSize} clips`
+                  : "Duplicate"}
+            </span>
             <span className="text-neutral-500 text-[10px] ml-3">{keyHint("duplicate", keys)}</span>
           </button>
         )}
@@ -259,12 +323,14 @@ export const ClipContextMenu = memo(function ClipContextMenu({
             onClose();
           }}
         >
-          <span>Delete</span>
+          <span>{mohen ? "删除" : "Delete"}</span>
           <span className="text-neutral-500 text-[10px] ml-3">
             {keyHint("deleteSelectedAlt", keys)}
           </span>
         </button>
-        {tools && <ClipMenuLinkItems part="delete" element={element} onClose={onClose} />}
+        {tools && (
+          <ClipMenuLinkItems mohen={mohen} part="delete" element={element} onClose={onClose} />
+        )}
       </div>
     </div>,
     document.body,

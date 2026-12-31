@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GsapAnimation } from "@hyperframes/core/gsap-parser";
 import { usePlayerStore } from "../player/store/playerStore";
 import { makeSelection } from "../hooks/domSelectionTestHarness";
+import { useLinkedClipPreferences } from "../utils/linkedClipPreferences";
 import { useAudioMetersVisible } from "../utils/audioMeterVisibility";
 import { readStudioUiPreferences } from "../utils/studioUiPreferences";
 import { dispatchPlainKey, type HotkeyCallbacks } from "../hooks/appHotkeysDispatch";
@@ -36,8 +37,10 @@ afterEach(() => {
 function renderToolbar(
   domEditSession?: React.ComponentProps<typeof TimelineToolbar>["domEditSession"],
   props: Partial<React.ComponentProps<typeof TimelineToolbar>> = {},
+  mohen = false,
 ) {
   const host = document.createElement("div");
+  if (mohen) host.className = "mohen-edit-shell";
   document.body.append(host);
   const root = createRoot(host);
   act(() => {
@@ -658,5 +661,141 @@ describe("TimelineToolbar split hint", () => {
       spoken: "Split at playhead, ⌘B",
       keys: ["⌘", "B"],
     });
+  });
+});
+
+describe("MoHen timeline toolbar", () => {
+  const menuRow = (action: string) =>
+    document.querySelector<HTMLElement>(`[data-mohen-timeline-action="${action}"]`);
+  async function openTools(host: HTMLElement) {
+    const trigger = host.querySelector<HTMLButtonElement>("[data-mohen-timeline-tools]")!;
+    if (trigger.getAttribute("aria-expanded") !== "true") {
+      await act(async () => {
+        trigger.click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    return trigger;
+  }
+  async function choose(action: string) {
+    await act(async () => {
+      menuRow(action)!.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  }
+  it("keeps high-frequency controls and moves auxiliary actions into a real, checked menu", async () => {
+    usePlayerStore.setState({
+      rippleEditEnabled: true,
+      timelineSnapEnabled: true,
+      thumbnailMode: "adaptive",
+      elements: [],
+      beatAnalysis: null,
+    });
+    useLinkedClipPreferences.getState().setLinkedSelection(true);
+    useLinkedClipPreferences.getState().setSyncIndicatorsVisible(true);
+    const { host, root } = renderToolbar(undefined, { onSplitElement: vi.fn() }, true);
+    for (const name of [
+      "Undo",
+      "Redo",
+      "Timeline tool: Select",
+      "Split at playhead",
+      "Toggle timeline snapping",
+      "Add keyframe at playhead",
+      "Auto-record manual edits as keyframes",
+      "Fit timeline to width",
+      "Zoom out",
+      "Zoom in",
+    ]) {
+      expect(host.querySelector(`[aria-label="${name}"]`), name).not.toBeNull();
+    }
+    for (const name of [
+      "Linked Selection",
+      "Toggle ripple edit",
+      "Toggle audio meters",
+      "Add beat at playhead",
+      "Hide thumbnails: labels only",
+      "Select a clip to zoom the timeline",
+    ]) {
+      expect(host.querySelector(`button[aria-label="${name}"]`), name).toBeNull();
+    }
+    const trigger = await openTools(host);
+    expect(trigger.textContent).toContain("联波");
+    expect(menuRow("linked")?.getAttribute("aria-checked")).toBe("true");
+    expect(menuRow("ripple")?.getAttribute("aria-checked")).toBe("true");
+    expect(menuRow("sync")?.getAttribute("aria-checked")).toBe("true");
+    expect(menuRow("thumbnails")?.getAttribute("aria-checked")).toBe("true");
+    expect(menuRow("zoom-selection")?.getAttribute("data-disabled")).not.toBeNull();
+    expect(menuRow("audio-meters")).toBeNull();
+    expect(menuRow("beat")).toBeNull();
+    await choose("linked");
+    expect(useLinkedClipPreferences.getState().linkedSelection).toBe(false);
+    expect(trigger.textContent).not.toContain("联");
+    await openTools(host);
+    await choose("ripple");
+    expect(usePlayerStore.getState().rippleEditEnabled).toBe(false);
+    expect(trigger.textContent).not.toContain("波");
+    await openTools(host);
+    await choose("sync");
+    expect(readStudioUiPreferences().syncIndicatorsVisible).toBe(false);
+    await openTools(host);
+    await choose("thumbnails");
+    expect(usePlayerStore.getState().thumbnailMode).toBe("hidden");
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true })));
+    expect(usePlayerStore.getState().timelineSnapEnabled).toBe(false);
+    act(() => root.unmount());
+    act(() => {
+      useLinkedClipPreferences.getState().setLinkedSelection(true);
+      useLinkedClipPreferences.getState().setSyncIndicatorsVisible(true);
+    });
+  });
+
+  it("makes audio tools conditional on real audio and analyzed beats", async () => {
+    usePlayerStore.setState({
+      elements: [
+        {
+          id: "music",
+          tag: "audio",
+          start: 0,
+          duration: 10,
+          track: 0,
+          timelineRole: "music",
+          src: "demo.wav",
+        },
+      ],
+      beatAnalysis: null,
+      currentTime: 2,
+    });
+    const { host, root } = renderToolbar(undefined, {}, true);
+    await openTools(host);
+    expect(menuRow("audio-meters")).not.toBeNull();
+    expect(menuRow("beat")).toBeNull();
+    const before = useAudioMetersVisible.getState().visible;
+    await choose("audio-meters");
+    expect(useAudioMetersVisible.getState().visible).toBe(!before);
+    act(() =>
+      usePlayerStore.setState({
+        beatAnalysis: {
+          beatTimes: [1, 3],
+          beatStrengths: [0.5, 0.8],
+          bpm: 120,
+          bpmConfidence: "high",
+          channelData: null,
+          sampleRate: 48000,
+          peak: 1,
+        },
+      }),
+    );
+    await openTools(host);
+    expect(menuRow("beat")).not.toBeNull();
+    expect(menuRow("beat")?.getAttribute("data-disabled")).toBeNull();
+    const commit = vi.spyOn(usePlayerStore.getState(), "commitBeatEdits");
+    await choose("beat");
+    expect(commit).toHaveBeenCalledWith(expect.anything(), "add beat");
+    act(() => root.unmount());
+    act(() => {
+      useAudioMetersVisible.getState().setVisible(before);
+      usePlayerStore.setState({ beatAnalysis: null, beatEdits: null, elements: [] });
+    });
+    commit.mockRestore();
   });
 });
