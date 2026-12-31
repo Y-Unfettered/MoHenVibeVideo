@@ -4,7 +4,11 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StudioFileConflictError } from "../utils/studioSaveDiagnostics";
-import { markStudioWriteToken, resetStudioWriteTokens } from "../utils/studioFileVersion";
+import {
+  consumeStudioWriteToken,
+  markStudioWriteToken,
+  resetStudioWriteTokens,
+} from "../utils/studioFileVersion";
 import { markSelfWrite, resetSelfWriteRegistry } from "./sdkSelfWriteRegistry";
 import {
   useExternalFileChangeCoordinator,
@@ -1097,6 +1101,61 @@ describe("external file change coordinator", () => {
       expect(drainPendingChanges).not.toHaveBeenCalled();
       expect(reloadPreview).not.toHaveBeenCalled();
       expect(onAcceptedPersistedFileChange).toHaveBeenCalledWith("index.html", null);
+    });
+
+    it("does not invalidate native history or preview for an acknowledged chat sidecar save", async () => {
+      const { options } = await mountCoordinator({ refreshFileTree: vi.fn() });
+      markStudioWriteToken("chat-receipt");
+      await act(async () =>
+        handler?.(
+          sseDelivery({
+            path: "mohen-workspace.json",
+            projectId: "project-a",
+            version: "v2",
+            writeToken: "chat-receipt",
+            affectsPreview: false,
+            affectedCompositions: [],
+          }),
+        ),
+      );
+      expect(consumeStudioWriteToken("chat-receipt")).toBe(false);
+      expect(options.onAcceptedPersistedFileChange).not.toHaveBeenCalled();
+      expect(options.drainPendingChanges).not.toHaveBeenCalled();
+      expect(options.reloadPreview).not.toHaveBeenCalled();
+      expect(options.reloadSdkSession).not.toHaveBeenCalled();
+      expect(options.refreshFileTree).not.toHaveBeenCalled();
+    });
+
+    it("keeps unacknowledged root metadata watcher events out of native saves", async () => {
+      const { options } = await mountCoordinator({ refreshFileTree: vi.fn() });
+      await act(async () =>
+        handler?.(
+          sseDelivery({ path: "mohen-workspace.json", projectId: "project-a", version: "v3" }),
+        ),
+      );
+      expect(options.onAcceptedPersistedFileChange).not.toHaveBeenCalled();
+      expect(options.drainPendingChanges).not.toHaveBeenCalled();
+      expect(options.reloadPreview).not.toHaveBeenCalled();
+      expect(options.reloadSdkSession).not.toHaveBeenCalled();
+      expect(options.refreshFileTree).not.toHaveBeenCalled();
+    });
+
+    it("does not hide a normal nested JSON asset with the same filename", async () => {
+      const { options } = await mountCoordinator({ refreshFileTree: vi.fn() });
+      await act(async () =>
+        handler?.(
+          sseDelivery({
+            path: "assets/mohen-workspace.json",
+            projectId: "project-a",
+            version: "v3",
+          }),
+        ),
+      );
+      expect(options.onAcceptedPersistedFileChange).toHaveBeenCalledOnce();
+      expect(options.drainPendingChanges).toHaveBeenCalledOnce();
+      expect(options.reloadPreview).toHaveBeenCalledOnce();
+      expect(options.reloadSdkSession).toHaveBeenCalledOnce();
+      expect(options.refreshFileTree).toHaveBeenCalledOnce();
     });
 
     it("hands the server's affected compositions to the thumbnail refresh", async () => {
