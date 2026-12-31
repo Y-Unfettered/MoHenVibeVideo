@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createWorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
 import {
+  confirmWorkBuddyOption,
   parseWorkBuddyInstruction,
   startWorkBuddyStructuredRun,
 } from "./mohenWorkBuddyStructured.js";
-import { supportsWorkBuddyStructuredMode } from "./mohenWorkBuddyRuntime.js";
+import { WorkBuddyFailure, supportsWorkBuddyStructuredMode } from "./mohenWorkBuddyRuntime.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() =>
@@ -37,6 +38,10 @@ rl.on("line",line=>{const m=JSON.parse(line);
 if(m.method==="initialize")reply(m,{protocolVersion:1,agentCapabilities:{auth:{status:{}}}});
 if(m.method==="auth/status")reply(m,{state:"authenticated"});
 if(m.method==="session/new"){if(m.params.cwd.includes("project"))process.exit(8);reply(m,{sessionId:sid,configOptions:[]});}
+if(m.method==="session/set_config_option"){
+if(m.params.configId!=="model"||m.params.value!=="hy4.1-flash")process.exit(10);
+reply(m,{configOptions:[{id:"model",currentValue:"hy4.1-flash",options:[{value:"hy4.1-flash"}]}]});
+}
 if(m.method==="session/prompt"){
 n++;
 if(${rogue}){send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"tool_call",status:"in_progress",title:"Bash"}}});return;}
@@ -115,12 +120,87 @@ describe("WorkBuddy model-only structured instructions", () => {
       ...f,
       verifiedFixture: true,
       prompt: "modify",
-      settings: {},
+      settings: { model: "hy4.1-flash" },
       callbacks: { onSession() {}, onActivity() {}, onText: (t) => (output += t) },
     });
     expect((await h.done).stopReason).toBe("end_turn");
     expect(output).toBe("已完成");
     expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
+  it("confirms a model immediately when the new session initially has no catalogue", async () => {
+    const requests: unknown[] = [];
+    const response = {
+      configOptions: [
+        { id: "model", currentValue: "hy4.1-flash", options: [{ value: "hy4.1-flash" }] },
+      ],
+    };
+    expect(
+      await confirmWorkBuddyOption({
+        sessionId: "s",
+        id: "model",
+        value: "hy4.1-flash",
+        initial: { configOptions: [] },
+        latest: () => undefined,
+        cancelled: () => false,
+        request: async (method, params) => {
+          requests.push({ method, params });
+          return response;
+        },
+      }),
+    ).toEqual(response);
+    expect(requests).toEqual([
+      {
+        method: "session/set_config_option",
+        params: { sessionId: "s", configId: "model", value: "hy4.1-flash" },
+      },
+    ]);
+  });
+  it("does not send with a provider-selected replacement, even when it is a paid model", async () => {
+    await expect(
+      confirmWorkBuddyOption({
+        sessionId: "s",
+        id: "model",
+        value: "hy4.1-flash",
+        initial: { configOptions: [] },
+        latest: () => undefined,
+        cancelled: () => false,
+        settleMs: 0,
+        request: async () => ({
+          configOptions: [
+            {
+              id: "model",
+              currentValue: "hy4.1-flash-paid",
+              options: [{ value: "hy4.1-flash-paid" }],
+            },
+          ],
+        }),
+      }),
+    ).rejects.toMatchObject({ kind: "config" });
+  });
+  it("retries once after the actual catalogue arrives following an initial rejection", async () => {
+    let requests = 0;
+    const response = {
+      configOptions: [
+        { id: "model", currentValue: "hy4.1-flash", options: [{ value: "hy4.1-flash" }] },
+      ],
+    };
+    expect(
+      await confirmWorkBuddyOption({
+        sessionId: "s",
+        id: "model",
+        value: "hy4.1-flash",
+        initial: { configOptions: [] },
+        latest: () => (requests ? response : undefined),
+        cancelled: () => false,
+        settleMs: 1000,
+        request: async () => {
+          if (++requests === 1)
+            throw new WorkBuddyFailure("protocol", "Provider temporarily rejected");
+          return response;
+        },
+      }),
+    ).toEqual(response);
+    expect(requests).toBe(2);
   });
   it("stops when the agent attempts direct native execution, leaving source unchanged", async () => {
     const f = fixture(true);

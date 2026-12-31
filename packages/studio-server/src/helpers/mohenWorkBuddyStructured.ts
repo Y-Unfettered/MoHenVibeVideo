@@ -70,6 +70,70 @@ function options(session: unknown, id: string) {
   return { current: item.currentValue, values };
 }
 
+/** Select the user-requested configuration via the provider's own RPC.
+ * A fresh session can initially expose an empty or partial directory even
+ * when discovery has advertised the model. Do not guess a replacement or
+ * send inference until the exact chosen value was positively confirmed. */
+export async function confirmWorkBuddyOption({
+  sessionId,
+  id,
+  value,
+  initial,
+  latest,
+  request,
+  cancelled,
+  settleMs = 8_000,
+}: {
+  sessionId: string;
+  id: "model" | "thought_level";
+  value: string;
+  initial: unknown;
+  latest: () => unknown;
+  request: (method: string, params: unknown) => Promise<unknown>;
+  cancelled: () => boolean;
+  settleMs?: number;
+}): Promise<unknown> {
+  const label = id === "model" ? "模型" : "思考档位";
+  const confirmed = (response: unknown) => {
+    const selected = options(response, id);
+    return (
+      selected?.current === value &&
+      (selected.values.includes(value) ||
+        options(initial, id)?.values.includes(value) ||
+        options(latest(), id)?.values.includes(value))
+    );
+  };
+  if (cancelled()) throw new WorkBuddyFailure("cancelled", "任务已停止。");
+  // Always use the exact configuration ID/value the user selected. Setting
+  // a configuration is not inference; the provider can reject unavailable
+  // IDs, and the returned currentValue must match before any prompt.
+  const set = () => request("session/set_config_option", { sessionId, configId: id, value });
+  let response: unknown;
+  try {
+    response = await set();
+    if (confirmed(response)) return response;
+  } catch (error) {
+    if (!(error instanceof WorkBuddyFailure) || error.kind !== "protocol") throw error;
+  }
+  // An initial cold session may reject settings until directory refresh.
+  // Wait only for the exact requested option to appear, then retry once.
+  const until = Date.now() + settleMs;
+  while (!cancelled() && Date.now() < until) {
+    const published = options(latest(), id);
+    if (published?.values.includes(value)) {
+      const retry = await set();
+      if (confirmed(retry)) return retry;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  if (cancelled()) throw new WorkBuddyFailure("cancelled", "任务已停止。");
+  throw new WorkBuddyFailure(
+    "config",
+    `WorkBuddy 未确认所选${label}「${value}」，未发送模型请求；请重新检测后选择可用${label}。`,
+  );
+}
+
 /** The WorkBuddy process is a model-only transport with no advertised native
  * tools, no MCP, no project cwd and no permission approvals. The provider
  * returns strict JSON; MoHen alone executes its own validated project tools.
@@ -176,46 +240,27 @@ export function startWorkBuddyStructuredRun({
       if (!isObject(session) || typeof session.sessionId !== "string" || !session.sessionId)
         throw new WorkBuddyFailure("protocol", "WorkBuddy 未返回有效会话。");
       sessionId = session.sessionId;
-      // The provider may populate model options after session/new, as observed on Windows.
-      if (
-        settings.model &&
-        !options(configUpdates.get(sessionId) ?? session, "model")?.values.includes(settings.model)
-      ) {
-        const until = Date.now() + 30_000;
-        while (!cancelled && Date.now() < until) {
-          const update = configUpdates.get(sessionId);
-          if (options(update, "model")?.values.includes(settings.model)) {
-            session = update;
-            break;
-          }
-          await new Promise((r) => setTimeout(r, 500));
-        }
-      }
-      if (
-        configUpdates.has(sessionId) &&
-        options(configUpdates.get(sessionId), "model")?.values.length
-      )
-        session = configUpdates.get(sessionId);
+      // Discovery and session/new are independent; actual setting RPC is
+      // authoritative even if the directory update arrived late.
       for (const [id, value] of [
         ["model", settings.model],
         ["thought_level", settings.reasoningEffort],
       ] as const) {
         if (!value) continue;
-        const choice = options(session, id);
-        if (!choice?.values.includes(value))
-          throw new WorkBuddyFailure(
-            "config",
-            "WorkBuddy 所选模型或思考档位未在真实会话目录公布，请重新检测。",
-          );
-        if (choice.current !== value) {
-          session = await client.request("session/set_config_option", {
-            sessionId,
-            configId: id,
-            value,
-          });
-          if (options(session, id)?.current !== value)
-            throw new WorkBuddyFailure("config", "WorkBuddy 未确认选定配置，已停止。");
-        }
+        callbacks.onActivity("WorkBuddy 正在确认" + (id === "model" ? "所选模型…" : "思考档位…"));
+        session = await confirmWorkBuddyOption({
+          sessionId,
+          id,
+          value,
+          initial: session,
+          latest: () => configUpdates.get(sessionId),
+          request: (method, params) => client.request(method, params),
+          cancelled: () => cancelled || violation,
+        });
+      }
+      // A subsequent effort change must never silently change the model.
+      if (settings.model && options(session, "model")?.current !== settings.model) {
+        throw new WorkBuddyFailure("config", "WorkBuddy 未确认所选模型，未发送请求。");
       }
       delegate.bind(sessionId);
       callbacks.onSession(sessionId);
