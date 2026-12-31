@@ -1,4 +1,5 @@
 import { createMohenCodexAgent } from "../studio-server/src/helpers/mohenCodexAgent";
+import { defaultWorkBuddyConfigDir } from "../studio-server/src/helpers/mohenWorkBuddyRuntime";
 import { isValidProjectId } from "./src/utils/projectRouting";
 // Vite adapter that wires the shared Studio API to the local filesystem and build tools.
 
@@ -140,7 +141,7 @@ export function createViteAdapter(
     projectsDir: dataDir,
     stateDir: resolve(dataDir, "../.mohen-agent-runs"),
     // Dedicated WorkBuddy profile: never reuse a desktop app login/config.
-    workBuddyConfigDir: resolve(dataDir, "../.mohen-workbuddy-profile"),
+    workBuddyConfigDir: defaultWorkBuddyConfigDir(resolve(dataDir, "../.mohen-workbuddy-profile")),
     skillPath: resolve(__dirname, "../../skills/hyperframes/SKILL.md"),
     nativeRepoRoot: resolve(__dirname, "../.."),
     nativeOutputDir: resolve(dataDir, "../renders"),
