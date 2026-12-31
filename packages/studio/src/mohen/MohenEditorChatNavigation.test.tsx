@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   showToast: vi.fn(),
   waitForPendingDomEditSaves: vi.fn().mockResolvedValue(undefined),
   activatePanel: vi.fn(),
+  chatVisible: false,
   stopScreenRecording: vi.fn(),
   startAutoRecordingOnOpen: vi.fn(),
 }));
@@ -34,7 +35,13 @@ vi.mock("./mohenRecording", () => ({
   startAutoRecordingOnOpen: mocks.startAutoRecordingOnOpen,
 }));
 vi.mock("../components/dock/dockLayoutStore", () => ({
-  useDockLayoutStore: { getState: () => ({ activatePanel: mocks.activatePanel }) },
+  useDockLayoutStore: {
+    getState: () => ({
+      activatePanel: mocks.activatePanel,
+      controller: {},
+      visiblePanels: new Set(mocks.chatVisible ? ["mohenChat"] : []),
+    }),
+  },
   visiblePanelInZone: () => null,
 }));
 vi.mock("../utils/studioApiFetch", () => ({
@@ -107,6 +114,7 @@ beforeEach(() => {
   localStorage.setItem("mohen.global-navigation.collapsed.v1", "true");
   sessionStorage.clear();
   mocks.status = "saved";
+  mocks.chatVisible = false;
   mocks.projectId = "p";
   window.location.hash = "#project/p?v=1&t=3.2";
   host = document.createElement("div");
@@ -158,6 +166,25 @@ describe("editor project/chat routing", () => {
     expect(mocks.activatePanel).toHaveBeenLastCalledWith("mohenChat");
     expect(button("打开对话：第二段").getAttribute("aria-current")).toBe("true");
   });
+  it("keeps the already-visible chat dock and native selection untouched on repeated switches", async () => {
+    mocks.chatVisible = true;
+    window.location.hash = "#project/p?v=1&t=3.2&tab=design&selId=title";
+    render();
+    await tick();
+    await click("展开导航");
+    const engine = host.querySelector('[data-testid="native-engine"]');
+    for (const name of ["第二段", "本期", "第二段"]) {
+      await click("打开对话：" + name);
+      expect(button("打开对话：" + name).getAttribute("aria-current")).toBe("true");
+      expect(host.querySelector('[data-testid="native-engine"]')).toBe(engine);
+      expect(window.location.hash).toBe("#project/p?v=1&t=3.2&tab=design&selId=title");
+    }
+    expect(readStoredMohenWorkspace("p")).toEqual({ ...sample, active: "review" });
+    expect(mocks.activatePanel).not.toHaveBeenCalled();
+    expect(mounted).toHaveBeenCalledTimes(1);
+    expect(unmounted).not.toHaveBeenCalled();
+  });
+
   it("waits pending edits and records a different project's explicit chat intent without touching either workspace", async () => {
     render();
     await tick();

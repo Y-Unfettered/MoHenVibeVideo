@@ -11,7 +11,7 @@ const writer = vi.hoisted(() =>
     throw new Error("No file access in this host");
   }),
 );
-vi.mock("../hooks/useProjectFileWriter", () => ({ useProjectFileWriter: writer }));
+vi.mock("../hooks/useProjectFileWriter", () => ({ useMohenWorkspaceFileWriter: writer }));
 
 vi.mock("../contexts/StudioContext", () => ({
   useStudioShellContext: () => ({ projectId: "embedded-demo" }),

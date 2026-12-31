@@ -19,7 +19,7 @@ import { closeSharedBrowser } from "./vite.browser";
 import { previewConfigPayload } from "./vite.preview-config";
 import { loadStudioServerDevModule } from "./vite.studio-server-module";
 import type { openProjectHistory, StudioApiOptions } from "@hyperframes/studio-server";
-import { previewChangeOwner } from "./vite.preview-watch";
+import { previewChangeOwner, previewChangePath } from "./vite.preview-watch";
 import {
   carriesOAuthReturn,
   inertRefusal,
@@ -365,7 +365,7 @@ export function devProjectApi(): Plugin {
           type: "custom",
           event: "hf:file-change",
           data: {
-            path: filePath,
+            path: previewChangePath(owner.projectDir, filePath),
             version,
             projectId: owner.projectId,
             affectsPreview: reloads,

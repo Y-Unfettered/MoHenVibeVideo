@@ -98,6 +98,17 @@ describe("studio write-token echo identity", () => {
     expect(consumeStudioWriteToken("abandoned-studio-write", 301_000)).toBe(false);
   });
 
+  it("keeps metadata receipts without making prepared native composition snapshots stale", () => {
+    resetStudioWriteTokens();
+    const start = studioFileRevision();
+    const headers = studioWriteHeaders({ affectsComposition: false });
+    expect(studioFileRevision()).toBe(start);
+    expect(consumeStudioWriteToken(headers["X-Hyperframes-Write-Token"]!)).toBe(true);
+    expect(studioFileRevision()).toBe(start);
+    studioWriteHeaders();
+    expect(studioFileRevision()).toBe(start + 1);
+  });
+
   it("moves the file revision once per write claimed, and not for its echo", () => {
     resetStudioWriteTokens();
     const start = studioFileRevision();

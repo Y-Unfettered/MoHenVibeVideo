@@ -100,7 +100,13 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
       } else {
         // Open or reveal the actual chat group; native Window can also recover
         // any panel. No route changes, no player seek, no editing-state reset.
-        useDockLayoutStore.getState().activatePanel("mohenChat");
+        const dock = useDockLayoutStore.getState();
+        // The conversation is already on screen in the normal workbench.
+        // Re-activating its group also asks Dockview to focus and lay out the
+        // surrounding editor, even though a chat selection is not a dock change.
+        if (!dock.controller || !dock.visiblePanels.has("mohenChat")) {
+          dock.activatePanel("mohenChat");
+        }
       }
     }, 0);
     return () => window.clearTimeout(timer);

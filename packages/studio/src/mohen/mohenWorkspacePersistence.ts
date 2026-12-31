@@ -1,6 +1,6 @@
 import { createElement, useEffect, useSyncExternalStore } from "react";
 import { useFileManagerContextOptional } from "../contexts/FileManagerContext";
-import { useProjectFileWriter } from "../hooks/useProjectFileWriter";
+import { useMohenWorkspaceFileWriter } from "../hooks/useProjectFileWriter";
 import { StudioFileConflictError } from "../utils/studioSaveDiagnostics";
 import {
   MOHEN_EVENT,
@@ -15,7 +15,8 @@ import {
   type MohenWorkspaceMeta,
 } from "./mohenReferences";
 
-export const MOHEN_WORKSPACE_FILE = "mohen-workspace.json";
+import { MOHEN_WORKSPACE_FILE } from "./mohenWorkspaceFile";
+export { MOHEN_WORKSPACE_FILE } from "./mohenWorkspaceFile";
 type SyncStatus = "loading" | "saving" | "saved" | "local" | "conflict";
 const statuses = new Map<string, SyncStatus>();
 const listeners = new Set<() => void>();
@@ -67,7 +68,7 @@ export function MohenWorkspacePersistence({ projectId }: { projectId: string }) 
 }
 
 function MohenWorkspacePersistenceActive({ projectId }: { projectId: string }) {
-  const { readOptionalProjectFile, writeProjectFile, fileVersions } = useProjectFileWriter({
+  const { readWorkspace, writeWorkspace, fileVersions } = useMohenWorkspaceFileWriter({
     projectId,
   });
   useEffect(() => {
@@ -99,8 +100,7 @@ function MohenWorkspacePersistenceActive({ projectId }: { projectId: string }) {
           }
           publish("saving");
           try {
-            await writeProjectFile(
-              MOHEN_WORKSPACE_FILE,
+            await writeWorkspace(
               snapshot,
               fileVersions.get(MOHEN_WORKSPACE_FILE) === null ? undefined : previous,
             );
@@ -135,7 +135,7 @@ function MohenWorkspacePersistenceActive({ projectId }: { projectId: string }) {
       try {
         await activeWrites.get(projectId);
         if (disposed) return;
-        previous = await readOptionalProjectFile(MOHEN_WORKSPACE_FILE);
+        previous = await readWorkspace();
         if (disposed) return;
         const version = fileVersions.get(MOHEN_WORKSPACE_FILE) ?? null;
         const action = chooseMohenWorkspace(
@@ -173,6 +173,6 @@ function MohenWorkspacePersistenceActive({ projectId }: { projectId: string }) {
       if (timer) clearTimeout(timer);
       flush();
     };
-  }, [projectId, fileVersions, readOptionalProjectFile, writeProjectFile]);
+  }, [projectId, fileVersions, readWorkspace, writeWorkspace]);
   return null;
 }
