@@ -482,3 +482,152 @@ describe("adopted asset native placement", () => {
     expect(hook.reloadPreview).not.toHaveBeenCalled();
   });
 });
+
+describe("strict adopted timed media", () => {
+  const source =
+    '<main data-composition-id="scene" data-duration="10" data-width="1920" data-height="1080"></main>';
+  const scope = (isCurrent: () => boolean = () => true): AdoptedAssetScope => ({
+    projectId: "project",
+    compositionPath: "index.html",
+    isCurrent,
+  });
+  const metadataResponse = (metadata: Record<string, unknown>) => ({
+    ok: true,
+    json: async () => ({ metadata }),
+  });
+
+  it.each([
+    { kind: "video", hasAudio: true },
+    { kind: "video", durationSeconds: 2.5 },
+    { kind: "video", hasAudio: false, durationSeconds: 0 },
+    { kind: "video", hasAudio: true, durationSeconds: 2.5, probeError: "failed" },
+    { kind: "audio", durationSeconds: 2.5, hasAudio: true },
+  ])(
+    "does not insert a video with missing/invalid duration or stream facts (%j)",
+    async (metadata) => {
+      const write = vi.fn().mockResolvedValue(undefined);
+      const hook = renderDropHook(source, write);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => metadataResponse(metadata)),
+      );
+      await expect(
+        hook.adopted()("assets/clip.mp4", { start: 3.5, track: 0 }, scope()),
+      ).resolves.toBeUndefined();
+      expect(write).not.toHaveBeenCalled();
+      expect(hook.recordEdit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a timed audio file with no decodable stream", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    const hook = renderDropHook(source, write);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        metadataResponse({
+          kind: "audio",
+          durationSeconds: 2.5,
+          hasAudio: false,
+        }),
+      ),
+    );
+    await expect(
+      hook.adopted()("assets/invalid.wav", { start: 3.5, track: 0 }, scope()),
+    ).resolves.toBeUndefined();
+    expect(write).not.toHaveBeenCalled();
+    expect(hook.recordEdit).not.toHaveBeenCalled();
+  });
+
+  it("does not read or write composition source if the project changes while the actual video probe is in flight", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    const hook = renderDropHook(source, write);
+    let current = true;
+    let release!: () => void;
+    let begin!: () => void;
+    const started = new Promise<void>((resolve) => {
+      begin = resolve;
+    });
+    const fetch = vi.fn(async () => {
+      begin();
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return metadataResponse({ kind: "video", durationSeconds: 1.72, hasAudio: true });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const result = hook.adopted()(
+      "assets/clip.mp4",
+      { start: 3.5, track: 0 },
+      scope(() => current),
+    );
+    await started;
+    current = false;
+    release();
+    await expect(result).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]).toEqual(
+      expect.arrayContaining([expect.stringContaining("/media/metadata")]),
+    );
+    expect(write).not.toHaveBeenCalled();
+    expect(hook.recordEdit).not.toHaveBeenCalled();
+    expect(hook.reloadPreview).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    "legacy audio metadata fallback uses observed browser duration or rejects without guessing (%s)",
+    async (succeeds) => {
+      const write = vi.fn().mockResolvedValue(undefined);
+      const hook = renderDropHook(source, write);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string) =>
+          url.includes("/media/metadata")
+            ? metadataResponse({ kind: "audio" })
+            : { ok: true, json: async () => ({ content: source }) },
+        ),
+      );
+      const create = document.createElement.bind(document);
+      let player: HTMLAudioElement | undefined;
+      const domSpy = vi.spyOn(document, "createElement").mockImplementation(((
+        tag: string,
+        opts?: ElementCreationOptions,
+      ) => {
+        const element = create(tag, opts);
+        if (tag === "audio") {
+          player = element as HTMLAudioElement;
+          Object.defineProperty(player, "duration", {
+            configurable: true,
+            get: () => (succeeds ? 1.82 : Number.NaN),
+          });
+        }
+        return element;
+      }) as typeof document.createElement);
+      try {
+        const result = hook.adopted()(
+          "assets/check 100% literal%20.wav",
+          { start: 7, track: 0 },
+          scope(),
+        );
+        await vi.waitFor(() => expect(player).toBeDefined());
+        expect(player!.src).toContain("check%20100%25%20literal%2520.wav");
+        player!.dispatchEvent(new Event(succeeds ? "loadedmetadata" : "error"));
+        const inserted = await result;
+        if (succeeds) {
+          expect(inserted).toMatchObject({ duration: 1.82, start: 7, tag: "audio" });
+          expect(write).toHaveBeenCalledOnce();
+          const [, content] = write.mock.calls[0] as [string, string];
+          expect(content).toContain('data-duration="1.82"');
+          expect(content).toContain('data-volume="1"');
+          expect(content).not.toContain(" muted");
+        } else {
+          expect(inserted).toBeUndefined();
+          expect(write).not.toHaveBeenCalled();
+          expect(hook.recordEdit).not.toHaveBeenCalled();
+        }
+      } finally {
+        domSpy.mockRestore();
+      }
+    },
+  );
+});
