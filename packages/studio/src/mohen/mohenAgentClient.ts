@@ -15,6 +15,8 @@ export type AgentModel = {
   isDefault: boolean;
   reasoningEfforts: AgentReasoningEffort[];
   defaultReasoningEffort?: AgentReasoningEffort;
+  selectable?: boolean;
+  note?: string;
 };
 export type AgentModelCatalog = {
   source: AgentProvider | "unavailable";
@@ -84,6 +86,9 @@ export async function connectSenseNova(key: string): Promise<AgentStatus> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ key }),
   });
+}
+export async function refreshSenseNova(): Promise<AgentStatus> {
+  return request("/api/mohen/agent/sensenova/refresh", { method: "POST" });
 }
 export async function disconnectSenseNova(): Promise<AgentStatus> {
   return request("/api/mohen/agent/sensenova/disconnect", { method: "POST" });
@@ -173,9 +178,10 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
     return () => clearInterval(timer);
   }, [detect]);
   useEffect(() => {
-    if (status?.state === "ready") void fetchCatalog();
+    if (status?.state === "ready" || (provider === "sensenova" && status?.state === "unavailable"))
+      void fetchCatalog();
     else setCatalog(null);
-  }, [status?.state, fetchCatalog]);
+  }, [status?.state, fetchCatalog, provider]);
   const refresh = useCallback(async () => {
     const version = generation.current;
     try {

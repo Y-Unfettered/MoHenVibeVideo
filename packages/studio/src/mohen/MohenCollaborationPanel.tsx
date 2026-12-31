@@ -34,6 +34,7 @@ import {
   runningAgentRun,
   connectSenseNova,
   disconnectSenseNova,
+  refreshSenseNova,
 } from "./mohenAgentClient";
 import { MohenAgentTimeline } from "./MohenAgentTimeline";
 import "./mohen-agent.css";
@@ -139,12 +140,20 @@ function MohenPanel() {
   const [preferences, setPreferences] = useAgentPreferences();
   const provider = preferences.provider ?? "codex";
   const agent = useMohenAgent(projectId, chat.id, provider);
-  const confirmKey = chat.id + "\0" + provider;
+  const selectedSense =
+    provider === "sensenova"
+      ? agent.catalog?.models.find(
+          (m) =>
+            m.selectable !== false &&
+            (preferences.model ? m.id === preferences.model : m.isDefault),
+        )
+      : undefined;
+  const confirmKey = chat.id + "\0" + provider + "\0" + (selectedSense?.id ?? preferences.model);
   const [confirmChat, setConfirmChat] = useState<string | null>(null);
   useEffect(() => {
     setConfirmChat(null);
     setConnectSignal(0);
-  }, [chat.id, provider]);
+  }, [chat.id, provider, preferences.model]);
   const activeRun = agent.runs.find((r) => runningAgentRun(r));
   const ready = agent.status?.state === "ready";
   const sentIds = new Set(agent.runs.map((r) => r.id));
@@ -158,12 +167,22 @@ function MohenPanel() {
       setConnectSignal((v) => v + 1);
       return;
     }
+    if (provider === "sensenova" && !selectedSense) {
+      showToast("请从真实商汤目录选择支持 Responses 的模型。", "info");
+      return;
+    }
     if (!hasDraft || sending || activeRun) return;
     if (preferences.approval === "confirm" || provider === "sensenova") setConfirmChat(confirmKey);
     else void sendAgent();
   }
   async function sendAgent(cloudConsent = false) {
-    if (sending || activeRun || !ready || !hasDraft || (provider === "sensenova" && !cloudConsent))
+    if (
+      sending ||
+      activeRun ||
+      !ready ||
+      !hasDraft ||
+      (provider === "sensenova" && (!cloudConsent || !selectedSense))
+    )
       return;
     if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
       return showToast("请先解决工程保存问题，再发送给 Codex。", "error");
@@ -185,7 +204,7 @@ function MohenPanel() {
         crypto.randomUUID(),
         payload.instruction,
         payload,
-        preferences.model || undefined,
+        provider === "sensenova" ? selectedSense?.id : preferences.model || undefined,
         provider === "sensenova" ||
           preferences.effort === "default" ||
           agent.catalog?.models
@@ -488,6 +507,12 @@ function MohenPanel() {
             await agent.detect();
             return result;
           }}
+          onRefreshSenseNova={async () => {
+            const result = await refreshSenseNova();
+            await agent.detect();
+            await agent.refreshCatalog();
+            return result;
+          }}
           onDisconnectSenseNova={async () => {
             const result = await disconnectSenseNova();
             await agent.detect();
@@ -518,6 +543,7 @@ function MohenPanel() {
         {confirmChat === confirmKey && (
           <AgentPermissionDialog
             provider={provider}
+            model={selectedSense?.label}
             onClose={() => setConfirmChat(null)}
             onConfirm={() => {
               setConfirmChat(null);
