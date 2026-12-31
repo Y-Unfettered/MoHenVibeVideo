@@ -2,7 +2,33 @@ import { existsSync, readdirSync, lstatSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
 import type { AgentModelCatalog } from "./mohenCodexModels.js";
 
+/** WorkBuddy owns its login state. Keep the dedicated profile outside the
+ * checkout, so updating the app cannot overwrite an independent login. */
+export function defaultWorkBuddyConfigDir(
+  fallback: string,
+  env = process.env,
+  platform = process.platform,
+) {
+  return platform === "win32" && env.LOCALAPPDATA && isAbsolute(env.LOCALAPPDATA)
+    ? join(env.LOCALAPPDATA, "MoHenStudio", "workbuddy-profile")
+    : fallback;
+}
+
 export type WorkBuddyLaunch = { command: string; prefix: string[]; bundled?: boolean };
+/** Only the exact desktop layout/version verified against the real account
+ * is eligible for model-only structured instructions. This is not an OS
+ * sandbox. The old direct ACP execution boundary remains disabled. */
+export function supportsWorkBuddyStructuredMode(launch: WorkBuddyLaunch | null): boolean {
+  if (!launch || !launch.bundled || launch.prefix.length !== 1) return false;
+  const command = launch.command.replace(/\\/g, "/");
+  const entry = launch.prefix[0]!.replace(/\\/g, "/");
+  if (!/^[A-Za-z]:\/.*\/versions\/5\.13\.2\/WorkBuddy-app\.exe$/i.test(command)) return false;
+  return (
+    entry.toLowerCase() ===
+    command.slice(0, command.lastIndexOf("/") + 1).toLowerCase() +
+      "resources/app.asar.unpacked/cli/dist/codebuddy-lite-wb.mjs"
+  );
+}
 export type WorkBuddyStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;

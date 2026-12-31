@@ -10,6 +10,8 @@ import {
   workBuddyEnv,
 } from "./mohenWorkBuddyAgent.js";
 import { recordAcpTrace, type AgentTraceLog } from "./mohenAgentTrace.js";
+import { createWorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
+import { workBuddyAuthUrl } from "./mohenWorkBuddyAcp.js";
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -40,7 +42,7 @@ if(!process.env.HOME||!process.env.HOME.endsWith(path.join("profile","home")))pr
 if(mode==="exit")process.exit(7);
 if(mode==="banner"){console.log("WorkBuddy banner password=SECRET_BANNER");console.log("starting");}
 const calls=[];
-const record=(x)=>{calls.push(x);fs.writeFileSync(path.join(process.cwd(),"acp-calls.json"),JSON.stringify(calls));};
+const record=(x)=>{calls.push(x);const f=path.join(process.cwd(),"acp-calls.json");fs.writeFileSync(f+".tmp",JSON.stringify(calls));fs.renameSync(f+".tmp",f);};
 const send=(x)=>console.log(JSON.stringify(x));
 const configOptions=[
  {id:"model",name:"Model",category:"model",type:"select",currentValue:"wb/default",options:[{groupId:"g",name:"Group",options:[{value:"wb/default",name:"WB Default"},{value:"wb/deep",name:"WB Deep"}]}]},
@@ -53,20 +55,24 @@ rl.on("line",(line)=>{
  if(msg.id==="perm-1"){record("permission:"+JSON.stringify(msg.result));const sel=msg.result&&msg.result.outcome&&msg.result.outcome.optionId;finishPrompt("permission-checked",sel==="allow");return;}
  if(msg.method==="initialize"){
    if(mode==="hang")return;
-   const caps={loadSession:true};
-   if(!["unauthenticated-models","userinfo","display-name-only"].includes(mode))caps.auth={status:{}};
-   send({jsonrpc:"2.0",id:msg.id,result:{protocolVersion:1,agentCapabilities:caps,authMethods:[{id:mode==="login"?"external":"browser",name:"Browser"}]}});return;
+   const caps={loadSession:true,delegateToolsSupport:mode==="delegate"};
+   if(!["unauthenticated-models","userinfo","userinfo-capital","display-name-only","login","login-international"].includes(mode))caps.auth={status:{}};
+   send({jsonrpc:"2.0",id:msg.id,result:{protocolVersion:1,agentCapabilities:caps,authMethods:mode==="login"?[{id:"external",name:"International"},{id:"internal",name:"WeChat"}]:[{id:mode==="login-international"?"external":"browser",name:"Browser"}]}});return;
  }
  if(msg.method==="auth/status"){
    send({jsonrpc:"2.0",id:msg.id,result:{state:mode==="auth"?"unauthenticated":mode==="optional-auth"?"not_required":"authenticated",accounts:[{label:"Fixture",active:true}]}});return;
  }
  if(msg.method==="_codebuddy.ai/getUserInfo"){
    if(mode==="display-name-only"){send({jsonrpc:"2.0",id:msg.id,result:{userName:"Guest"}});return;}
+   if(mode==="userinfo-capital"){send({jsonrpc:"2.0",id:msg.id,result:{userInfo:{userId:"fixture-user",userName:"Fixture",accessToken:"PRIVATE_TOKEN"}}});return;}
    if(mode==="userinfo")send({jsonrpc:"2.0",id:msg.id,result:{_meta:{"codebuddy.ai/userinfo":{userId:"fixture-user",userName:"Fixture"}}}});
    else send({jsonrpc:"2.0",id:msg.id,result:{}});
    return;
  }
- if(msg.method==="authenticate"){record("AUTHENTICATE_CALLED");send({jsonrpc:"2.0",id:msg.id,result:{}});return;}
+ if(msg.method==="_codebuddy.ai/delegateToolsChanged"){record("delegate:"+msg.params.tools.map(t=>t.id).join(","));send({jsonrpc:"2.0",id:msg.id,result:{}});return;}
+ if(msg.id==="delegate-1"){if(msg.result?.status!=="success")process.exit(25);send({jsonrpc:"2.0",id:"delegate-2",method:"_codebuddy.ai/delegateTool",params:{sessionId:"",toolCallId:"synthetic-edit",toolId:"mohen_edit_source",input:{path:"index.html",before:"before",after:"after"}}});return;}
+ if(msg.id==="delegate-2"){if(msg.result?.status!=="success")process.exit(26);finishPrompt("delegate-done");return;}
+ if(msg.method==="authenticate"){record("AUTHENTICATE_CALLED:"+msg.params.methodId);if(mode==="login"){send({jsonrpc:"2.0",method:"_codebuddy.ai/authUrl",params:{authUrl:"https://www.workbuddy.cn.evil.invalid/login?state=bad"}});send({jsonrpc:"2.0",method:"_codebuddy.ai/authUrl",params:{authUrl:"https://www.workbuddy.cn/login?state=synthetic"}});send({jsonrpc:"2.0",method:"_codebuddy.ai/authUrl",params:{authUrl:"https://www.workbuddy.cn/login?state=duplicate"}});}send({jsonrpc:"2.0",id:msg.id,result:{_meta:{"codebuddy.ai/userinfo":{userId:"fixture-user"}}}});return;}
  if(msg.method==="session/new"){
    if(mode==="auth"){send({jsonrpc:"2.0",id:msg.id,error:{code:-32000,message:"Authentication required"}});return;}
    send({jsonrpc:"2.0",id:msg.id,result:{sessionId:"wb-session-1",configOptions}});return;
@@ -79,6 +85,7 @@ rl.on("line",(line)=>{
  if(msg.method==="session/cancel"){if(promptId!==null)send({jsonrpc:"2.0",id:promptId,result:{stopReason:"cancelled"}});return;}
  if(msg.method==="session/prompt"){
    promptId=msg.id;
+   if(mode==="delegate"){send({jsonrpc:"2.0",id:"delegate-1",method:"_codebuddy.ai/delegateTool",params:{sessionId:"",toolCallId:"synthetic-read",toolId:"mohen_read_project",input:{path:"index.html"}}});return;}
    const text=msg.params.prompt[0].text;
    if(text.includes("hold"))return;
    if(text.includes("permission")){
@@ -144,6 +151,21 @@ const noopCallbacks = {
 };
 
 describe("WorkBuddy ACP adapter", () => {
+  it("validates official login URL without admitting lookalike, file, credential or unrelated URLs", () => {
+    expect(
+      workBuddyAuthUrl({ authUrl: "https://www.workbuddy.cn/plugin/auth?state=synthetic" }),
+    ).toBe("https://www.workbuddy.cn/plugin/auth?state=synthetic");
+    for (const url of [
+      "file:///login",
+      "https://www.workbuddy.cn.evil.invalid/login",
+      "https://user:password@www.workbuddy.cn/login",
+      "http://www.workbuddy.cn/login",
+      "https://www.workbuddy.cn:444/login",
+      "https://www.workbuddy.cn/news",
+    ]) {
+      expect(workBuddyAuthUrl({ authUrl: url })).toBeUndefined();
+    }
+  });
   it("locates codebuddy on PATH and strips inherited credentials from the isolated env", () => {
     const f = fixture();
     const bin = join(f.root, "bin");
@@ -203,14 +225,27 @@ describe("WorkBuddy ACP adapter", () => {
     });
   });
 
-  it("requests external login only on demand and only if advertised", async () => {
-    for (const mode of ["login", "ready"]) {
+  it("prefers WeChat, falls back to advertised international login, and never reauthenticates a ready profile", async () => {
+    for (const mode of ["login", "login-international", "ready"]) {
       const f = fixture(mode);
       const actions = () => readFileSync(join(f.probeDir, "acp-calls.json"), "utf8");
       await probeWorkBuddy(f);
       expect(actions()).not.toContain("authenticate");
-      const result = await probeWorkBuddy({ ...f, interactiveLogin: true });
-      expect(actions().includes("AUTHENTICATE_CALLED")).toBe(mode === "login");
+      const opened: string[] = [];
+      const result = await probeWorkBuddy({
+        ...f,
+        interactiveLogin: true,
+        openAuthUrl: (url) => opened.push(url),
+      });
+      expect(opened).toEqual(
+        mode === "login" ? ["https://www.workbuddy.cn/login?state=synthetic"] : [],
+      );
+      expect(JSON.stringify(result)).not.toContain("state=synthetic");
+      expect(actions().includes("AUTHENTICATE_CALLED")).toBe(mode !== "ready");
+      if (mode !== "ready")
+        expect(actions()).toContain(
+          "AUTHENTICATE_CALLED:" + (mode === "login" ? "internal" : "external"),
+        );
       expect(result.status.state).not.toBe("ready");
     }
   });
@@ -268,15 +303,59 @@ describe("WorkBuddy ACP adapter", () => {
       expect(JSON.stringify(probe)).not.toContain("Guest");
     },
   );
-  it("accepts getUserInfo user info as no-inference auth proof without surfacing identity", async () => {
-    const f = fixture("userinfo");
-    const probe = await probeWorkBuddy(f);
-    // Auth proven + catalog discovered, but prompt execution fails closed
-    // until a mandatory tool boundary is verified.
-    expect(probe.status.state).toBe("unavailable");
-    expect(probe.status.message).toContain("提示执行已按安全边界停用");
-    expect(JSON.stringify(probe)).not.toContain("fixture-user");
-    expect(JSON.stringify(probe)).not.toContain("Fixture");
+  it.each(["userinfo", "userinfo-capital"])(
+    "accepts %s as no-inference auth proof without surfacing identity",
+    async (mode) => {
+      const f = fixture(mode);
+      const probe = await probeWorkBuddy(f);
+      // Auth proven + catalog discovered, but prompt execution fails closed
+      // until a mandatory tool boundary is verified.
+      expect(probe.status.state).toBe("unavailable");
+      expect(probe.status.message).toContain("提示执行已按安全边界停用");
+      expect(JSON.stringify(probe)).not.toContain("fixture-user");
+      expect(JSON.stringify(probe)).not.toContain("Fixture");
+      expect(JSON.stringify(probe)).not.toContain("PRIVATE_TOKEN");
+    },
+  );
+
+  it("routes actual ACP delegate requests into the current project's transactional tools", async () => {
+    const f = fixture("delegate");
+    const skillPath = join(f.root, "SKILL.md");
+    writeFileSync(skillPath, "test skill");
+    const controller = new AbortController();
+    const delegate = createWorkBuddyDelegate({
+      projectDir: f.projectDir,
+      skillPath,
+      verify() {},
+      authorize: async () => true,
+      native: {
+        runner: async () => ({ code: 0 }),
+        signal: controller.signal,
+        projectId: "fixture",
+        outputDir: join(f.root, "renders"),
+      },
+    });
+    let output = "";
+    const result = await startWorkBuddyRun({
+      ...f,
+      ...verified,
+      delegate,
+      prompt: "edit",
+      settings: {},
+      callbacks: {
+        ...noopCallbacks,
+        onText: (text) => {
+          output += text;
+        },
+      },
+    }).done;
+    expect(result.stopReason).toBe("end_turn");
+    expect(output).toBe("reply:delegate-done");
+    expect(readFileSync(join(f.projectDir, "index.html"), "utf8")).toBe("after");
+    const calls = readFileSync(join(f.configDir, "delegated-workspace", "acp-calls.json"), "utf8");
+    expect(calls).toContain("delegate:mohen_list_project");
+    expect(calls).toContain("response:delegate-1");
+    expect(calls).toContain("response:delegate-2");
   });
 
   it("streams public output, rejects tool permission, and redacts trace", async () => {

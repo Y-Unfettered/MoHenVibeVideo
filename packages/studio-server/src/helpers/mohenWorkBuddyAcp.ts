@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { mkdirSync, lstatSync, realpathSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
+import type { WorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
 import {
   AgentApprovalGate,
   approvable,
@@ -12,10 +13,51 @@ import {
 } from "./mohenAgentApproval.js";
 import {
   workBuddyEnv,
+  supportsWorkBuddyStructuredMode,
   isObject,
   WorkBuddyFailure,
   type WorkBuddyLaunch,
 } from "./mohenWorkBuddyRuntime.js";
+
+/** Login links are emitted by WorkBuddy's public ACP authUrl notification.
+ * Never send them through traces or store them in the repository. */
+export function workBuddyAuthUrl(params: unknown): string | undefined {
+  if (!isObject(params) || typeof params.authUrl !== "string" || params.authUrl.length > 8192)
+    return undefined;
+  try {
+    const url = new URL(params.authUrl);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
+      !["www.workbuddy.cn", "www.codebuddy.cn", "copilot.tencent.com", "www.codebuddy.ai"].includes(
+        url.hostname,
+      ) ||
+      !/login|auth|authorize|plugin/i.test(url.pathname)
+    )
+      return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+export function openWorkBuddyAuthUrl(url: string) {
+  // Only a validated, transient official login link is opened, never
+  // through a shell or written to the conversation.
+  const systemRoot = process.env.SystemRoot;
+  if (process.platform === "win32" && (!systemRoot || !isAbsolute(systemRoot))) return;
+  const command =
+    process.platform === "win32"
+      ? join(systemRoot!, "System32", "rundll32.exe")
+      : process.platform === "darwin"
+        ? "/usr/bin/open"
+        : "xdg-open";
+  const args = process.platform === "win32" ? ["url.dll,FileProtocolHandler", url] : [url];
+  const child = spawn(command, args, { shell: false, windowsHide: true, stdio: "ignore" });
+  child.once("error", () => {});
+  child.unref();
+}
 
 type RpcError = { code?: number; message: string };
 const authError = (error: RpcError) =>
@@ -33,6 +75,8 @@ export class AcpClient {
   private killing = false;
   private stop = new AbortController();
   private bannerLines = 0;
+  private openedLogin = false;
+  private activeDelegates = 0;
   private totalBytes = 0;
   private approvalGate = new AgentApprovalGate();
   /** Tool calls whose permission was approved once via the gate. */
@@ -57,7 +101,13 @@ export class AcpClient {
       /** Protocol violation that must stop the run (e.g. malformed allow_once). */
       onViolation?: (message: string) => void;
     },
-    interactiveLogin = false,
+    private access: {
+      discovery?: boolean;
+      structuredText?: boolean;
+      interactiveLogin?: boolean;
+      openAuthUrl?: (url: string) => void;
+      delegate?: WorkBuddyDelegate;
+    } = {},
   ) {
     for (const dir of [configDir, join(configDir, "home"), join(configDir, "tmp")]) {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -65,36 +115,42 @@ export class AcpClient {
         throw new WorkBuddyFailure("config", "WorkBuddy 独立目录异常，已停止。");
     }
 
-    // Desktop CLI 2.185 supports the Node permissions switches before the
-    // script path. Restrict reads to its distribution and the MoHen profile.
-    // A separate, explicitly initiated login may launch the system browser.
-    // Network is still unrestricted by these switches. Never enable prompts
-    // on this basis, and never fall back to an unguarded launch on failure.
+    // Login/discovery is a separate, no-prompt process using the provider's
+    // official isolated profile. Runtime permission flags broke the actual
+    // 2.185 account bootstrap and session discovery on Windows. The
+    // model-execution process remains gated and uses the restrictive flags;
+    // the discovery process can never issue session/prompt or delegate tools.
     const script = launch.prefix[0];
     if (launch.bundled && (!script || !isAbsolute(script)))
       throw new WorkBuddyFailure("config", "无效的 WorkBuddy CLI 入口。");
     const args = [
-      ...(launch.bundled && script
+      ...(launch.bundled && script && !access.discovery && !access.structuredText
         ? [
             "--permission",
             "--allow-fs-read=" + resolve(script, "../.."),
             "--allow-fs-read=" + configDir,
             "--allow-fs-write=" + configDir,
-            ...(interactiveLogin ? ["--allow-child-process"] : []),
           ]
         : []),
       ...launch.prefix,
       "--acp",
-      ...(launch.bundled ? ["--serve"] : []),
+      ...(launch.bundled ? ["--serve", "--host", "127.0.0.1", "--auth", "password"] : []),
       "--tools",
       "",
       "--strict-mcp-config",
       "--setting-sources",
       "user",
+      ...(access.structuredText ? ["--permission-mode", "dontAsk", "--max-turns", "4"] : []),
     ];
     this.child = spawnProcess(launch.command, args, {
       cwd,
-      env: { ...workBuddyEnv(configDir), ...(launch.bundled ? { ELECTRON_RUN_AS_NODE: "1" } : {}) },
+      env: {
+        ...workBuddyEnv(configDir),
+        ...(launch.bundled ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
+        ...(supportsWorkBuddyStructuredMode(launch)
+          ? { CODEBUDDY_INTERNET_ENVIRONMENT: "internal" }
+          : {}),
+      },
       shell: false,
       windowsHide: true,
       detached: process.platform !== "win32",
@@ -161,7 +217,7 @@ export class AcpClient {
       // request() resumes. Seal the turn synchronously on its terminal reply.
       if (this.prompt?.id === id) {
         this.prompt = undefined;
-        if (this.awaiting.size) {
+        if (this.awaiting.size || this.activeDelegates) {
           this.approval?.onViolation?.("WorkBuddy 在批准前结束了任务，已停止。");
           return;
         }
@@ -188,7 +244,64 @@ export class AcpClient {
       // backend: choose an explicit reject option when offered, otherwise
       // report cancellation. Filesystem/terminal proxying is not advertised,
       // so those requests are refused as unsupported.
-      if (message.method === "session/request_permission") {
+      if (this.access.structuredText && this.prompt) {
+        // This process is a model-only transport, never a project agent.
+        // No direct filesystem, terminal, MCP, delegate, approval or
+        // other client operation can be granted by the transport.
+        if (message.method === "session/request_permission")
+          this.send({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: { outcome: { outcome: "cancelled" } },
+          });
+        else
+          this.send({
+            jsonrpc: "2.0",
+            id: message.id,
+            error: { code: -32601, message: "Model-only session" },
+          });
+        // Some WorkBuddy builds issue workspace-info requests; deny them
+        // without ending the turn. An actual tool request stops it.
+        if (/permission|delegateTool|^fs\/|^terminal\//i.test(message.method))
+          this.approval?.onViolation?.("WorkBuddy 文本模式尝试直接使用工具，已停止。");
+      } else if (message.method === "_codebuddy.ai/delegateTool" && this.access.delegate) {
+        const delegate = this.access.delegate;
+        if (!this.prompt || this.access.discovery) {
+          this.send({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: { status: "error", error: { message: "当前无授权工程任务。" } },
+          });
+          return;
+        }
+        // One bridge is bound to one active prompt process. WorkBuddy 2.185
+        // may use an empty sessionId for delegated calls; the bridge also
+        // rejects replayed call IDs, foreign sessions and unknown tools.
+        this.activeDelegates++;
+        const replyId = message.id;
+        void delegate
+          .call(message.params)
+          .then((result) => {
+            if (this.prompt && !this.closed) this.send({ jsonrpc: "2.0", id: replyId, result });
+          })
+          .catch(() => {
+            this.approval?.onViolation?.("WorkBuddy 工程工具执行异常，已停止。");
+          })
+          .finally(() => {
+            this.activeDelegates--;
+          });
+      } else if (message.method === "session/request_permission") {
+        if (this.access.delegate) {
+          // No provider-side arbitrary terminal/filesystem action is ever
+          // granted in delegated mode; the MoHen bridge handles approvals.
+          this.send({
+            jsonrpc: "2.0",
+            id: message.id,
+            result: { outcome: { outcome: "cancelled" } },
+          });
+          this.approval?.onViolation?.("WorkBuddy 请求了未代理的工具权限，已停止。");
+          return;
+        }
         const params = message.params;
         const callId =
           isObject(params) && isObject(params.toolCall) ? params.toolCall.toolCallId : undefined;
@@ -223,7 +336,25 @@ export class AcpClient {
       }
       return;
     }
-    if (this.prompt) this.onNotification(message.method, message.params);
+    if (
+      message.method === "_codebuddy.ai/authUrl" &&
+      this.access.interactiveLogin &&
+      !this.prompt
+    ) {
+      const url = workBuddyAuthUrl(message.params);
+      if (url && !this.openedLogin) {
+        this.openedLogin = true;
+        try {
+          (this.access.openAuthUrl ?? openWorkBuddyAuthUrl)(url);
+        } catch {}
+      }
+      return;
+    }
+    if (
+      this.prompt ||
+      ((this.access.discovery || this.access.structuredText) && message.method === "session/update")
+    )
+      this.onNotification(message.method, message.params);
   }
 
   /**
@@ -308,6 +439,35 @@ export class AcpClient {
 
   request(method: string, params: unknown, timeoutMs = 15_000): Promise<unknown> {
     if (this.closed) return Promise.reject(new WorkBuddyFailure("exit", "WorkBuddy ACP 已关闭。"));
+    if (
+      this.access.discovery &&
+      ![
+        "initialize",
+        "authenticate",
+        "auth/status",
+        "_codebuddy.ai/getUserInfo",
+        "session/new",
+      ].includes(method)
+    )
+      return Promise.reject(
+        new WorkBuddyFailure("permission", "独立登录进程不允许模型推理或工程操作。"),
+      );
+    if (
+      this.access.structuredText &&
+      ![
+        "initialize",
+        "auth/status",
+        "_codebuddy.ai/getUserInfo",
+        "session/new",
+        "session/set_config_option",
+        "session/prompt",
+      ].includes(method)
+    )
+      return Promise.reject(
+        new WorkBuddyFailure("permission", "WorkBuddy 文本模式拒绝未授权协议操作。"),
+      );
+    if (method === "authenticate" && !this.access.interactiveLogin)
+      return Promise.reject(new WorkBuddyFailure("permission", "仅用户主动登录时允许认证。"));
     const id = this.nextId++;
     if (method === "session/prompt" && isObject(params) && typeof params.sessionId === "string")
       this.prompt = { id, session: params.sessionId };
@@ -393,6 +553,7 @@ type InitializeInfo = {
   loadSession: boolean;
   authMethods: string[];
   authStatusCapable: boolean;
+  delegateToolsSupport: boolean;
 };
 
 export async function initialize(client: AcpClient, timeoutMs = 15_000): Promise<InitializeInfo> {
@@ -417,6 +578,7 @@ export async function initialize(client: AcpClient, timeoutMs = 15_000): Promise
     : [];
   return {
     loadSession: capabilities.loadSession === true,
+    delegateToolsSupport: capabilities.delegateToolsSupport === true,
     authMethods,
     // ACP auth/status is supported only when advertised as an object ({}).
     authStatusCapable: isObject(authCapabilities.status),
@@ -424,14 +586,20 @@ export async function initialize(client: AcpClient, timeoutMs = 15_000): Promise
 }
 
 export type WorkBuddyAuthProof =
-  | { state: "authenticated"; source: "auth/status" | "getUserInfo" }
+  | { state: "authenticated"; source: "auth/status" | "getUserInfo" | "authenticate" }
   | { state: "unauthenticated"; source: "auth/status" | "getUserInfo" }
   | { state: "unproven"; source: "none" };
 
-function hasUserInfo(value: unknown): boolean {
+export function hasWorkBuddyUserInfo(value: unknown): boolean {
   if (!isObject(value)) return false;
   const meta = isObject(value._meta) ? value._meta : {};
-  const candidates = [value, value.userinfo, meta["codebuddy.ai/userinfo"], meta.userinfo];
+  const candidates = [
+    value,
+    value.userInfo,
+    value.userinfo,
+    meta["codebuddy.ai/userinfo"],
+    meta.userinfo,
+  ];
   return candidates.some(
     (c) => isObject(c) && typeof c.userId === "string" && c.userId.trim().length > 0,
   );
@@ -471,7 +639,7 @@ export async function verifyWorkBuddyAuth(
   }
   try {
     const result = await client.request("_codebuddy.ai/getUserInfo", {}, timeoutMs);
-    return hasUserInfo(result)
+    return hasWorkBuddyUserInfo(result)
       ? { state: "authenticated", source: "getUserInfo" }
       : { state: "unproven", source: "none" };
   } catch (error) {

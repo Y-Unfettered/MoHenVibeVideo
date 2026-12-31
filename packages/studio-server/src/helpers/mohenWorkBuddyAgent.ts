@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, lstatSync, realpathSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import type { WorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
 import {
   unavailableModelCatalog,
   validAgentReasoningEffort,
@@ -19,11 +20,17 @@ import {
 
 export type { AgentApprovalDecision, AgentApprovalOutcome, AgentApprovalRequest };
 
-import { AcpClient, initialize, verifyWorkBuddyAuth } from "./mohenWorkBuddyAcp.js";
+import {
+  AcpClient,
+  initialize,
+  verifyWorkBuddyAuth,
+  hasWorkBuddyUserInfo,
+} from "./mohenWorkBuddyAcp.js";
 import {
   WorkBuddyFailure,
   WORKBUDDY_TOOL_BOUNDARY_VERIFIED,
   workBuddyPromptUnavailableMessage,
+  supportsWorkBuddyStructuredMode,
   cleanLabel,
   isObject,
   type WorkBuddyStatus,
@@ -113,7 +120,8 @@ export function workBuddyCatalogFromSession(result: unknown): AgentModelCatalog 
       models.push(
         withEfforts({
           id: value.value,
-          label: value.name,
+          label: value.value.endsWith("-paid") ? value.name + "（付费标识）" : value.name,
+          ...(value.value.endsWith("-paid") ? { note: "账号目录中的付费模型 ID" } : {}),
           isDefault: option.currentValue === value.value,
         }),
       );
@@ -159,8 +167,10 @@ export async function probeWorkBuddy({
   spawnProcess = spawn,
   handshakeTimeoutMs,
   interactiveLogin = false,
+  openAuthUrl,
 }: {
   interactiveLogin?: boolean;
+  openAuthUrl?: (url: string) => void;
   launch: WorkBuddyLaunch | null;
   configDir: string;
   probeDir: string;
@@ -180,28 +190,60 @@ export async function probeWorkBuddy({
     mkdirSync(probeDir, { recursive: true, mode: 0o700 });
     if (lstatSync(probeDir).isSymbolicLink() || realpathSync(probeDir) !== resolve(probeDir))
       throw new WorkBuddyFailure("config", "WorkBuddy 探测目录异常。");
+    const updates = new Map<string, AgentModelCatalog>();
     client = new AcpClient(
       launch,
       probeDir,
       configDir,
-      () => {},
+      (method, params) => {
+        if (
+          method !== "session/update" ||
+          !isObject(params) ||
+          typeof params.sessionId !== "string" ||
+          !isObject(params.update) ||
+          params.update.sessionUpdate !== "config_option_update"
+        )
+          return;
+        const candidate = workBuddyCatalogFromSession(params.update);
+        if (candidate.models.length) updates.set(params.sessionId, candidate);
+      },
       spawnProcess,
       undefined,
-      interactiveLogin,
+      {
+        discovery: true,
+        interactiveLogin,
+        openAuthUrl,
+      },
     );
     const init = await initialize(client, handshakeTimeoutMs);
-    if (interactiveLogin) {
-      if (!init.authMethods.includes("external"))
-        throw new WorkBuddyFailure("auth", "CLI 没有公布外部登录。");
-      await client.request("authenticate", { methodId: "external" }, 150_000);
+    let proof = await verifyWorkBuddyAuth(client, init, handshakeTimeoutMs);
+    if (interactiveLogin && proof.state !== "authenticated") {
+      // China WorkBuddy advertises internal (WeChat); external is the
+      // international Google/GitHub flow. Never force reauthentication of
+      // an already authenticated profile (authenticate may log it out).
+      const methodId = ["internal", "external"].find((method) => init.authMethods.includes(method));
+      if (!methodId)
+        throw new WorkBuddyFailure("auth", "CLI 没有公布受支持的微信或国际站登录方式。");
+      const result = await client.request("authenticate", { methodId }, 150_000);
+      proof = hasWorkBuddyUserInfo(result)
+        ? { state: "authenticated", source: "authenticate" }
+        : await verifyWorkBuddyAuth(client, init, handshakeTimeoutMs);
     }
-    const proof = await verifyWorkBuddyAuth(client, init, handshakeTimeoutMs);
     if (proof.state === "unauthenticated")
       return { status: signedOutStatus, catalog: unavailableModelCatalog(signedOutStatus.message) };
     const session = await client.request("session/new", { cwd: probeDir, mcpServers: [] });
     if (!isObject(session) || typeof session.sessionId !== "string" || !session.sessionId)
       throw new WorkBuddyFailure("protocol", "WorkBuddy ACP 未返回有效会话。");
-    const catalog = workBuddyCatalogFromSession(session);
+    let catalog = updates.get(session.sessionId) ?? workBuddyCatalogFromSession(session);
+    // Desktop builds populate the provider model catalog asynchronously
+    // after session/new. Wait for actual config updates, not invented IDs.
+    if (proof.state === "authenticated" && launch.bundled && catalog.models.length === 0) {
+      const until = Date.now() + 30_000;
+      while (catalog.models.length === 0 && Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        catalog = updates.get(session.sessionId) ?? catalog;
+      }
+    }
     if (proof.state !== "authenticated") {
       // Models may be advertised before login; that is discovery only and
       // must never be reported as ready or used to start a run.
@@ -210,8 +252,20 @@ export async function probeWorkBuddy({
         catalog: { ...catalog, message: unprovenAuthStatus.message },
       };
     }
-    // Auth is proven, but prompt execution still fails closed until a
-    // mandatory tool boundary is verified: discovery is not readiness.
+    // The real 5.13.2 model-only validation used JSON actions and MoHen's
+    // own scoped project tools, not WorkBuddy's native tool execution.
+    // The old direct ACP prompt path is still gated independently.
+    if (supportsWorkBuddyStructuredMode(launch) && catalog.models.length)
+      return {
+        status: {
+          state: "ready",
+          executionIsolation: true,
+          message:
+            "WorkBuddy 已独立登录 · 模型生成结构化操作，MoHen 负责受控项目工具（非系统级沙箱）。",
+        },
+        catalog,
+      };
+    // Other builds must not be marked ready using an unverified pathway.
     return {
       status: WORKBUDDY_TOOL_BOUNDARY_VERIFIED
         ? {
@@ -286,6 +340,7 @@ export function startWorkBuddyRun({
   handshakeTimeoutMs,
   approvalTtlMs,
   toolBoundaryVerified = WORKBUDDY_TOOL_BOUNDARY_VERIFIED,
+  delegate,
 }: {
   launch: WorkBuddyLaunch;
   configDir: string;
@@ -303,6 +358,7 @@ export function startWorkBuddyRun({
    * callers never do today; tests use it with fake ACP fixtures.
    */
   toolBoundaryVerified?: boolean;
+  delegate?: WorkBuddyDelegate;
 }): WorkBuddyRunHandle {
   if (!toolBoundaryVerified) {
     // Fail closed before spawning anything: no prompt, no inference, and
@@ -312,6 +368,16 @@ export function startWorkBuddyRun({
       cancel() {},
     };
   }
+  // Delegated runs never hand the actual project's cwd to the CLI. Only
+  // MoHen has the project root; the CLI uses a dedicated blank workspace.
+  const executionDir = delegate ? join(configDir, "delegated-workspace") : projectDir;
+  if (delegate) mkdirSync(executionDir, { recursive: true, mode: 0o700 });
+  if (
+    delegate &&
+    (lstatSync(executionDir).isSymbolicLink() ||
+      realpathSync(executionDir) !== resolve(executionDir))
+  )
+    throw new WorkBuddyFailure("config", "WorkBuddy 代理工作目录异常。");
   let sessionId = "";
   let replaying = false;
   let cancelled = false;
@@ -327,7 +393,7 @@ export function startWorkBuddyRun({
   };
   const client = new AcpClient(
     launch,
-    projectDir,
+    executionDir,
     configDir,
     (method, params) => {
       if (cancelled || protocolViolation || replaying) return;
@@ -341,6 +407,14 @@ export function startWorkBuddyRun({
       // are never exposed as this run's output/trace/activity.
       if (!sessionId || params.sessionId !== sessionId) return;
       const update = params.update;
+      // Actual delegated calls are traced by the MoHen tool executor.
+      // Provider-reported tool events are not proof that a tool ran.
+      if (
+        delegate &&
+        (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update")
+      ) {
+        return;
+      }
       if (
         (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") &&
         update.status !== "pending"
@@ -420,6 +494,7 @@ export function startWorkBuddyRun({
         violate(message);
       },
     },
+    { delegate },
   );
   clientRef = client;
 
@@ -433,6 +508,8 @@ export function startWorkBuddyRun({
           proof.state === "unauthenticated" ? signedOutStatus.message : unprovenAuthStatus.message,
         );
       const { loadSession } = init;
+      if (delegate && !init.delegateToolsSupport)
+        throw new WorkBuddyFailure("protocol", "WorkBuddy 未声明支持公开工具代理。");
       let session: unknown;
       if (previousSessionId && loadSession) {
         sessionId = previousSessionId;
@@ -440,24 +517,35 @@ export function startWorkBuddyRun({
         try {
           session = await client.request("session/load", {
             sessionId: previousSessionId,
-            cwd: projectDir,
+            cwd: executionDir,
             mcpServers: [],
           });
           sessionId = previousSessionId;
         } catch (error) {
           if (error instanceof WorkBuddyFailure && error.kind === "auth") throw error;
           sessionId = "";
-          session = await client.request("session/new", { cwd: projectDir, mcpServers: [] });
+          session = await client.request("session/new", { cwd: executionDir, mcpServers: [] });
         } finally {
           replaying = false;
         }
       } else {
-        session = await client.request("session/new", { cwd: projectDir, mcpServers: [] });
+        session = await client.request("session/new", { cwd: executionDir, mcpServers: [] });
       }
       if (!sessionId) {
         if (!isObject(session) || typeof session.sessionId !== "string" || !session.sessionId)
           throw new WorkBuddyFailure("protocol", "WorkBuddy ACP 未返回有效会话。");
         sessionId = session.sessionId;
+      }
+      if (delegate) {
+        delegate.bind(sessionId);
+        const registered = await client.request("_codebuddy.ai/delegateToolsChanged", {
+          sessionId,
+          providerId: "mohen_studio",
+          changeType: "added",
+          tools: delegate.definitions,
+        });
+        if (!isObject(registered))
+          throw new WorkBuddyFailure("protocol", "WorkBuddy 未确认工具代理注册。");
       }
       callbacks.onSession(sessionId);
 
@@ -528,6 +616,7 @@ export function startWorkBuddyRun({
           "permission",
           `WorkBuddy 有 ${permissionDenied} 项操作未获授权已被拒绝，本轮未完成创建；已保留公开进度，请检查项目文件后重新发起并逐项批准。`,
         );
+      if (delegate) delegate.commit();
       return { sessionId, stopReason };
     } catch (error) {
       if (protocolViolation) throw new WorkBuddyFailure("permission", protocolViolation);
@@ -535,6 +624,7 @@ export function startWorkBuddyRun({
     } finally {
       client.dispose();
       await client.closedProcess();
+      delegate?.close();
     }
   })();
 
@@ -543,8 +633,14 @@ export function startWorkBuddyRun({
     cancel() {
       if (cancelled) return;
       cancelled = true;
-      if (sessionId) client.notify("session/cancel", { sessionId });
-      client.dispose();
+      if (sessionId) {
+        client.notify("session/cancel", { sessionId });
+        // Give the provider a bounded chance to acknowledge cancellation
+        // before terminating its process tree. No updates are accepted
+        // after cancelled has been set.
+        const stop = setTimeout(() => client.dispose(), 400);
+        stop.unref();
+      } else client.dispose();
     },
   };
 }

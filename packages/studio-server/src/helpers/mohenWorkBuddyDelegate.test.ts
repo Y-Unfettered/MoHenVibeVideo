@@ -1,0 +1,104 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createWorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
+
+const cleanup: Array<() => void> = [];
+afterEach(() =>
+  cleanup
+    .splice(0)
+    .reverse()
+    .forEach((fn) => fn()),
+);
+function fixture(allow = true) {
+  const root = mkdtempSync(join(tmpdir(), "mohen-wb-delegate-"));
+  cleanup.push(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, "index.html");
+  const skillPath = join(root, "SKILL.md");
+  writeFileSync(file, "<h1>before</h1>");
+  writeFileSync(skillPath, "HyperFrames fixture");
+  const signal = new AbortController();
+  const bridge = createWorkBuddyDelegate({
+    projectDir: root,
+    skillPath,
+    verify() {},
+    native: {
+      runner: async () => ({ code: 0 }),
+      signal: signal.signal,
+      outputDir: join(root, "renders"),
+      projectId: "fixture",
+    },
+    authorize: async () => allow,
+  });
+  cleanup.push(() => bridge.close());
+  bridge.bind("test-session");
+  const call = (tool: string, input: Record<string, unknown>, id = tool) =>
+    bridge.call({ sessionId: "", toolId: "mohen_" + tool, toolCallId: id, input });
+  return { root, file, bridge, signal, call };
+}
+
+describe("WorkBuddy delegated HyperFrames project tools", () => {
+  it("registers concrete tools and stages a real edit only until successful completion", async () => {
+    const f = fixture();
+    expect(f.bridge.definitions.map((d) => d.id)).toContain("mohen_run_hyperframes");
+    expect(await f.call("list_project", {})).toMatchObject({
+      status: "success",
+      output: '["index.html"]',
+    });
+    expect(await f.call("read_project", { path: "index.html" })).toMatchObject({
+      status: "success",
+      output: "<h1>before</h1>",
+    });
+    expect(
+      await f.call("edit_source", { path: "index.html", before: "before", after: "after" }),
+    ).toMatchObject({ status: "success" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+    f.bridge.commit();
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+    expect(await f.call("list_project", {}, "late")).toMatchObject({ status: "error" });
+  });
+
+  it("refuses foreign session, arbitrary command and duplicate calls", async () => {
+    const f = fixture();
+    expect(
+      await f.bridge.call({
+        sessionId: "other",
+        toolId: "mohen_read_project",
+        toolCallId: "1",
+        input: { path: "index.html" },
+      }),
+    ).toMatchObject({ status: "error" });
+    expect(() => f.bridge.commit()).toThrow();
+    const g = fixture();
+    expect(await g.call("exec_command", { command: "echo forbidden" })).toMatchObject({
+      status: "error",
+    });
+    expect(() => g.bridge.commit()).toThrow();
+    const h = fixture();
+    await h.call("list_project", {});
+    expect(await h.call("list_project", {})).toMatchObject({ status: "error" });
+    expect(() => h.bridge.commit()).toThrow();
+  });
+
+  it("refuses traversal and denies unapproved or stopped edits", async () => {
+    const f = fixture(false);
+    expect(await f.call("read_project", { path: "../secret.html" })).toMatchObject({
+      status: "error",
+    });
+    expect(await f.call("read_project", { path: "index.html" }, "read")).toMatchObject({
+      status: "success",
+    });
+    expect(
+      await f.call("edit_source", { path: "index.html", before: "before", after: "after" }),
+    ).toMatchObject({ status: "error" });
+    expect(() => f.bridge.commit()).toThrow();
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+    const g = fixture();
+    await g.call("read_project", { path: "index.html" });
+    await g.call("edit_source", { path: "index.html", before: "before", after: "after" });
+    g.signal.abort();
+    expect(() => g.bridge.commit()).toThrow();
+    expect(readFileSync(g.file, "utf8")).toBe("<h1>before</h1>");
+  });
+});
