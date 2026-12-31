@@ -116,7 +116,12 @@ export const SnapToolbar = memo(function SnapToolbar() {
   useEffect(() => {
     if (!auxiliaryOpen) return;
     const popup = auxiliaryPopupRef.current;
-    const pane = auxiliaryTarget?.closest("[data-mohen-preview-chrome]");
+    // Compact MoHen chrome lives in Dockview's header, whose 34px
+    // slot is not the height available for the menu. Measure the real
+    // preview pane in the same group instead of the portal destination.
+    const pane = auxiliaryTarget?.closest("[data-compact-header-slot]")
+      ? auxiliaryTarget.closest(".dv-groupview")?.querySelector("[data-studio-fullscreen-target]")
+      : auxiliaryTarget?.closest("[data-mohen-preview-chrome]");
     if (!popup || !pane) return;
     const fitMenuHeight = () => {
       const available = pane.getBoundingClientRect().bottom - popup.getBoundingClientRect().top - 4;

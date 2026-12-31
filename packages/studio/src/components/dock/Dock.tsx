@@ -16,6 +16,7 @@ import {
 } from "dockview-react";
 import { readStudioUiPreferences, writeStudioUiPreferences } from "../../utils/studioUiPreferences";
 import { installDockAccessibility } from "./dockAccessibility";
+import { CompactHeaderContext, type CompactPanel } from "./compactHeader";
 import { DockStripActions } from "./DockStripActions";
 import { DockTab } from "./DockTab";
 import { installTabFill } from "./dockTabFill";
@@ -35,6 +36,8 @@ import {
 import {
   PANEL_DEFINITIONS,
   PANEL_IDS,
+  isMohenHost,
+  isProfessionalPanel,
   isPanelId,
   panelsInZone,
   panelZone,
@@ -208,17 +211,50 @@ function createController(
 }
 
 function restoreOrBuild(api: DockviewApi, projectId: string | null, options: DockOptions) {
-  const { dockLayout } = readStudioUiPreferences(undefined, projectId, options.storageKey);
+  const { dockLayout, compactPanelDefaults } = readStudioUiPreferences(
+    undefined,
+    projectId,
+    options.storageKey,
+  );
   const stored = parseDockLayout(dockLayout, options.panels);
   if (stored) {
     try {
       api.fromJSON(stored);
+      if (isMohenHost(options.panels) && !compactPanelDefaults) {
+        const chat = api.getPanel("mohenChat");
+        const group = chat?.group;
+        if (
+          group &&
+          group.activePanel?.id === "mohenChat" &&
+          group.panels.length === 4 &&
+          group.panels.every(
+            (p) => p.id === "mohenChat" || (isPanelId(p.id) && isProfessionalPanel(p.id)),
+          )
+        ) {
+          for (const panel of [...group.panels]) {
+            if (panel.id !== "mohenChat") api.removePanel(panel);
+          }
+        }
+        writeStudioUiPreferences(
+          { dockLayout: api.toJSON(), compactPanelDefaults: true },
+          undefined,
+          projectId,
+          options.storageKey,
+        );
+      }
       return;
     } catch {
       /* a layout the schema accepted but dockview cannot load: start over */
     }
   }
   buildEditLayout(api, options.dockWidth(), options.panels);
+  if (isMohenHost(options.panels))
+    writeStudioUiPreferences(
+      { compactPanelDefaults: true },
+      undefined,
+      projectId,
+      options.storageKey,
+    );
 }
 
 const windowWidth = () => window.innerWidth;
@@ -237,6 +273,16 @@ function Root({
   children: ReactNode;
 }) {
   const [slots, setSlots] = useState<Slots>({});
+  const [headerSlots, setHeaderSlots] = useState<Partial<Record<CompactPanel, HTMLElement>>>({});
+  const registerHeader = useCallback((id: CompactPanel, element: HTMLElement | null) => {
+    setHeaderSlots((prev) => {
+      if (prev[id] === (element ?? undefined)) return prev;
+      const next = { ...prev };
+      if (element) next[id] = element;
+      else delete next[id];
+      return next;
+    });
+  }, []);
   const registerSlot = useCallback((id: PanelId, element: HTMLElement | null) => {
     setSlots((prev) => {
       if (prev[id] === (element ?? undefined)) return prev;
@@ -316,18 +362,22 @@ function Root({
 
   return (
     <SlotsContext.Provider value={{ slots, registerSlot }}>
-      <DockviewReact
-        key={projectId ?? ""}
-        className="hf-dock flex-1 min-h-0"
-        components={COMPONENTS}
-        defaultTabComponent={DockTab}
-        rightHeaderActionsComponent={DockStripActions}
-        defaultRenderer="always"
-        disableFloatingGroups
-        disableTabsOverflowList
-        onReady={onReady}
-      />
-      {children}
+      <CompactHeaderContext.Provider
+        value={{ enabled: isMohenHost(panels), slots: headerSlots, register: registerHeader }}
+      >
+        <DockviewReact
+          key={projectId ?? ""}
+          className="hf-dock flex-1 min-h-0"
+          components={COMPONENTS}
+          defaultTabComponent={DockTab}
+          rightHeaderActionsComponent={DockStripActions}
+          defaultRenderer="always"
+          disableFloatingGroups
+          disableTabsOverflowList
+          onReady={onReady}
+        />
+        {children}
+      </CompactHeaderContext.Provider>
     </SlotsContext.Provider>
   );
 }
@@ -354,10 +404,15 @@ function WindowMenu({
   const visiblePanels = useDockLayoutStore((state) => state.visiblePanels);
   const panels = useDockLayoutStore((state) => state.panels);
   const resetLayout = useDockLayoutStore((state) => state.resetLayout);
+  const [professional, setProfessional] = useState(false);
+  const mohen = isMohenHost(panels);
   return (
     <Menu
       align="end"
       aria-label={label}
+      onOpenChange={(open) => {
+        if (!open) setProfessional(false);
+      }}
       className="hf-dock-panel-menu"
       trigger={
         <button
@@ -369,15 +424,22 @@ function WindowMenu({
         </button>
       }
     >
-      {panels.map((id) => (
-        <MenuCheckboxItem
-          key={id}
-          checked={visiblePanels.has(id)}
-          onCheckedChange={() => toggleVisiblePanel(id)}
-        >
-          {panelTitle(id, panels)}
-        </MenuCheckboxItem>
-      ))}
+      {panels
+        .filter((id) => !mohen || !isProfessionalPanel(id) || professional)
+        .map((id) => (
+          <MenuCheckboxItem
+            key={id}
+            checked={visiblePanels.has(id)}
+            onCheckedChange={() => toggleVisiblePanel(id)}
+          >
+            {panelTitle(id, panels)}
+          </MenuCheckboxItem>
+        ))}
+      {mohen && (
+        <MenuItem closeOnClick={false} onClick={() => setProfessional((value) => !value)}>
+          {professional ? "收起专业工具" : "显示专业工具…"}
+        </MenuItem>
+      )}
       <MenuSeparator />
       <MenuItem onClick={resetLayout}>{resetLabel}</MenuItem>
     </Menu>

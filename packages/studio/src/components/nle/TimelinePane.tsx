@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Timeline } from "../../player";
+import { Timeline, usePlayerStore } from "../../player";
+import { CompactHeaderContent, useCompactHeader } from "../dock/compactHeader";
 import type { TimelineElement, TimelineTimeRange } from "../../player";
 import type { TimelineProps } from "../../player/components/TimelineTypes";
 import type { BlockedTimelineEditIntent } from "../../player/components/timelineEditing";
@@ -83,6 +84,13 @@ export function TimelinePane({
   const { onMoveElement, onMoveElements, onResizeElement, onResizeElements, onSplitElement } =
     useTimelineEditContext();
 
+  const mohen = Boolean(useCompactHeader()?.enabled);
+  const toolbar = (
+    <div className="shrink-0" data-mohen-timeline-toolbar>
+      {timelineToolbar}
+    </div>
+  );
+
   return (
     <div
       className="relative flex h-full flex-col"
@@ -99,7 +107,7 @@ export function TimelinePane({
           }
         }}
       >
-        <div className="shrink-0">{timelineToolbar}</div>
+        <CompactHeaderContent id="timeline">{toolbar}</CompactHeaderContent>
         <div className="flex min-h-0 flex-1">
           <div className="min-w-0 flex-1">
             <Timeline
@@ -133,6 +141,7 @@ export function TimelinePane({
         </div>
       </div>
       {timelineFooter && <div className="shrink-0">{timelineFooter}</div>}
+      {mohen && <MohenTimelineStatus />}
       {timelineOverlay && (
         <div className="pointer-events-none absolute inset-0 z-20">{timelineOverlay}</div>
       )}
@@ -150,6 +159,27 @@ export function TimelinePane({
           </span>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Real timeline metadata, not the prototype's fixed 16.4s / 4 shots. */
+export function MohenTimelineStatus() {
+  const duration = usePlayerStore((state) => state.duration);
+  const elements = usePlayerStore((state) => state.elements);
+  const scenes = elements.filter((el) => el.compositionSrc).length;
+  return (
+    <div data-mohen-timeline-status className="mh-timeline-status" role="status">
+      <span title="右键片段引用到 AI 对话 · Ctrl+Z 撤销 · Shift+点击/拖动编辑范围">
+        <span className="mh-timeline-status-dot" aria-hidden="true">
+          ●
+        </span>{" "}
+        右键片段引用到 AI 对话 · Ctrl+Z 撤销 · Shift+点击/拖动编辑范围
+      </span>
+      <span>
+        {Number.isFinite(duration) ? Number(duration.toFixed(1)) : 0} 秒 ·{" "}
+        {scenes ? scenes + " 个镜头" : elements.length + " 个片段"}
+      </span>
     </div>
   );
 }

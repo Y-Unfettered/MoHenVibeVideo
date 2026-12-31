@@ -115,9 +115,9 @@ describe("applySideMinimums", () => {
     api.layout(1200, 700);
     buildEditLayout(api, 1200);
     applySideMinimums(api, 560);
-    expect(api.getPanel("compositions")?.group.minimumWidth).toBe(120);
+    expect(api.getPanel("mohenChat")?.group.minimumWidth).toBe(120);
     expect(api.getPanel("design")?.group.minimumWidth).toBe(120);
-    expect(api.getPanel("compositions")?.group.width).toBe(120);
+    expect(api.getPanel("mohenChat")?.group.width).toBe(120);
     expect(api.getPanel("design")?.group.width).toBe(120);
     expect(api.getPanel("preview")?.group.minimumWidth).toBe(360);
   });
@@ -125,9 +125,9 @@ describe("applySideMinimums", () => {
   it("leaves a wide window's user-chosen widths alone", () => {
     api.layout(1200, 700);
     buildEditLayout(api, 1200);
-    api.getPanel("compositions")?.group.api.setSize({ width: 300 });
+    api.getPanel("mohenChat")?.group.api.setSize({ width: 300 });
     applySideMinimums(api, 1200);
-    expect(api.getPanel("compositions")?.group.width).toBe(300);
+    expect(api.getPanel("mohenChat")?.group.width).toBe(300);
   });
 
   it("keeps the preview's floor when a side panel is tabbed into the preview group", () => {
@@ -158,7 +158,7 @@ describe("applySideMinimums", () => {
     api.layout(1200, 700);
     buildEditLayout(api, 1200);
     const timeline = api.getPanel("timeline");
-    const compositions = api.getPanel("compositions");
+    const compositions = api.getPanel("mohenChat");
     if (!timeline || !compositions) throw new Error("default layout is missing panels");
     timeline.api.moveTo({ group: compositions.group });
     applySideMinimums(api, 560);

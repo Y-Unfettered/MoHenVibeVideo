@@ -74,17 +74,20 @@ describe("dock panel strip contract", () => {
     expect(tab).toContain("align-items: center");
   });
 
-  it("only compacts a standalone timeline in the MoHen shell, never hiding controls", () => {
-    const compact = rules(dockCss).filter((rule) => rule.selector.includes('data-tab-panel-id="timeline"'));
-    expect(compact).toHaveLength(4);
+  it("compacts only groups with registered header slots, aligns actions, and keeps the native strip", () => {
+    const compact = rules(dockCss).filter((rule) =>
+      rule.selector.includes(":has([data-compact-header-slot])"),
+    );
+    expect(compact.length).toBeGreaterThanOrEqual(4);
     for (const rule of compact) {
       expect(rule.selector).toContain(".mohen-edit-shell .hf-dock");
-      expect(rule.selector).toContain(':not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"])))');
       expect(rule.body).not.toMatch(/display\s*:\s*none|visibility\s*:\s*hidden/);
     }
-    expect(compact[0]?.body).toContain("--dv-tabs-and-actions-container-height: 31px");
-    expect(compact[1]?.body).toContain("height: 31px");
-    expect(compact[2]?.body).toContain("height: 30px");
+    expect(compact[0]?.body).toContain("height: 36px");
+    expect(bodyOf(".mohen-edit-shell .hf-dock .dv-right-actions-container")).toContain(
+      "align-self: center",
+    );
+    expect(bodyOf(".hf-dock-strip-actions button")).toContain("align-items: center");
   });
 
   it("takes every colour from a token", () => {

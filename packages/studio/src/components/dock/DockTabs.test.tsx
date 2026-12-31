@@ -149,15 +149,19 @@ describe("dock strip actions", () => {
       actions.closest(".dv-groupview"),
     );
 
-  it("sit on the active group's strip only, and follow the active group", async () => {
+  it("keeps compact panel actions available and follows the active side group", async () => {
     await activate("design");
-    expect(groupsWithActions()).toEqual([groupOf("design")]);
-    const labels = [...host.querySelectorAll(".hf-dock-strip-actions button")].map((button) =>
-      button.getAttribute("aria-label"),
+    expect(new Set(groupsWithActions())).toEqual(
+      new Set([groupOf("preview"), groupOf("timeline"), groupOf("design")]),
+    );
+    const labels = [...groupOf("design")!.querySelectorAll(".hf-dock-strip-actions button")].map(
+      (button) => button.getAttribute("aria-label"),
     );
     expect(labels).toEqual(["Panel menu", "Maximize panel", "Close group"]);
-    await activate("assets");
-    expect(groupsWithActions()).toEqual([groupOf("assets")]);
+    await activate("mohenChat");
+    expect(new Set(groupsWithActions())).toEqual(
+      new Set([groupOf("preview"), groupOf("timeline"), groupOf("mohenChat")]),
+    );
   });
 });
 

@@ -8,7 +8,7 @@ const MIN_TIMELINE_H = 100;
 const MIN_SIDE_W = 200;
 const MIN_SIDE_W_FLOOR = 120;
 const DEFAULT_TIMELINE_H = 286;
-const DEFAULT_LEFT = ["mohenChat", "compositions", "code", "catalog"] as const;
+const DEFAULT_LEFT = ["mohenChat"] as const;
 const DEFAULT_RIGHT = [
   "design",
   "mohenCaptions",

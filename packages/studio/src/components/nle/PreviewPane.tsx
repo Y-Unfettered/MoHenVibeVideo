@@ -6,6 +6,8 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { CompactHeaderContent, useCompactHeader } from "../dock/compactHeader";
+import { useCompositionFps } from "../../utils/linkedClipPreferences";
 import { PlayerControls } from "../../player";
 import type { TimelineElement } from "../../player";
 import { NLEPreview } from "./NLEPreview";
@@ -126,6 +128,8 @@ export function PreviewPane({
     [auxiliaryTarget, zoomTarget],
   );
 
+  const compact = useCompactHeader()?.enabled;
+  const fps = useCompositionFps();
   const currentLevel = compositionStack[compositionStack.length - 1];
   const directUrl = compositionStack.length > 1 ? currentLevel.previewUrl : undefined;
 
@@ -142,18 +146,23 @@ export function PreviewPane({
         data-mohen-preview-chrome=""
       >
         {!isFullscreen && (
-          <div className="mh-preview-meta">
-            <span>画布</span>
-            <b>
-              {previewCompositionSize
-                ? previewCompositionSize.width + " × " + previewCompositionSize.height
-                : "载入中"}
-            </b>
-            <div className="mh-preview-meta-right mh-preview-toolbar">
-              <div ref={setAuxiliaryTarget} data-mohen-preview-auxiliary-slot="" />
-              <div ref={setZoomTarget} data-mohen-preview-zoom-slot="" />
+          <CompactHeaderContent id="preview">
+            <div className="mh-preview-meta" data-mohen-preview-meta>
+              <span className="mh-preview-composition-name" title={currentLevel.label}>
+                {compact ? (currentLevel.id === "master" ? "主合成" : currentLevel.label) : "画布"}
+              </span>
+              <b>
+                {previewCompositionSize
+                  ? previewCompositionSize.width + " × " + previewCompositionSize.height
+                  : "载入中"}
+              </b>
+              {compact && <span className="mh-preview-fps">{fps} fps</span>}
+              <div className="mh-preview-meta-right mh-preview-toolbar">
+                <div ref={setAuxiliaryTarget} data-mohen-preview-auxiliary-slot="" />
+                <div ref={setZoomTarget} data-mohen-preview-zoom-slot="" />
+              </div>
             </div>
-          </div>
+          </CompactHeaderContent>
         )}
         <div
           className="flex-1 min-h-0 relative overflow-hidden"

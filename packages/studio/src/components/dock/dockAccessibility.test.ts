@@ -4,7 +4,7 @@ import type { DockviewApi } from "dockview-react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mountBareDockview } from "./dockTestHarness";
 import { installDockAccessibility } from "./dockAccessibility";
-import { applySideMinimums, buildEditLayout } from "./dockLayout";
+import { addRegisteredPanel, applySideMinimums, buildEditLayout } from "./dockLayout";
 
 class ResizeObserverStub {
   observe() {}
@@ -66,35 +66,35 @@ describe("dock sashes", () => {
   });
 
   it("resize the neighbouring groups by 16px per arrow press, 64px with Shift", () => {
-    const left = widthOf("compositions") as number;
+    const left = widthOf("mohenChat") as number;
     const preview = widthOf("preview") as number;
     const right = widthOf("design") as number;
     const sash = columnSash(0);
     press(sash, "ArrowRight");
-    expect(widthOf("compositions")).toBe(left + 16);
+    expect(widthOf("mohenChat")).toBe(left + 16);
     expect((widthOf("preview") as number) + (widthOf("design") as number)).toBe(
       preview + right - 16,
     );
     press(sash, "ArrowRight", { shiftKey: true });
-    expect(widthOf("compositions")).toBe(left + 80);
+    expect(widthOf("mohenChat")).toBe(left + 80);
     press(sash, "ArrowLeft");
-    expect(widthOf("compositions")).toBe(left + 64);
+    expect(widthOf("mohenChat")).toBe(left + 64);
   });
 
   it("stop at the panels' minimum sizes", () => {
     const sash = columnSash(0);
     for (let i = 0; i < 20; i++) press(sash, "ArrowLeft", { shiftKey: true });
-    expect(widthOf("compositions")).toBe(200);
+    expect(widthOf("mohenChat")).toBe(200);
     for (let i = 0; i < 40; i++) press(sash, "ArrowRight", { shiftKey: true });
     expect(widthOf("preview")).toBe(360);
   });
 
   it("ignore the arrow keys of the other axis and keys pressed anywhere else", () => {
-    const left = widthOf("compositions");
+    const left = widthOf("mohenChat");
     press(columnSash(0), "ArrowDown");
     press(host, "ArrowRight");
     press(document.body, "ArrowRight");
-    expect(widthOf("compositions")).toBe(left);
+    expect(widthOf("mohenChat")).toBe(left);
   });
 
   it("resize rows with the vertical arrows", () => {
@@ -106,6 +106,13 @@ describe("dock sashes", () => {
 });
 
 describe("dock tab strips", () => {
+  // Explicitly open the professional panels before testing the same four-tab
+  // navigation. MoHen no longer opens them by default.
+  beforeEach(() => {
+    for (const id of ["compositions", "code", "catalog"] as const)
+      addRegisteredPanel(api, id, { referencePanel: "mohenChat", direction: "within" });
+    api.getPanel("mohenChat")!.api.setActive();
+  });
   const tabsOf = (panel: string) => [
     ...(api.getPanel(panel)?.group.element.querySelectorAll<HTMLElement>('[role="tab"]') ?? []),
   ];
@@ -125,7 +132,7 @@ describe("dock tab strips", () => {
 
   it("leave browser shortcuts alone when Alt, Ctrl or Meta is held", () => {
     const sash = columnSash(0);
-    const left = widthOf("compositions");
+    const left = widthOf("mohenChat");
     const tab = tabsOf("compositions")[0] as HTMLElement;
     const active = () => api.getPanel("compositions")?.group.activePanel?.id;
     for (const init of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
@@ -140,7 +147,7 @@ describe("dock tab strips", () => {
       expect(onSash.defaultPrevented).toBe(false);
       expect(active()).toBe("mohenChat");
     }
-    expect(widthOf("compositions")).toBe(left);
+    expect(widthOf("mohenChat")).toBe(left);
   });
 
   it("move focus and activate the neighbouring tab, wrapping at both ends", () => {
