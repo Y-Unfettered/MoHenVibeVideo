@@ -21,7 +21,7 @@ beforeEach(() => {
   root = createRoot(host);
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockImplementation(async (path) => ({
+    vi.fn().mockImplementation(async (path, init) => ({
       ok: true,
       json: async () =>
         path === "/api/assets/global"
@@ -31,9 +31,12 @@ beforeEach(() => {
                 { id: "sound", type: "audio", name: "voice.mp3", favorite: false, tags: ["配音"] },
               ],
             }
-          : path === "/api/projects/real/assets/global/adopt"
-            ? { path: "assets/global/real.png", reused: false }
-            : { projects: [{ id: "real", title: "真实项目" }] },
+          : path === "/api/projects" && init?.method === "POST"
+            ? { id: "created", title: "从灵感新建" }
+            : path === "/api/projects/real/assets/global/adopt" ||
+                path === "/api/projects/created/assets/global/adopt"
+              ? { path: "assets/global/real.png", reused: false }
+              : { projects: [{ id: "real", title: "真实项目" }] },
     })),
   );
 });
@@ -109,11 +112,8 @@ describe("MoHen home excludes placeholder tools", () => {
     );
     expect(host.querySelector(".mh-inspiration-composer")).not.toBeNull();
     expect(host.querySelector(".mh-inspiration-chips")?.textContent).toContain("real.png");
-    const select = host.querySelector<HTMLSelectElement>('select[aria-label="目标项目"]')!;
-    await act(async () => {
-      select.value = "real";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await openSection("选择项目");
+    await openSection("选择项目 真实项目");
     await act(async () =>
       host
         .querySelector<HTMLFormElement>(".mh-inspiration-composer")!
@@ -127,5 +127,66 @@ describe("MoHen home excludes placeholder tools", () => {
       pendingAssets: ["assets/global/real.png"],
     });
     expect(intent?.kind === "create" && intent.draft).toContain("本期文件：assets/global/real.png");
+  });
+  it("removes a project without removing the inspiration and can save an independent browser draft", async () => {
+    await act(async () => root.render(<MohenWorkspace />));
+    await openSection("灵感");
+    await openSection("引用 real.png");
+    await openSection("选择项目");
+    await openSection("选择项目 真实项目");
+    expect(host.querySelector(".mh-inspiration-project-toggle")?.textContent).toContain("真实项目");
+    await openSection("不在项目中工作");
+    expect(host.querySelector(".mh-inspiration-project-toggle")?.textContent).toContain("选择项目");
+    expect(host.querySelector(".mh-inspiration-chips")?.textContent).toContain("real.png");
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>(".mh-inspiration-compose-bottom button")!.click(),
+    );
+    expect(window.location.hash).toBe("#home/inspiration");
+    expect(host.querySelector(".mh-inspiration-compose-bottom")?.textContent).toContain("已保存");
+    expect(JSON.parse(localStorage.getItem("mohen.inspiration.idea.v1")!).references).toEqual([
+      { id: "asset", kind: "asset", key: "asset:asset", label: "real.png" },
+    ]);
+    await openSection("首页");
+    await openSection("灵感");
+    await act(async () => host.querySelector<HTMLButtonElement>(".mh-inspiration-launch")!.click());
+    expect(host.querySelector(".mh-inspiration-chips")?.textContent).toContain("real.png");
+  });
+  it("uses the shared project creation dialog and cancellation preserves the composer", async () => {
+    await act(async () => root.render(<MohenWorkspace />));
+    await openSection("灵感");
+    await openSection("引用 real.png");
+    await openSection("选择项目");
+    const newProject = () =>
+      [...host.querySelectorAll<HTMLButtonElement>(".mh-inspiration-project-actions button")].find(
+        (b) => b.textContent?.trim() === "新建项目",
+      )!;
+    await act(async () => newProject().click());
+    expect(host.querySelector(".mohen-home-dialog[role='dialog']")).not.toBeNull();
+    expect(host.querySelector(".mohen-home-dialog")?.textContent).toContain("选择画布比例");
+    await openSection("取消新建");
+    expect(host.querySelector(".mohen-home-dialog")).toBeNull();
+    expect(host.querySelector(".mh-inspiration-chips")?.textContent).toContain("real.png");
+    await openSection("选择项目");
+    await act(async () => newProject().click());
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="项目名称"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        "从灵感新建",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(
+      host.querySelector<HTMLButtonElement>(".mohen-home-dialog button[type='submit']")?.disabled,
+    ).toBe(false);
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>(".mohen-home-dialog button[type='submit']")!.click(),
+    );
+    expect(host.querySelector(".mohen-home-dialog")).toBeNull();
+    expect(host.querySelector(".mh-inspiration-project-toggle")?.textContent).toContain(
+      "从灵感新建",
+    );
+    expect(window.location.hash).toBe("#home/inspiration");
+    expect(host.querySelector(".mh-inspiration-chips")?.textContent).toContain("real.png");
   });
 });

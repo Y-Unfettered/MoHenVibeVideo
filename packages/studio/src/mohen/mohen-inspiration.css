@@ -272,62 +272,219 @@
 .mh-inspiration-launch span {
   color: #edac7c;
 }
+/* The destination is a separate recessed surface behind the main input card.
+   Keep the picker outside the input scroll region so the upward popover is never clipped. */
 .mh-inspiration-composer {
   width: min(920px, 100%);
-  border: 1px solid #41464c;
-  border-radius: 14px;
-  background: #202429;
-  box-shadow: 0 15px 40px #0009;
-  padding: 12px 15px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  position: relative;
   max-height: min(430px, 75vh);
-  overflow: auto;
 }
-.mh-inspiration-compose-top,
+.mh-inspiration-compose-top {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 37px;
+  margin-inline: 30px;
+  padding: 3px 11px 3px 18px;
+  border: 1px solid #373b40;
+  border-bottom: 0;
+  border-radius: 13px 13px 0 0;
+  background: #191c20;
+  color: #9da7b3;
+  font-size: 12px;
+  z-index: 2;
+}
+.mh-inspiration-project-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  min-width: 0;
+  max-width: calc(100% - 30px);
+}
+.mh-inspiration-destination-label {
+  flex-shrink: 0;
+}
+.mh-inspiration-project-chip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 1px;
+  padding: 2px 6px;
+  border-radius: 18px;
+  transition: background-color 0.13s;
+}
+.mh-inspiration-project-chip:hover,
+.mh-inspiration-project-chip:focus-within,
+.mh-inspiration-project-chip:has([aria-expanded="true"]) {
+  background: #30343a;
+}
+.mohen-home .mh-inspiration-project-toggle,
+.mohen-home .mh-inspiration-project-clear {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 4px;
+  color: #9da7b3;
+  white-space: nowrap;
+  background: none;
+  border-radius: 14px;
+}
+.mh-inspiration-project-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 270px;
+}
+.mh-inspiration-project-chip.has-project .mh-inspiration-project-toggle {
+  color: #e7e8eb;
+}
+.mohen-home .mh-inspiration-project-clear {
+  width: 22px;
+  height: 24px;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+}
+.mh-inspiration-project-clear .mh-inspiration-clear-icon {
+  display: none;
+}
+.mh-inspiration-project-chip:hover .mh-inspiration-folder-icon,
+.mh-inspiration-project-chip:focus-within .mh-inspiration-folder-icon,
+.mh-inspiration-project-chip:has([aria-expanded="true"]) .mh-inspiration-folder-icon {
+  display: none;
+}
+.mh-inspiration-project-chip:hover .mh-inspiration-clear-icon,
+.mh-inspiration-project-chip:focus-within .mh-inspiration-clear-icon,
+.mh-inspiration-project-chip:has([aria-expanded="true"]) .mh-inspiration-clear-icon {
+  display: block;
+}
+.mohen-home .mh-inspiration-fold {
+  display: grid;
+  place-items: center;
+  color: #89949e;
+  width: 25px;
+  height: 25px;
+}
+.mh-inspiration-project-menu {
+  position: absolute;
+  left: 32px;
+  bottom: calc(100% + 7px);
+  width: min(320px, calc(100vw - 100px));
+  max-height: min(320px, 48vh);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  background: #25282c;
+  border: 1px solid #3b4046;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px #0008;
+}
+.mh-inspiration-project-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #444a51;
+  border-radius: 8px;
+  color: #929da9;
+  background: #202326;
+  flex-shrink: 0;
+}
+.mh-inspiration-project-search:focus-within {
+  border-color: #edac7c;
+}
+.mh-inspiration-project-search input {
+  width: 100%;
+  min-width: 0;
+  background: none;
+  border: 0;
+  color: #edece7;
+  font: inherit;
+  outline: none;
+}
+.mh-inspiration-project-options {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.mh-inspiration-project-options small {
+  display: block;
+  padding: 9px;
+  color: #929da9;
+}
+.mh-inspiration-project-actions {
+  border-top: 1px solid #3b4046;
+  padding-top: 4px;
+  flex-shrink: 0;
+}
+.mohen-home .mh-inspiration-project-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 9px;
+  color: #e4e6e9;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.mohen-home .mh-inspiration-project-menu button:hover,
+.mohen-home .mh-inspiration-project-menu button:focus-visible {
+  background: #34383e;
+}
+.mh-inspiration-project-menu button span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mh-inspiration-project-menu button > svg:last-child:not(:first-child) {
+  color: #edac7c;
+}
+.mh-inspiration-compose-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  margin-top: -1px;
+  border: 1px solid #41464c;
+  border-radius: 15px;
+  background: #23272b;
+  box-shadow: 0 15px 40px #0009;
+  overflow: auto;
+  min-height: 0;
+}
+.mh-inspiration-composer textarea {
+  background: none;
+  border: 0;
+  outline: none;
+  padding: 3px 1px;
+  min-height: 65px;
+  width: 100%;
+  color: #edece7;
+  font: inherit;
+  resize: vertical;
+  flex-shrink: 0;
+}
+.mh-inspiration-composer textarea::placeholder {
+  color: #989fa7;
+}
 .mh-inspiration-compose-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: #a8b2be;
-  font-size: 12px;
-}
-.mh-inspiration-compose-top label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-.mh-inspiration-composer select,
-.mh-inspiration-new-project input {
-  background: #171b1f;
-  border: 1px solid #373d44;
-  border-radius: 6px;
-  color: #edece7;
-  font: inherit;
-  padding: 6px 8px;
-  min-width: 0;
-  max-width: 100%;
-}
-.mh-inspiration-new-project {
-  display: flex;
-  gap: 8px;
-}
-.mh-inspiration-new-project input {
-  flex: 1;
-}
-.mh-inspiration-composer textarea {
-  background: #171b1f;
-  border: 1px solid #373d44;
-  border-radius: 9px;
-  padding: 10px;
-  min-height: 72px;
-  color: #edece7;
-  font: inherit;
-  resize: vertical;
-  flex-shrink: 0;
+  color: #9ba6b1;
+  font-size: 11px;
 }
 .mh-inspiration-chips {
   display: flex;
@@ -475,5 +632,16 @@
   }
   .mh-inspiration-compose-bottom {
     flex-wrap: wrap;
+  }
+  .mh-inspiration-compose-top {
+    margin-inline: 12px;
+    padding-inline: 10px;
+  }
+  .mh-inspiration-project-menu {
+    left: 0;
+    width: min(300px, calc(100vw - 135px));
+  }
+  .mh-inspiration-project-toggle span {
+    max-width: 125px;
   }
 }

@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ChatCircleDots,
+  ChatCircle,
+  CaretDown,
+  Check,
+  FolderSimple,
   File,
   FilmSlate,
   Image,
@@ -21,7 +25,6 @@ import {
 } from "../components/sidebar/globalAssets";
 import { useGlobalAssets } from "../components/sidebar/useGlobalAssets";
 import { formatDuration } from "../components/sidebar/assetHelpers";
-import { studioApiFetch } from "../utils/studioApiFetch";
 import {
   projectDisplayName,
   type HomeChatIntent,
@@ -43,6 +46,29 @@ const categories: { id: Category; label: string }[] = [
 ];
 const mediaName = { image: "图片", video: "视频", audio: "音频", other: "素材" };
 const projectLabel = (p: MohenProject) => projectDisplayName(p.id, p.title);
+type InspirationRef = { kind: "project" | "asset"; key: string; id: string; label: string };
+const LOCAL_IDEA_KEY = "mohen.inspiration.idea.v1";
+function readLocalIdea(): { idea: string; references: InspirationRef[] } {
+  try {
+    const value = JSON.parse(localStorage.getItem(LOCAL_IDEA_KEY) ?? "null");
+    if (value && typeof value.idea === "string" && Array.isArray(value.references)) {
+      return {
+        idea: value.idea,
+        references: value.references.filter(
+          (ref: InspirationRef) =>
+            ref &&
+            (ref.kind === "asset" || ref.kind === "project") &&
+            typeof ref.id === "string" &&
+            typeof ref.label === "string" &&
+            ref.key === ref.kind + ":" + ref.id,
+        ),
+      };
+    }
+  } catch {
+    // A missing browser store must not block gallery browsing.
+  }
+  return { idea: "", references: [] };
+}
 
 interface Props {
   projects: MohenProject[];
@@ -51,6 +77,7 @@ interface Props {
   query: string;
   onQueryChange: (value: string) => void;
   onOpenProject: (project: MohenProject, intent?: HomeChatIntent) => boolean;
+  onCreateProject: (recipient: (project: MohenProject) => void) => void;
   projectError: string;
   projectsLoading: boolean;
   onRefreshProjects: () => void;
@@ -91,13 +118,17 @@ export function MohenInspiration(props: Props) {
   // broadcasts as the editor. There is no separate mock inspiration database.
   const global = useGlobalAssets("", true, "inspiration");
   const [category, setCategory] = useState<Category>("all");
-  const [references, setReferences] = useState<Card[]>([]);
+  const [savedDraft] = useState(readLocalIdea);
+  const [references, setReferences] = useState<InspirationRef[]>(savedDraft.references);
   const [expanded, setExpanded] = useState(false);
-  const [idea, setIdea] = useState("");
+  const [idea, setIdea] = useState(savedDraft.idea);
   const [target, setTarget] = useState("");
-  const [name, setName] = useState("");
-  const [format, setFormat] = useState<"portrait" | "landscape">("portrait");
-  const [createdProject, setCreatedProject] = useState<MohenProject | null>(null);
+  const [projectMenu, setProjectMenu] = useState(false);
+  const [projectSearch, setProjectSearch] = useState("");
+  const [saved, setSaved] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuSearchRef = useRef<HTMLInputElement>(null);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<GlobalAsset | null>(null);
@@ -117,6 +148,25 @@ export function MohenInspiration(props: Props) {
   useEffect(() => {
     if (expanded) inputRef.current?.focus();
   }, [expanded]);
+  useEffect(() => {
+    if (!projectMenu) return;
+    menuSearchRef.current?.focus();
+    const outside = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setProjectMenu(false);
+    };
+    const keyboard = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setProjectMenu(false);
+        menuToggleRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", keyboard);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", keyboard);
+    };
+  }, [projectMenu]);
   useEffect(() => {
     if (!preview) return;
     const handle = (e: KeyboardEvent) => {
@@ -160,18 +210,31 @@ export function MohenInspiration(props: Props) {
     if (activeCategory.startsWith("tag:")) return card.asset.tags.includes(activeCategory.slice(4));
     return card.asset.kind === activeCategory;
   });
-  const availableProjects =
-    createdProject && !projects.some((p) => p.id === createdProject.id)
-      ? [...projects, createdProject]
-      : projects;
+  const activeProject = projects.find((p) => p.id === target);
+  const matchingTargets = projects.filter((p) =>
+    (projectLabel(p) + " " + p.id).toLowerCase().includes(projectSearch.trim().toLowerCase()),
+  );
   const selected = (card: Card) => references.some((ref) => ref.key === card.key);
+  function pickProject(id: string) {
+    setTarget(id);
+    setProjectMenu(false);
+    setSaved(false);
+    setError("");
+  }
   function reference(card: Card) {
     if (sending) return;
+    const ref: InspirationRef = {
+      kind: card.kind,
+      key: card.key,
+      label: card.label,
+      id: card.kind === "project" ? card.project.id : card.asset.id,
+    };
     setReferences((previous) =>
-      previous.some((ref) => ref.key === card.key)
-        ? previous.filter((ref) => ref.key !== card.key)
-        : [...previous, card],
+      previous.some((item) => item.key === ref.key)
+        ? previous.filter((item) => item.key !== ref.key)
+        : [...previous, ref],
     );
+    setSaved(false);
     setExpanded(true);
     closePreview();
   }
@@ -221,39 +284,35 @@ export function MohenInspiration(props: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (sendLock.current || (!idea.trim() && !references.length)) return;
-    if (!target && !name.trim()) {
-      setError("请填写新项目名称，或选择已有项目。");
+    if (!target) {
+      try {
+        localStorage.setItem(LOCAL_IDEA_KEY, JSON.stringify({ idea, references }));
+        setSaved(true);
+        setError("");
+      } catch {
+        setError("无法保存本地想法，请检查浏览器存储。输入内容仍保留。");
+      }
       return;
     }
     sendLock.current = true;
     setSending(true);
     setError("");
     try {
-      let destination = availableProjects.find((p) => p.id === target);
-      if (target && !destination) throw new Error("目标项目不存在，请重新选择。");
-      if (!destination) {
-        const r = await studioApiFetch("/api/projects", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name.trim(), format }),
-        });
-        const data = await r.json();
-        if (!r.ok || typeof data.id !== "string") throw new Error(data.error ?? "新建项目失败");
-        destination = { id: data.id, title: data.title ?? name.trim() };
-        if (!live.current) return;
-        setCreatedProject(destination);
-        setTarget(destination.id);
-      }
+      const destination = projects.find((p) => p.id === target);
+      if (!destination) throw new Error("目标项目不存在，请重新选择。");
       const paths: string[] = [];
       const labels: string[] = [];
       for (const ref of references) {
         if (!live.current) return;
         if (ref.kind === "project") {
-          labels.push(`- 作品：${ref.label}（项目 ID：${ref.project.id}）`);
+          if (!projects.some((p) => p.id === ref.id))
+            throw new Error(`灵感作品「${ref.label}」已不存在，请移除引用。`);
+          labels.push(`- 作品：${ref.label}（项目 ID：${ref.id}）`);
         } else {
-          if (!ref.asset.available || ref.asset.verificationPending || !ref.asset.insertable)
+          const asset = global.assets.find((a) => a.id === ref.id);
+          if (!asset?.available || asset.verificationPending || !asset.insertable)
             throw new Error(`灵感素材「${ref.label}」暂不可引用，请移除或重新导入。`);
-          const adopted = await adoptGlobalAsset(destination.id, ref.asset.id);
+          const adopted = await adoptGlobalAsset(destination.id, ref.id);
           paths.push(adopted.path);
           labels.push(`- 素材：${ref.label}（本期文件：${adopted.path}）`);
         }
@@ -460,86 +519,168 @@ export function MohenInspiration(props: Props) {
         {expanded ? (
           <form className="mh-inspiration-composer" onSubmit={(e) => void submit(e)}>
             <div className="mh-inspiration-compose-top">
-              <label>
-                放到
-                <select
-                  aria-label="目标项目"
-                  value={target}
-                  disabled={sending}
-                  onChange={(e) => setTarget(e.target.value)}
+              <div className="mh-inspiration-project-picker" ref={menuRef}>
+                <span className="mh-inspiration-destination-label">放到</span>
+                <div
+                  className={"mh-inspiration-project-chip" + (activeProject ? " has-project" : "")}
                 >
-                  <option value="">新项目</option>
-                  {availableProjects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {projectLabel(p)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                aria-label="收起灵感对话"
-                disabled={sending}
-                onClick={() => setExpanded(false)}
-              >
-                <X size={17} />
-              </button>
-            </div>
-            {!target && (
-              <div className="mh-inspiration-new-project">
-                <input
-                  aria-label="新项目名称"
-                  placeholder="新项目名称"
-                  value={name}
-                  disabled={sending}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <select
-                  aria-label="视频比例"
-                  value={format}
-                  disabled={sending}
-                  onChange={(e) => setFormat(e.target.value as typeof format)}
-                >
-                  <option value="portrait">竖屏 9:16</option>
-                  <option value="landscape">横屏 16:9</option>
-                </select>
-              </div>
-            )}
-            {references.length > 0 && (
-              <div className="mh-inspiration-chips" aria-label="已引用灵感">
-                {references.map((ref) => (
+                  {activeProject && (
+                    <button
+                      type="button"
+                      className="mh-inspiration-project-clear"
+                      aria-label="不在项目中工作"
+                      title="不在项目中工作"
+                      disabled={sending}
+                      onClick={() => pickProject("")}
+                    >
+                      <FolderSimple size={15} className="mh-inspiration-folder-icon" />
+                      <X size={15} className="mh-inspiration-clear-icon" />
+                    </button>
+                  )}
                   <button
                     type="button"
-                    key={ref.key}
-                    title={ref.label}
+                    ref={menuToggleRef}
+                    className="mh-inspiration-project-toggle"
+                    aria-label="选择项目"
+                    aria-expanded={projectMenu}
+                    aria-controls="mh-inspiration-project-menu"
                     disabled={sending}
-                    onClick={() => reference(ref)}
-                    aria-label={`移除灵感引用 ${ref.label}`}
+                    onClick={() => {
+                      setProjectSearch("");
+                      setProjectMenu((open) => !open);
+                    }}
                   >
-                    {ref.label}
-                    <X size={13} />
+                    {!activeProject && <ChatCircle size={15} />}
+                    <span>{activeProject ? projectLabel(activeProject) : "选择项目"}</span>
+                    <CaretDown size={12} />
                   </button>
-                ))}
+                </div>
+                {projectMenu && (
+                  <div
+                    id="mh-inspiration-project-menu"
+                    className="mh-inspiration-project-menu"
+                    aria-label="项目选择菜单"
+                  >
+                    <label className="mh-inspiration-project-search">
+                      <MagnifyingGlass size={15} />
+                      <input
+                        ref={menuSearchRef}
+                        placeholder="搜项目"
+                        aria-label="搜项目"
+                        value={projectSearch}
+                        onChange={(e) => setProjectSearch(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (matchingTargets.length === 1) pickProject(matchingTargets[0]!.id);
+                          }
+                        }}
+                      />
+                    </label>
+                    <div className="mh-inspiration-project-options">
+                      {matchingTargets.map((project) => (
+                        <button
+                          type="button"
+                          key={project.id}
+                          aria-label={`选择项目 ${projectLabel(project)}`}
+                          onClick={() => pickProject(project.id)}
+                        >
+                          <FolderSimple size={16} />
+                          <span>{projectLabel(project)}</span>
+                          {target === project.id && <Check size={15} />}
+                        </button>
+                      ))}
+                      {!matchingTargets.length && (
+                        <small>{projectSearch ? "没有匹配的项目" : "暂无项目"}</small>
+                      )}
+                    </div>
+                    <div className="mh-inspiration-project-actions">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProjectMenu(false);
+                          props.onCreateProject((project) => {
+                            if (live.current) pickProject(project.id);
+                          });
+                        }}
+                      >
+                        <Plus size={16} />
+                        <span>新建项目</span>
+                      </button>
+                      <button type="button" onClick={() => pickProject("")}>
+                        <ChatCircle size={16} />
+                        <span>不在项目中工作</span>
+                        {!target && <Check size={15} />}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-            <textarea
-              ref={inputRef}
-              aria-label="输入创作想法"
-              placeholder="想做什么视频？说说看，或引用上面的灵感。"
-              value={idea}
-              disabled={sending}
-              onChange={(e) => setIdea(e.target.value)}
-            />
-            {error && (
-              <div role="alert" className="mh-inspiration-compose-error">
-                {error}
-              </div>
-            )}
-            <div className="mh-inspiration-compose-bottom">
-              <span>AI 尚未连接，想法和引用将保存到项目对话草稿。</span>
-              <button type="submit" disabled={sending || (!idea.trim() && !references.length)}>
-                {sending ? "正在准备…" : "进入项目对话"} <ArrowUpRight size={16} />
+              <button
+                type="button"
+                className="mh-inspiration-fold"
+                aria-label="收起灵感对话"
+                disabled={sending}
+                onClick={() => {
+                  setProjectMenu(false);
+                  setExpanded(false);
+                }}
+              >
+                <X size={15} />
               </button>
+            </div>
+            <div className="mh-inspiration-compose-body">
+              {references.length > 0 && (
+                <div className="mh-inspiration-chips" aria-label="已引用灵感">
+                  {references.map((ref) => (
+                    <button
+                      type="button"
+                      key={ref.key}
+                      title={ref.label}
+                      disabled={sending}
+                      onClick={() => {
+                        setReferences((previous) =>
+                          previous.filter((item) => item.key !== ref.key),
+                        );
+                        setSaved(false);
+                      }}
+                      aria-label={`移除灵感引用 ${ref.label}`}
+                    >
+                      {ref.label}
+                      <X size={13} />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <textarea
+                ref={inputRef}
+                aria-label="输入创作想法"
+                placeholder="想做什么视频？说说看，或引用上面的灵感。"
+                value={idea}
+                disabled={sending}
+                onChange={(e) => {
+                  setIdea(e.target.value);
+                  setSaved(false);
+                }}
+              />
+              {error && (
+                <div role="alert" className="mh-inspiration-compose-error">
+                  {error}
+                </div>
+              )}
+              <div className="mh-inspiration-compose-bottom">
+                <span role="status">
+                  {saved
+                    ? "想法与引用已保存到本机浏览器。"
+                    : target
+                      ? "AI 尚未连接 · 保存到项目对话草稿"
+                      : "AI 尚未连接 · 不在项目中工作，可先保存想法"}
+                </span>
+                <button type="submit" disabled={sending || (!idea.trim() && !references.length)}>
+                  {sending ? "正在准备…" : target ? "进入项目对话" : "保存想法"}{" "}
+                  <ArrowUpRight size={16} />
+                </button>
+              </div>
             </div>
           </form>
         ) : (
