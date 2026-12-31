@@ -2,11 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { StudioApp } from "../App";
 import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { House, Plus, ArrowUpRight, FilmSlate, Star, X } from "@phosphor-icons/react";
+import {
+  House,
+  Plus,
+  ArrowUpRight,
+  FilmSlate,
+  Star,
+  X,
+  ChatCircleDots,
+} from "@phosphor-icons/react";
 import "./mohen.css";
 import { MohenWorkspaceNavigation, useMohenNavigationCollapsed } from "./MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "./MohenRecordingControls";
 import { MohenInspiration } from "./MohenInspiration";
+import { buildNewChatHash, isNewChatHash, newChatTarget } from "./mohenNewChatRoute";
 import { startAutoRecordingOnOpen } from "./mohenRecording";
 import {
   projectDisplayName,
@@ -15,7 +24,13 @@ import {
   type MohenProject as Project,
 } from "./mohenHomeChatNavigation";
 
-type Section = "home" | "inspiration" | "tools";
+type Section = "home" | "inspiration" | "tools" | "chat";
+function homeSection(hash: string): Section {
+  if (isNewChatHash(hash)) return "chat";
+  if (hash === "#home/inspiration") return "inspiration";
+  if (hash === "#home/tools") return "tools";
+  return "home";
+}
 const recentKey = "mohen.recent-projects.v1",
   favoriteKey = "mohen.inspiration-projects.v1";
 function stored(key: string): string[] {
@@ -43,14 +58,9 @@ export function MohenWorkspace() {
   return project ? <StudioApp /> : <MohenHome />;
 }
 function MohenHome() {
-  const [section, setSection] = useState<Section>(() =>
-      window.location.hash.endsWith("/inspiration")
-        ? "inspiration"
-        : window.location.hash.endsWith("/tools")
-          ? "tools"
-          : "home",
-    ),
+  const [section, setSection] = useState<Section>(() => homeSection(window.location.hash)),
     [query, setQuery] = useState("");
+  const [chatTarget, setChatTarget] = useState(() => newChatTarget(window.location.hash));
   const [collapsed, setCollapsed] = useMohenNavigationCollapsed();
   const [projects, setProjects] = useState<Project[]>([]),
     [busy, setBusy] = useState(true),
@@ -68,7 +78,14 @@ function MohenHome() {
     setCreate(true);
     setErr("");
   }
+  function newChat(project?: Project) {
+    setChatTarget(project?.id ?? "");
+    setSection("chat");
+    setQuery("");
+    window.location.hash = buildNewChatHash(project?.id);
+  }
   function showSection(value: Section) {
+    if (value === "chat") return newChat();
     setSection(value);
     setQuery("");
     window.location.hash = value === "home" ? "#home" : "#home/" + value;
@@ -77,9 +94,8 @@ function MohenHome() {
     const handle = () => {
       const hash = window.location.hash;
       if (parseProjectIdFromHash(hash)) return;
-      setSection(
-        hash === "#home/inspiration" ? "inspiration" : hash === "#home/tools" ? "tools" : "home",
-      );
+      setSection(homeSection(hash));
+      if (isNewChatHash(hash)) setChatTarget(newChatTarget(hash));
       if (hash === "#home/new") {
         createRecipient.current = null;
         setCreate(true);
@@ -181,14 +197,23 @@ function MohenHome() {
         }}
         onSectionChange={showSection}
         onCreateProject={() => requestCreate()}
+        onNewChat={newChat}
+        onProjectsChange={setProjects}
         onChatIntent={open}
       />
       <main className="mohen-home-main">
         <header className="mohen-home-top">
           <div className="mh-home-crumb">
-            <House size={15} /> MoHen Studio <span>/</span>{" "}
+            {section === "chat" ? <ChatCircleDots size={15} /> : <House size={15} />} MoHen Studio{" "}
+            <span>/</span>{" "}
             <strong>
-              {section === "home" ? "首页" : section === "inspiration" ? "灵感" : "自定义"}
+              {section === "home"
+                ? "首页"
+                : section === "inspiration"
+                  ? "灵感"
+                  : section === "chat"
+                    ? "新建对话"
+                    : "自定义"}
             </strong>
           </div>
           <div className="mh-home-status">
@@ -214,8 +239,8 @@ function MohenHome() {
                 </h1>
                 <p>项目、素材、AI 对话与制作过程聚在同一个空间。不靠堆积上下文，按镜头工作。</p>
                 <div className="mh-hero-actions">
-                  <button onClick={() => requestCreate()}>
-                    <Plus size={16} /> 新建项目
+                  <button onClick={() => newChat()}>
+                    <ChatCircleDots size={16} /> 新建对话
                   </button>
                   <button
                     disabled={!projects.length}
@@ -307,12 +332,12 @@ function MohenHome() {
             ) : (
               <div className="mohen-project-grid">
                 {!query && !projects.length && (
-                  <button className="mohen-new-card" onClick={() => requestCreate()}>
+                  <button className="mohen-new-card" onClick={() => newChat()}>
                     <span>
                       <Plus size={26} />
                     </span>
-                    <b>新建视频项目</b>
-                    <small>从一个独立工作区开始</small>
+                    <b>新建对话</b>
+                    <small>从创作想法开始</small>
                   </button>
                 )}
                 {shown.map((p) => (
@@ -366,6 +391,9 @@ function MohenHome() {
           </section>
         ) : (
           <MohenInspiration
+            mode={section === "chat" ? "chat" : "inspiration"}
+            initialProjectId={chatTarget}
+            onBrowseInspiration={() => showSection("inspiration")}
             projects={projects}
             projectFavorites={favorites}
             onFavoriteProject={favorite}

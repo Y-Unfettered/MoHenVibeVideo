@@ -4,6 +4,7 @@ import { useStudioShellContext } from "../contexts/StudioContext";
 import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
 import { studioApiFetch } from "../utils/studioApiFetch";
 import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
+import { buildNewChatHash } from "./mohenNewChatRoute";
 import { stopScreenRecording, startAutoRecordingOnOpen } from "./mohenRecording";
 
 import {
@@ -167,6 +168,8 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
         onQueryChange={setSearch}
         onSectionChange={(value) => void navigate(value === "home" ? "#home" : "#home/" + value)}
         onCreateProject={() => void navigate("#home/new")}
+        onNewChat={(project) => void navigate(buildNewChatHash(project?.id))}
+        onProjectsChange={setProjects}
         onChatIntent={selectChat}
         onRenameChat={renameChat}
         current={{

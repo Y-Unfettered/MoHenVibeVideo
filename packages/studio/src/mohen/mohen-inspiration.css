@@ -645,3 +645,77 @@
     max-width: 125px;
   }
 }
+
+/* A single composer powers both the inspiration overlay and new-conversation page. */
+.mh-new-chat-page .mh-new-chat-welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: min(920px, 100%);
+  margin: 0 auto;
+  gap: 12px;
+  padding-bottom: 25px;
+}
+.mh-new-chat-welcome h1 {
+  color: #edece7;
+  font-size: 23px;
+  letter-spacing: -0.5px;
+  font-weight: 710;
+  margin: 0;
+}
+.mh-new-chat-welcome p {
+  color: #a8b2be;
+  margin: 0 0 5px;
+}
+.mohen-home .mh-new-chat-action {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #343941;
+  border-radius: 10px;
+  background: #1a1e22;
+  padding: 13px 15px;
+  color: #e9e9ec;
+}
+.mohen-home .mh-new-chat-action:hover {
+  border-color: #b98866;
+  background: #22262b;
+}
+.mh-new-chat-action > svg {
+  color: #edac7c;
+  flex-shrink: 0;
+}
+.mh-new-chat-action div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.mh-new-chat-action small,
+.mh-new-chat-welcome > small {
+  color: #929da9;
+  font-size: 12px;
+}
+.mh-inspiration-compose-tools {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+}
+.mohen-home .mh-inspiration-compose-bottom .mh-inspiration-attach {
+  display: grid;
+  place-items: center;
+  color: #d5d9de;
+  background: transparent;
+  padding: 4px;
+  border-radius: 7px;
+  border: 0;
+  flex-shrink: 0;
+}
+.mohen-home .mh-inspiration-compose-bottom .mh-inspiration-attach:hover {
+  background: #343941;
+  color: #edac7c;
+}
