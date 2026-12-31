@@ -146,7 +146,7 @@ describe("GlobalAssetsView actions", () => {
     const host = mount(<GlobalAssetsView {...props({ assets: [gif, missing] })} />);
     expect(host.textContent).toContain("暂未支持");
     expect(host.textContent).toContain("文件丢失");
-    for (const b of Array.from(host.querySelectorAll(".mh-global-actions button"))) {
+    for (const b of Array.from(host.querySelectorAll<HTMLButtonElement>(".mh-global-actions button"))) {
       expect(b.disabled).toBe(true);
     }
   });
