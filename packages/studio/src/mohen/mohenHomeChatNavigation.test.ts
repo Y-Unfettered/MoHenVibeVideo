@@ -156,6 +156,31 @@ describe("editor conversation navigation writes", () => {
     expect(renameLoadedHomeChat("p", "missing", "无效")).toBe(false);
     expect(renameLoadedHomeChat("p", "review", " ")).toBe(false);
   });
+  it("preserves an inspiration draft and adopted project paths only in a new chat", () => {
+    writeMohenWorkspace("p", sample);
+    const intent = {
+      kind: "create" as const,
+      name: "灵感与创作",
+      draft: "参考图",
+      pendingAssets: ["assets/global/ref.png", "assets/global/ref.png"],
+    };
+    expect(setHomeChatIntent("p", intent)).toBe(true);
+    const loaded = takeHomeChatIntent("p")!;
+    expect(loaded).toEqual({ ...intent, pendingAssets: ["assets/global/ref.png"] });
+    expect(applyLoadedHomeChatIntent("p", loaded)).toBe("created");
+    const workspace = readStoredMohenWorkspace("p")!;
+    expect(workspace.chats.slice(0, 2)).toEqual(sample.chats);
+    expect(workspace.chats[2]).toMatchObject({
+      id: workspace.active,
+      name: "灵感与创作",
+      draft: "参考图",
+      pendingAssets: ["assets/global/ref.png"],
+      messages: [],
+      pending: [],
+    });
+    expect(readStoredMohenWorkspace("other")).toBeNull();
+    expect(takeHomeChatIntent("p")).toBeNull();
+  });
   it("preserves the selected name in a cross-project create intent", () => {
     expect(setHomeChatIntent("p", { kind: "create", name: "第三段" })).toBe(true);
     expect(takeHomeChatIntent("p")).toEqual({ kind: "create", name: "第三段" });
