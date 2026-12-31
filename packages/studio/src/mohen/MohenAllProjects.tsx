@@ -1,5 +1,5 @@
 import { menuClasses } from "../components/ui/menuStyle";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowDown,
@@ -62,10 +62,12 @@ export function MohenAllProjects(props: Props) {
   const mutationLock = useRef(false);
   const controls = useRef<HTMLDivElement>(null);
   const dragging = useRef<string | null>(null);
+  // Invalidate in-flight reads, including on unmount. This is a generation counter, not a DOM ref.
+  const invalidateReads = useCallback(() => ++generation.current, []);
 
-  function reload() {
+  const reload = useCallback(() => {
     if (mutationLock.current) return;
-    const token = ++generation.current;
+    const token = invalidateReads();
     setLoading(true);
     setError("");
     void readProjectNavigation()
@@ -79,7 +81,7 @@ export function MohenAllProjects(props: Props) {
       .finally(() => {
         if (mounted.current && token === generation.current) setLoading(false);
       });
-  }
+  }, [invalidateReads]);
 
   const projectKey = props.projects
     .map((p) => p.id)
@@ -92,10 +94,10 @@ export function MohenAllProjects(props: Props) {
     window.addEventListener(NAV_EVENT, changed);
     return () => {
       mounted.current = false;
-      ++generation.current;
+      invalidateReads();
       window.removeEventListener(NAV_EVENT, changed);
     };
-  }, [projectKey]);
+  }, [projectKey, reload, invalidateReads]);
   useEffect(() => {
     if (!menu) return;
     function outside(event: PointerEvent) {
@@ -115,7 +117,7 @@ export function MohenAllProjects(props: Props) {
   async function mutate(operation: NavigationMutation) {
     if (!snapshot || mutationLock.current) return false;
     mutationLock.current = true;
-    ++generation.current;
+    invalidateReads();
     setLoading(false);
     setBusy(true);
     setError("");

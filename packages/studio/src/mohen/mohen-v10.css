@@ -2,127 +2,434 @@
 @import "./mohen-v10-base.css";
 /* V10 editor presentation. Theme tokens live at the app root so loading,
    home, editor and portals use the same palette from the first paint. */
-.mohen-edit-shell{background:var(--color-bg-0);color:var(--color-text-body);font-size:13px}
+.mohen-edit-shell {
+  background: var(--color-bg-0);
+  color: var(--color-text-body);
+  font-size: 13px;
+}
 /* ---- generic controls (prototype .btn/.iconbtn/fields) ---- */
-.mohen-edit-shell button{transition:background-color .12s ease,color .12s ease,border-color .12s ease}
-.mohen-edit-shell button:focus-visible,.mohen-edit-shell input:focus-visible,.mohen-edit-shell textarea:focus-visible,.mohen-edit-shell select:focus-visible{outline:2px solid var(--mohen-palette-accent);outline-offset:1px}
-.mohen-edit-shell button:disabled{opacity:.45;cursor:not-allowed}
-.mohen-edit-shell input[type="text"],.mohen-edit-shell input[type="search"],.mohen-edit-shell input[type="number"],.mohen-edit-shell select,.mohen-edit-shell textarea{background:var(--mohen-palette-blue-004);border:1px solid var(--mohen-palette-blue-043);border-radius:6px;color:var(--mohen-palette-neutral-221)}
-.mohen-edit-shell input::placeholder,.mohen-edit-shell textarea::placeholder{color:var(--mohen-palette-neutral-149)}
-.mohen-edit-shell input[type="range"]{accent-color:var(--mohen-palette-accent)}
-.mohen-edit-shell input[type="checkbox"],.mohen-edit-shell input[type="radio"]{accent-color:var(--mohen-palette-accent)}
-.mohen-edit-shell kbd{background:var(--mohen-palette-neutral-034);border:1px solid var(--mohen-palette-neutral-082);border-radius:4px;color:var(--mohen-palette-blue-073)}
-.mohen-edit-shell ::-webkit-scrollbar{width:10px;height:10px}
-.mohen-edit-shell ::-webkit-scrollbar-thumb{background:var(--mohen-palette-blue-042);border-radius:6px;border:2px solid var(--mohen-palette-blue-011)}
-.mohen-edit-shell ::-webkit-scrollbar-thumb:hover{background:var(--mohen-palette-blue-050)}
-.mohen-edit-shell ::-webkit-scrollbar-track{background:transparent}
-.mohen-edit-shell ::selection{background:var(--mohen-palette-overlay-019)}
+.mohen-edit-shell button {
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+.mohen-edit-shell button:focus-visible,
+.mohen-edit-shell input:focus-visible,
+.mohen-edit-shell textarea:focus-visible,
+.mohen-edit-shell select:focus-visible {
+  outline: 2px solid var(--mohen-palette-accent);
+  outline-offset: 1px;
+}
+.mohen-edit-shell button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mohen-edit-shell input[type="text"],
+.mohen-edit-shell input[type="search"],
+.mohen-edit-shell input[type="number"],
+.mohen-edit-shell select,
+.mohen-edit-shell textarea {
+  background: var(--mohen-palette-blue-004);
+  border: 1px solid var(--mohen-palette-blue-043);
+  border-radius: 6px;
+  color: var(--mohen-palette-neutral-221);
+}
+.mohen-edit-shell input::placeholder,
+.mohen-edit-shell textarea::placeholder {
+  color: var(--mohen-palette-neutral-149);
+}
+.mohen-edit-shell input[type="range"] {
+  accent-color: var(--mohen-palette-accent);
+}
+.mohen-edit-shell input[type="checkbox"],
+.mohen-edit-shell input[type="radio"] {
+  accent-color: var(--mohen-palette-accent);
+}
+.mohen-edit-shell kbd {
+  background: var(--mohen-palette-neutral-034);
+  border: 1px solid var(--mohen-palette-neutral-082);
+  border-radius: 4px;
+  color: var(--mohen-palette-blue-073);
+}
+.mohen-edit-shell ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.mohen-edit-shell ::-webkit-scrollbar-thumb {
+  background: var(--mohen-palette-blue-042);
+  border-radius: 6px;
+  border: 2px solid var(--mohen-palette-blue-011);
+}
+.mohen-edit-shell ::-webkit-scrollbar-thumb:hover {
+  background: var(--mohen-palette-blue-050);
+}
+.mohen-edit-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mohen-edit-shell ::selection {
+  background: var(--mohen-palette-overlay-019);
+}
 /* ---- top toolbar (prototype .header 58 / shell 12px padding) ---- */
-.mohen-edit-shell .mh-studio-header{height:56px;background:var(--mohen-palette-blue-013);border-bottom:1px solid var(--mohen-palette-divider);padding:0 14px}
-.mohen-edit-shell .mh-header-actions button{border-radius:7px;white-space:nowrap}
-.mohen-edit-shell .mh-export{background:var(--mohen-palette-accent)!important;color:var(--mohen-palette-on-accent)!important;border:1px solid var(--mohen-palette-accent)!important;padding:7px 13px;font-size:13px}
-.mohen-edit-shell .mh-export:hover{background:var(--mohen-palette-accent-hover)!important}
-.mohen-edit-shell .mh-icon-btn{width:30px;height:30px;border-radius:6px;color:var(--mohen-palette-text-muted)}
-.mohen-edit-shell .mh-icon-btn:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-blue-119)}
-.mohen-edit-shell .mh-engine-status{color:var(--mohen-palette-text-muted);font-size:11px}
+.mohen-edit-shell .mh-studio-header {
+  height: 56px;
+  background: var(--mohen-palette-blue-013);
+  border-bottom: 1px solid var(--mohen-palette-divider);
+  padding: 0 14px;
+}
+.mohen-edit-shell .mh-header-actions button {
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.mohen-edit-shell .mh-export {
+  background: var(--mohen-palette-accent) !important;
+  color: var(--mohen-palette-on-accent) !important;
+  border: 1px solid var(--mohen-palette-accent) !important;
+  padding: 7px 13px;
+  font-size: 13px;
+}
+.mohen-edit-shell .mh-export:hover {
+  background: var(--mohen-palette-accent-hover) !important;
+}
+.mohen-edit-shell .mh-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  color: var(--mohen-palette-text-muted);
+}
+.mohen-edit-shell .mh-icon-btn:hover {
+  background: var(--mohen-palette-neutral-043);
+  color: var(--mohen-palette-blue-119);
+}
+.mohen-edit-shell .mh-engine-status {
+  color: var(--mohen-palette-text-muted);
+  font-size: 11px;
+}
 /* ---- stage steps (prototype .steps 44 in shell) ---- */
-.mohen-edit-shell .mh-stage-bar{height:44px;background:var(--mohen-palette-blue-005);border-bottom:1px solid var(--mohen-palette-divider);padding:0 12px}
-.mohen-edit-shell .mh-step{height:32px;border-radius:7px;font-size:12.5px;color:var(--mohen-palette-text-muted)}
-.mohen-edit-shell .mh-step:hover{background:var(--mohen-palette-surface);color:var(--mohen-palette-text)}
-.mohen-edit-shell .mh-step.active{background:var(--mohen-palette-warm-011);color:var(--mohen-palette-warm-090)}
-.mohen-edit-shell .mh-step.active>span{background:var(--mohen-palette-accent);color:var(--mohen-palette-warm-002);border-color:var(--mohen-palette-accent)}
+.mohen-edit-shell .mh-stage-bar {
+  height: 44px;
+  background: var(--mohen-palette-blue-005);
+  border-bottom: 1px solid var(--mohen-palette-divider);
+  padding: 0 12px;
+}
+.mohen-edit-shell .mh-step {
+  height: 32px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--mohen-palette-text-muted);
+}
+.mohen-edit-shell .mh-step:hover {
+  background: var(--mohen-palette-surface);
+  color: var(--mohen-palette-text);
+}
+.mohen-edit-shell .mh-step.active {
+  background: var(--mohen-palette-warm-011);
+  color: var(--mohen-palette-warm-090);
+}
+.mohen-edit-shell .mh-step.active > span {
+  background: var(--mohen-palette-accent);
+  color: var(--mohen-palette-warm-002);
+  border-color: var(--mohen-palette-accent);
+}
 /* ---- dock panels & tabs (prototype .panel/.tabbar 40) ---- */
-.mohen-edit-shell .hf-dock{
-  --dv-group-view-background-color:var(--mohen-palette-panel);
-  --dv-tabs-and-actions-container-background-color:var(--mohen-palette-panel);
-  --dv-activegroup-visiblepanel-tab-background-color:var(--mohen-palette-panel);
-  --dv-activegroup-visiblepanel-tab-color:var(--mohen-palette-text);
-  --dv-activegroup-hiddenpanel-tab-background-color:var(--mohen-palette-panel);
-  --dv-activegroup-hiddenpanel-tab-color:var(--mohen-palette-text-muted);
-  --dv-inactivegroup-visiblepanel-tab-background-color:var(--mohen-palette-panel);
-  --dv-inactivegroup-visiblepanel-tab-color:var(--mohen-palette-text-secondary);
-  --dv-inactivegroup-hiddenpanel-tab-background-color:var(--mohen-palette-panel);
-  --dv-inactivegroup-hiddenpanel-tab-color:var(--mohen-palette-text-muted);
-  --dv-tab-divider-color:var(--mohen-palette-divider);--dv-separator-border:var(--mohen-palette-divider);
-  --dv-sash-color:var(--mohen-palette-divider);--dv-active-sash-color:var(--mohen-palette-accent);
-  --dv-icon-hover-background-color:var(--mohen-palette-hover);
-  --dv-drag-over-background-color:var(--mohen-palette-overlay-008);--dv-drag-over-border-color:var(--mohen-palette-accent);
-  background:var(--mohen-palette-shell);color:var(--mohen-palette-text);
+.mohen-edit-shell .hf-dock {
+  --dv-group-view-background-color: var(--mohen-palette-panel);
+  --dv-tabs-and-actions-container-background-color: var(--mohen-palette-panel);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--mohen-palette-panel);
+  --dv-activegroup-visiblepanel-tab-color: var(--mohen-palette-text);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--mohen-palette-panel);
+  --dv-activegroup-hiddenpanel-tab-color: var(--mohen-palette-text-muted);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--mohen-palette-panel);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--mohen-palette-text-secondary);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--mohen-palette-panel);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--mohen-palette-text-muted);
+  --dv-tab-divider-color: var(--mohen-palette-divider);
+  --dv-separator-border: var(--mohen-palette-divider);
+  --dv-sash-color: var(--mohen-palette-divider);
+  --dv-active-sash-color: var(--mohen-palette-accent);
+  --dv-icon-hover-background-color: var(--mohen-palette-hover);
+  --dv-drag-over-background-color: var(--mohen-palette-overlay-008);
+  --dv-drag-over-border-color: var(--mohen-palette-accent);
+  background: var(--mohen-palette-shell);
+  color: var(--mohen-palette-text);
 }
-.mohen-edit-shell .hf-dock .dv-groupview{background:var(--mohen-palette-panel)}
-.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container{background:var(--mohen-palette-panel);border-bottom:1px solid var(--mohen-palette-divider)}
-.mohen-edit-shell .hf-dock .dv-tab{color:var(--mohen-palette-text-muted);font-size:12.5px}
-.mohen-edit-shell .hf-dock .dv-tab:hover{color:var(--mohen-palette-text);background:var(--mohen-palette-surface)}
-.mohen-edit-shell .hf-dock .dv-tab.dv-active-tab{color:var(--mohen-palette-text)}
-.mohen-edit-shell .hf-dock-tab-fill{background:var(--mohen-palette-accent);border-radius:2px}
+.mohen-edit-shell .hf-dock .dv-groupview {
+  background: var(--mohen-palette-panel);
+}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container {
+  background: var(--mohen-palette-panel);
+  border-bottom: 1px solid var(--mohen-palette-divider);
+}
+.mohen-edit-shell .hf-dock .dv-tab {
+  color: var(--mohen-palette-text-muted);
+  font-size: 12.5px;
+}
+.mohen-edit-shell .hf-dock .dv-tab:hover {
+  color: var(--mohen-palette-text);
+  background: var(--mohen-palette-surface);
+}
+.mohen-edit-shell .hf-dock .dv-tab.dv-active-tab {
+  color: var(--mohen-palette-text);
+}
+.mohen-edit-shell .hf-dock-tab-fill {
+  background: var(--mohen-palette-accent);
+  border-radius: 2px;
+}
 /* ---- left AI chat (prototype .chat-*) ---- */
-.mohen-edit-shell .mohen-native-chat{background:var(--mohen-palette-blue-015)}
-.mohen-edit-shell .mohen-chat-header{border-bottom:1px solid var(--mohen-palette-divider);padding:12px 13px}
-.mohen-edit-shell .mohen-history article{background:var(--mohen-palette-blue-027);border:1px solid var(--mohen-palette-neutral-076);border-radius:8px}
-.mohen-edit-shell .mohen-welcome{background:var(--mohen-palette-blue-021);border:1px solid var(--mohen-palette-neutral-069);border-radius:9px}
-.mohen-edit-shell .mohen-compose{background:var(--mohen-palette-blue-015);border-top:1px solid var(--mohen-palette-divider);padding:11px}
-.mohen-edit-shell .mohen-compose textarea{background:var(--mohen-palette-blue-021);border:1px solid var(--mohen-palette-neutral-084);border-radius:10px;padding:10px;font-size:13px;line-height:1.55}
-.mohen-edit-shell .mohen-compose textarea:focus{border-color:var(--mohen-palette-warm-045)}
-.mohen-edit-shell .mohen-ref-card{background:var(--mohen-palette-cyan-007);border:1px solid var(--mohen-palette-neutral-108);color:var(--mohen-palette-green-024);border-radius:6px}
-.mohen-edit-shell .mohen-native-chat button{border:1px solid var(--mohen-palette-border-input);background:var(--mohen-palette-blue-025);border-radius:7px;color:var(--mohen-palette-blue-102)}
-.mohen-edit-shell .mohen-native-chat button:hover{background:var(--mohen-palette-neutral-060)}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary{background:var(--mohen-palette-accent);border-color:var(--mohen-palette-accent);color:var(--mohen-palette-on-accent);font-weight:720;border-radius:7px}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover{background:var(--mohen-palette-accent-hover)}
-/* ---- center preview & player (prototype .stage/.player 48) ---- */
-.mohen-edit-shell .mh-native-preview{background:var(--mohen-palette-preview)!important}
-.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background:var(--mohen-palette-preview);background-image:radial-gradient(var(--mohen-palette-neutral-038) .7px,transparent .7px);background-size:17px 17px}
-.mohen-edit-shell .mh-native-preview iframe{box-shadow:0 14px 38px var(--mohen-palette-overlay-023);border-radius:2px}
-.mohen-edit-shell .mh-preview-meta{background:var(--mohen-palette-blue-006);border-bottom:1px solid var(--mohen-palette-blue-029);color:var(--mohen-palette-neutral-175)}
-.mohen-edit-shell .mh-player-controls{background:var(--mohen-palette-blue-013);border-top:1px solid var(--mohen-palette-blue-027);padding:4px 10px 7px}
-.mohen-edit-shell .mh-player-controls button{border-radius:6px;color:var(--mohen-palette-text-subtle)}
-.mohen-edit-shell .mh-player-controls button:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-blue-119)}
-.mohen-edit-shell .mh-player-controls button[aria-label="Play"],.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]{width:35px!important;height:35px!important;border-radius:50%!important;background:var(--mohen-palette-warm-075)!important;color:var(--mohen-palette-warm-007)!important;box-shadow:0 2px 10px var(--mohen-palette-overlay-021)}
-.mohen-edit-shell .mh-player-controls button[aria-label="Play"]:hover,.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]:hover{background:var(--mohen-palette-warm-096)!important}
-.mohen-edit-shell .mh-player-controls button.font-mono{color:var(--mohen-palette-accent);font-weight:650}
-/* ---- right panels: assets / inspector / captions ---- */
-.mohen-edit-shell .mh-assets-panel{background:var(--mohen-palette-panel);color:var(--mohen-palette-text)}
-.mohen-edit-shell .mh-assets-panel .mh-asset-card{background:var(--mohen-palette-blue-022);border:1px solid var(--mohen-palette-blue-039);border-radius:8px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-card:hover{border-color:var(--mohen-palette-warm-047);background:var(--mohen-palette-neutral-031)}
-.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"]{background:var(--mohen-palette-blue-003);border:1px solid var(--mohen-palette-neutral-067);border-radius:6px;color:var(--mohen-palette-blue-108);font-size:12.5px}
-.mohen-edit-shell .mohen-caption-panel{background:var(--mohen-palette-panel);color:var(--mohen-palette-text)}
-.mohen-edit-shell .mohen-cue.selected{background:var(--mohen-palette-neutral-022);border-color:var(--mohen-palette-warm-035)}
-.mohen-edit-shell .mohen-cue.playing .mohen-cue-number{background:var(--mohen-palette-accent);color:var(--mohen-palette-warm-005)}
-.mohen-edit-shell [data-panel-section]{border-bottom:1px solid var(--mohen-palette-neutral-050)}
-.mohen-edit-shell .mh-right-rail{background:var(--mohen-palette-blue-012);border-left:1px solid var(--mohen-palette-divider);width:43px}
-.mohen-edit-shell .mh-right-rail button{color:var(--mohen-palette-neutral-181);border-radius:6px}
-.mohen-edit-shell .mh-right-rail button:hover{background:var(--mohen-palette-blue-028);color:var(--mohen-palette-text)}
-.mohen-edit-shell .mh-right-rail button.active{background:var(--mohen-palette-neutral-040);color:var(--mohen-palette-warm-088)}
-/* ---- timeline (prototype .timeline/.track 40/.clip r5/.playhead) ---- */
-.mohen-edit-shell [data-studio-timeline]{background:var(--mohen-palette-blue-011);color:var(--mohen-palette-cyan-025);border-top:1px solid var(--mohen-palette-neutral-078)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip{border-radius:5px}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip:hover{filter:brightness(1.13)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-selected{border-color:var(--mohen-palette-warm-106)!important;box-shadow:0 0 0 1px var(--mohen-palette-warm-062) inset!important}
-.mohen-edit-shell [data-mohen-timeline-toolbar] button{border-radius:6px;color:var(--mohen-palette-text-subtle)}
-.mohen-edit-shell [data-mohen-timeline-toolbar] button:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-blue-119)}
-/* ---- left nav rail (prototype .side-nav) ---- */
-.mohen-edit-shell .mh-editor-nav{background:var(--mohen-palette-blue-005);border-right:1px solid var(--mohen-palette-neutral-041)}
-.mohen-edit-shell .mh-editor-nav button{border-radius:7px;color:var(--mohen-palette-text-subtle)}
-.mohen-edit-shell .mh-editor-nav button:hover{background:var(--mohen-palette-blue-028);color:var(--mohen-palette-neutral-226)}
-.mohen-edit-shell .mh-editor-nav button.on{background:var(--mohen-palette-warm-013);color:var(--mohen-palette-warm-089)}
-.mohen-edit-shell .mh-brand-mark{background:var(--mohen-palette-accent);border-radius:8px;color:var(--mohen-palette-neutral-013)}
-/* ---- small widths: keep entries reachable, no wrap/overflow ---- */
-@media(max-width:1400px){
-  .mohen-edit-shell .mh-engine-status{display:none}
-  .mohen-edit-shell .mh-header-project strong{max-width:150px}
-  .mohen-edit-shell .mh-stage-state{display:none}
+.mohen-edit-shell .mohen-native-chat {
+  background: var(--mohen-palette-blue-015);
 }
-@media(max-width:1100px){
-  .mohen-edit-shell .mh-studio-header{padding:0 8px;gap:6px}
-  .mohen-edit-shell .mh-header-actions{gap:4px}
-  .mohen-edit-shell .mh-step{padding:0 5px;font-size:11.5px}
-  .mohen-edit-shell .mh-stage-label{display:none}
+.mohen-edit-shell .mohen-chat-header {
+  border-bottom: 1px solid var(--mohen-palette-divider);
+  padding: 12px 13px;
+}
+.mohen-edit-shell .mohen-history article {
+  background: var(--mohen-palette-blue-027);
+  border: 1px solid var(--mohen-palette-neutral-076);
+  border-radius: 8px;
+}
+.mohen-edit-shell .mohen-welcome {
+  background: var(--mohen-palette-blue-021);
+  border: 1px solid var(--mohen-palette-neutral-069);
+  border-radius: 9px;
+}
+.mohen-edit-shell .mohen-compose {
+  background: var(--mohen-palette-blue-015);
+  border-top: 1px solid var(--mohen-palette-divider);
+  padding: 11px;
+}
+.mohen-edit-shell .mohen-compose textarea {
+  background: var(--mohen-palette-blue-021);
+  border: 1px solid var(--mohen-palette-neutral-084);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.mohen-edit-shell .mohen-compose textarea:focus {
+  border-color: var(--mohen-palette-warm-045);
+}
+.mohen-edit-shell .mohen-ref-card {
+  background: var(--mohen-palette-cyan-007);
+  border: 1px solid var(--mohen-palette-neutral-108);
+  color: var(--mohen-palette-green-024);
+  border-radius: 6px;
+}
+.mohen-edit-shell .mohen-native-chat button {
+  border: 1px solid var(--mohen-palette-border-input);
+  background: var(--mohen-palette-blue-025);
+  border-radius: 7px;
+  color: var(--mohen-palette-blue-102);
+}
+.mohen-edit-shell .mohen-native-chat button:hover {
+  background: var(--mohen-palette-neutral-060);
+}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary {
+  background: var(--mohen-palette-accent);
+  border-color: var(--mohen-palette-accent);
+  color: var(--mohen-palette-on-accent);
+  font-weight: 720;
+  border-radius: 7px;
+}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover {
+  background: var(--mohen-palette-accent-hover);
+}
+/* ---- center preview & player (prototype .stage/.player 48) ---- */
+.mohen-edit-shell .mh-native-preview {
+  background: var(--mohen-palette-preview) !important;
+}
+.mohen-edit-shell .mh-native-preview [data-preview-pan-surface] {
+  background: var(--mohen-palette-preview);
+  background-image: radial-gradient(var(--mohen-palette-neutral-038) 0.7px, transparent 0.7px);
+  background-size: 17px 17px;
+}
+.mohen-edit-shell .mh-native-preview iframe {
+  box-shadow: 0 14px 38px var(--mohen-palette-overlay-023);
+  border-radius: 2px;
+}
+.mohen-edit-shell .mh-preview-meta {
+  background: var(--mohen-palette-blue-006);
+  border-bottom: 1px solid var(--mohen-palette-blue-029);
+  color: var(--mohen-palette-neutral-175);
+}
+.mohen-edit-shell .mh-player-controls {
+  background: var(--mohen-palette-blue-013);
+  border-top: 1px solid var(--mohen-palette-blue-027);
+  padding: 4px 10px 7px;
+}
+.mohen-edit-shell .mh-player-controls button {
+  border-radius: 6px;
+  color: var(--mohen-palette-text-subtle);
+}
+.mohen-edit-shell .mh-player-controls button:hover {
+  background: var(--mohen-palette-neutral-043);
+  color: var(--mohen-palette-blue-119);
+}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"],
+.mohen-edit-shell .mh-player-controls button[aria-label="Pause"] {
+  width: 35px !important;
+  height: 35px !important;
+  border-radius: 50% !important;
+  background: var(--mohen-palette-warm-075) !important;
+  color: var(--mohen-palette-warm-007) !important;
+  box-shadow: 0 2px 10px var(--mohen-palette-overlay-021);
+}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"]:hover,
+.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]:hover {
+  background: var(--mohen-palette-warm-096) !important;
+}
+.mohen-edit-shell .mh-player-controls button.font-mono {
+  color: var(--mohen-palette-accent);
+  font-weight: 650;
+}
+/* ---- right panels: assets / inspector / captions ---- */
+.mohen-edit-shell .mh-assets-panel {
+  background: var(--mohen-palette-panel);
+  color: var(--mohen-palette-text);
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card {
+  background: var(--mohen-palette-blue-022);
+  border: 1px solid var(--mohen-palette-blue-039);
+  border-radius: 8px;
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card:hover {
+  border-color: var(--mohen-palette-warm-047);
+  background: var(--mohen-palette-neutral-031);
+}
+.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"] {
+  background: var(--mohen-palette-blue-003);
+  border: 1px solid var(--mohen-palette-neutral-067);
+  border-radius: 6px;
+  color: var(--mohen-palette-blue-108);
+  font-size: 12.5px;
+}
+.mohen-edit-shell .mohen-caption-panel {
+  background: var(--mohen-palette-panel);
+  color: var(--mohen-palette-text);
+}
+.mohen-edit-shell .mohen-cue.selected {
+  background: var(--mohen-palette-neutral-022);
+  border-color: var(--mohen-palette-warm-035);
+}
+.mohen-edit-shell .mohen-cue.playing .mohen-cue-number {
+  background: var(--mohen-palette-accent);
+  color: var(--mohen-palette-warm-005);
+}
+.mohen-edit-shell [data-panel-section] {
+  border-bottom: 1px solid var(--mohen-palette-neutral-050);
+}
+.mohen-edit-shell .mh-right-rail {
+  background: var(--mohen-palette-blue-012);
+  border-left: 1px solid var(--mohen-palette-divider);
+  width: 43px;
+}
+.mohen-edit-shell .mh-right-rail button {
+  color: var(--mohen-palette-neutral-181);
+  border-radius: 6px;
+}
+.mohen-edit-shell .mh-right-rail button:hover {
+  background: var(--mohen-palette-blue-028);
+  color: var(--mohen-palette-text);
+}
+.mohen-edit-shell .mh-right-rail button.active {
+  background: var(--mohen-palette-neutral-040);
+  color: var(--mohen-palette-warm-088);
+}
+/* ---- timeline (prototype .timeline/.track 40/.clip r5/.playhead) ---- */
+.mohen-edit-shell [data-studio-timeline] {
+  background: var(--mohen-palette-blue-011);
+  color: var(--mohen-palette-cyan-025);
+  border-top: 1px solid var(--mohen-palette-neutral-078);
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip {
+  border-radius: 5px;
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip:hover {
+  filter: brightness(1.13);
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-selected {
+  border-color: var(--mohen-palette-warm-106) !important;
+  box-shadow: 0 0 0 1px var(--mohen-palette-warm-062) inset !important;
+}
+.mohen-edit-shell [data-mohen-timeline-toolbar] button {
+  border-radius: 6px;
+  color: var(--mohen-palette-text-subtle);
+}
+.mohen-edit-shell [data-mohen-timeline-toolbar] button:hover {
+  background: var(--mohen-palette-neutral-043);
+  color: var(--mohen-palette-blue-119);
+}
+/* ---- left nav rail (prototype .side-nav) ---- */
+.mohen-edit-shell .mh-editor-nav {
+  background: var(--mohen-palette-blue-005);
+  border-right: 1px solid var(--mohen-palette-neutral-041);
+}
+.mohen-edit-shell .mh-editor-nav button {
+  border-radius: 7px;
+  color: var(--mohen-palette-text-subtle);
+}
+.mohen-edit-shell .mh-editor-nav button:hover {
+  background: var(--mohen-palette-blue-028);
+  color: var(--mohen-palette-neutral-226);
+}
+.mohen-edit-shell .mh-editor-nav button.on {
+  background: var(--mohen-palette-warm-013);
+  color: var(--mohen-palette-warm-089);
+}
+.mohen-edit-shell .mh-brand-mark {
+  background: var(--mohen-palette-accent);
+  border-radius: 8px;
+  color: var(--mohen-palette-neutral-013);
+}
+/* ---- small widths: keep entries reachable, no wrap/overflow ---- */
+@media (max-width: 1400px) {
+  .mohen-edit-shell .mh-engine-status {
+    display: none;
+  }
+  .mohen-edit-shell .mh-header-project strong {
+    max-width: 150px;
+  }
+  .mohen-edit-shell .mh-stage-state {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .mohen-edit-shell .mh-studio-header {
+    padding: 0 8px;
+    gap: 6px;
+  }
+  .mohen-edit-shell .mh-header-actions {
+    gap: 4px;
+  }
+  .mohen-edit-shell .mh-step {
+    padding: 0 5px;
+    font-size: 11.5px;
+  }
+  .mohen-edit-shell .mh-stage-label {
+    display: none;
+  }
 }
 /* ---- V12 editor-view comparison pass (prototype workspace) ---- */
-.mohen-edit-shell{--timeline-playhead-glow:var(--mohen-palette-overlay-013);--timeline-playhead-shadow:var(--mohen-palette-overlay-027)}
-.mohen-edit-shell .mh-header-actions button{height:32px;padding:0 11px;font-size:12.5px}
-.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{background-image:radial-gradient(var(--mohen-palette-neutral-066) .8px,transparent .8px)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip__label{color:var(--mohen-palette-blue-113);font-size:11px}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-audio{background:var(--mohen-palette-green-004);border-color:var(--mohen-palette-green-008)}
+.mohen-edit-shell {
+  --timeline-playhead-glow: var(--mohen-palette-overlay-013);
+  --timeline-playhead-shadow: var(--mohen-palette-overlay-027);
+}
+.mohen-edit-shell .mh-header-actions button {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+.mohen-edit-shell .mh-native-preview [data-preview-pan-surface] {
+  background-image: radial-gradient(var(--mohen-palette-neutral-066) 0.8px, transparent 0.8px);
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip__label {
+  color: var(--mohen-palette-blue-113);
+  font-size: 11px;
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip.is-audio {
+  background: var(--mohen-palette-green-004);
+  border-color: var(--mohen-palette-green-008);
+}
 
 /* ============================================================
    V12 round 2 (Codex review): clip kind colours, chat hierarchy,
@@ -132,78 +439,293 @@
    properties must be !important to beat the inline declaration.
    ============================================================ */
 /* ---- 1. timeline clip kind colours (low saturation) ---- */
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="scene"]{
-  --clip-bg:var(--mohen-palette-blue-044)!important;--clip-bg-hover:var(--mohen-palette-blue-052)!important;--clip-bg-active:var(--mohen-palette-blue-056)!important;--clip-bg-dragging:var(--mohen-palette-blue-056)!important;
-  --clip-border:var(--mohen-palette-blue-060)!important;--clip-border-hover:var(--mohen-palette-cyan-017)!important;--timeline-clip-band-bg:var(--mohen-palette-blue-053)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="visual"]{
-  --clip-bg:var(--mohen-palette-blue-045)!important;--clip-bg-hover:var(--mohen-palette-blue-054)!important;--clip-bg-active:var(--mohen-palette-blue-057)!important;--clip-bg-dragging:var(--mohen-palette-blue-057)!important;
-  --clip-border:var(--mohen-palette-blue-059)!important;--clip-border-hover:var(--mohen-palette-blue-062)!important;--timeline-clip-band-bg:var(--mohen-palette-blue-051)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="subtitle"]{
-  --clip-bg:var(--mohen-palette-warm-020)!important;--clip-bg-hover:var(--mohen-palette-warm-026)!important;--clip-bg-active:var(--mohen-palette-warm-032)!important;--clip-bg-dragging:var(--mohen-palette-warm-032)!important;
-  --clip-border:var(--mohen-palette-warm-036)!important;--clip-border-hover:var(--mohen-palette-warm-041)!important;--timeline-clip-band-bg:var(--mohen-palette-warm-023)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="audio"]{
-  --clip-bg:var(--mohen-palette-green-003)!important;--clip-bg-hover:var(--mohen-palette-green-005)!important;--clip-bg-active:var(--mohen-palette-green-007)!important;--clip-bg-dragging:var(--mohen-palette-green-007)!important;
-  --clip-border:var(--mohen-palette-green-009)!important;--clip-border-hover:var(--mohen-palette-green-011)!important;
-  --timeline-clip-audio-bg:var(--mohen-palette-green-003);--timeline-clip-audio-border:var(--mohen-palette-green-009);--timeline-clip-audio-bg-hover:var(--mohen-palette-green-005)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="text"]{
-  --clip-bg:var(--mohen-palette-neutral-085)!important;--clip-bg-hover:var(--mohen-palette-neutral-117)!important;--clip-bg-active:var(--mohen-palette-neutral-120)!important;--clip-bg-dragging:var(--mohen-palette-neutral-120)!important;
-  --clip-border:var(--mohen-palette-neutral-127)!important;--clip-border-hover:var(--mohen-palette-neutral-131)!important;--timeline-clip-band-bg:var(--mohen-palette-neutral-113)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="media"]{
-  --clip-bg:var(--mohen-palette-cyan-008)!important;--clip-bg-hover:var(--mohen-palette-cyan-011)!important;--clip-bg-active:var(--mohen-palette-cyan-013)!important;--clip-bg-dragging:var(--mohen-palette-cyan-013)!important;
-  --clip-border:var(--mohen-palette-cyan-014)!important;--clip-border-hover:var(--mohen-palette-cyan-015)!important;--timeline-clip-band-bg:var(--mohen-palette-cyan-010)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="scene"] .timeline-clip__label{color:var(--mohen-palette-cyan-024)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="visual"] .timeline-clip__label{color:var(--mohen-palette-blue-100)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="media"] .timeline-clip__label{color:var(--mohen-palette-cyan-022)}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="audio"] .timeline-clip__label{color:var(--mohen-palette-green-026)}
-/* ---- 2. left AI chat hierarchy (prototype .chat-*) ---- */
-.mohen-edit-shell .mohen-chat-header{min-height:48px;padding:8px 12px;gap:8px}
-.mohen-edit-shell .mohen-chat-header b{font-size:13.5px;color:var(--mohen-palette-warm-107)}
-.mohen-edit-shell .mohen-chat-row{padding:9px 12px 0;gap:6px}
-.mohen-edit-shell .mohen-chat-row select{flex:1;min-width:0;height:32px}
-.mohen-edit-shell .mohen-chat-row button{flex:none;white-space:nowrap;height:32px;min-width:32px}
-.mohen-edit-shell .mohen-scope{margin:10px 12px 0;padding:11px 12px;background:var(--mohen-palette-blue-018);border:1px solid var(--mohen-palette-blue-034);border-radius:9px}
-.mohen-edit-shell .mohen-scope strong{font-size:13px;color:var(--mohen-palette-text)}
-.mohen-edit-shell .mohen-scope small{font-size:11px;color:var(--mohen-palette-blue-066);line-height:1.55}
-.mohen-edit-shell .mohen-anchor-buttons{display:flex;gap:6px;margin-top:8px}
-.mohen-edit-shell .mohen-anchor-buttons button{flex:1;min-width:0;white-space:nowrap;height:30px;padding:0 6px;font-size:11.5px}
-.mohen-edit-shell .mohen-history{padding:14px 12px;gap:12px}
-.mohen-edit-shell .mohen-history article{border-left:2px solid var(--mohen-palette-accent);border-radius:0 7px 7px 0;background:var(--mohen-palette-blue-026);padding:9px 11px}
-.mohen-edit-shell .mohen-history article small{color:var(--mohen-palette-blue-068);font-size:10.5px;letter-spacing:.02em}
-.mohen-edit-shell .mohen-history article p{margin:5px 0 0;font-size:12.5px;line-height:1.65;color:var(--mohen-palette-blue-099);overflow-wrap:anywhere}
-.mohen-edit-shell .mohen-welcome{padding:13px;border-radius:9px}
-.mohen-edit-shell .mohen-welcome b{font-size:13px}
-.mohen-edit-shell .mohen-welcome p{font-size:12px;line-height:1.65;color:var(--mohen-palette-blue-070)}
-.mohen-edit-shell .mh-chat-quick button{white-space:nowrap;min-height:34px;padding:8px 10px}
-.mohen-edit-shell .mh-chat-quick button span{flex:none;margin-left:8px}
-.mohen-edit-shell .mohen-compose{margin:0 10px 12px;border:1px solid var(--mohen-palette-neutral-084);background:var(--mohen-palette-blue-021);border-radius:10px;padding:9px}
-.mohen-edit-shell .mohen-compose textarea{min-height:84px;background:var(--mohen-palette-input);border:1px solid var(--mohen-palette-neutral-088)}
-.mohen-edit-shell .mohen-compose-actions{display:flex;align-items:center;gap:6px;margin-top:8px}
-.mohen-edit-shell .mohen-compose-actions button{flex:none;white-space:nowrap;height:32px;padding:0 11px;font-size:12px}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary{margin-left:auto;padding:0 15px}
-.mohen-edit-shell .mohen-pending{display:grid;gap:6px}
-.mohen-edit-shell .mohen-pending:empty{display:none}
-/* ---- 3. header + timeline polish, verified selectors only ---- */
-.mohen-edit-shell .mh-studio-header{gap:10px}
-.mohen-edit-shell .mh-header-actions{display:flex;align-items:center;gap:6px}
-.mohen-edit-shell .mh-header-actions button{white-space:nowrap}
-.mohen-edit-shell .mh-header-actions svg{width:15px;height:15px;flex:none}
-.mohen-edit-shell .mh-icon-btn svg{width:16px;height:16px}
-.mohen-edit-shell [data-studio-timeline] [data-timeline-playhead-layer]>div{filter:drop-shadow(0 0 4px var(--mohen-palette-overlay-022))}
-.mohen-edit-shell [data-studio-timeline] [data-timeline-ruler-label-mask]{background:var(--mohen-palette-blue-011)}
-@media(max-width:1400px){
-  .mohen-edit-shell .mohen-anchor-buttons button{font-size:11px;padding:0 4px}
-  .mohen-edit-shell .mohen-compose-actions button{padding:0 8px;font-size:11.5px}
-  .mohen-edit-shell .mohen-compose-actions .mohen-primary{padding:0 12px}
-  .mohen-edit-shell .mh-header-actions button{padding:0 8px}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="scene"] {
+  --clip-bg: var(--mohen-palette-blue-044) !important;
+  --clip-bg-hover: var(--mohen-palette-blue-052) !important;
+  --clip-bg-active: var(--mohen-palette-blue-056) !important;
+  --clip-bg-dragging: var(--mohen-palette-blue-056) !important;
+  --clip-border: var(--mohen-palette-blue-060) !important;
+  --clip-border-hover: var(--mohen-palette-cyan-017) !important;
+  --timeline-clip-band-bg: var(--mohen-palette-blue-053);
 }
-.mohen-edit-shell .mohen-compose-actions>span{white-space:nowrap;font-size:10.5px;color:var(--mohen-palette-neutral-144);min-width:0;overflow:hidden;text-overflow:ellipsis}
-.mohen-edit-shell .mohen-chat-header small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:1400px){
-  .mohen-edit-shell .mohen-compose{margin:0 8px 10px;padding:8px}
-  .mohen-edit-shell .mohen-compose-actions{gap:4px}
-  .mohen-edit-shell .mohen-compose-actions button{padding:0 7px;font-size:11px}
-  .mohen-edit-shell .mohen-compose-actions .mohen-primary{padding:0 10px}
-  .mohen-edit-shell .mohen-compose-actions>span{font-size:10px}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="visual"] {
+  --clip-bg: var(--mohen-palette-blue-045) !important;
+  --clip-bg-hover: var(--mohen-palette-blue-054) !important;
+  --clip-bg-active: var(--mohen-palette-blue-057) !important;
+  --clip-bg-dragging: var(--mohen-palette-blue-057) !important;
+  --clip-border: var(--mohen-palette-blue-059) !important;
+  --clip-border-hover: var(--mohen-palette-blue-062) !important;
+  --timeline-clip-band-bg: var(--mohen-palette-blue-051);
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="subtitle"] {
+  --clip-bg: var(--mohen-palette-warm-020) !important;
+  --clip-bg-hover: var(--mohen-palette-warm-026) !important;
+  --clip-bg-active: var(--mohen-palette-warm-032) !important;
+  --clip-bg-dragging: var(--mohen-palette-warm-032) !important;
+  --clip-border: var(--mohen-palette-warm-036) !important;
+  --clip-border-hover: var(--mohen-palette-warm-041) !important;
+  --timeline-clip-band-bg: var(--mohen-palette-warm-023);
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="audio"] {
+  --clip-bg: var(--mohen-palette-green-003) !important;
+  --clip-bg-hover: var(--mohen-palette-green-005) !important;
+  --clip-bg-active: var(--mohen-palette-green-007) !important;
+  --clip-bg-dragging: var(--mohen-palette-green-007) !important;
+  --clip-border: var(--mohen-palette-green-009) !important;
+  --clip-border-hover: var(--mohen-palette-green-011) !important;
+  --timeline-clip-audio-bg: var(--mohen-palette-green-003);
+  --timeline-clip-audio-border: var(--mohen-palette-green-009);
+  --timeline-clip-audio-bg-hover: var(--mohen-palette-green-005);
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="text"] {
+  --clip-bg: var(--mohen-palette-neutral-085) !important;
+  --clip-bg-hover: var(--mohen-palette-neutral-117) !important;
+  --clip-bg-active: var(--mohen-palette-neutral-120) !important;
+  --clip-bg-dragging: var(--mohen-palette-neutral-120) !important;
+  --clip-border: var(--mohen-palette-neutral-127) !important;
+  --clip-border-hover: var(--mohen-palette-neutral-131) !important;
+  --timeline-clip-band-bg: var(--mohen-palette-neutral-113);
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip[data-mohen-kind="media"] {
+  --clip-bg: var(--mohen-palette-cyan-008) !important;
+  --clip-bg-hover: var(--mohen-palette-cyan-011) !important;
+  --clip-bg-active: var(--mohen-palette-cyan-013) !important;
+  --clip-bg-dragging: var(--mohen-palette-cyan-013) !important;
+  --clip-border: var(--mohen-palette-cyan-014) !important;
+  --clip-border-hover: var(--mohen-palette-cyan-015) !important;
+  --timeline-clip-band-bg: var(--mohen-palette-cyan-010);
+}
+.mohen-edit-shell
+  [data-studio-timeline]
+  .timeline-clip[data-mohen-kind="scene"]
+  .timeline-clip__label {
+  color: var(--mohen-palette-cyan-024);
+}
+.mohen-edit-shell
+  [data-studio-timeline]
+  .timeline-clip[data-mohen-kind="visual"]
+  .timeline-clip__label {
+  color: var(--mohen-palette-blue-100);
+}
+.mohen-edit-shell
+  [data-studio-timeline]
+  .timeline-clip[data-mohen-kind="media"]
+  .timeline-clip__label {
+  color: var(--mohen-palette-cyan-022);
+}
+.mohen-edit-shell
+  [data-studio-timeline]
+  .timeline-clip[data-mohen-kind="audio"]
+  .timeline-clip__label {
+  color: var(--mohen-palette-green-026);
+}
+/* ---- 2. left AI chat hierarchy (prototype .chat-*) ---- */
+.mohen-edit-shell .mohen-chat-header {
+  min-height: 48px;
+  padding: 8px 12px;
+  gap: 8px;
+}
+.mohen-edit-shell .mohen-chat-header b {
+  font-size: 13.5px;
+  color: var(--mohen-palette-warm-107);
+}
+.mohen-edit-shell .mohen-chat-row {
+  padding: 9px 12px 0;
+  gap: 6px;
+}
+.mohen-edit-shell .mohen-chat-row select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+}
+.mohen-edit-shell .mohen-chat-row button {
+  flex: none;
+  white-space: nowrap;
+  height: 32px;
+  min-width: 32px;
+}
+.mohen-edit-shell .mohen-scope {
+  margin: 10px 12px 0;
+  padding: 11px 12px;
+  background: var(--mohen-palette-blue-018);
+  border: 1px solid var(--mohen-palette-blue-034);
+  border-radius: 9px;
+}
+.mohen-edit-shell .mohen-scope strong {
+  font-size: 13px;
+  color: var(--mohen-palette-text);
+}
+.mohen-edit-shell .mohen-scope small {
+  font-size: 11px;
+  color: var(--mohen-palette-blue-066);
+  line-height: 1.55;
+}
+.mohen-edit-shell .mohen-anchor-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mohen-edit-shell .mohen-anchor-buttons button {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  height: 30px;
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+.mohen-edit-shell .mohen-history {
+  padding: 14px 12px;
+  gap: 12px;
+}
+.mohen-edit-shell .mohen-history article {
+  border-left: 2px solid var(--mohen-palette-accent);
+  border-radius: 0 7px 7px 0;
+  background: var(--mohen-palette-blue-026);
+  padding: 9px 11px;
+}
+.mohen-edit-shell .mohen-history article small {
+  color: var(--mohen-palette-blue-068);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+.mohen-edit-shell .mohen-history article p {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--mohen-palette-blue-099);
+  overflow-wrap: anywhere;
+}
+.mohen-edit-shell .mohen-welcome {
+  padding: 13px;
+  border-radius: 9px;
+}
+.mohen-edit-shell .mohen-welcome b {
+  font-size: 13px;
+}
+.mohen-edit-shell .mohen-welcome p {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--mohen-palette-blue-070);
+}
+.mohen-edit-shell .mh-chat-quick button {
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 8px 10px;
+}
+.mohen-edit-shell .mh-chat-quick button span {
+  flex: none;
+  margin-left: 8px;
+}
+.mohen-edit-shell .mohen-compose {
+  margin: 0 10px 12px;
+  border: 1px solid var(--mohen-palette-neutral-084);
+  background: var(--mohen-palette-blue-021);
+  border-radius: 10px;
+  padding: 9px;
+}
+.mohen-edit-shell .mohen-compose textarea {
+  min-height: 84px;
+  background: var(--mohen-palette-input);
+  border: 1px solid var(--mohen-palette-neutral-088);
+}
+.mohen-edit-shell .mohen-compose-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mohen-edit-shell .mohen-compose-actions button {
+  flex: none;
+  white-space: nowrap;
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary {
+  margin-left: auto;
+  padding: 0 15px;
+}
+.mohen-edit-shell .mohen-pending {
+  display: grid;
+  gap: 6px;
+}
+.mohen-edit-shell .mohen-pending:empty {
+  display: none;
+}
+/* ---- 3. header + timeline polish, verified selectors only ---- */
+.mohen-edit-shell .mh-studio-header {
+  gap: 10px;
+}
+.mohen-edit-shell .mh-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mohen-edit-shell .mh-header-actions button {
+  white-space: nowrap;
+}
+.mohen-edit-shell .mh-header-actions svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.mohen-edit-shell .mh-icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-playhead-layer] > div {
+  filter: drop-shadow(0 0 4px var(--mohen-palette-overlay-022));
+}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-ruler-label-mask] {
+  background: var(--mohen-palette-blue-011);
+}
+@media (max-width: 1400px) {
+  .mohen-edit-shell .mohen-anchor-buttons button {
+    font-size: 11px;
+    padding: 0 4px;
+  }
+  .mohen-edit-shell .mohen-compose-actions button {
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+  .mohen-edit-shell .mohen-compose-actions .mohen-primary {
+    padding: 0 12px;
+  }
+  .mohen-edit-shell .mh-header-actions button {
+    padding: 0 8px;
+  }
+}
+.mohen-edit-shell .mohen-compose-actions > span {
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--mohen-palette-neutral-144);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mohen-edit-shell .mohen-chat-header small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1400px) {
+  .mohen-edit-shell .mohen-compose {
+    margin: 0 8px 10px;
+    padding: 8px;
+  }
+  .mohen-edit-shell .mohen-compose-actions {
+    gap: 4px;
+  }
+  .mohen-edit-shell .mohen-compose-actions button {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .mohen-edit-shell .mohen-compose-actions .mohen-primary {
+    padding: 0 10px;
+  }
+  .mohen-edit-shell .mohen-compose-actions > span {
+    font-size: 10px;
+  }
 }
 
 /* ============================================================
@@ -216,61 +738,172 @@
    toolbar+ruler squeezed at the panel boundary. CSS-only fixes
    below; dock widths/heights remain layout state (JSX list).
    ============================================================ */
-.mohen-edit-shell{font-size:14px}
-.mohen-edit-shell .mh-studio-header{height:58px;padding:0 18px;gap:17px}
-.mohen-edit-shell .mh-stage-bar{height:44px;padding:0 19px;gap:8px}
-.mohen-edit-shell .mh-step{font-size:12.5px}
-.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container{height:43px}
-.mohen-edit-shell .hf-dock .dv-tab{height:42px}
-.mohen-edit-shell .hf-dock .dv-scrollable{height:42px}
+.mohen-edit-shell {
+  font-size: 14px;
+}
+.mohen-edit-shell .mh-studio-header {
+  height: 58px;
+  padding: 0 18px;
+  gap: 17px;
+}
+.mohen-edit-shell .mh-stage-bar {
+  height: 44px;
+  padding: 0 19px;
+  gap: 8px;
+}
+.mohen-edit-shell .mh-step {
+  font-size: 12.5px;
+}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container {
+  height: 43px;
+}
+.mohen-edit-shell .hf-dock .dv-tab {
+  height: 42px;
+}
+.mohen-edit-shell .hf-dock .dv-scrollable {
+  height: 42px;
+}
 /* chat: prototype flush scope + 48 head + roomier body */
-.mohen-edit-shell .mohen-chat-header{min-height:48px;height:48px;padding:0 12px}
-.mohen-edit-shell .mohen-chat-row{padding:10px 12px 0}
-.mohen-edit-shell .mohen-scope{margin:10px 0 0;padding:11px 12px;border-left:0;border-right:0;border-radius:0}
-.mohen-edit-shell .mohen-history{padding:17px 12px;gap:15px}
-.mohen-edit-shell .mohen-history article p{font-size:13px}
-.mohen-edit-shell .mohen-compose{margin:0;border:0;border-top:1px solid var(--mohen-palette-divider);border-radius:0;padding:10px 12px 12px}
-.mohen-edit-shell .mohen-compose textarea{min-height:68px}
+.mohen-edit-shell .mohen-chat-header {
+  min-height: 48px;
+  height: 48px;
+  padding: 0 12px;
+}
+.mohen-edit-shell .mohen-chat-row {
+  padding: 10px 12px 0;
+}
+.mohen-edit-shell .mohen-scope {
+  margin: 10px 0 0;
+  padding: 11px 12px;
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
+}
+.mohen-edit-shell .mohen-history {
+  padding: 17px 12px;
+  gap: 15px;
+}
+.mohen-edit-shell .mohen-history article p {
+  font-size: 13px;
+}
+.mohen-edit-shell .mohen-compose {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--mohen-palette-divider);
+  border-radius: 0;
+  padding: 10px 12px 12px;
+}
+.mohen-edit-shell .mohen-compose textarea {
+  min-height: 68px;
+}
 /* preview/player: prototype player 48, stage breathing room */
-.mohen-edit-shell .mh-preview-meta{height:36px;padding:0 15px}
-.mohen-edit-shell .mh-player-controls{padding:2px 15px 5px}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2){height:34px}
-.mohen-edit-shell .mh-player-controls button.font-mono{font-size:14px}
+.mohen-edit-shell .mh-preview-meta {
+  height: 36px;
+  padding: 0 15px;
+}
+.mohen-edit-shell .mh-player-controls {
+  padding: 2px 15px 5px;
+}
+.mohen-edit-shell .mh-player-controls > div:nth-child(2) {
+  height: 34px;
+}
+.mohen-edit-shell .mh-player-controls button.font-mono {
+  font-size: 14px;
+}
 /* timeline: un-press toolbar from panel boundary, prototype rhythm */
-.mohen-edit-shell [data-studio-timeline]{padding-top:2px}
-.mohen-edit-shell [data-mohen-timeline-toolbar] button{min-height:28px;min-width:28px;padding:3px 6px}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip{margin-top:1px}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip__label{font-size:11px;font-weight:600;padding:4px 7px}
-.mohen-edit-shell [data-timeline-scroll-viewport]{scrollbar-width:thin}
-.mohen-edit-shell [data-studio-timeline] [data-timeline-grid-cell] span{font-size:10.5px;color:var(--mohen-palette-neutral-180)}
+.mohen-edit-shell [data-studio-timeline] {
+  padding-top: 2px;
+}
+.mohen-edit-shell [data-mohen-timeline-toolbar] button {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 3px 6px;
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip {
+  margin-top: 1px;
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip__label {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 7px;
+}
+.mohen-edit-shell [data-timeline-scroll-viewport] {
+  scrollbar-width: thin;
+}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-grid-cell] span {
+  font-size: 10.5px;
+  color: var(--mohen-palette-neutral-180);
+}
 /* right panel empty state hierarchy (prototype panel-content) */
-.mohen-edit-shell [data-panel-section]{padding:2px 0}
-.mohen-edit-shell .mh-right-rail button{height:46px}
-@media(max-width:1400px){
-  .mohen-edit-shell .mh-studio-header{padding:0 12px;gap:9px}
-  .mohen-edit-shell .mh-stage-bar{padding:0 12px}
-  .mohen-edit-shell .mh-player-controls{padding:2px 9px 5px}
-  .mohen-edit-shell [data-mohen-timeline-toolbar] button{min-width:26px;padding:3px 4px}
-  .mohen-edit-shell .mohen-history{padding:13px 10px}
+.mohen-edit-shell [data-panel-section] {
+  padding: 2px 0;
+}
+.mohen-edit-shell .mh-right-rail button {
+  height: 46px;
+}
+@media (max-width: 1400px) {
+  .mohen-edit-shell .mh-studio-header {
+    padding: 0 12px;
+    gap: 9px;
+  }
+  .mohen-edit-shell .mh-stage-bar {
+    padding: 0 12px;
+  }
+  .mohen-edit-shell .mh-player-controls {
+    padding: 2px 9px 5px;
+  }
+  .mohen-edit-shell [data-mohen-timeline-toolbar] button {
+    min-width: 26px;
+    padding: 3px 4px;
+  }
+  .mohen-edit-shell .mohen-history {
+    padding: 13px 10px;
+  }
 }
 
 /* Floating panels inherit the root palette. Native Menu/Select and
    shared menuClasses now own their own fill, border and shadow. */
 /* Crowded dock tab strip (1366 left group): tabs keep their full label
    instead of half-clipping, and the strip scrolls horizontally. */
-.mohen-edit-shell .hf-dock .dv-tabs-container{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:var(--mohen-palette-neutral-088) transparent}
-.mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar{height:4px}
-.mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar-thumb{background:var(--mohen-palette-neutral-088);border-radius:2px}
-.mohen-edit-shell .hf-dock .dv-tab{flex:0 0 auto}
-@media(max-width:1400px){
-  .mohen-edit-shell .hf-dock .dv-tab{padding:0 5px}
-  .mohen-edit-shell .hf-dock .hf-dock-tab-label{font-size:12px}
-  .mohen-edit-shell .hf-dock .dv-tabs-and-actions-container{padding:0 4px}
+.mohen-edit-shell .hf-dock .dv-tabs-container {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mohen-palette-neutral-088) transparent;
+}
+.mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar {
+  height: 4px;
+}
+.mohen-edit-shell .hf-dock .dv-tabs-container::-webkit-scrollbar-thumb {
+  background: var(--mohen-palette-neutral-088);
+  border-radius: 2px;
+}
+.mohen-edit-shell .hf-dock .dv-tab {
+  flex: 0 0 auto;
+}
+@media (max-width: 1400px) {
+  .mohen-edit-shell .hf-dock .dv-tab {
+    padding: 0 5px;
+  }
+  .mohen-edit-shell .hf-dock .hf-dock-tab-label {
+    font-size: 12px;
+  }
+  .mohen-edit-shell .hf-dock .dv-tabs-and-actions-container {
+    padding: 0 4px;
+  }
 }
 /* Assets panel density vs prototype right rail. */
-.mohen-edit-shell .mh-assets-panel .grid.grid-cols-2{gap:7px;padding:0 10px 8px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-thumb{min-height:62px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:6px 7px 7px;min-height:30px}
+.mohen-edit-shell .mh-assets-panel .grid.grid-cols-2 {
+  gap: 7px;
+  padding: 0 10px 8px;
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb {
+  min-height: 62px;
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-caption {
+  padding: 6px 7px 7px;
+  min-height: 30px;
+}
 
 /* ============================================================
    V12-NIGHT-003: AI chat + right captions/property vs prototype.
@@ -282,74 +915,273 @@
    Presentation only; no JSX/Dock/logic changes.
    ============================================================ */
 /* ---- chat: scope pills + conversation selector ---- */
-.mohen-edit-shell .mohen-chat-row select{height:34px;border-radius:8px;padding:0 10px}
-.mohen-edit-shell .mohen-chat-row button{width:34px;height:34px;border-radius:8px}
-.mohen-edit-shell .mohen-scope strong{font-size:13.5px}
-.mohen-edit-shell .mohen-anchor-buttons button{height:28px;border-radius:999px}
+.mohen-edit-shell .mohen-chat-row select {
+  height: 34px;
+  border-radius: 8px;
+  padding: 0 10px;
+}
+.mohen-edit-shell .mohen-chat-row button {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+.mohen-edit-shell .mohen-scope strong {
+  font-size: 13.5px;
+}
+.mohen-edit-shell .mohen-anchor-buttons button {
+  height: 28px;
+  border-radius: 999px;
+}
 /* ---- chat: user bubble (prototype right-aligned message) ---- */
-.mohen-edit-shell .mohen-history article{align-self:flex-end;max-width:88%;background:var(--mohen-palette-blue-035);border:1px solid var(--mohen-palette-neutral-081);border-radius:12px 12px 4px 12px;padding:9px 12px 10px}
-.mohen-edit-shell .mohen-history article>small{display:block;text-align:right;color:var(--mohen-palette-blue-068);font-size:10.5px;margin-bottom:4px}
-.mohen-edit-shell .mohen-history article p{font-size:13px;line-height:1.6;color:var(--mohen-palette-blue-110)}
-.mohen-edit-shell .mohen-history article .mohen-ref-card{border-radius:8px;margin:4px 0}
-.mohen-edit-shell .mohen-welcome{border-radius:12px}
-.mohen-edit-shell .mh-chat-quick button{border-radius:8px}
+.mohen-edit-shell .mohen-history article {
+  align-self: flex-end;
+  max-width: 88%;
+  background: var(--mohen-palette-blue-035);
+  border: 1px solid var(--mohen-palette-neutral-081);
+  border-radius: 12px 12px 4px 12px;
+  padding: 9px 12px 10px;
+}
+.mohen-edit-shell .mohen-history article > small {
+  display: block;
+  text-align: right;
+  color: var(--mohen-palette-blue-068);
+  font-size: 10.5px;
+  margin-bottom: 4px;
+}
+.mohen-edit-shell .mohen-history article p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--mohen-palette-blue-110);
+}
+.mohen-edit-shell .mohen-history article .mohen-ref-card {
+  border-radius: 8px;
+  margin: 4px 0;
+}
+.mohen-edit-shell .mohen-welcome {
+  border-radius: 12px;
+}
+.mohen-edit-shell .mh-chat-quick button {
+  border-radius: 8px;
+}
 /* ---- chat: compose as one inset card (chips / text / actions) ---- */
-.mohen-edit-shell .mohen-compose{margin:0 12px 12px;padding:10px 10px 8px;background:var(--mohen-palette-blue-021);border:1px solid var(--mohen-palette-neutral-084);border-radius:12px;gap:6px}
-.mohen-edit-shell .mohen-compose:focus-within{border-color:var(--mohen-palette-warm-045);box-shadow:0 0 0 1px var(--mohen-palette-overlay-018)}
-.mohen-edit-shell .mohen-compose textarea{min-height:52px;background:transparent;border:0;border-radius:0;padding:4px 2px;outline:none}
-.mohen-edit-shell .mohen-compose textarea:focus{border:0;outline:none}
-.mohen-edit-shell .mohen-pending{max-height:96px}
-.mohen-edit-shell .mohen-pending .mohen-ref-card{border-radius:8px;padding:6px 9px;margin:0}
-.mohen-edit-shell .mohen-compose-actions{border-top:1px solid var(--mohen-palette-blue-036);padding-top:8px;margin-top:2px}
-.mohen-edit-shell .mohen-compose-actions button{background:transparent;border-color:transparent;color:var(--mohen-palette-text-subtle);border-radius:8px}
-.mohen-edit-shell .mohen-compose-actions button:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-text)}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary{background:var(--mohen-palette-accent);border-color:var(--mohen-palette-accent);color:var(--mohen-palette-on-accent);border-radius:999px;padding:0 14px}
-.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover{background:var(--mohen-palette-accent-hover);color:var(--mohen-palette-on-accent)}
+.mohen-edit-shell .mohen-compose {
+  margin: 0 12px 12px;
+  padding: 10px 10px 8px;
+  background: var(--mohen-palette-blue-021);
+  border: 1px solid var(--mohen-palette-neutral-084);
+  border-radius: 12px;
+  gap: 6px;
+}
+.mohen-edit-shell .mohen-compose:focus-within {
+  border-color: var(--mohen-palette-warm-045);
+  box-shadow: 0 0 0 1px var(--mohen-palette-overlay-018);
+}
+.mohen-edit-shell .mohen-compose textarea {
+  min-height: 52px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 4px 2px;
+  outline: none;
+}
+.mohen-edit-shell .mohen-compose textarea:focus {
+  border: 0;
+  outline: none;
+}
+.mohen-edit-shell .mohen-pending {
+  max-height: 96px;
+}
+.mohen-edit-shell .mohen-pending .mohen-ref-card {
+  border-radius: 8px;
+  padding: 6px 9px;
+  margin: 0;
+}
+.mohen-edit-shell .mohen-compose-actions {
+  border-top: 1px solid var(--mohen-palette-blue-036);
+  padding-top: 8px;
+  margin-top: 2px;
+}
+.mohen-edit-shell .mohen-compose-actions button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--mohen-palette-text-subtle);
+  border-radius: 8px;
+}
+.mohen-edit-shell .mohen-compose-actions button:hover {
+  background: var(--mohen-palette-neutral-043);
+  color: var(--mohen-palette-text);
+}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary {
+  background: var(--mohen-palette-accent);
+  border-color: var(--mohen-palette-accent);
+  color: var(--mohen-palette-on-accent);
+  border-radius: 999px;
+  padding: 0 14px;
+}
+.mohen-edit-shell .mohen-compose-actions .mohen-primary:hover {
+  background: var(--mohen-palette-accent-hover);
+  color: var(--mohen-palette-on-accent);
+}
 /* ---- captions: search + filter pills, plain ordered cue list ---- */
-.mohen-edit-shell .mohen-caption-header{padding:12px}
-.mohen-edit-shell .mohen-caption-tools{padding:10px 12px 6px;gap:6px}
-.mohen-edit-shell .mohen-caption-tools>input{height:32px;border-radius:8px;padding:0 10px}
-.mohen-edit-shell .mohen-caption-tools button{height:30px;border-radius:999px;padding:0 10px;font-size:11.5px}
-.mohen-edit-shell .mohen-caption-meta{margin:2px 12px 6px}
-.mohen-edit-shell .mohen-caption-list{padding:0 10px 10px}
-.mohen-edit-shell .mohen-cue{grid-template-columns:30px minmax(0,1fr);gap:6px;padding:7px;margin:3px 0;border:1px solid transparent;border-bottom-color:var(--mohen-palette-blue-028);border-radius:8px}
-.mohen-edit-shell .mohen-cue:hover{background:var(--mohen-palette-blue-022)}
-.mohen-edit-shell .mohen-cue.selected{background:var(--mohen-palette-neutral-021);border:1px solid var(--mohen-palette-warm-035)}
-.mohen-edit-shell .mohen-cue .mohen-cue-number{border-radius:6px;min-height:26px;padding:4px 1px;font-variant-numeric:tabular-nums}
-.mohen-edit-shell .mohen-caption-panel .mohen-cue textarea{background:transparent;border:0;border-radius:6px;padding:4px 6px;min-height:28px;font-size:13px;line-height:1.55}
-.mohen-edit-shell .mohen-caption-panel .mohen-cue textarea:focus{background:var(--mohen-palette-blue-020);box-shadow:inset 0 0 0 1px var(--mohen-palette-warm-035);outline:none}
-.mohen-edit-shell .mohen-caption-footer{padding:9px 12px;gap:6px}
-.mohen-edit-shell .mohen-caption-footer small{line-height:1.45}
-.mohen-edit-shell .mohen-caption-footer button{border-radius:999px;padding:5px 10px}
-.mohen-edit-shell .mohen-caption-style{padding:10px 12px;gap:8px}
-.mohen-edit-shell .mohen-caption-style input,.mohen-edit-shell .mohen-caption-style select{min-height:28px;border-radius:6px}
-.mohen-edit-shell .mohen-preset-row button{border-radius:6px}
+.mohen-edit-shell .mohen-caption-header {
+  padding: 12px;
+}
+.mohen-edit-shell .mohen-caption-tools {
+  padding: 10px 12px 6px;
+  gap: 6px;
+}
+.mohen-edit-shell .mohen-caption-tools > input {
+  height: 32px;
+  border-radius: 8px;
+  padding: 0 10px;
+}
+.mohen-edit-shell .mohen-caption-tools button {
+  height: 30px;
+  border-radius: 999px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.mohen-edit-shell .mohen-caption-meta {
+  margin: 2px 12px 6px;
+}
+.mohen-edit-shell .mohen-caption-list {
+  padding: 0 10px 10px;
+}
+.mohen-edit-shell .mohen-cue {
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px;
+  margin: 3px 0;
+  border: 1px solid transparent;
+  border-bottom-color: var(--mohen-palette-blue-028);
+  border-radius: 8px;
+}
+.mohen-edit-shell .mohen-cue:hover {
+  background: var(--mohen-palette-blue-022);
+}
+.mohen-edit-shell .mohen-cue.selected {
+  background: var(--mohen-palette-neutral-021);
+  border: 1px solid var(--mohen-palette-warm-035);
+}
+.mohen-edit-shell .mohen-cue .mohen-cue-number {
+  border-radius: 6px;
+  min-height: 26px;
+  padding: 4px 1px;
+  font-variant-numeric: tabular-nums;
+}
+.mohen-edit-shell .mohen-caption-panel .mohen-cue textarea {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 6px;
+  min-height: 28px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.mohen-edit-shell .mohen-caption-panel .mohen-cue textarea:focus {
+  background: var(--mohen-palette-blue-020);
+  box-shadow: inset 0 0 0 1px var(--mohen-palette-warm-035);
+  outline: none;
+}
+.mohen-edit-shell .mohen-caption-footer {
+  padding: 9px 12px;
+  gap: 6px;
+}
+.mohen-edit-shell .mohen-caption-footer small {
+  line-height: 1.45;
+}
+.mohen-edit-shell .mohen-caption-footer button {
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+.mohen-edit-shell .mohen-caption-style {
+  padding: 10px 12px;
+  gap: 8px;
+}
+.mohen-edit-shell .mohen-caption-style input,
+.mohen-edit-shell .mohen-caption-style select {
+  min-height: 28px;
+  border-radius: 6px;
+}
+.mohen-edit-shell .mohen-preset-row button {
+  border-radius: 6px;
+}
 /* ---- property: tighter, even section rhythm ---- */
-.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]{border-bottom:1px solid var(--mohen-palette-hover)}
-.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]>div:first-child{padding:9px 12px}
-.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section]>div:nth-child(2){padding:0 12px 12px}
-.mohen-edit-shell [data-mohen-panel="design"] textarea{background:var(--mohen-palette-input);border:1px solid var(--mohen-palette-neutral-060);border-radius:6px;font-size:12px}
-.mohen-edit-shell [data-mohen-panel="design"] select{font-size:12px}
-@media(max-width:1400px){
-  .mohen-edit-shell .mohen-compose{margin:0 10px 10px}
-  .mohen-edit-shell .mohen-history article{max-width:92%}
-  .mohen-edit-shell .mohen-caption-tools{padding:9px 10px 5px}
-  .mohen-edit-shell .mohen-caption-list{padding:0 8px 8px}
+.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section] {
+  border-bottom: 1px solid var(--mohen-palette-hover);
+}
+.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section] > div:first-child {
+  padding: 9px 12px;
+}
+.mohen-edit-shell [data-mohen-panel="design"] [data-panel-section] > div:nth-child(2) {
+  padding: 0 12px 12px;
+}
+.mohen-edit-shell [data-mohen-panel="design"] textarea {
+  background: var(--mohen-palette-input);
+  border: 1px solid var(--mohen-palette-neutral-060);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.mohen-edit-shell [data-mohen-panel="design"] select {
+  font-size: 12px;
+}
+@media (max-width: 1400px) {
+  .mohen-edit-shell .mohen-compose {
+    margin: 0 10px 10px;
+  }
+  .mohen-edit-shell .mohen-history article {
+    max-width: 92%;
+  }
+  .mohen-edit-shell .mohen-caption-tools {
+    padding: 9px 10px 5px;
+  }
+  .mohen-edit-shell .mohen-caption-list {
+    padding: 0 8px 8px;
+  }
 }
 /* ---- V12-NIGHT-003B: long attachment names must not clip the remove × ----
    .mohen-pending is a grid; its implicit auto column sized to the nowrap
    filename's max-content, pushing the card (and ×) past the compose box.
    Pin the track to minmax(0,1fr) and let the card/name shrink + ellipsize. */
-.mohen-edit-shell .mohen-pending{grid-template-columns:minmax(0,1fr);min-width:0}
-.mohen-edit-shell .mohen-pending .mohen-ref-card{min-width:0;max-width:100%}
-.mohen-edit-shell .mohen-pending .mohen-ref-head strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mohen-edit-shell .mohen-pending .mohen-ref-head button{flex:none;width:22px;height:22px}
+.mohen-edit-shell .mohen-pending {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.mohen-edit-shell .mohen-pending .mohen-ref-card {
+  min-width: 0;
+  max-width: 100%;
+}
+.mohen-edit-shell .mohen-pending .mohen-ref-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mohen-edit-shell .mohen-pending .mohen-ref-head button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
 /* Narrow caption panel: search shrinks, filter/footer buttons never hide. */
-.mohen-edit-shell .mohen-caption-tools>input{flex:1 1 auto;min-width:0}
-.mohen-edit-shell .mohen-caption-tools button{flex:none;white-space:nowrap}
-.mohen-edit-shell .mohen-caption-footer{flex-wrap:wrap}
-.mohen-edit-shell .mohen-caption-footer small{min-width:0}
-.mohen-edit-shell .mohen-caption-footer button{flex:none;white-space:nowrap}
+.mohen-edit-shell .mohen-caption-tools > input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.mohen-edit-shell .mohen-caption-tools button {
+  flex: none;
+  white-space: nowrap;
+}
+.mohen-edit-shell .mohen-caption-footer {
+  flex-wrap: wrap;
+}
+.mohen-edit-shell .mohen-caption-footer small {
+  min-width: 0;
+}
+.mohen-edit-shell .mohen-caption-footer button {
+  flex: none;
+  white-space: nowrap;
+}
 
 /* ============================================================
    V12-NIGHT-006B: assets library + right rail vs prototype.
@@ -361,42 +1193,147 @@
    caption30, chips f11. Presentation only, entries untouched.
    ============================================================ */
 /* ---- right rail ---- */
-.mohen-edit-shell .mh-right-rail{width:42px;padding:6px 3px;gap:4px}
-.mohen-edit-shell .mh-right-rail button{width:34px;height:44px;gap:3px;font-size:9px;border-radius:6px}
-.mohen-edit-shell .mh-right-rail button svg{width:18px;height:18px}
-.mohen-edit-shell .mh-right-rail .mh-right-toggle{height:33px;margin-bottom:7px}
+.mohen-edit-shell .mh-right-rail {
+  width: 42px;
+  padding: 6px 3px;
+  gap: 4px;
+}
+.mohen-edit-shell .mh-right-rail button {
+  width: 34px;
+  height: 44px;
+  gap: 3px;
+  font-size: 9px;
+  border-radius: 6px;
+}
+.mohen-edit-shell .mh-right-rail button svg {
+  width: 18px;
+  height: 18px;
+}
+.mohen-edit-shell .mh-right-rail .mh-right-toggle {
+  height: 33px;
+  margin-bottom: 7px;
+}
 /* ---- assets head: scope / import / search / chips ---- */
-.mohen-edit-shell .mh-assets-panel>div:first-child{padding:10px 10px 2px}
-.mohen-edit-shell .mh-assets-panel>div:first-child>div:first-child button{height:28px;font-size:12px;border-radius:6px}
-.mohen-edit-shell .mh-assets-panel>div:first-child>button{height:32px;font-size:12px;border-radius:6px;margin-bottom:8px}
-.mohen-edit-shell .mh-assets-panel div:has(>input[aria-label="Search assets"]){background:var(--mohen-palette-blue-003);border:1px solid var(--mohen-palette-neutral-067);border-radius:6px;padding:7px 9px;gap:8px}
-.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"]{background:transparent;border:0;font-size:13px;color:var(--mohen-palette-blue-108);min-width:0}
-.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child{gap:5px;margin-top:2px}
-.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button{padding:5px 8px;font-size:12px;border-radius:6px;background:var(--mohen-palette-neutral-027);border:1px solid var(--mohen-palette-neutral-060);color:var(--mohen-palette-text-muted);white-space:nowrap}
-.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button:hover{color:var(--mohen-palette-text)}
-.mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button[aria-pressed="true"]{color:var(--mohen-palette-accent);border-color:var(--mohen-palette-warm-025);background:var(--mohen-palette-warm-012)}
+.mohen-edit-shell .mh-assets-panel > div:first-child {
+  padding: 10px 10px 2px;
+}
+.mohen-edit-shell .mh-assets-panel > div:first-child > div:first-child button {
+  height: 28px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.mohen-edit-shell .mh-assets-panel > div:first-child > button {
+  height: 32px;
+  font-size: 12px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+.mohen-edit-shell .mh-assets-panel div:has(> input[aria-label="Search assets"]) {
+  background: var(--mohen-palette-blue-003);
+  border: 1px solid var(--mohen-palette-neutral-067);
+  border-radius: 6px;
+  padding: 7px 9px;
+  gap: 8px;
+}
+.mohen-edit-shell .mh-assets-panel input[aria-label="Search assets"] {
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  color: var(--mohen-palette-blue-108);
+  min-width: 0;
+}
+.mohen-edit-shell .mh-assets-panel > div:first-child > div:last-child {
+  gap: 5px;
+  margin-top: 2px;
+}
+.mohen-edit-shell .mh-assets-panel > div:first-child > div:last-child button {
+  padding: 5px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  background: var(--mohen-palette-neutral-027);
+  border: 1px solid var(--mohen-palette-neutral-060);
+  color: var(--mohen-palette-text-muted);
+  white-space: nowrap;
+}
+.mohen-edit-shell .mh-assets-panel > div:first-child > div:last-child button:hover {
+  color: var(--mohen-palette-text);
+}
+.mohen-edit-shell .mh-assets-panel > div:first-child > div:last-child button[aria-pressed="true"] {
+  color: var(--mohen-palette-accent);
+  border-color: var(--mohen-palette-warm-025);
+  background: var(--mohen-palette-warm-012);
+}
 /* ---- section titles + card grid ---- */
-.mohen-edit-shell .mh-assets-panel h3{font-size:12px;font-weight:650;color:var(--mohen-palette-neutral-194)}
-.mohen-edit-shell .mh-assets-panel h3+span{font-size:11px;color:var(--mohen-palette-neutral-134);font-weight:500}
-.mohen-edit-shell .mh-assets-panel .grid.grid-cols-2{gap:8px;padding:0 10px 10px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-card{border-radius:8px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-card:focus-visible{border-color:var(--mohen-palette-accent);outline:2px solid var(--mohen-palette-overlay-022);outline-offset:1px}
-.mohen-edit-shell .mh-assets-panel .mh-asset-thumb{height:59px;min-height:0;aspect-ratio:auto;background:var(--mohen-palette-blue-006)}
+.mohen-edit-shell .mh-assets-panel h3 {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--mohen-palette-neutral-194);
+}
+.mohen-edit-shell .mh-assets-panel h3 + span {
+  font-size: 11px;
+  color: var(--mohen-palette-neutral-134);
+  font-weight: 500;
+}
+.mohen-edit-shell .mh-assets-panel .grid.grid-cols-2 {
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card {
+  border-radius: 8px;
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-card:focus-visible {
+  border-color: var(--mohen-palette-accent);
+  outline: 2px solid var(--mohen-palette-overlay-022);
+  outline-offset: 1px;
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb {
+  height: 59px;
+  min-height: 0;
+  aspect-ratio: auto;
+  background: var(--mohen-palette-blue-006);
+}
 /* 006B2: image thumbs contain (full subject, no crop); video frame
    (img alt="") and hover <video> stay cover. Height/title unchanged. */
-.mohen-edit-shell .mh-assets-panel .mh-asset-thumb img{width:100%;height:100%;object-fit:contain}
-.mohen-edit-shell .mh-assets-panel .mh-asset-thumb img[alt=""],.mohen-edit-shell .mh-assets-panel .mh-asset-thumb video{object-fit:cover}
-.mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:5px 7px 6px;min-height:0}
-.mohen-edit-shell .mh-assets-panel .mh-asset-caption span{font-size:12px;font-weight:650;color:var(--mohen-palette-text)}
-@media(max-height:830px){
-  .mohen-edit-shell .mh-assets-panel .mh-asset-thumb{height:55px}
-  .mohen-edit-shell .mh-assets-panel .mh-asset-caption{padding:4px 6px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
-@media(max-width:1400px){
-  .mohen-edit-shell .mh-assets-panel>div:first-child{padding:8px 8px 2px}
-  .mohen-edit-shell .mh-assets-panel .grid.grid-cols-2{padding:0 8px 8px}
-  .mohen-edit-shell .mh-assets-panel>div:first-child>div:last-child button{padding:4px 7px;font-size:11.5px}
-  .mohen-edit-shell .mh-assets-panel .mh-asset-caption span{font-size:11.5px}
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb img[alt=""],
+.mohen-edit-shell .mh-assets-panel .mh-asset-thumb video {
+  object-fit: cover;
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-caption {
+  padding: 5px 7px 6px;
+  min-height: 0;
+}
+.mohen-edit-shell .mh-assets-panel .mh-asset-caption span {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--mohen-palette-text);
+}
+@media (max-height: 830px) {
+  .mohen-edit-shell .mh-assets-panel .mh-asset-thumb {
+    height: 55px;
+  }
+  .mohen-edit-shell .mh-assets-panel .mh-asset-caption {
+    padding: 4px 6px;
+  }
+}
+@media (max-width: 1400px) {
+  .mohen-edit-shell .mh-assets-panel > div:first-child {
+    padding: 8px 8px 2px;
+  }
+  .mohen-edit-shell .mh-assets-panel .grid.grid-cols-2 {
+    padding: 0 8px 8px;
+  }
+  .mohen-edit-shell .mh-assets-panel > div:first-child > div:last-child button {
+    padding: 4px 7px;
+    font-size: 11.5px;
+  }
+  .mohen-edit-shell .mh-assets-panel .mh-asset-caption span {
+    font-size: 11.5px;
+  }
 }
 /* ============================================================
    V12-NIGHT-006A: preview player bar vs prototype (measured).
@@ -412,59 +1349,209 @@
    kept native (006A2: seek 24 + control row 35).
    Presentation only; every native entry stays.
    ============================================================ */
-.mohen-edit-shell .mh-native-preview [data-preview-pan-surface]{padding:15px 14px 22px}
-.mohen-edit-shell .mh-player-controls{padding:0 10px}
+.mohen-edit-shell .mh-native-preview [data-preview-pan-surface] {
+  padding: 15px 14px 22px;
+}
+.mohen-edit-shell .mh-player-controls {
+  padding: 0 10px;
+}
 /* seek row (006A2): native control, real 24px click/drag target,
    native accent-color played fill kept (no appearance:none) */
-.mohen-edit-shell .mh-player-controls>div:first-child{height:24px;padding:0}
-.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]{height:24px;accent-color:var(--mohen-palette-accent)}
-.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]:disabled{opacity:.3}
+.mohen-edit-shell .mh-player-controls > div:first-child {
+  height: 24px;
+  padding: 0;
+}
+.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"] {
+  height: 24px;
+  accent-color: var(--mohen-palette-accent);
+}
+.mohen-edit-shell .mh-player-controls input[aria-label="Seek preview"]:disabled {
+  opacity: 0.3;
+}
 /* control row */
-.mohen-edit-shell .mh-player-controls>div:nth-child(2){height:35px;padding:0}
+.mohen-edit-shell .mh-player-controls > div:nth-child(2) {
+  height: 35px;
+  padding: 0;
+}
 /* time display (prototype .player-time); scoped so the speed
    button, which also carries .font-mono, is not restyled */
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono{font:600 12px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--mohen-palette-accent)}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono:hover{background:transparent;color:var(--mohen-palette-warm-096)}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(2){margin:0 3px 0 7px}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(2),
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>span:first-child>button.font-mono>span:nth-child(3){font-size:10px;font-weight:500;color:var(--mohen-palette-neutral-136)}
+.mohen-edit-shell .mh-player-controls > div:nth-child(2) > span:first-child > button.font-mono {
+  font:
+    600 12px ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  color: var(--mohen-palette-accent);
+}
+.mohen-edit-shell
+  .mh-player-controls
+  > div:nth-child(2)
+  > span:first-child
+  > button.font-mono:hover {
+  background: transparent;
+  color: var(--mohen-palette-warm-096);
+}
+.mohen-edit-shell
+  .mh-player-controls
+  > div:nth-child(2)
+  > span:first-child
+  > button.font-mono
+  > span:nth-child(2) {
+  margin: 0 3px 0 7px;
+}
+.mohen-edit-shell
+  .mh-player-controls
+  > div:nth-child(2)
+  > span:first-child
+  > button.font-mono
+  > span:nth-child(2),
+.mohen-edit-shell
+  .mh-player-controls
+  > div:nth-child(2)
+  > span:first-child
+  > button.font-mono
+  > span:nth-child(3) {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--mohen-palette-neutral-136);
+}
 /* play (prototype .play 32, icon 17) */
 .mohen-edit-shell .mh-player-controls button[aria-label="Play"],
-.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]{width:32px!important;height:32px!important}
-.mohen-edit-shell .mh-player-controls button[aria-label="Play"]>span,
-.mohen-edit-shell .mh-player-controls button[aria-label="Pause"]>span{width:17px;height:17px}
+.mohen-edit-shell .mh-player-controls button[aria-label="Pause"] {
+  width: 32px !important;
+  height: 32px !important;
+}
+.mohen-edit-shell .mh-player-controls button[aria-label="Play"] > span,
+.mohen-edit-shell .mh-player-controls button[aria-label="Pause"] > span {
+  width: 17px;
+  height: 17px;
+}
 .mohen-edit-shell .mh-player-controls button[aria-label="Play"] svg,
-.mohen-edit-shell .mh-player-controls button[aria-label="Pause"] svg{width:17px;height:17px}
+.mohen-edit-shell .mh-player-controls button[aria-label="Pause"] svg {
+  width: 17px;
+  height: 17px;
+}
 /* right group (prototype .right gap 5, .iconbtn 25x27 icon 17) */
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child{gap:5px}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button:not([aria-label="Playback speed"]){width:25px;height:27px;color:var(--mohen-palette-text-muted)}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button:not([aria-label="Playback speed"]) svg{width:17px;height:17px}
-.mohen-edit-shell .mh-player-controls>div:nth-child(2)>div:last-child button[aria-pressed="true"]{color:var(--mohen-palette-accent)}
+.mohen-edit-shell .mh-player-controls > div:nth-child(2) > div:last-child {
+  gap: 5px;
+}
+.mohen-edit-shell
+  .mh-player-controls
+  > div:nth-child(2)
+  > div:last-child
+  button:not([aria-label="Playback speed"]) {
+  width: 25px;
+  height: 27px;
+  color: var(--mohen-palette-text-muted);
+}
+.mohen-edit-shell
+  .mh-player-controls
+  > div:nth-child(2)
+  > div:last-child
+  button:not([aria-label="Playback speed"])
+  svg {
+  width: 17px;
+  height: 17px;
+}
+.mohen-edit-shell
+  .mh-player-controls
+  > div:nth-child(2)
+  > div:last-child
+  button[aria-pressed="true"] {
+  color: var(--mohen-palette-accent);
+}
 /* speed as prototype .select; native menu behaviour unchanged */
-.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]{width:60px;min-width:60px;height:31px;padding:5px 7px;background:var(--mohen-palette-blue-025);border:1px solid var(--mohen-palette-border-strong);border-radius:6px;color:var(--mohen-palette-neutral-207);font:400 12px Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]:hover{background:var(--mohen-palette-neutral-043);color:var(--mohen-palette-blue-119)}
+.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"] {
+  width: 60px;
+  min-width: 60px;
+  height: 31px;
+  padding: 5px 7px;
+  background: var(--mohen-palette-blue-025);
+  border: 1px solid var(--mohen-palette-border-strong);
+  border-radius: 6px;
+  color: var(--mohen-palette-neutral-207);
+  font:
+    400 12px Inter,
+    "PingFang SC",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+}
+.mohen-edit-shell .mh-player-controls button[aria-label="Playback speed"]:hover {
+  background: var(--mohen-palette-neutral-043);
+  color: var(--mohen-palette-blue-119);
+}
 /* volume slider fill follows the accent (hover-expand kept) */
-.mohen-edit-shell .mh-player-controls .hf-preview-volume-range{accent-color:var(--mohen-palette-accent)}
-.mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child{background:var(--mohen-palette-blue-043)}
-.mohen-edit-shell .mh-player-controls div:has(>.hf-preview-volume-range)>div:first-child>div{background:var(--mohen-palette-accent)}
+.mohen-edit-shell .mh-player-controls .hf-preview-volume-range {
+  accent-color: var(--mohen-palette-accent);
+}
+.mohen-edit-shell .mh-player-controls div:has(> .hf-preview-volume-range) > div:first-child {
+  background: var(--mohen-palette-blue-043);
+}
+.mohen-edit-shell .mh-player-controls div:has(> .hf-preview-volume-range) > div:first-child > div {
+  background: var(--mohen-palette-accent);
+}
 
 /* V12-NIGHT-006C/006C2 topbar/stage/left-nav parity: proto final
    header 58 (53 @h<=830), stage-bar 44, step 37/13/550 pad11 gap8,
    steps-title 11/650, stage-info 12, collapsed nav-item 40.
    Expanded nav links stay full-row so labels sit inside the button. */
-.mohen-edit-shell .mh-stage-bar{height:44px}
-.mohen-edit-shell .mh-step{height:37px;padding:0 11px;gap:8px;font-size:13px;font-weight:550}
-.mohen-edit-shell .mh-step.active{font-weight:650}
-.mohen-edit-shell .mh-stage-label{font-size:11px;margin-right:11px}
-.mohen-edit-shell .mh-stage-state{font-size:12px}
-.mohen-edit-shell .mh-editor-nav{gap:4px;padding:11px 8px 9px}
-.mohen-edit-shell:not(.nav-expanded) .mh-editor-nav button{width:40px;height:40px;min-height:40px}
-.mohen-edit-shell.nav-expanded .mh-editor-nav button{width:100%;height:40px;min-height:40px;justify-content:flex-start}
-.mohen-edit-shell .mh-editor-logo{height:40px}
-.mohen-edit-shell .mh-nav-profile{padding-top:11px}
-.mohen-edit-shell .mh-header-project strong{font-size:14px}
-@media(max-height:830px){.mohen-edit-shell .mh-studio-header{height:53px}}
-@media(max-width:1400px){.mohen-edit-shell .mh-step{padding:0 8px;gap:6px;font-size:12px}}
+.mohen-edit-shell .mh-stage-bar {
+  height: 44px;
+}
+.mohen-edit-shell .mh-step {
+  height: 37px;
+  padding: 0 11px;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.mohen-edit-shell .mh-step.active {
+  font-weight: 650;
+}
+.mohen-edit-shell .mh-stage-label {
+  font-size: 11px;
+  margin-right: 11px;
+}
+.mohen-edit-shell .mh-stage-state {
+  font-size: 12px;
+}
+.mohen-edit-shell .mh-editor-nav {
+  gap: 4px;
+  padding: 11px 8px 9px;
+}
+.mohen-edit-shell:not(.nav-expanded) .mh-editor-nav button {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+}
+.mohen-edit-shell.nav-expanded .mh-editor-nav button {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  justify-content: flex-start;
+}
+.mohen-edit-shell .mh-editor-logo {
+  height: 40px;
+}
+.mohen-edit-shell .mh-nav-profile {
+  padding-top: 11px;
+}
+.mohen-edit-shell .mh-header-project strong {
+  font-size: 14px;
+}
+@media (max-height: 830px) {
+  .mohen-edit-shell .mh-studio-header {
+    height: 53px;
+  }
+}
+@media (max-width: 1400px) {
+  .mohen-edit-shell .mh-step {
+    padding: 0 8px;
+    gap: 6px;
+    font-size: 12px;
+  }
+}
 
 /* ============================================================
    V12-NIGHT-006D final gap pass (measured vs prototype shell).
@@ -487,20 +1574,65 @@
    track row 38 vs 40 are layout state; left chat width and
    right panel width are Dock state. Listed, not forced.
    ============================================================ */
-.mohen-edit-shell button:focus-visible,.mohen-edit-shell input:focus-visible,.mohen-edit-shell textarea:focus-visible,.mohen-edit-shell select:focus-visible{outline-offset:2px}
-.mohen-edit-shell .mh-preview-meta{height:43px;padding:0 10px;font-size:12px}
-.mohen-edit-shell .mh-preview-meta b{font-size:13px;color:var(--mohen-palette-blue-106)}
-.mohen-edit-shell [data-mohen-timeline-toolbar]{height:40px}
-.mohen-edit-shell [data-mohen-timeline-toolbar]>div{height:40px;padding:0 10px}
-.mohen-edit-shell [data-studio-timeline] .timeline-clip__label{font-size:11px!important}
-.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn){background:var(--mohen-palette-blue-025);border:1px solid var(--mohen-palette-border-input);font-size:13px;font-weight:550}
-.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn):hover{background:var(--mohen-palette-neutral-060)}
-.mohen-edit-shell .mh-export{font-weight:720!important}
-.mohen-edit-shell .hf-dock .dv-tab{font-size:13px}
-.mohen-edit-shell .hf-dock .dv-tab.dv-active-tab{font-weight:650}
-.mohen-edit-shell .mohen-compose{margin:0 10px 13px;border-radius:10px}
-.mohen-edit-shell .mohen-history article{max-width:95%;background:var(--mohen-palette-neutral-052);border-color:var(--mohen-palette-neutral-103);border-radius:10px 10px 3px 10px;padding:10px 12px}
-@media(max-width:1400px){
-  .mohen-edit-shell .mohen-compose{margin:0 8px 10px}
-  .mohen-edit-shell .hf-dock .hf-dock-tab-label{font-size:12px}
+.mohen-edit-shell button:focus-visible,
+.mohen-edit-shell input:focus-visible,
+.mohen-edit-shell textarea:focus-visible,
+.mohen-edit-shell select:focus-visible {
+  outline-offset: 2px;
+}
+.mohen-edit-shell .mh-preview-meta {
+  height: 43px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.mohen-edit-shell .mh-preview-meta b {
+  font-size: 13px;
+  color: var(--mohen-palette-blue-106);
+}
+.mohen-edit-shell [data-mohen-timeline-toolbar] {
+  height: 40px;
+}
+.mohen-edit-shell [data-mohen-timeline-toolbar] > div {
+  height: 40px;
+  padding: 0 10px;
+}
+.mohen-edit-shell [data-studio-timeline] .timeline-clip__label {
+  font-size: 11px !important;
+}
+.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn) {
+  background: var(--mohen-palette-blue-025);
+  border: 1px solid var(--mohen-palette-border-input);
+  font-size: 13px;
+  font-weight: 550;
+}
+.mohen-edit-shell .mh-header-actions button:not(.mh-icon-btn):hover {
+  background: var(--mohen-palette-neutral-060);
+}
+.mohen-edit-shell .mh-export {
+  font-weight: 720 !important;
+}
+.mohen-edit-shell .hf-dock .dv-tab {
+  font-size: 13px;
+}
+.mohen-edit-shell .hf-dock .dv-tab.dv-active-tab {
+  font-weight: 650;
+}
+.mohen-edit-shell .mohen-compose {
+  margin: 0 10px 13px;
+  border-radius: 10px;
+}
+.mohen-edit-shell .mohen-history article {
+  max-width: 95%;
+  background: var(--mohen-palette-neutral-052);
+  border-color: var(--mohen-palette-neutral-103);
+  border-radius: 10px 10px 3px 10px;
+  padding: 10px 12px;
+}
+@media (max-width: 1400px) {
+  .mohen-edit-shell .mohen-compose {
+    margin: 0 8px 10px;
+  }
+  .mohen-edit-shell .hf-dock .hf-dock-tab-label {
+    font-size: 12px;
+  }
 }
