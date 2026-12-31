@@ -110,3 +110,10 @@ export type {
   LocalShareAction,
   LocalShareInteraction,
 } from "./localShare.js";
+
+export type {
+  AgentTraceEntry,
+  AgentTraceLog,
+  AgentTraceKind,
+  AgentTraceState,
+} from "./helpers/mohenAgentTrace.js";

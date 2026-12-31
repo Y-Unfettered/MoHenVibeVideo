@@ -35,6 +35,9 @@ export interface MohenReference {
 export interface MohenMessage {
   id: string;
   text: string;
+  role?: "assistant";
+  agentRunId?: string;
+  provider?: "codex" | "sensenova";
   references: MohenReference[];
   assets?: string[];
   scope?: { composition: string; time: number };
@@ -324,9 +327,14 @@ export function buildMohenRequest(
   historyLimit = 5,
 ) {
   const hasDraft = Boolean(chat.draft?.trim() || chat.pending.length || chat.pendingAssets?.length);
-  const latest = hasDraft ? undefined : chat.messages.at(-1);
+  const latest = hasDraft
+    ? undefined
+    : chat.messages
+        .slice()
+        .reverse()
+        .find((message) => message.role !== "assistant");
   if (!hasDraft && !latest) return null;
-  const history = latest ? chat.messages.slice(0, -1) : chat.messages;
+  const history = latest ? chat.messages.slice(0, chat.messages.indexOf(latest)) : chat.messages;
   return {
     schema: "mohen.native.ai-context.v2",
     project,
@@ -339,4 +347,100 @@ export function buildMohenRequest(
     messages: historyLimit > 0 ? history.slice(-historyLimit) : [],
     omittedMessages: Math.max(0, history.length - historyLimit),
   };
+}
+
+/** Link the accepted run to the precise conversation; do not clear newer drafts. */
+export function recordMohenAgentRequest(
+  project: string,
+  chatId: string,
+  runId: string,
+  payload: NonNullable<ReturnType<typeof buildMohenRequest>>,
+  provider?: "codex" | "sensenova",
+) {
+  const workspace = readMohenWorkspace(project);
+  const chat = workspace.chats.find((c) => c.id === chatId);
+  if (!chat || chat.messages.some((m) => m.agentRunId === runId)) return;
+  chat.messages.push({
+    id: runId,
+    agentRunId: runId,
+    ...(provider ? { provider } : {}),
+    text: payload.instruction,
+    references: payload.references,
+    assets: payload.assets,
+    scope: { composition: payload.composition, time: payload.time },
+    createdAt: new Date().toISOString(),
+  });
+  const same =
+    (chat.draft?.trim() || "请参考位置引用。") === payload.instruction &&
+    JSON.stringify(chat.pending) === JSON.stringify(payload.references) &&
+    JSON.stringify(chat.pendingAssets ?? []) === JSON.stringify(payload.assets);
+  if (same) {
+    chat.draft = "";
+    chat.pending = [];
+    chat.pendingAssets = [];
+  }
+  writeMohenWorkspace(project, workspace);
+}
+
+/** Durable project transcript for completed runs; active progress lives in the server ledger. */
+export function recordMohenAgentReplies(
+  project: string,
+  chatId: string,
+  runs: Array<{
+    id: string;
+    provider?: "codex" | "sensenova";
+    instruction: string;
+    state: string;
+    output: string;
+    error?: string;
+    createdAt: string;
+    finishedAt?: string;
+  }>,
+) {
+  const workspace = readMohenWorkspace(project),
+    chat = workspace.chats.find((c) => c.id === chatId);
+  if (!chat) return;
+  let changed = false;
+  for (const run of runs) {
+    if (run.state === "running" || run.state === "stopping") continue;
+    if (!chat.messages.some((m) => m.agentRunId === run.id && m.role !== "assistant")) {
+      chat.messages.push({
+        id: run.id,
+        agentRunId: run.id,
+        ...(run.provider ? { provider: run.provider } : {}),
+        text: run.instruction,
+        references: [],
+        createdAt: run.createdAt,
+      });
+      changed = true;
+    }
+    if (!chat.messages.some((m) => m.agentRunId === run.id && m.role === "assistant")) {
+      const text = [
+        run.output,
+        run.error,
+        run.state === "completed"
+          ? ""
+          : run.state === "cancelled"
+            ? "已停止执行。"
+            : "执行未成功完成。",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+      chat.messages.push({
+        id: run.id + "-reply",
+        agentRunId: run.id,
+        role: "assistant",
+        ...(run.provider ? { provider: run.provider } : {}),
+        text:
+          text ||
+          (run.provider === "sensenova"
+            ? "SenseNova 已完成执行，无文字回复。"
+            : "Codex 已完成执行，无文字回复。"),
+        references: [],
+        createdAt: run.finishedAt ?? run.createdAt,
+      });
+      changed = true;
+    }
+  }
+  if (changed) writeMohenWorkspace(project, workspace);
 }

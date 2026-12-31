@@ -12,6 +12,7 @@ import {
   ChatCircleDots,
   Check,
   FolderOpen,
+  Gear,
   House,
   MagnifyingGlass,
   PencilSimple,
@@ -37,6 +38,7 @@ import {
   revealProject,
   renameRemoteChat,
 } from "./mohenProjectNavigationClient";
+import { MohenGlobalAgentSettings } from "./MohenAgentComposer";
 import "./mohen-v12-1-navigation.css";
 
 export type MohenNavSection = "home" | "inspiration" | "tools" | "chat" | "projects" | "workspace";
@@ -183,6 +185,7 @@ export function MohenWorkspaceNavigation({
   onRenameChat,
   current,
 }: Props) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(current ? [current.projectId] : []),
   );
@@ -1359,12 +1362,41 @@ export function MohenWorkspaceNavigation({
       {projectFlyout}
       {overlay}
       {dialogOverlay}
+      {settingsOpen && (
+        <MohenGlobalAgentSettings
+          onClose={() => setSettingsOpen(false)}
+          project={current?.projectId}
+          chat={current?.active ?? undefined}
+        />
+      )}
+      {collapsed && (
+        <button
+          data-mohen-v121="nav-settings-collapsed"
+          type="button"
+          title="设置"
+          aria-label="设置"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Gear size={19} />
+        </button>
+      )}
       <div data-mohen-v121="nav-foot">
         <span data-mohen-v121="nav-avatar">M</span>
         {!collapsed && (
           <div>
             MoHen 工作空间<small>HyperFrames · 本地创作</small>
           </div>
+        )}
+        {!collapsed && (
+          <button
+            data-mohen-v121="nav-settings"
+            type="button"
+            title="设置"
+            aria-label="设置"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Gear size={17} />
+          </button>
         )}
       </div>
     </aside>

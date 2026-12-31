@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { CaretDown, CaretUp, ChatCircleDots, Plus } from "@phosphor-icons/react";
+import { CaretDown, ChatCircleDots } from "@phosphor-icons/react";
 import {
   useFileManagerContext,
   useFileManagerContextOptional,
@@ -18,6 +18,8 @@ import {
   MOHEN_EVENT,
   readMohenWorkspace,
   recordMohenMessage,
+  recordMohenAgentRequest,
+  recordMohenAgentReplies,
   writeMohenWorkspace,
   type MohenAnchorRole,
   type MohenReference,
@@ -25,6 +27,24 @@ import {
 import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
 import { matchesMohenChatTarget, projectDisplayName } from "./mohenHomeChatNavigation";
 import { MohenProjectTitleContext } from "./MohenWorkspaceNavigation";
+import {
+  useMohenAgent,
+  startAgentRun,
+  stopAgentRun,
+  runningAgentRun,
+  connectSenseNova,
+  disconnectSenseNova,
+  refreshSenseNova,
+} from "./mohenAgentClient";
+import { MohenAgentTimeline } from "./MohenAgentTimeline";
+import "./mohen-agent.css";
+import {
+  MohenAgentComposer,
+  AgentPermissionDialog,
+  useAgentPreferences,
+  selectedApproval,
+} from "./MohenAgentComposer";
+import { hasCloudGrant, grantCloudForProject, cloudConsentRevision } from "./mohenAgentConsent";
 import "./mohen-v12-1-chat.css";
 import "./mohen.css";
 
@@ -115,9 +135,121 @@ function MohenPanel() {
   const playing = usePlayerStore((s) => s.isPlaying);
   const [workspace, setWorkspace] = useState(() => readMohenWorkspace(projectId));
   const syncStatus = useMohenWorkspaceStatus(projectId);
-  const handoffRef = useRef<HTMLDetailsElement>(null);
   const chat = activeMohenChat(workspace);
   const draft = chat.draft ?? "";
+  const [sending, setSending] = useState(false);
+  const [connectSignal, setConnectSignal] = useState(0);
+  const [preferences, setPreferences] = useAgentPreferences();
+  const provider = preferences.provider ?? "codex";
+  const agent = useMohenAgent(projectId, chat.id, provider);
+  const selectedSense =
+    provider === "sensenova"
+      ? agent.catalog?.models.find(
+          (m) =>
+            m.selectable !== false &&
+            (preferences.model ? m.id === preferences.model : m.isDefault),
+        )
+      : undefined;
+  const approval = selectedApproval(preferences);
+  const confirmKey =
+    chat.id + "\0" + provider + "\0" + (selectedSense?.id ?? preferences.model) + "\0" + approval;
+  const confirmKeyRef = useRef(confirmKey);
+  confirmKeyRef.current = confirmKey;
+  const [confirmChat, setConfirmChat] = useState<string | null>(null);
+  useEffect(() => {
+    setConfirmChat(null);
+    setConnectSignal(0);
+  }, [confirmKey]);
+  const activeRun = agent.runs.find((r) => runningAgentRun(r));
+  const ready = agent.status?.state === "ready";
+  const sentIds = new Set(agent.runs.map((r) => r.id));
+  const hasDraft = Boolean(draft.trim() || chat.pending.length || chat.pendingAssets?.length);
+  useEffect(() => {
+    if (syncStatus !== "loading" && syncStatus !== "conflict" && syncStatus !== "local")
+      recordMohenAgentReplies(projectId, chat.id, agent.runs);
+  }, [projectId, chat.id, agent.runs, syncStatus]);
+  function requestSend() {
+    if (!ready) {
+      setConnectSignal((v) => v + 1);
+      return;
+    }
+    if (provider === "sensenova" && !selectedSense) {
+      showToast("请从真实商汤目录选择支持 Responses 的模型。", "info");
+      return;
+    }
+    if (!hasDraft || sending || activeRun) return;
+    const allowedCloud =
+      provider === "sensenova" &&
+      approval === "project" &&
+      !!selectedSense &&
+      hasCloudGrant(projectId, selectedSense.id);
+    if (approval === "confirm" || (provider === "sensenova" && !allowedCloud))
+      setConfirmChat(confirmKey);
+    else void sendAgent(allowedCloud);
+  }
+  async function sendAgent(cloudConsent = false) {
+    if (
+      sending ||
+      activeRun ||
+      !ready ||
+      !hasDraft ||
+      (provider === "sensenova" && (!cloudConsent || !selectedSense))
+    )
+      return;
+    if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
+      return showToast("请先解决工程保存问题，再发送给 Codex。", "error");
+    const chatId = chat.id;
+    const consentRevision = cloudConsentRevision();
+    const payload = buildMohenRequest(
+      projectId,
+      activeCompPath ?? "index.html",
+      usePlayerStore.getState().currentTime,
+      chat,
+    );
+    if (!payload) return;
+    setSending(true);
+    try {
+      await waitForPendingDomEditSaves();
+      if (
+        !matchesMohenChatTarget(projectId, chatId, projectIdRef.current) ||
+        confirmKeyRef.current !== confirmKey ||
+        (provider === "sensenova" && consentRevision !== cloudConsentRevision())
+      )
+        return;
+      const run = await startAgentRun(
+        projectId,
+        chatId,
+        crypto.randomUUID(),
+        payload.instruction,
+        payload,
+        provider === "sensenova" ? selectedSense?.id : preferences.model || undefined,
+        provider === "sensenova" ||
+          preferences.effort === "default" ||
+          agent.catalog?.models
+            .find((m) => (preferences.model ? m.id === preferences.model : m.isDefault))
+            ?.reasoningEfforts.some((e) => e === preferences.effort) === false
+          ? undefined
+          : preferences.effort,
+        provider,
+        cloudConsent,
+      );
+      recordMohenAgentRequest(projectId, chatId, run.id, payload, run.provider);
+      await agent.refresh();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "发送失败，草稿仍保留。", "error");
+    } finally {
+      setSending(false);
+    }
+  }
+  async function stopAgent() {
+    if (!activeRun) return;
+    try {
+      await stopAgentRun(projectId, chat.id, activeRun.id);
+      await agent.refresh();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "停止失败。", "error");
+    }
+  }
   const setDraft = (value: string) => setMohenChatDraft(projectId, chat.id, value);
   const syncLabels = {
     loading: "读取工程…",
@@ -207,7 +339,6 @@ function MohenPanel() {
       })
     ) {
       showToast("指令已保存到本对话，未发送给 AI。", "info");
-      if (handoffRef.current) handoffRef.current.open = false;
     }
   }
   function downloadLocalBackup() {
@@ -231,8 +362,7 @@ function MohenPanel() {
     if (!payload) return showToast("先写一条修改指令或引用元素。", "info");
     try {
       await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-      showToast("已复制结构化请求，可手动粘贴给 Codex。", "info");
-      if (handoffRef.current) handoffRef.current.open = false;
+      showToast("已复制结构化请求，可粘贴给 WorkBuddy 或其他 Agent。", "info");
     } catch {
       showToast("剪贴板不可用。", "error");
     }
@@ -296,7 +426,7 @@ function MohenPanel() {
         </div>
       </details>
       <main className="mohen-history">
-        {!chat.messages.length && (
+        {!chat.messages.length && !agent.runs.length && (
           <div className="mohen-welcome" data-mohen-v121="chat-empty">
             <ChatCircleDots size={24} />
             <b>开始本轮创作</b>
@@ -304,18 +434,48 @@ function MohenPanel() {
             <small>每段对话独立保存，不携带其他对话历史。</small>
           </div>
         )}
-        {chat.messages.map((message) => (
-          <article key={message.id}>
-            <small>你 · 已记录</small>
-            {message.references.map((ref) => (
-              <RefCard key={ref.id} reference={ref} />
-            ))}
-            {message.assets?.map((path) => (
-              <small key={path}>素材 · {path}</small>
-            ))}
-            <p>{message.text}</p>
-          </article>
+        {chat.messages
+          .filter((message) => !message.agentRunId || !sentIds.has(message.agentRunId))
+          .map((message) => (
+            <article
+              className={message.role === "assistant" ? "mohen-agent-response" : undefined}
+              key={message.id}
+            >
+              <small>
+                {message.role === "assistant"
+                  ? message.provider === "sensenova"
+                    ? "SenseNova"
+                    : "Codex"
+                  : "你 · 已记录"}
+              </small>
+              {message.references.map((ref) => (
+                <RefCard key={ref.id} reference={ref} />
+              ))}
+              {message.assets?.map((path) => (
+                <small key={path}>素材 · {path}</small>
+              ))}
+              <p>{message.text}</p>
+            </article>
+          ))}
+        {agent.runs.map((run) => (
+          <div className="mohen-agent-turn" key={run.id}>
+            <article>
+              <small>你 · 已发送</small>
+              {chat.messages
+                .find((m) => m.agentRunId === run.id && !m.role)
+                ?.references.map((ref) => (
+                  <RefCard key={ref.id} reference={ref} />
+                ))}
+              <p>{run.instruction}</p>
+            </article>
+            <MohenAgentTimeline run={run} />
+          </div>
         ))}
+        {agent.error && agent.status?.state === "ready" && (
+          <small role="status" className="mohen-agent-error">
+            {agent.error}
+          </small>
+        )}
       </main>
       <footer className="mohen-compose">
         <div className="mohen-pending">
@@ -334,66 +494,85 @@ function MohenPanel() {
         <textarea
           aria-label="AI 修改指令"
           placeholder="给 AI 描述本段要调整的内容…"
-          disabled={syncStatus === "loading"}
+          disabled={syncStatus === "loading" || sending}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (handoffRef.current) handoffRef.current.open = true;
+              requestSend();
             }
           }}
         />
-        <div className="mohen-compose-actions">
-          <button
-            aria-label="上传素材"
-            title="上传素材并附加到对话"
-            disabled={uploading || syncStatus === "loading"}
-            onClick={() => filesRef.current?.click()}
-          >
-            {uploading ? "…" : <Plus size={16} />}
-          </button>
-          <input
-            ref={filesRef}
-            type="file"
-            multiple
-            hidden
-            onChange={(e) => {
-              if (e.target.files?.length) {
-                const files = e.target.files;
-                void upload(files);
-                e.target.value = "";
-              }
+        <input
+          ref={filesRef}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            if (e.target.files?.length) {
+              void upload(e.target.files);
+              e.target.value = "";
+            }
+          }}
+        />
+        <MohenAgentComposer
+          key={chat.id}
+          status={agent.status}
+          providers={agent.providers}
+          onConnectSenseNova={async (key) => {
+            const result = await connectSenseNova(key);
+            await agent.detect();
+            return result;
+          }}
+          onRefreshSenseNova={async () => {
+            const result = await refreshSenseNova();
+            await agent.detect();
+            await agent.refreshCatalog();
+            return result;
+          }}
+          onDisconnectSenseNova={async () => {
+            const result = await disconnectSenseNova();
+            await agent.detect();
+            return result;
+          }}
+          catalog={agent.catalog}
+          preferences={preferences}
+          onPreferences={setPreferences}
+          uploading={uploading}
+          uploadDisabled={uploading || syncStatus === "loading"}
+          sendDisabled={sending || (ready && !hasDraft)}
+          sending={sending}
+          running={Boolean(activeRun)}
+          stopping={activeRun?.state === "stopping"}
+          onUpload={() => filesRef.current?.click()}
+          onSend={requestSend}
+          onStop={() => void stopAgent()}
+          onDetect={async () => {
+            await agent.detect();
+            await agent.refreshCatalog();
+          }}
+          onCopy={() => void copyRequest()}
+          onRecord={submit}
+          onBackup={downloadLocalBackup}
+          handoffDisabled={syncStatus === "loading"}
+          connectSignal={connectSignal}
+        />
+        {confirmChat === confirmKey && (
+          <AgentPermissionDialog
+            provider={provider}
+            model={selectedSense?.label}
+            remember={provider === "sensenova" && approval === "project"}
+            projectName={projectTitle}
+            onClose={() => setConfirmChat(null)}
+            onConfirm={() => {
+              setConfirmChat(null);
+              if (provider === "sensenova" && selectedSense && approval === "project")
+                grantCloudForProject(projectId, selectedSense.id);
+              void sendAgent(provider === "sensenova");
             }}
           />
-          <span title="没有连接真实 AI 模型，当前只能手动交接">Codex · 未连接</span>
-          <details ref={handoffRef} data-mohen-v121="handoff">
-            <summary className="mohen-primary" aria-label="手动交接" title="手动交接（Ctrl/⌘ + Enter）">
-              手动交接 <CaretUp size={13} />
-            </summary>
-            <div data-mohen-v121="handoff-menu">
-              <small>AI 未连接，不执行自动发送。</small>
-              <button
-                type="button"
-                disabled={syncStatus === "loading"}
-                title="复制本轮指令与当前对话最近五条历史，不包含其他对话"
-                onClick={() => void copyRequest()}
-              >
-                复制请求
-              </button>
-              <button type="button" disabled={syncStatus === "loading"} onClick={submit}>
-                记录指令
-              </button>
-              <button
-                type="button"
-                title="导出本地对话与草稿，不覆盖工程文件"
-                onClick={downloadLocalBackup}
-              >
-                导出对话备份
-              </button>
-            </div>
-          </details>
-        </div>
+        )}
       </footer>
     </div>
   );

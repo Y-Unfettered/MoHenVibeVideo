@@ -2,6 +2,19 @@
 // native screen/tab picker. Never records audio, chooses a surface, or starts
 // on page load without a user gesture.
 import { useSyncExternalStore } from "react";
+import {
+  captureDesktopWorkbench,
+  desktopCanStartFor,
+  desktopRecordingUnavailable,
+  DESKTOP_RECORDING_MESSAGE,
+  isElectronDesktop,
+} from "./mohenDesktopRecording";
+export {
+  desktopRecordingUnavailable,
+  DESKTOP_RECORDING_MESSAGE,
+  isElectronDesktop,
+  DESKTOP_RECORDING_DESCRIPTION,
+} from "./mohenDesktopRecording";
 
 export type RecordingState = {
   status: "idle" | "requesting" | "recording" | "stopping";
@@ -12,6 +25,7 @@ export type RecordingState = {
 };
 const AUTO_KEY = "mohen.screen-record.auto.v1";
 function getAuto() {
+  if (desktopRecordingUnavailable()) return false;
   try {
     return localStorage.getItem(AUTO_KEY) === "1";
   } catch {
@@ -32,6 +46,7 @@ type RecordingSession = {
   chunks: Blob[];
   bytes: number;
   closed: boolean;
+  stopDesktop?: () => void;
 };
 let session: RecordingSession | null = null;
 const listeners = new Set<() => void>();
@@ -48,6 +63,10 @@ export function useMohenRecording() {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 export function setAutoRecording(auto: boolean) {
+  if (desktopRecordingUnavailable()) {
+    patch({ auto: false, error: DESKTOP_RECORDING_MESSAGE });
+    return;
+  }
   try {
     localStorage.setItem(AUTO_KEY, auto ? "1" : "0");
   } catch {
@@ -70,6 +89,8 @@ function finishSession(active: RecordingSession, save: boolean) {
   } catch {
     if (session === active) patch({ error: "录屏文件下载失败。" });
   } finally {
+    active.stopDesktop?.();
+    active.stopDesktop = undefined;
     stopTracks(active.stream);
     active.stream = null;
     active.recorder = null;
@@ -122,8 +143,20 @@ function downloadRecording(project: string, blob: Blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 export async function startScreenRecording(project: string): Promise<boolean> {
+  if (desktopRecordingUnavailable()) {
+    patch({ error: DESKTOP_RECORDING_MESSAGE });
+    return false;
+  }
   if (state.status !== "idle" || session) return false;
-  if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === "undefined") {
+  const desktop = isElectronDesktop();
+  if (desktop && !desktopCanStartFor(project)) {
+    patch({ error: "请在当前项目中点击录屏并确认授权。" });
+    return false;
+  }
+  if (
+    (!desktop && !navigator.mediaDevices?.getDisplayMedia) ||
+    typeof MediaRecorder === "undefined"
+  ) {
     patch({ error: "此浏览器暂不支持录屏。" });
     return false;
   }
@@ -138,10 +171,27 @@ export async function startScreenRecording(project: string): Promise<boolean> {
   session = active;
   patch({ status: "requesting", project, error: null });
   try {
-    const captured = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30, max: 30 } },
-      audio: false,
-    });
+    const captured = desktop
+      ? await captureDesktopWorkbench({
+          active: () => session === active && !active.closed,
+          registerStop: (stop) => {
+            active.stopDesktop = stop;
+            if (session !== active || active.closed) stop();
+          },
+          onFailure: (message) => {
+            if (session !== active || active.closed) return;
+            patch({ error: message });
+            stopScreenRecording();
+          },
+        })
+      : await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 30, max: 30 } },
+          audio: false,
+        });
+    if (!captured) {
+      if (session === active && !active.closed) finishSession(active, false);
+      return false;
+    }
     if (session !== active || active.closed) {
       stopTracks(captured);
       return false;
@@ -196,7 +246,21 @@ export async function startScreenRecording(project: string): Promise<boolean> {
   }
 }
 export function startAutoRecordingOnOpen(project: string) {
+  if (desktopRecordingUnavailable()) return;
   if (!state.auto || state.status !== "idle") return;
+  if (isElectronDesktop()) {
+    if (!navigator.userActivation?.isActive) {
+      patch({ error: "自动录屏仍需点击项目并确认本次授权。" });
+      return;
+    }
+    // Existing project navigation sets the hash immediately after this call.
+    // Request native consent only after the exact target project becomes current.
+    queueMicrotask(() => {
+      if (state.auto && state.status === "idle" && desktopCanStartFor(project))
+        void startScreenRecording(project);
+    });
+    return;
+  }
   if (navigator.userActivation && !navigator.userActivation.isActive) {
     patch({ error: "自动录屏需要点击录屏并选择录制范围。" });
     return;

@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { IconContext } from "@phosphor-icons/react";
 import { MohenWorkspace } from "./mohen/MohenHome";
+import { bindMohenTitlebarOverlay } from "./mohen/mohenTitlebarOverlay";
 import "./mohen/mohen-v10.css";
 import { ShowThemeToggle } from "./components/ThemeToggle";
 import { StudioErrorBoundary } from "./components/StudioErrorBoundary";
@@ -16,6 +17,9 @@ import { prefetchPreviewForHash } from "./utils/previewPrefetch";
 import { bindThumbnailPageLifecycle } from "./player/lib/thumbnailPageLifecycle";
 import { dropServiceWorkers } from "@hyperframes/core/studio-preview-mark";
 import "./styles/studio.css";
+
+const unbindMohenTitlebarOverlay = bindMohenTitlebarOverlay(window, document);
+import.meta.hot?.dispose(unbindMohenTitlebarOverlay);
 
 const unbindThumbnailPageLifecycle = bindThumbnailPageLifecycle(window, document);
 import.meta.hot?.dispose(unbindThumbnailPageLifecycle);

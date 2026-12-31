@@ -1,0 +1,137 @@
+.mohen-agent-connection {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mohen-agent-connection i,
+.mohen-agent-running i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #777;
+  display: inline-block;
+  flex: none;
+}
+.mohen-agent-connection i[data-ready="true"],
+.mohen-agent-running i {
+  background: #83b99a;
+}
+.mohen-agent-running {
+  font-size: 11px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #b0c8bc;
+  padding: 6px 0;
+}
+.mohen-agent-running i {
+  animation: mohen-agent-pulse 1.2s infinite alternate;
+}
+@keyframes mohen-agent-pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+.mohen-agent-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mohen-agent-response {
+  border-left: 2px solid #82ad9a;
+}
+.mohen-agent-turn p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mohen-agent-error {
+  color: #e8a190;
+}
+.mohen-agent-setup {
+  border: 1px solid #47423c;
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 7px;
+  background: #252321;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: #d8d4cf;
+}
+.mohen-agent-setup b,
+.mohen-agent-setup p,
+.mohen-agent-setup small,
+.mohen-agent-setup code {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mohen-agent-setup code {
+  white-space: pre-wrap;
+  background: #1c1b19;
+  border-radius: 4px;
+  padding: 6px;
+  user-select: all;
+}
+.mohen-agent-setup button {
+  border: 1px solid #625b54;
+  border-radius: 5px;
+  padding: 3px 8px;
+}
+.mohen-edit-shell .mohen-history article.mohen-agent-response {
+  align-self: flex-start;
+  max-width: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 7px 5px 10px;
+  margin-right: 8px;
+}
+.mohen-edit-shell .mohen-history article.mohen-agent-response > small {
+  text-align: left;
+  color: #9eb9aa;
+}
+.mohen-edit-shell .mohen-native-chat .mohen-compose-actions {
+  min-width: 0;
+  gap: 4px;
+}
+.mohen-edit-shell .mohen-native-chat .mohen-agent-connection {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 4px;
+}
+.mohen-agent-connection > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  white-space: nowrap;
+}
+.mohen-edit-shell .mohen-native-chat[data-mohen-v121="chat"] [data-mohen-v121="handoff"] {
+  margin-left: 0;
+}
+.mohen-edit-shell
+  .mohen-native-chat[data-mohen-v121="chat"]
+  [data-mohen-v121="handoff"]
+  .mohen-agent-more {
+  min-height: 29px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-text-2);
+}
+.mohen-edit-shell
+  .mohen-native-chat[data-mohen-v121="chat"]
+  [data-mohen-v121="handoff"]
+  .mohen-agent-more:hover {
+  background: #34383e;
+}
+.mohen-edit-shell .mohen-native-chat .mohen-compose-actions > .mohen-primary {
+  flex: none;
+  min-width: 44px;
+  padding: 0 10px;
+  white-space: nowrap;
+}

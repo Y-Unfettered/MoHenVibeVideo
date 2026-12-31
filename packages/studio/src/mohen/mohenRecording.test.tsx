@@ -23,6 +23,7 @@ function testStream() {
     stream: {
       getTracks: () => [track],
       getVideoTracks: () => [track],
+      getAudioTracks: () => [],
     } as unknown as MediaStream,
   };
 }
@@ -122,6 +123,171 @@ afterEach(() => {
 });
 
 describe("MoHen recording lifecycle (mocked media, no real screen capture)", () => {
+  it("does not request screen capture or enable auto recording in Electron", async () => {
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("MoHen Electron/45.8.3");
+    try {
+      await act(async () => {
+        api.setAutoRecording(true);
+        api.startAutoRecordingOnOpen("project-A");
+        expect(await api.startScreenRecording("project-A")).toBe(false);
+      });
+      expect(picker).not.toHaveBeenCalled();
+      expect(observed.auto).toBe(false);
+      expect(observed.error).toBe(api.DESKTOP_RECORDING_MESSAGE);
+      expect(TestRecorder.instances).toHaveLength(0);
+    } finally {
+      ua.mockRestore();
+    }
+  });
+  function desktopFixture() {
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("MoHen Electron/45.8.3");
+    const oldHash = window.location.hash;
+    window.location.hash = "#project/project-A";
+    const media = testStream();
+    const token = "7a1bdbab-b21a-4ec4-aef0-e0afd37814be";
+    const frame = {
+      status: "frame" as const,
+      width: 640,
+      height: 360,
+      bytes: new Uint8Array([1, 2, 3]),
+    };
+    const bridge = {
+      start: vi.fn(async () => ({ status: "pending" as const, token })),
+      nextFrame: vi.fn(async (): Promise<unknown> => frame),
+      stop: vi.fn(async () => ({ status: "stopped" as const })),
+    };
+    const captureDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLCanvasElement.prototype,
+      "captureStream",
+    );
+    Object.defineProperty(HTMLCanvasElement.prototype, "captureStream", {
+      configurable: true,
+      value: vi.fn(() => media.stream),
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+      fillStyle: "",
+    } as never);
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(async () => ({ width: 640, height: 360, close: vi.fn() })),
+    );
+    Object.defineProperty(window, "mohenWorkbenchRecording", { configurable: true, value: bridge });
+    const cleanup = () => {
+      delete window.mohenWorkbenchRecording;
+      if (captureDescriptor)
+        Object.defineProperty(HTMLCanvasElement.prototype, "captureStream", captureDescriptor);
+      else Reflect.deleteProperty(HTMLCanvasElement.prototype, "captureStream");
+      window.location.hash = oldHash;
+      ua.mockRestore();
+    };
+    return { bridge, media, token, frame, cleanup };
+  }
+  it("desktop recording uses only consented native workbench frames and the existing silent WebM recorder", async () => {
+    const f = desktopFixture();
+    try {
+      await act(async () => expect(await api.startScreenRecording("project-A")).toBe(true));
+      expect(f.bridge.start).toHaveBeenCalledTimes(1);
+      expect(f.bridge.nextFrame).toHaveBeenCalledWith(f.token);
+      expect(picker).not.toHaveBeenCalled();
+      expect(TestRecorder.instances).toHaveLength(1);
+      expect(observed.status).toBe("recording");
+      const recorder = TestRecorder.instances[0]!;
+      expect(recorder.stream.getAudioTracks()).toEqual([]);
+      act(() => recorder.data("safe workbench"));
+      // Native scope ends, e.g. project switch/hidden window; partial recording saves.
+      f.bridge.nextFrame.mockResolvedValueOnce({ status: "denied", message: "录屏已停止。" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(150);
+      });
+      expect(observed.status).toBe("stopping");
+      act(() => recorder.stopped());
+      expect(observed.status).toBe("idle");
+      expect(f.bridge.stop).toHaveBeenCalledWith(f.token);
+      expect(downloads).toHaveLength(1);
+    } finally {
+      f.cleanup();
+    }
+  });
+  it("desktop cancellation while awaiting native consent prevents any late canvas capture", async () => {
+    const f = desktopFixture();
+    try {
+      const pending = deferred<unknown>();
+      f.bridge.nextFrame.mockReturnValueOnce(pending.promise);
+      let start!: Promise<boolean>;
+      await act(async () => {
+        start = api.startScreenRecording("project-A");
+        await Promise.resolve();
+      });
+      expect(observed.status).toBe("requesting");
+      act(() => api.stopScreenRecording());
+      expect(f.bridge.stop).toHaveBeenCalledWith(f.token);
+      await act(async () => {
+        pending.resolve(f.frame);
+        expect(await start).toBe(false);
+      });
+      expect(picker).not.toHaveBeenCalled();
+      expect(TestRecorder.instances).toHaveLength(0);
+      expect(observed.status).toBe("idle");
+    } finally {
+      f.cleanup();
+    }
+  });
+  it("desktop recording requires actual activation and current project before any native request", async () => {
+    const f = desktopFixture();
+    try {
+      Object.defineProperty(navigator, "userActivation", {
+        configurable: true,
+        value: { isActive: false },
+      });
+      await act(async () => expect(await api.startScreenRecording("project-A")).toBe(false));
+      expect(f.bridge.start).not.toHaveBeenCalled();
+      Object.defineProperty(navigator, "userActivation", {
+        configurable: true,
+        value: { isActive: true },
+      });
+      await act(async () =>
+        expect(await api.startScreenRecording("different-project")).toBe(false),
+      );
+      expect(f.bridge.start).not.toHaveBeenCalled();
+      expect(picker).not.toHaveBeenCalled();
+    } finally {
+      f.cleanup();
+    }
+  });
+  it("desktop automatic recording still requires activation and a fresh native consent for each opening", async () => {
+    const f = desktopFixture();
+    try {
+      act(() => api.setAutoRecording(true));
+      Object.defineProperty(navigator, "userActivation", {
+        configurable: true,
+        value: { isActive: false },
+      });
+      act(() => api.startAutoRecordingOnOpen("project-A"));
+      expect(f.bridge.start).not.toHaveBeenCalled();
+      Object.defineProperty(navigator, "userActivation", {
+        configurable: true,
+        value: { isActive: true },
+      });
+      f.bridge.nextFrame.mockResolvedValue({ status: "denied", message: "取消" });
+      await act(async () => {
+        api.startAutoRecordingOnOpen("project-A");
+        await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+      });
+      expect(f.bridge.start).toHaveBeenCalledTimes(1);
+      expect(TestRecorder.instances).toHaveLength(0);
+      expect(observed.status).toBe("idle");
+      await act(async () => {
+        api.startAutoRecordingOnOpen("project-A");
+        await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(resolve)));
+      });
+      expect(f.bridge.start).toHaveBeenCalledTimes(2);
+      expect(picker).not.toHaveBeenCalled();
+    } finally {
+      f.cleanup();
+    }
+  });
   it("never starts a late-granted stream after the pending request was cancelled", async () => {
     const pending = deferred<MediaStream>();
     const media = testStream();

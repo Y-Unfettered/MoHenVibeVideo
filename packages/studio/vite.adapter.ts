@@ -1,3 +1,4 @@
+import { createMohenCodexAgent } from "../studio-server/src/helpers/mohenCodexAgent";
 import { isValidProjectId } from "./src/utils/projectRouting";
 // Vite adapter that wires the shared Studio API to the local filesystem and build tools.
 
@@ -132,6 +133,16 @@ export function createViteAdapter(
   } = {},
 ) {
   const renderingProjects = new Map<string, number>();
+  const localAgentHost =
+    typeof server.config?.server?.host === "string" &&
+    ["127.0.0.1", "localhost", "::1"].includes(server.config.server.host);
+  const mohenAgent = createMohenCodexAgent({
+    projectsDir: dataDir,
+    stateDir: resolve(dataDir, "../.mohen-agent-runs"),
+    skillPath: resolve(__dirname, "../../skills/hyperframes/SKILL.md"),
+    enabled: localAgentHost && process.env.MOHEN_ENABLE_CODEX === "1",
+  });
+  server.httpServer?.on("close", () => mohenAgent.close());
   const histories = historyCache((projectDir) =>
     openHistory({ projectDir, historyRoot }).catch((error: unknown) => {
       console.warn(`[studio] Project history is off for ${basename(projectDir)}: ${String(error)}`);
@@ -238,15 +249,16 @@ export function createViteAdapter(
     autoProxy: resolveViteAutoProxy(process.env.HYPERFRAMES_AUTO_PROXY),
 
     listProjects: listLocalProjects,
+    mohenAgent: localAgentHost ? mohenAgent : undefined,
     projectNavigation: createProjectNavigationStore(dataDir, listLocalProjects, {
       beforeRecycle: async (dir) => {
-        if (renderingProjects.has(dir)) return false;
+        if (renderingProjects.has(dir) || mohenAgent.busy(dir)) return false;
         const opened = histories.peek(dir);
         if (opened) {
           await (await opened)?.close();
           histories.forget(dir);
         }
-        return !renderingProjects.has(dir);
+        return !renderingProjects.has(dir) && !mohenAgent.busy(dir);
       },
     }),
     revealProject: (id: string) =>

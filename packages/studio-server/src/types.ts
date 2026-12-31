@@ -1,6 +1,7 @@
 import type { CanvasResolution } from "@hyperframes/parsers";
 import type { RegistryItem } from "@hyperframes/core";
 import type { BundleOptions } from "@hyperframes/core/compiler";
+import type { MohenCodexAgent } from "./helpers/mohenCodexAgent.js";
 import type { ProjectHistory } from "./history/projectHistory.js";
 
 /** Resolved info about a single project. */
@@ -163,6 +164,7 @@ export interface StudioApiAdapter {
   listProjects(): Promise<ResolvedProject[]> | ResolvedProject[];
   /** Optional local-only navigation manifest; native embedded adapters retain their original API. */
   projectNavigation?: ProjectNavigationStore;
+  mohenAgent?: MohenCodexAgent;
   /** Reveal an actual listed local project folder, never a caller-supplied path. */
   revealProject?: (
     id: string,
