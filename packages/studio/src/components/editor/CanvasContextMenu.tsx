@@ -44,6 +44,7 @@ import { useDockLayoutStore } from "../dock/dockLayoutStore";
 import {
   addMohenReference,
   captureMohenPosition,
+  readMohenWorkspace,
   type MohenAnchorRole,
 } from "../../mohen/mohenReferences";
 
@@ -179,18 +180,51 @@ export const CanvasContextMenu = memo(function CanvasContextMenu({
       mohen.showToast("先暂停播放，再引用精确位置。", "info");
       return;
     }
+    // The frame's global tree can now change conversations while a native
+    // async capture is waiting for edits/probes. Bind this action to the
+    // original workspace and player session, never the active chat at resolve.
+    const projectId = mohen.projectId;
+    const chatId = readMohenWorkspace(projectId).active;
+    const session = usePlayerStore.getState();
+    const iframe = mohen.previewIframeRef.current;
+    const targetIsCurrent = () => {
+      const current = usePlayerStore.getState();
+      return (
+        current.timelineProjectId === session.timelineProjectId &&
+        current.timelineSessionEpoch === session.timelineSessionEpoch &&
+        mohen.previewIframeRef.current === iframe &&
+        readMohenWorkspace(projectId).active === chatId
+      );
+    };
+    const stale = () => {
+      mohen.showToast("工程或对话已切换，请重新引用。", "info");
+      onClose();
+    };
     await mohen.waitForPendingDomEditSaves();
+    if (!targetIsCurrent()) return stale();
     const time = usePlayerStore.getState().currentTime;
-    const found = await findSelectionElement(mohen.previewIframeRef.current, selection, mohen.activeCompPath);
-    const live = found && await actions.buildDomSelectionFromTarget(found, { exactTarget: true, skipSourceProbe: true, previous: selection });
-    if (!live || usePlayerStore.getState().isPlaying || time !== usePlayerStore.getState().currentTime) {
+    const found = await findSelectionElement(iframe, selection, mohen.activeCompPath);
+    if (!targetIsCurrent()) return stale();
+    const live =
+      found &&
+      (await actions.buildDomSelectionFromTarget(found, {
+        exactTarget: true,
+        skipSourceProbe: true,
+        previous: selection,
+      }));
+    if (!targetIsCurrent()) return stale();
+    if (
+      !live ||
+      usePlayerStore.getState().isPlaying ||
+      time !== usePlayerStore.getState().currentTime
+    ) {
       mohen.showToast("画面正在刷新，请暂停后重新引用。", "info");
       onClose();
       return;
     }
     actions.applyDomSelection(live, { revealPanel: false, preserveGroup: true, announce: false });
     const anchor = captureMohenPosition(live, time, mohen.compositionDimensions, role);
-    const result = addMohenReference(mohen.projectId, anchor);
+    const result = addMohenReference(projectId, anchor);
     mohen.showToast(result.message, result.ok ? "info" : "error");
     if (result.ok) useDockLayoutStore.getState().activatePanel("mohenChat");
     onClose();
