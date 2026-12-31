@@ -3,6 +3,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { FlatInspectorChinese } from "./flatInspectorLocale";
 import { PropertyPanelFlatFooter } from "./PropertyPanelFlatFooter";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -11,12 +12,12 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function renderFooter(overrides: Partial<Parameters<typeof PropertyPanelFlatFooter>[0]> = {}) {
+function renderFooter(overrides: Partial<Parameters<typeof PropertyPanelFlatFooter>[0]> = {}, mohen = false) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   act(() => {
-    root.render(<PropertyPanelFlatFooter {...overrides} />);
+    root.render(<FlatInspectorChinese.Provider value={mohen}><PropertyPanelFlatFooter {...overrides} /></FlatInspectorChinese.Provider>);
   });
   return { host, root };
 }
@@ -28,6 +29,21 @@ describe("PropertyPanelFlatFooter", () => {
     expect(host.textContent).toContain("Ask agent about this element");
     const askButton = host.querySelector<HTMLButtonElement>('[data-flat-footer-ask="true"]');
     act(() => askButton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(onAskAgent).toHaveBeenCalledTimes(1);
+    act(() => root.unmount());
+  });
+
+  it("keeps the real native manual prompt in a secondary MoHen menu without a second AI button", async () => {
+    const onAskAgent = vi.fn();
+    const { host, root } = renderFooter({ onAskAgent }, true);
+    expect(host.querySelector('[data-flat-footer-ask="true"]')).toBeNull();
+    const more = host.querySelector<HTMLButtonElement>('[data-mohen-inspector-more]')!;
+    expect(more.textContent).toContain("更多");
+    await act(async () => more.click());
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((el) => el.textContent?.includes("复制原生元素请求（手动）"));
+    expect(item).toBeDefined();
+    await act(async () => item?.click());
     expect(onAskAgent).toHaveBeenCalledTimes(1);
     act(() => root.unmount());
   });
