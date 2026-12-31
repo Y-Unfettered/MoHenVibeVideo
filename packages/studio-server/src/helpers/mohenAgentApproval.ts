@@ -109,16 +109,13 @@ function canonicalProjectPath(projectDir: string, candidate: string): CanonicalP
   } catch {
     root = resolve(projectDir);
   }
-  const absolute = isAbsolute(candidate) ? resolve(candidate) : resolve(root, candidate);
-  // Lexical internal-dir check first: .codebuddy etc. are never targets,
-  // even when reached through an in-project symlink name.
-  const lexicalRel = relative(root, absolute);
-  if (
-    lexicalRel &&
-    !lexicalRel.startsWith(`..${sep}`) &&
-    lexicalRel.split(sep).some((part) => internalDirs.has(part))
-  )
+  // Normalize Windows separators so "dir\\.CodeBuddy\\x" cannot slip past
+  // on POSIX, and compare internal dirs case-insensitively: Windows
+  // filesystems treat .CodeBuddy/.WORKBUDDY as the same directory.
+  const normalized = candidate.replace(/\\/g, "/");
+  if (normalized.split("/").some((part) => internalDirs.has(part.toLowerCase())))
     return { state: "internal" };
+  const absolute = isAbsolute(normalized) ? resolve(normalized) : resolve(root, normalized);
 
   let current = absolute;
   const tail: string[] = [];
@@ -155,12 +152,71 @@ function canonicalProjectPath(projectDir: string, candidate: string): CanonicalP
   const rel = relative(root, canonical);
   if (!rel) return { state: "inside", rel: ".", isDirectory: true }; // project root: search only
   if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return { state: "outside" };
-  if (rel.split(sep).some((part) => internalDirs.has(part))) return { state: "internal" };
+  if (rel.split(sep).some((part) => internalDirs.has(part.toLowerCase())))
+    return { state: "internal" };
   return { state: "inside", rel: rel.split(sep).join("/"), isDirectory: targetIsDirectory };
 }
 
-const rawPathKeys = ["path", "file_path", "filePath", "filename", "file"];
-const rawCommandKeys = ["command", "cmd", "script", "shell", "url", "href"];
+const rawPathKeys = new Set([
+  "path",
+  "file_path",
+  "filePath",
+  "filename",
+  "file",
+  "target",
+  "destination",
+  "source",
+]);
+const rawPathListKeys = new Set(["paths", "files", "targets", "destinations", "sources"]);
+const rawCommandKeys = new Set(["command", "cmd", "script", "shell", "url", "href"]);
+
+/**
+ * Recursively collect path candidates from nested raw input. Unknown
+ * shapes under a path key (objects, numbers, nested arrays) are malformed
+ * and fail closed; a path hidden in a nested object/array is still a
+ * target the server must judge, never an invisible side channel.
+ */
+function collectRawPaths(
+  value: unknown,
+  candidates: string[],
+  depth = 0,
+): { malformed: boolean; hasCommand: boolean } {
+  let malformed = false;
+  let hasCommand = false;
+  if (depth > 6) return { malformed: true, hasCommand };
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const r = collectRawPaths(item, candidates, depth + 1);
+      malformed ||= r.malformed;
+      hasCommand ||= r.hasCommand;
+    }
+    return { malformed, hasCommand };
+  }
+  if (!isObject(value)) return { malformed, hasCommand };
+  for (const [key, entry] of Object.entries(value)) {
+    if (rawCommandKeys.has(key) && typeof entry === "string" && entry.trim()) hasCommand = true;
+    if (rawPathKeys.has(key)) {
+      if (typeof entry === "string" && entry) candidates.push(entry);
+      else malformed = true;
+      continue;
+    }
+    if (rawPathListKeys.has(key)) {
+      if (!Array.isArray(entry) || !entry.length) malformed = true;
+      else
+        for (const item of entry) {
+          if (typeof item === "string" && item) candidates.push(item);
+          else malformed = true;
+        }
+      continue;
+    }
+    if (isObject(entry) || Array.isArray(entry)) {
+      const r = collectRawPaths(entry, candidates, depth + 1);
+      malformed ||= r.malformed;
+      hasCommand ||= r.hasCommand;
+    }
+  }
+  return { malformed, hasCommand };
+}
 
 /** Project a raw ACP permission params object into the safe approval shape. */
 export function buildApprovalRequest({
@@ -197,13 +253,14 @@ export function buildApprovalRequest({
         else malformedLocation = true;
       }
   }
-  for (const key of rawPathKeys) {
-    const value = rawInput[key];
-    if (typeof value === "string" && value) candidates.push(value);
-  }
-  const hasCommand = rawCommandKeys.some(
-    (key) => typeof rawInput[key] === "string" && (rawInput[key] as string).trim().length > 0,
+  // Nested input/arguments/params containers are scanned too: a target
+  // path does not become safe by being buried one level down.
+  const scanned = collectRawPaths(
+    { rawInput, input: toolCall.input, arguments: toolCall.arguments, params: toolCall.params },
+    candidates,
   );
+  if (scanned.malformed) malformedLocation = true;
+  const hasCommand = scanned.hasCommand;
 
   let path: string | undefined;
   let outsideProject = false;

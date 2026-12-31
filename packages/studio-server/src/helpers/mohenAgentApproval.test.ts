@@ -312,3 +312,69 @@ describe("pending approval registry", () => {
     expect(ApprovalRegistryError).toBeDefined();
   });
 });
+describe("nested and windows path hardening", () => {
+  it("fails closed on nested, unknown-shape and multi-path targets", () => {
+    const nested = buildApprovalRequest({
+      provider: "workbuddy",
+      projectDir,
+      now,
+      params: params({
+        title: "Edit",
+        kind: "edit",
+        rawInput: { nested: { deep: { path: "../outside.txt" } } },
+      }),
+    });
+    expect(nested).toMatchObject({ risk: "high", deniedReason: "outside_project" });
+
+    const unknownShape = buildApprovalRequest({
+      provider: "workbuddy",
+      projectDir,
+      now,
+      params: params({
+        title: "Edit",
+        kind: "edit",
+        locations: [{ path: "index.html" }],
+        rawInput: { path: { nested: "index.html" } },
+      }),
+    });
+    expect(unknownShape).toMatchObject({ risk: "high", deniedReason: "unknown_path" });
+
+    const multi = buildApprovalRequest({
+      provider: "workbuddy",
+      projectDir,
+      now,
+      params: params({
+        title: "Edit",
+        kind: "edit",
+        rawInput: { paths: ["index.html", "other.html"] },
+      }),
+    });
+    expect(multi).toMatchObject({ risk: "high", deniedReason: "multiple_paths" });
+
+    const nestedCommand = buildApprovalRequest({
+      provider: "workbuddy",
+      projectDir,
+      now,
+      params: params({
+        title: "Edit",
+        kind: "edit",
+        locations: [{ path: "index.html" }],
+        rawInput: { nested: [{ command: "rm -rf ." }] },
+      }),
+    });
+    expect(nestedCommand).toMatchObject({ risk: "high", deniedReason: "shell_or_network" });
+  });
+
+  it("treats internal dirs case-insensitively with windows separators", () => {
+    for (const path of [".CodeBuddy/settings.json", ".WORKBUDDY\\config", "sub\\.HyperFrames\\x"]) {
+      const request = buildApprovalRequest({
+        provider: "workbuddy",
+        projectDir,
+        now,
+        params: params({ title: "Read", kind: "read", locations: [{ path }] }),
+      });
+      expect(request).toMatchObject({ risk: "high", deniedReason: "internal_path" });
+    }
+  });
+});
+

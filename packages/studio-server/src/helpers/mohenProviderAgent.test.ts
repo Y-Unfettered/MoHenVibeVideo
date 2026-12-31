@@ -110,7 +110,7 @@ describe("provider-aware local agent", () => {
     const f = fixture();
     expect(await f.agent.providers()).toMatchObject([
       { id: "codex", label: "Codex", state: "ready" },
-      { id: "workbuddy", label: "WorkBuddy", state: "ready" },
+      { id: "workbuddy", label: "WorkBuddy", state: "unavailable" },
     ]);
     expect((await f.agent.status()).message).toContain("Codex");
     expect((await f.agent.status("workbuddy")).message).toContain("WorkBuddy");
@@ -120,82 +120,31 @@ describe("provider-aware local agent", () => {
     });
   });
 
-  it("runs WorkBuddy, persists provider/session, and resumes only within the same provider", async () => {
+  it("fails WorkBuddy prompt execution closed while Codex still runs", async () => {
     const f = fixture();
-    await f.agent.start(
-      f.project,
-      { ...f.req("first", "workbuddy"), model: "wb/default", reasoningEffort: "high" },
-      f.history,
-    );
-    const [first] = await f.done();
-    expect(first).toMatchObject({
-      provider: "workbuddy",
-      state: "completed",
-      output: "workbuddy-reply",
-      sessionId: "wb-session-1",
-    });
-    await f.agent.start(f.project, f.req("second", "workbuddy"), f.history);
-    const runs = await f.done();
-    expect(runs.at(-1)).toMatchObject({ provider: "workbuddy", sessionId: "wb-session-1" });
+    // Discovery works (above), but no verified mandatory tool boundary
+    // exists for CLI built-in tools, so sending must be refused before
+    // any run is persisted or prompt/inference happens.
+    await expect(
+      f.agent.start(
+        f.project,
+        { ...f.req("first", "workbuddy"), model: "wb/default", reasoningEffort: "max" },
+        f.history,
+      ),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(f.agent.list(f.project, "main")).toEqual([]);
+    expect(f.agent.busy(f.project.dir)).toBe(false);
     await f.agent.start(f.project, f.req("third"), f.history);
     const afterCodex = await f.done();
     expect(afterCodex.at(-1)?.provider).toBe("codex");
-    expect(afterCodex.at(-1)?.sessionId).not.toBe("wb-session-1");
     expect(afterCodex.at(-1)?.output).toBe("codex:third");
-  });
-
-  it("marks a permission-denied WorkBuddy run failed/incomplete, preserving public progress", async () => {
-    const f = fixture();
-    const run = await f.agent.start(f.project, f.req("permission-denied", "workbuddy"), f.history);
-    // The permission request pends in the registry until a UI decision;
-    // wrong binding cannot decide it, the exact binding can reject it.
-    let pending = f.agent.listApprovals(f.project, "main", run.id);
-    for (let i = 0; i < 100 && !pending.length; i++) {
-      await new Promise((r) => setTimeout(r, 30));
-      pending = f.agent.listApprovals(f.project, "main", run.id);
-    }
-    expect(pending).toMatchObject([
-      { path: "index.html", risk: "medium", binding: { projectId: "one", chatId: "main", runId: run.id } },
-    ]);
-    expect(() =>
-      f.agent.decideApproval(f.project, "other", run.id, pending[0].id, { decision: "allow_once" }),
-    ).toThrowError(expect.objectContaining({ status: 404 }));
-    const decided = f.agent.decideApproval(f.project, "main", run.id, pending[0].id, {
-      decision: "reject",
-    });
-    expect(decided.outcome).toEqual({ allowed: false, reason: "rejected" });
-    const runs = await f.done();
-    expect(runs.at(-1)).toMatchObject({
-      provider: "workbuddy",
-      state: "failed",
-      activity: "需要授权，未完成",
-      output: "partial-progress",
-    });
-    expect(runs.at(-1)?.error).toContain("未完成创建");
-  });
-
-  it("completes a WorkBuddy run when the bound approval is allowed once via the registry", async () => {
-    const f = fixture();
-    const run = await f.agent.start(f.project, f.req("permission-denied", "workbuddy"), f.history);
-    let pending = f.agent.listApprovals(f.project, "main", run.id);
-    for (let i = 0; i < 100 && !pending.length; i++) {
-      await new Promise((r) => setTimeout(r, 30));
-      pending = f.agent.listApprovals(f.project, "main", run.id);
-    }
-    expect(pending).toHaveLength(1);
-    const decided = f.agent.decideApproval(f.project, "main", run.id, pending[0].id, {
-      decision: "allow_once",
-    });
-    expect(decided.outcome).toEqual({ allowed: true, reason: "approved_once" });
-    const runs = await f.done();
-    expect(runs.at(-1)).toMatchObject({ provider: "workbuddy", state: "completed" });
   });
 
   it("allows only one run per project across providers and stops it", async () => {
     const f = fixture();
-    const run = await f.agent.start(f.project, f.req("hold", "workbuddy"), f.history);
+    const run = await f.agent.start(f.project, f.req("hold", "codex"), f.history);
     await expect(
-      f.agent.start(f.project, f.req("other", "codex"), f.history),
+      f.agent.start(f.project, f.req("other", "workbuddy"), f.history),
     ).rejects.toMatchObject({ status: 409 });
     expect(f.agent.busy(f.project.dir)).toBe(true);
     f.agent.stop(f.project, "main", run.id);

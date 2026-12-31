@@ -4,12 +4,11 @@ import { delimiter, isAbsolute, join } from "node:path";
 import { createInterface } from "node:readline";
 import {
   unavailableModelCatalog,
+  validAgentReasoningEffort,
   validModelId,
-  validReasoningEffort,
   type AgentModel,
   type AgentModelCatalog,
   type AgentModelSettings,
-  type ReasoningEffort,
 } from "./mohenCodexModels.js";
 import {
   AgentApprovalGate,
@@ -42,7 +41,15 @@ const cleanLabel = (value: unknown, fallback: string) =>
 
 export class WorkBuddyFailure extends Error {
   constructor(
-    public kind: "auth" | "protocol" | "timeout" | "exit" | "cancelled" | "config" | "permission",
+    public kind:
+      | "auth"
+      | "protocol"
+      | "timeout"
+      | "exit"
+      | "cancelled"
+      | "config"
+      | "permission"
+      | "unavailable",
     message: string,
   ) {
     super(message);
@@ -79,27 +86,71 @@ export function findWorkBuddy(
 }
 
 /**
- * Environment for the isolated WorkBuddy profile. Inherited CodeBuddy
- * credentials/config overrides are stripped so an existing desktop or CLI
- * login is never silently reused; authentication must happen inside this
- * dedicated profile after explicit user authorization.
+ * Environment for the isolated WorkBuddy profile: an explicit whitelist,
+ * never an inherited copy. HOME/USERPROFILE and the XDG/AppData roots point
+ * inside the isolated profile so global rules, MCP config and desktop
+ * login state under the real home are not read. Every credential-shaped
+ * variable (GH_TOKEN/GITHUB_TOKEN included) is dropped by construction:
+ * only the named keys below survive. No undocumented env/config switch is
+ * invented to disable global rules/MCP/auto-approval; prompt execution
+ * stays fail-closed until a mandatory tool boundary is verified (see
+ * WORKBUDDY_TOOL_BOUNDARY_VERIFIED).
  */
+const workBuddyEnvAllowlist = [
+  "PATH",
+  "Path",
+  "PATHEXT",
+  "SystemRoot",
+  "windir",
+  "SystemDrive",
+  "ComSpec",
+  "LANG",
+  "LC_ALL",
+  "TZ",
+  "TERM",
+] as const;
+
 export function workBuddyEnv(configDir: string, base = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(base)) {
-    if (value === undefined) continue;
-    if (/^CODEBUDDY_/i.test(key) || /^WORKBUDDY_/i.test(key)) continue;
-    // Other products' credentials must not leak into the ACP process, where
-    // a permissive global config could otherwise auto-approve tools. The
-    // isolated CODEBUDDY_CONFIG_DIR below is the only config source.
-    if (/(API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|SECRET|PASSWORD|CREDENTIAL)/i.test(key))
-      continue;
-    env[key] = value;
+  for (const key of workBuddyEnvAllowlist) {
+    const value = base[key];
+    if (value !== undefined) env[key] = value;
   }
+  const home = join(configDir, "home");
+  env.HOME = home;
+  env.USERPROFILE = home;
+  env.APPDATA = join(home, "AppData", "Roaming");
+  env.LOCALAPPDATA = join(home, "AppData", "Local");
+  env.XDG_CONFIG_HOME = join(home, ".config");
+  env.XDG_CACHE_HOME = join(home, ".cache");
+  env.XDG_DATA_HOME = join(home, ".local", "share");
+  env.TMP = join(configDir, "tmp");
+  env.TEMP = join(configDir, "tmp");
+  env.TMPDIR = join(configDir, "tmp");
   env.CODEBUDDY_CONFIG_DIR = configDir;
   env.DISABLE_AUTOUPDATER = "1";
   return env;
 }
+
+/**
+ * Mandatory tool-access boundary for prompt execution.
+ *
+ * ACP `clientCapabilities.fs/terminal = false` only means this client does
+ * not proxy filesystem/terminal requests; it does NOT sandbox the CLI's
+ * built-in tools at OS level, and cwd + isolated config dir do not prove
+ * project-only access or per-item confirmation for built-in tools. Prompt
+ * execution therefore fails closed until BOTH exist:
+ *  1. an official, documented mandatory restriction (sandbox/allowlist)
+ *     that the CLI cannot bypass from global config, and
+ *  2. a controlled-fixture verification that tool access outside the
+ *     approved boundary is actually denied.
+ * Neither is available today, so this stays false in production. Status
+ * and model discovery (no prompt, no inference) may still run with
+ * warnings; sending a prompt may not.
+ */
+export const WORKBUDDY_TOOL_BOUNDARY_VERIFIED = false;
+export const workBuddyPromptUnavailableMessage =
+  "WorkBuddy 提示执行已按安全边界停用：尚未验证 CLI 内置工具的强制隔离（ACP 客户端能力关闭不等于操作系统级沙箱），无法保证仅访问当前项目并逐项确认。状态与模型目录仅供发现，不会发送提示或消耗推理。";
 
 type ConfigOption = {
   id: string;
@@ -148,11 +199,13 @@ export function workBuddyCatalogFromSession(result: unknown): AgentModelCatalog 
   if (!isObject(result)) return unavailableModelCatalog("WorkBuddy 未返回模型目录。");
   const options = parseConfigOptions(result.configOptions);
   const thought = thoughtOption(options);
+  // Preserve provider-announced tiers verbatim (including "max"/"auto");
+  // never hard-fit them to the Codex enum.
   const efforts = [
-    ...new Set((thought?.values ?? []).map((v) => v.value).filter(validReasoningEffort)),
-  ] as ReasoningEffort[];
+    ...new Set((thought?.values ?? []).map((v) => v.value).filter(validAgentReasoningEffort)),
+  ];
   const defaultEffort =
-    thought?.currentValue && validReasoningEffort(thought.currentValue)
+    thought?.currentValue && validAgentReasoningEffort(thought.currentValue)
       ? thought.currentValue
       : undefined;
   const withEfforts = (model: Omit<AgentModel, "reasoningEfforts">): AgentModel => ({
@@ -177,28 +230,20 @@ export function workBuddyCatalogFromSession(result: unknown): AgentModelCatalog 
       );
     }
   }
-  // Legacy ACP model state, still emitted by some agents alongside config options.
-  if (!models.length && isObject(result.models) && Array.isArray(result.models.availableModels)) {
-    const current =
-      typeof result.models.currentModelId === "string" ? result.models.currentModelId : undefined;
-    for (const raw of result.models.availableModels) {
-      if (!isObject(raw) || !validModelId(raw.modelId)) continue;
-      if (models.some((m) => m.id === raw.modelId)) continue;
-      models.push(
-        withEfforts({
-          id: raw.modelId,
-          label: cleanLabel(raw.name, raw.modelId),
-          isDefault: current === raw.modelId,
-        }),
-      );
-    }
-  }
+  // Legacy ACP model state (models.availableModels) is discovery metadata
+  // only: without a settable model config option those IDs cannot actually
+  // be selected via session/set_config_option, so they must never be shown
+  // as selectable catalog entries.
+  const legacyOnly =
+    !option && isObject(result.models) && Array.isArray(result.models.availableModels);
   return {
     source: "workbuddy",
     models,
     message: models.length
       ? "来自本机 WorkBuddy ACP 会话的实际模型与思考档位；账号可用性以每次执行结果为准。"
-      : "WorkBuddy ACP 握手成功，但未公布可选模型；将使用其默认模型。",
+      : legacyOnly
+        ? "WorkBuddy 仅公布了旧版模型列表，未公布可设置的模型选项；这些模型不可选，将使用其默认模型。"
+        : "WorkBuddy ACP 握手成功，但未公布可选模型；将使用其默认模型。",
   };
 }
 
@@ -216,6 +261,10 @@ class AcpClient {
   private bannerLines = 0;
   private totalBytes = 0;
   private approvalGate = new AgentApprovalGate();
+  /** Tool calls whose permission was approved once via the gate. */
+  readonly approvedToolCallIds = new Set<string>();
+  /** Tool calls that went through session/request_permission at all. */
+  readonly permissionToolCallIds = new Set<string>();
   readonly child: ChildProcessWithoutNullStreams;
 
   constructor(
@@ -231,9 +280,13 @@ class AcpClient {
         request: AgentApprovalRequest,
       ) => Promise<AgentApprovalDecision | undefined>;
       onRejected: (request: AgentApprovalRequest, outcome: AgentApprovalOutcome) => void;
+      /** Protocol violation that must stop the run (e.g. malformed allow_once). */
+      onViolation?: (message: string) => void;
     },
   ) {
     mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    mkdirSync(join(configDir, "home"), { recursive: true, mode: 0o700 });
+    mkdirSync(join(configDir, "tmp"), { recursive: true, mode: 0o700 });
     this.child = spawnProcess(launch.command, [...launch.prefix, "--acp"], {
       cwd,
       env: workBuddyEnv(configDir),
@@ -359,11 +412,32 @@ class AcpClient {
         decision = undefined;
       }
     }
+    const toolCallId =
+      isObject(params) && isObject(params.toolCall) && typeof params.toolCall.toolCallId === "string"
+        ? params.toolCall.toolCallId
+        : undefined;
+    if (toolCallId) this.permissionToolCallIds.add(toolCallId);
     const outcome = this.approvalGate.evaluate(request, decision);
     const offered =
       isObject(params) && Array.isArray(params.options) ? params.options.filter(isObject) : [];
-    const allowOnce = offered.find((o) => o.kind === "allow_once");
-    const rejectOnce = offered.find((o) => o.kind === "reject_once");
+    const allowOnce = offered.find(
+      (o) => o.kind === "allow_once" && typeof o.optionId === "string" && o.optionId.length > 0,
+    );
+    const rejectOnce = offered.find(
+      (o) => o.kind === "reject_once" && typeof o.optionId === "string" && o.optionId.length > 0,
+    );
+    if (outcome.allowed && !allowOnce) {
+      // Approved by the user but the agent offered no well-formed
+      // allow_once option: protocol violation, fail closed. Never fall
+      // back to allow_always or any other option kind.
+      this.send({ jsonrpc: "2.0", id, result: { outcome: { outcome: "cancelled" } } });
+      this.approval?.onRejected(request, { allowed: false, reason: "invalid" });
+      this.approval?.onViolation?.(
+        "WorkBuddy 权限请求缺少有效的 allow_once 选项，已按协议违规停止本轮。",
+      );
+      return;
+    }
+    if (outcome.allowed && toolCallId) this.approvedToolCallIds.add(toolCallId);
     const selected = outcome.allowed ? allowOnce : rejectOnce;
     this.send({
       jsonrpc: "2.0",
@@ -597,9 +671,15 @@ export async function probeWorkBuddy({
         catalog: { ...catalog, message: unprovenAuthStatus.message },
       };
     }
+    // Auth is proven, but prompt execution still fails closed until a
+    // mandatory tool boundary is verified: discovery is not readiness.
     return {
-      status: { state: "ready", message: "WorkBuddy 已在隔离配置中登录 · 本机 ACP 执行" },
-      catalog,
+      status: WORKBUDDY_TOOL_BOUNDARY_VERIFIED
+        ? { state: "ready", message: "WorkBuddy 已在隔离配置中登录 · 本机 ACP 执行" }
+        : { state: "unavailable", message: workBuddyPromptUnavailableMessage },
+      catalog: WORKBUDDY_TOOL_BOUNDARY_VERIFIED
+        ? catalog
+        : { ...catalog, message: workBuddyPromptUnavailableMessage },
     };
   } catch (error) {
     if (error instanceof WorkBuddyFailure && error.kind === "auth")
@@ -657,6 +737,7 @@ export function startWorkBuddyRun({
   spawnProcess = spawn,
   handshakeTimeoutMs,
   approvalTtlMs,
+  toolBoundaryVerified = WORKBUDDY_TOOL_BOUNDARY_VERIFIED,
 }: {
   launch: WorkBuddyLaunch;
   configDir: string;
@@ -668,11 +749,36 @@ export function startWorkBuddyRun({
   spawnProcess?: typeof spawn;
   handshakeTimeoutMs?: number;
   approvalTtlMs?: number;
+  /**
+   * Only a verified mandatory tool boundary (official documented
+   * restriction + controlled-fixture proof) may set this. Production
+   * callers never do today; tests use it with fake ACP fixtures.
+   */
+  toolBoundaryVerified?: boolean;
 }): WorkBuddyRunHandle {
+  if (!toolBoundaryVerified) {
+    // Fail closed before spawning anything: no prompt, no inference, and
+    // no claim that built-in tools are project-only or per-item gated.
+    return {
+      done: Promise.reject(
+        new WorkBuddyFailure("unavailable", workBuddyPromptUnavailableMessage),
+      ),
+      cancel() {},
+    };
+  }
   let sessionId = "";
   let replaying = false;
   let cancelled = false;
   let permissionDenied = 0;
+  let protocolViolation: string | undefined;
+  let clientRef: AcpClient | undefined;
+  const violate = (message: string) => {
+    if (protocolViolation) return;
+    protocolViolation = message;
+    callbacks.onActivity("WorkBuddy 协议违规，已停止本轮");
+    if (sessionId) clientRef?.notify("session/cancel", { sessionId });
+    clientRef?.kill();
+  };
   const client = new AcpClient(
     launch,
     projectDir,
@@ -684,8 +790,26 @@ export function startWorkBuddyRun({
         return;
       }
       if (method !== "session/update" || !isObject(params) || !isObject(params.update)) return;
-      if (sessionId && params.sessionId !== sessionId) return;
+      // Updates before the session is established, or for another session,
+      // are never exposed as this run's output/trace/activity.
+      if (!sessionId || params.sessionId !== sessionId) return;
       const update = params.update;
+      if (
+        (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") &&
+        typeof update.status === "string" &&
+        ["in_progress", "completed", "failed"].includes(update.status)
+      ) {
+        // Direct tool execution without a prior approved permission
+        // request is a protocol violation: stop the run as incomplete.
+        // A merely announced (pending) tool call is not execution.
+        const toolCallId = typeof update.toolCallId === "string" ? update.toolCallId : undefined;
+        if (!toolCallId || !clientRef?.approvedToolCallIds.has(toolCallId)) {
+          violate(
+            "WorkBuddy 未经逐项授权直接执行了工具，已停止本轮且不计为完成创建。",
+          );
+          return;
+        }
+      }
       if (!replaying) callbacks.onUpdate(params);
       switch (update.sessionUpdate) {
         case "agent_message_chunk": {
@@ -718,8 +842,13 @@ export function startWorkBuddyRun({
         permissionDenied++;
         callbacks.onPermissionRejected(request, outcome);
       },
+      onViolation(message) {
+        permissionDenied++;
+        violate(message);
+      },
     },
   );
+  clientRef = client;
 
   const done = (async () => {
     try {
@@ -735,6 +864,7 @@ export function startWorkBuddyRun({
       const { loadSession } = init;
       let session: unknown;
       if (previousSessionId && loadSession) {
+        sessionId = previousSessionId;
         replaying = true;
         try {
           session = await client.request("session/load", {
@@ -745,6 +875,7 @@ export function startWorkBuddyRun({
           sessionId = previousSessionId;
         } catch (error) {
           if (error instanceof WorkBuddyFailure && error.kind === "auth") throw error;
+          sessionId = "";
           session = await client.request("session/new", { cwd: projectDir, mcpServers: [] });
         } finally {
           replaying = false;
@@ -791,18 +922,28 @@ export function startWorkBuddyRun({
         { sessionId, prompt: [{ type: "text", text: prompt }] },
         0, // The caller's run deadline governs the whole turn.
       );
+      if (protocolViolation) throw new WorkBuddyFailure("permission", protocolViolation);
       const stopReason =
-        isObject(result) && typeof result.stopReason === "string" ? result.stopReason : "end_turn";
+        isObject(result) && typeof result.stopReason === "string" ? result.stopReason : undefined;
       if (cancelled || stopReason === "cancelled")
         throw new WorkBuddyFailure("cancelled", "任务已取消。");
+      // Missing or unknown stopReason is never defaulted to end_turn.
       if (stopReason !== "end_turn")
-        throw new WorkBuddyFailure("protocol", `WorkBuddy 本轮未正常完成（${stopReason}）。`);
+        throw new WorkBuddyFailure(
+          "protocol",
+          stopReason
+            ? `WorkBuddy 本轮未正常完成（${stopReason}）。`
+            : "WorkBuddy 未返回有效的 stopReason，本轮不计为完成。",
+        );
       if (permissionDenied > 0)
         throw new WorkBuddyFailure(
           "permission",
           `WorkBuddy 有 ${permissionDenied} 项操作未获授权已被拒绝，本轮未完成创建；已保留公开进度，请检查项目文件后重新发起并逐项批准。`,
         );
       return { sessionId, stopReason };
+    } catch (error) {
+      if (protocolViolation) throw new WorkBuddyFailure("permission", protocolViolation);
+      throw error;
     } finally {
       client.dispose();
     }

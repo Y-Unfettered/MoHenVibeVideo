@@ -3,13 +3,20 @@ import { createInterface } from "node:readline";
 
 export const reasoningEfforts = ["none", "minimal", "low", "medium", "high", "xhigh"] as const;
 export type ReasoningEffort = (typeof reasoningEfforts)[number];
-export type AgentModelSettings = { model?: string; reasoningEffort?: ReasoningEffort };
+/**
+ * A reasoning tier as announced by the provider. Codex tiers are the enum
+ * above; other providers (WorkBuddy ACP) may announce tiers such as
+ * "auto" or "max" that must be preserved verbatim instead of being
+ * hard-fitted to the Codex enum.
+ */
+export type AgentReasoningEffort = string;
+export type AgentModelSettings = { model?: string; reasoningEffort?: AgentReasoningEffort };
 export type AgentModel = {
   id: string;
   label: string;
   isDefault: boolean;
-  reasoningEfforts: ReasoningEffort[];
-  defaultReasoningEffort?: ReasoningEffort;
+  reasoningEfforts: AgentReasoningEffort[];
+  defaultReasoningEffort?: AgentReasoningEffort;
 };
 export type AgentProvider = "codex" | "workbuddy";
 export const validAgentProvider = (value: unknown): value is AgentProvider =>
@@ -31,9 +38,18 @@ export const validModelId = (value: unknown): value is string =>
   !value.endsWith("/");
 export const validReasoningEffort = (value: unknown): value is ReasoningEffort =>
   reasoningEfforts.includes(value as ReasoningEffort);
-export const validModelSettings = (value: { model?: unknown; reasoningEffort?: unknown }) =>
+/** Syntactically safe provider-announced tier (e.g. "max", "auto"). */
+export const validAgentReasoningEffort = (value: unknown): value is AgentReasoningEffort =>
+  typeof value === "string" && /^[a-z][a-z0-9_-]{0,31}$/.test(value);
+export const validModelSettings = (
+  value: { model?: unknown; reasoningEffort?: unknown },
+  provider: AgentProvider = "codex",
+) =>
   (value.model === undefined || validModelId(value.model)) &&
-  (value.reasoningEffort === undefined || validReasoningEffort(value.reasoningEffort));
+  (value.reasoningEffort === undefined ||
+    (provider === "workbuddy"
+      ? validAgentReasoningEffort(value.reasoningEffort)
+      : validReasoningEffort(value.reasoningEffort)));
 
 export const unavailableModelCatalog = (message: string): AgentModelCatalog => ({
   source: "unavailable",

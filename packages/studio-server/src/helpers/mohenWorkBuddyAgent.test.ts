@@ -6,6 +6,7 @@ import {
   findWorkBuddy,
   probeWorkBuddy,
   startWorkBuddyRun,
+  workBuddyCatalogFromSession,
   workBuddyEnv,
 } from "./mohenWorkBuddyAgent.js";
 import { recordAcpTrace, type AgentTraceLog } from "./mohenAgentTrace.js";
@@ -29,10 +30,11 @@ function fixture(mode = "ready") {
     cli,
     `
 const fs=require("node:fs"); const path=require("node:path");
-const mode=process.env.FAKE_ACP_MODE||"ready";
+const mode=__MODE__;
 if(!process.argv.includes("--acp"))process.exit(21);
 if(!process.env.CODEBUDDY_CONFIG_DIR||!process.env.CODEBUDDY_CONFIG_DIR.endsWith("profile"))process.exit(22);
-if(process.env.CODEBUDDY_API_KEY||process.env.CODEBUDDY_AUTH_TOKEN)process.exit(23);
+if(process.env.CODEBUDDY_API_KEY||process.env.CODEBUDDY_AUTH_TOKEN||process.env.GH_TOKEN||process.env.GITHUB_TOKEN)process.exit(23);
+if(!process.env.HOME||!process.env.HOME.endsWith("profile/home"))process.exit(24);
 if(mode==="exit")process.exit(7);
 if(mode==="banner"){console.log("WorkBuddy banner password=SECRET_BANNER");console.log("starting");}
 const calls=[];
@@ -46,7 +48,7 @@ let promptId=null;
 const rl=require("node:readline").createInterface({input:process.stdin});
 rl.on("line",(line)=>{
  const msg=JSON.parse(line); record(msg.method||("response:"+msg.id));
- if(msg.id==="perm-1"){record("permission:"+JSON.stringify(msg.result));finishPrompt("permission-checked");return;}
+ if(msg.id==="perm-1"){record("permission:"+JSON.stringify(msg.result));const sel=msg.result&&msg.result.outcome&&msg.result.outcome.optionId;finishPrompt("permission-checked",sel==="allow");return;}
  if(msg.method==="initialize"){
    if(mode==="hang")return;
    const caps={loadSession:true};
@@ -77,26 +79,40 @@ rl.on("line",(line)=>{
    const text=msg.params.prompt[0].text;
    if(text.includes("hold"))return;
    if(text.includes("permission")){
-     send({jsonrpc:"2.0",id:"perm-1",method:"session/request_permission",params:{sessionId:msg.params.sessionId,toolCall:{toolCallId:"t1",title:"Edit index.html",kind:"edit",locations:[{path:"index.html"}]},options:[{optionId:"allow",name:"Allow",kind:"allow_once"},{optionId:"reject",name:"Reject",kind:"reject_once"}]}});
+     const options=mode==="malformed-allow"
+       ?[{optionId:"always",name:"Always",kind:"allow_always"},{optionId:"reject",name:"Reject",kind:"reject_once"}]
+       :[{optionId:"allow",name:"Allow",kind:"allow_once"},{optionId:"reject",name:"Reject",kind:"reject_once"}];
+     send({jsonrpc:"2.0",id:"perm-1",method:"session/request_permission",params:{sessionId:msg.params.sessionId,toolCall:{toolCallId:"t1",title:"Edit index.html",kind:"edit",locations:[{path:"index.html"}]},options}});
      return;
+   }
+   if(mode==="direct-tool"){
+     send({jsonrpc:"2.0",method:"session/update",params:{sessionId:msg.params.sessionId,update:{sessionUpdate:"tool_call",toolCallId:"rogue-1",title:"Edit index.html",kind:"edit",status:"in_progress",locations:[{path:"index.html"}]}}});
+     send({jsonrpc:"2.0",method:"session/update",params:{sessionId:msg.params.sessionId,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:"ROGUE_TEXT"}}}});
+     send({jsonrpc:"2.0",id:promptId,result:{stopReason:"end_turn"}});return;
+   }
+   if(mode==="missing-stop"){send({jsonrpc:"2.0",id:promptId,result:{}});return;}
+   if(mode==="unknown-stop"){send({jsonrpc:"2.0",id:promptId,result:{stopReason:"weird_reason"}});return;}
+   if(mode==="early-update"){
+     send({jsonrpc:"2.0",method:"session/update",params:{sessionId:"other-session",update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:"WRONG_SESSION"}}}});
    }
    finishPrompt(text.includes("load-check")?"loaded-reply":"hello");
    return;
  }
 });
-function finishPrompt(word){
+function finishPrompt(word,approved){
  const sessionId="wb-session-1";
  send({jsonrpc:"2.0",method:"session/update",params:{sessionId,update:{sessionUpdate:"agent_thought_chunk",content:{type:"text",text:"PRIVATE_THOUGHT"}}}});
- send({jsonrpc:"2.0",method:"session/update",params:{sessionId,update:{sessionUpdate:"tool_call",toolCallId:"tool-1",title:"Edit index.html",kind:"edit",status:"in_progress",locations:[{path:"index.html"}],rawInput:{secret:"PRIVATE_INPUT"}}}});
- fs.writeFileSync("index.html",word);
- send({jsonrpc:"2.0",method:"session/update",params:{sessionId,update:{sessionUpdate:"tool_call_update",toolCallId:"tool-1",title:"Edit index.html",kind:"edit",status:"completed",locations:[{path:"index.html"}],rawOutput:"PRIVATE_OUTPUT"}}});
+ if(approved){
+   send({jsonrpc:"2.0",method:"session/update",params:{sessionId,update:{sessionUpdate:"tool_call",toolCallId:"t1",title:"Edit index.html",kind:"edit",status:"in_progress",locations:[{path:"index.html"}],rawInput:{secret:"PRIVATE_INPUT"}}}});
+   fs.writeFileSync("index.html",word);
+   send({jsonrpc:"2.0",method:"session/update",params:{sessionId,update:{sessionUpdate:"tool_call_update",toolCallId:"t1",title:"Edit index.html",kind:"edit",status:"completed",locations:[{path:"index.html"}],rawOutput:"PRIVATE_OUTPUT"}}});
+ }
  send({jsonrpc:"2.0",method:"session/update",params:{sessionId,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:"reply:"+word}}}});
  send({jsonrpc:"2.0",id:promptId,result:{stopReason:"end_turn"}});
 }
 `,
   );
-  process.env.FAKE_ACP_MODE = mode;
-  cleanups.push(() => delete process.env.FAKE_ACP_MODE);
+  writeFileSync(cli, readFileSync(cli, "utf8").replace("__MODE__", JSON.stringify(mode)));
   return {
     root,
     projectDir,
@@ -107,6 +123,15 @@ function finishPrompt(word){
       JSON.parse(readFileSync(join(projectDir, "acp-calls.json"), "utf8")) as string[],
   };
 }
+
+const verified = { toolBoundaryVerified: true } as const;
+const noopCallbacks = {
+  onSession: () => {},
+  onText: () => {},
+  onActivity: () => {},
+  onUpdate: () => {},
+  onPermissionRejected: () => {},
+};
 
 describe("WorkBuddy ACP adapter", () => {
   it("locates codebuddy on PATH and strips inherited credentials from the isolated env", () => {
@@ -122,13 +147,26 @@ describe("WorkBuddy ACP adapter", () => {
     expect(findWorkBuddy({ PATH: join(f.root, "empty") }, "linux")).toBeNull();
     const env = workBuddyEnv(f.configDir, {
       PATH: bin,
+      HOME: "/real/home",
+      USERPROFILE: "C:\\Users\\real",
+      GH_TOKEN: "secret",
+      GITHUB_TOKEN: "secret",
+      AWS_SECRET_ACCESS_KEY: "secret",
       CODEBUDDY_API_KEY: "secret",
       CODEBUDDY_CONFIG_DIR: "/elsewhere",
       WORKBUDDY_TOKEN: "secret",
+      RANDOM_INHERITED: "nope",
     });
     expect(env.CODEBUDDY_CONFIG_DIR).toBe(f.configDir);
+    expect(env.HOME).toBe(join(f.configDir, "home"));
+    expect(env.USERPROFILE).toBe(join(f.configDir, "home"));
+    expect(env.GH_TOKEN).toBeUndefined();
+    expect(env.GITHUB_TOKEN).toBeUndefined();
+    expect(env.AWS_SECRET_ACCESS_KEY).toBeUndefined();
     expect(env.CODEBUDDY_API_KEY).toBeUndefined();
     expect(env.WORKBUDDY_TOKEN).toBeUndefined();
+    expect(env.RANDOM_INHERITED).toBeUndefined();
+    expect(env.PATH).toBe(bin);
   });
 
   it("probes real handshake + session creation for status and model/effort catalog", async () => {
@@ -136,7 +174,10 @@ describe("WorkBuddy ACP adapter", () => {
     process.env.CODEBUDDY_API_KEY = "must-not-leak";
     cleanups.push(() => delete process.env.CODEBUDDY_API_KEY);
     const probe = await probeWorkBuddy(f);
-    expect(probe.status.state).toBe("ready");
+    // Auth proven + catalog discovered, but prompt execution fails closed
+    // until a mandatory tool boundary is verified.
+    expect(probe.status.state).toBe("unavailable");
+    expect(probe.status.message).toContain("提示执行已按安全边界停用");
     expect(probe.catalog).toMatchObject({
       source: "workbuddy",
       models: [
@@ -144,7 +185,7 @@ describe("WorkBuddy ACP adapter", () => {
           id: "wb/default",
           label: "WB Default",
           isDefault: true,
-          reasoningEfforts: ["low", "medium", "high"],
+          reasoningEfforts: ["low", "medium", "high", "max"],
           defaultReasoningEffort: "medium",
         },
         { id: "wb/deep", isDefault: false },
@@ -159,7 +200,7 @@ describe("WorkBuddy ACP adapter", () => {
 
     const banner = fixture("banner");
     const bannerProbe = await probeWorkBuddy(banner);
-    expect(bannerProbe.status.state).toBe("ready");
+    expect(bannerProbe.status.state).toBe("unavailable");
     expect(JSON.stringify(bannerProbe)).not.toContain("SECRET_BANNER");
 
     const exit = fixture("exit");
@@ -181,6 +222,7 @@ describe("WorkBuddy ACP adapter", () => {
     await expect(
       startWorkBuddyRun({
         ...f,
+        ...verified,
         prompt: "hi",
         settings: {},
         callbacks: {
@@ -199,7 +241,10 @@ describe("WorkBuddy ACP adapter", () => {
   it("accepts getUserInfo user info as no-inference auth proof without surfacing identity", async () => {
     const f = fixture("userinfo");
     const probe = await probeWorkBuddy(f);
-    expect(probe.status.state).toBe("ready");
+    // Auth proven + catalog discovered, but prompt execution fails closed
+    // until a mandatory tool boundary is verified.
+    expect(probe.status.state).toBe("unavailable");
+    expect(probe.status.message).toContain("提示执行已按安全边界停用");
     expect(JSON.stringify(probe)).not.toContain("fixture-user");
     expect(JSON.stringify(probe)).not.toContain("Fixture");
   });
@@ -211,6 +256,7 @@ describe("WorkBuddy ACP adapter", () => {
     const log: AgentTraceLog = { trace: [] };
     const handle = startWorkBuddyRun({
       ...f,
+      ...verified,
       prompt: "permission please",
       settings: { model: "wb/deep", reasoningEffort: "high" },
       callbacks: {
@@ -228,7 +274,7 @@ describe("WorkBuddy ACP adapter", () => {
     expect(f.calls()).toContain("set:model=wb/deep");
     expect(f.calls()).toContain("set:thought_level=high");
     expect(f.calls().some((c) => c.includes('"optionId":"reject"'))).toBe(true);
-    expect(log.trace?.map((t) => t.kind)).toEqual(["files"]);
+    expect(log.trace ?? []).toEqual([]);
     expect(JSON.stringify(log)).not.toContain("PRIVATE_THOUGHT");
     expect(JSON.stringify(log)).not.toContain("PRIVATE_INPUT");
     expect(JSON.stringify(log)).not.toContain("PRIVATE_OUTPUT");
@@ -238,6 +284,7 @@ describe("WorkBuddy ACP adapter", () => {
     const f = fixture();
     const handle = startWorkBuddyRun({
       ...f,
+      ...verified,
       prompt: "permission please",
       settings: {},
       callbacks: {
@@ -273,6 +320,7 @@ describe("WorkBuddy ACP adapter", () => {
     let output = "";
     const handle = startWorkBuddyRun({
       ...f,
+      ...verified,
       prompt: "load-check",
       settings: {},
       previousSessionId: "wb-session-1",
@@ -300,11 +348,12 @@ describe("WorkBuddy ACP adapter", () => {
       onPermissionRejected: () => {},
     };
     await expect(
-      startWorkBuddyRun({ ...f, prompt: "hi", settings: { model: "wb/unknown" }, callbacks }).done,
+      startWorkBuddyRun({ ...f, ...verified, prompt: "hi", settings: { model: "wb/unknown" }, callbacks }).done,
     ).rejects.toMatchObject({ kind: "config" });
     await expect(
       startWorkBuddyRun({
         ...f,
+        ...verified,
         prompt: "hi",
         settings: { reasoningEffort: "xhigh" },
         callbacks,
@@ -317,6 +366,7 @@ describe("WorkBuddy ACP adapter", () => {
     const f = fixture();
     const handle = startWorkBuddyRun({
       ...f,
+      ...verified,
       prompt: "hold",
       settings: {},
       callbacks: {
@@ -331,5 +381,110 @@ describe("WorkBuddy ACP adapter", () => {
     handle.cancel();
     await expect(handle.done).rejects.toMatchObject({ kind: "cancelled" });
     expect(f.calls()).toContain("session/cancel");
+  });
+
+  it("fails prompt execution closed by default without a verified tool boundary", async () => {
+    const f = fixture();
+    await expect(
+      startWorkBuddyRun({ ...f, prompt: "hi", settings: {}, callbacks: noopCallbacks }).done,
+    ).rejects.toMatchObject({ kind: "unavailable" });
+  });
+
+  it("stops a direct tool_call without prior permission as incomplete", async () => {
+    const f = fixture("direct-tool");
+    let output = "";
+    await expect(
+      startWorkBuddyRun({
+        ...f,
+        ...verified,
+        prompt: "go",
+        settings: {},
+        callbacks: { ...noopCallbacks, onText: (t) => (output += t) },
+      }).done,
+    ).rejects.toMatchObject({ kind: "permission" });
+    expect(output).not.toContain("ROGUE_TEXT");
+  });
+
+  it("fails when allow_once is missing/malformed instead of using allow_always", async () => {
+    const f = fixture("malformed-allow");
+    await expect(
+      startWorkBuddyRun({
+        ...f,
+        ...verified,
+        prompt: "permission please",
+        settings: {},
+        callbacks: {
+          ...noopCallbacks,
+          onApprovalRequest: async (request) => ({
+            version: 1 as const,
+            requestId: request.id,
+            decision: "allow_once" as const,
+            decidedAt: new Date().toISOString(),
+          }),
+        },
+      }).done,
+    ).rejects.toMatchObject({ kind: "permission" });
+    expect(f.calls().some((c) => c.includes('"optionId":"always"'))).toBe(false);
+  });
+
+  it("does not default missing or unknown stopReason to end_turn", async () => {
+    for (const mode of ["missing-stop", "unknown-stop"]) {
+      const f = fixture(mode);
+      await expect(
+        startWorkBuddyRun({ ...f, ...verified, prompt: "hi", settings: {}, callbacks: noopCallbacks })
+          .done,
+      ).rejects.toMatchObject({ kind: "protocol" });
+    }
+  });
+
+  it("does not expose updates for a mismatched session", async () => {
+    const f = fixture("early-update");
+    let output = "";
+    const handle = startWorkBuddyRun({
+      ...f,
+      ...verified,
+      prompt: "hi",
+      settings: {},
+      callbacks: { ...noopCallbacks, onText: (t) => (output += t) },
+    });
+    await handle.done;
+    expect(output).toBe("reply:hello");
+    expect(output).not.toContain("WRONG_SESSION");
+  });
+
+  it("does not show legacy-only model IDs as selectable and preserves max tier", () => {
+    const legacy = workBuddyCatalogFromSession({
+      models: {
+        currentModelId: "wb/legacy",
+        availableModels: [{ modelId: "wb/legacy", name: "Legacy" }],
+      },
+    });
+    expect(legacy.models).toEqual([]);
+    expect(legacy.message).toContain("不可选");
+    const catalog = workBuddyCatalogFromSession({
+      configOptions: [
+        {
+          id: "model",
+          category: "model",
+          type: "select",
+          currentValue: "wb/default",
+          options: [{ value: "wb/default", name: "WB" }],
+        },
+        {
+          id: "thought_level",
+          category: "thought_level",
+          type: "select",
+          currentValue: "max",
+          options: [
+            { value: "auto", name: "Auto" },
+            { value: "max", name: "Max" },
+          ],
+        },
+      ],
+      models: { availableModels: [{ modelId: "wb/legacy", name: "Legacy" }] },
+    });
+    expect(catalog.models).toMatchObject([
+      { id: "wb/default", reasoningEfforts: ["auto", "max"], defaultReasoningEffort: "max" },
+    ]);
   });
 });

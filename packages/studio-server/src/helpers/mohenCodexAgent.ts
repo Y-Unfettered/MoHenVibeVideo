@@ -313,7 +313,7 @@ export function createMohenCodexAgent({
             (r.sessionId !== undefined &&
               (typeof r.sessionId !== "string" ||
                 !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(r.sessionId))) ||
-            !validModelSettings(r) ||
+            !validModelSettings(r, r.provider ?? "codex") ||
             !validAgentTrace(r),
         )
       )
@@ -498,7 +498,7 @@ export function createMohenCodexAgent({
       JSON.stringify(request.context).length > 120000
     )
       throw new AgentFailure(400, "请求无效或上下文太长。");
-    if (!validModelSettings(request)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
+    if (!validModelSettings(request, provider)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
     const scope = scopeFor(project),
       data = load(scope);
     const existing = data.runs.find((r) => r.id === request.id);
