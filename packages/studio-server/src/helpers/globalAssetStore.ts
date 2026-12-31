@@ -14,7 +14,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createFileAtomically } from "@hyperframes/core/atomic-file";
+import { createFileAtomically, replaceFileAtomically } from "@hyperframes/core/atomic-file";
 import {
   isLinkFreeWithinProject,
   isPrivateProjectPath,
@@ -24,6 +24,17 @@ import {
 } from "./safePath.js";
 import { savesUnderItsOwnName, uploadedFileName } from "./uploadedFileName.js";
 import { MAX_GLOBAL_ASSET_BYTES, validGlobalAsset } from "./globalAssetValidation.js";
+import {
+  formatFacts,
+  globalAssetFormat,
+  hasCachedMediaProbe,
+  mediaContainerMatches,
+  MediaProbeUnavailable,
+  needsMediaProbe,
+  verifiedMediaFacts,
+  type GlobalMediaFacts,
+  type GlobalAssetFormat,
+} from "./globalMediaFormats.js";
 
 export interface PublicGlobalAsset {
   id: string;
@@ -34,8 +45,13 @@ export interface PublicGlobalAsset {
   name?: string;
   source?: string;
   available?: boolean;
+  verificationPending?: true;
   previewUrl?: string;
   managed?: boolean;
+  favorite: boolean;
+  tags: string[];
+  mimeType?: string;
+  durationSeconds?: number;
 }
 
 export class GlobalAssetError extends Error {
@@ -57,7 +73,7 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const contentSha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const idFor = (sha: string) => `sha256-${sha}`;
 const errorCode = (err: unknown) => (err as NodeJS.ErrnoException)?.code;
-const format = (name: string) => (extname(name).toLowerCase() === ".svg" ? "svg" : "png");
+const format = globalAssetFormat;
 const previewUrl = (id: string) => `/api/assets/global/${encodeURIComponent(id)}/preview`;
 
 export function globalAssetHome(): string {
@@ -80,25 +96,50 @@ export function validGlobalName(name: string): boolean {
     !hasControl(name) &&
     savesUnderItsOwnName(name, "win32") &&
     Buffer.byteLength(name) <= 200 &&
-    /\.(png|svg)$/i.test(name)
+    format(name) !== null
   );
 }
 
 function checkedName(name: string): string {
   if (!validGlobalName(name))
-    throw new GlobalAssetError("Only portable PNG and SVG filenames are supported", 415);
+    throw new GlobalAssetError(
+      "Only portable PNG/SVG/JPEG/WebP/MP4/WebM/MP3/WAV filenames are supported",
+      415,
+    );
   return name;
 }
 
-export function prepareGlobalAsset(name: string, bytes: Buffer) {
+export async function prepareGlobalAsset(name: string, bytes: Buffer) {
   checkedName(name);
   if (bytes.length > MAX_GLOBAL_ASSET_BYTES)
     throw new GlobalAssetError("Asset exceeds 32 MiB", 413);
-  if (!validGlobalAsset(name, bytes))
-    throw new GlobalAssetError("Invalid or unsafe PNG/SVG asset", 415);
-  return { name, bytes, sha: contentSha(bytes) };
+  const kind = format(name)!;
+  const sha = contentSha(bytes);
+  let facts: GlobalMediaFacts | null;
+  if (!needsMediaProbe(kind)) {
+    facts = validGlobalAsset(name, bytes) ? formatFacts(kind) : null;
+  } else {
+    try {
+      facts = await verifiedMediaFacts(kind, sha, bytes);
+    } catch (error) {
+      if (error instanceof MediaProbeUnavailable) throw new GlobalAssetError(error.message, 503);
+      throw error;
+    }
+  }
+  if (!facts) {
+    const codec =
+      kind === "mp4"
+        ? " (H.264/AAC required)"
+        : kind === "webm"
+          ? " (VP8/VP9 and optional Opus/Vorbis required)"
+          : kind === "wav"
+            ? " (PCM16 required)"
+            : "";
+    throw new GlobalAssetError(`Invalid, unsafe or unsupported media asset${codec}`, 415);
+  }
+  return { name, bytes, sha, facts };
 }
-export type PreparedGlobalAsset = ReturnType<typeof prepareGlobalAsset>;
+export type PreparedGlobalAsset = Awaited<ReturnType<typeof prepareGlobalAsset>>;
 
 function pathInside(root: string, path: string): boolean {
   const rel = relative(root, path);
@@ -154,9 +195,136 @@ async function safeBytes(root: string, file: string, max: number): Promise<Buffe
   }
 }
 
+const MAX_TAGS = 20;
+const MAX_TAG_LENGTH = 40;
+interface AssetPreferences {
+  favorite: boolean;
+  tags: string[];
+}
+type MetadataPatch = Partial<AssetPreferences>;
+const defaults = (): AssetPreferences => ({ favorite: false, tags: [] });
+const preferenceKey = (id: string) => contentSha(Buffer.from(id));
+const preferenceDir = (root: string, create = false) =>
+  directory(root, join(root, "metadata"), create);
+const preferenceFile = (dir: string, id: string) => join(dir, `${preferenceKey(id)}.json`);
+
+function normalizedTags(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > MAX_TAGS * 2)
+    throw new GlobalAssetError("Invalid tags");
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  for (const valueTag of value) {
+    if (typeof valueTag !== "string") throw new GlobalAssetError("Tags must be strings");
+    const tag = valueTag.trim();
+    if (!tag || hasControl(tag) || [...tag].length > MAX_TAG_LENGTH || Buffer.byteLength(tag) > 160)
+      throw new GlobalAssetError("Tags must be 1–40 characters without control characters");
+    const key = tag.normalize("NFKC").toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      tags.push(tag);
+    }
+  }
+  if (tags.length > MAX_TAGS) throw new GlobalAssetError("Maximum 20 distinct tags");
+  return tags;
+}
+
+export function validateMetadataPatch(value: unknown): MetadataPatch {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new GlobalAssetError("Invalid metadata body");
+  const fields = Object.keys(value);
+  const raw = value as Record<string, unknown>;
+  if (!fields.length || fields.some((field) => field !== "favorite" && field !== "tags"))
+    throw new GlobalAssetError("Only favorite and tags may be updated");
+  const patch: MetadataPatch = {};
+  if ("favorite" in raw) {
+    if (typeof raw.favorite !== "boolean") throw new GlobalAssetError("favorite must be boolean");
+    patch.favorite = raw.favorite;
+  }
+  if ("tags" in raw) patch.tags = normalizedTags(raw.tags);
+  return patch;
+}
+
+async function readPreferences(
+  root: string | null,
+  id: string,
+  strict = false,
+): Promise<AssetPreferences> {
+  if (!root) return defaults();
+  const dir = preferenceDir(root);
+  if (!dir) {
+    if (strict && statAt(join(root, "metadata")))
+      throw new GlobalAssetError("Unsafe asset metadata", 409);
+    return defaults();
+  }
+  const file = preferenceFile(dir, id);
+  if (!statAt(file)) return defaults();
+  const raw = await safeBytes(root, file, MAX_METADATA_BYTES);
+  try {
+    const entry = raw && JSON.parse(raw.toString("utf8"));
+    if (!entry || entry.id !== id || typeof entry.favorite !== "boolean")
+      throw new Error("invalid");
+    return { favorite: entry.favorite, tags: normalizedTags(entry.tags) };
+  } catch {
+    if (strict) throw new GlobalAssetError("Asset metadata is unsafe or corrupt", 409);
+    return defaults();
+  }
+}
+
+const metadataWrites = new Map<string, Promise<unknown>>();
+export async function updateGlobalAssetMetadata(
+  home: string,
+  id: string,
+  patch: MetadataPatch,
+): Promise<PublicGlobalAsset> {
+  // Check identity against the actual library, not the requested path or a
+  // sidecar name. Unavailable legacy rows may still have their labels edited.
+  const current = await getGlobalAsset(home, id);
+  if (!current) throw new GlobalAssetError("Global asset not found", 404);
+  const root = ownedRoot(home, true);
+  if (!root) throw new GlobalAssetError("Global asset storage unavailable or unsafe", 503);
+  const key = join(root, preferenceKey(id));
+  const previous = metadataWrites.get(key) ?? Promise.resolve();
+  const run = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const dir = preferenceDir(root, true);
+      if (!dir) throw new GlobalAssetError("Unsafe asset metadata directory", 409);
+      const prefs = { ...(await readPreferences(root, id, true)), ...patch };
+      if (!preferenceDir(root)) throw new GlobalAssetError("Unsafe asset metadata directory", 409);
+      replaceFileAtomically(preferenceFile(dir, id), JSON.stringify({ id, ...prefs }), 0o600);
+      return { ...current.asset, ...prefs };
+    });
+  metadataWrites.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (metadataWrites.get(key) === run) metadataWrites.delete(key);
+  }
+}
+
 interface ManagedRecord {
   name: string;
   sha: string;
+  verifiedMedia?: { version: 1; facts: GlobalMediaFacts };
+}
+
+function storedFacts(record: ManagedRecord, kind: GlobalAssetFormat): GlobalMediaFacts | null {
+  const facts = formatFacts(kind);
+  if (!needsMediaProbe(kind)) return facts;
+  const proof = record.verifiedMedia;
+  if (
+    proof?.version !== 1 ||
+    proof.facts?.type !== facts.type ||
+    proof.facts?.mimeType !== facts.mimeType
+  )
+    return null;
+  const duration = proof.facts.durationSeconds;
+  return {
+    ...facts,
+    ...(typeof duration === "number" && Number.isFinite(duration) && duration > 0
+      ? { durationSeconds: duration }
+      : {}),
+  };
 }
 
 async function readManaged(
@@ -183,11 +351,22 @@ async function readManaged(
     join(dir, `content.${format(entry.name)}`),
     MAX_GLOBAL_ASSET_BYTES,
   );
+  const kind = format(entry.name)!;
+  const facts = storedFacts(entry, kind);
   const valid =
-    bytes && contentSha(bytes) === sha && validGlobalAsset(entry.name, bytes) ? bytes : null;
+    bytes &&
+    facts &&
+    contentSha(bytes) === sha &&
+    (needsMediaProbe(kind)
+      ? mediaContainerMatches(kind, bytes)
+      : validGlobalAsset(entry.name, bytes))
+      ? bytes
+      : null;
   const asset: PublicGlobalAsset = {
     id,
-    type: "image",
+    type: formatFacts(kind).type,
+    ...(valid && facts ? facts : {}),
+    ...(await readPreferences(root, id)),
     sha,
     name: entry.name,
     source: "managed",
@@ -218,7 +397,13 @@ export async function saveManaged(
       });
       writeFileSync(
         join(staging, "asset.json"),
-        JSON.stringify({ sha: prepared.sha, name: prepared.name }),
+        JSON.stringify({
+          sha: prepared.sha,
+          name: prepared.name,
+          ...(needsMediaProbe(format(prepared.name)!)
+            ? { verifiedMedia: { version: 1, facts: prepared.facts } }
+            : {}),
+        }),
         { flag: "wx", mode: 0o600 },
       );
       // Same filesystem, complete non-empty entry. Concurrent publishers of
@@ -278,6 +463,8 @@ async function legacyRecords(
   const manifest = await safeBytes(root, join(root, "manifest.jsonl"), LEGACY_MAX_BYTES);
   if (!manifest) return [];
   const result: Array<{ asset: PublicGlobalAsset; bytes: Buffer | null }> = [];
+  const prefsRoot = ownedRoot(home);
+  let coldBudget = 4;
   const used = new Set<string>();
   for (const row of legacyRows(manifest.toString("utf8"))) {
     const oldId = safeText(row.id);
@@ -299,6 +486,8 @@ async function legacyRecords(
     used.add(id);
     if (wantedId && id !== wantedId) continue;
     let bytes: Buffer | null = null;
+    let facts: GlobalMediaFacts | null = null;
+    let verificationPending = false;
     if (name && validGlobalName(name) && sha && SHA.test(sha) && legacyPath) {
       // Legacy cache paths are never trusted as request parameters, and they
       // must stay in the user's cache with no symlink/hardlink escape.
@@ -309,13 +498,30 @@ async function legacyRecords(
           !nativeEntry || !!(await safeBytes(root, join(dirname(candidate), ".hf-complete"), 1024));
         if (complete) {
           const raw = await safeBytes(root, candidate, MAX_GLOBAL_ASSET_BYTES);
-          if (
-            raw &&
-            contentSha(raw) === sha &&
-            format(name) === format(candidate) &&
-            validGlobalAsset(name, raw)
-          )
-            bytes = raw;
+          const kind = format(name)!;
+          if (raw && contentSha(raw) === sha && kind === format(candidate)) {
+            if (!needsMediaProbe(kind)) {
+              if (validGlobalAsset(name, raw)) {
+                bytes = raw;
+                facts = formatFacts(kind);
+              }
+            } else if (mediaContainerMatches(kind, raw)) {
+              const cached = hasCachedMediaProbe(kind, sha);
+              if (!wantedId && !cached && coldBudget <= 0) {
+                // The file and digest are valid but its decoder validation is
+                // deferred. Never expose its preview/adoption as verified yet.
+                verificationPending = true;
+              } else {
+                if (!wantedId && !cached) coldBudget--;
+                try {
+                  facts = await verifiedMediaFacts(kind, sha, raw);
+                } catch {
+                  facts = null;
+                }
+                if (facts) bytes = raw;
+              }
+            }
+          }
         }
       }
     }
@@ -323,6 +529,8 @@ async function legacyRecords(
       asset: {
         id,
         type,
+        ...(facts ?? {}),
+        ...(await readPreferences(prefsRoot, id)),
         ...(description !== undefined ? { description } : {}),
         ...(entity !== undefined ? { entity } : {}),
         ...(sha && /^[a-zA-Z0-9_-]{1,128}$/.test(sha) ? { sha } : {}),
@@ -330,6 +538,7 @@ async function legacyRecords(
         source: "legacy",
         managed: false,
         available: bytes !== null,
+        ...(verificationPending ? { verificationPending: true as const } : {}),
         ...(bytes ? { previewUrl: previewUrl(id) } : {}),
       },
       bytes: wantedId ? bytes : null,

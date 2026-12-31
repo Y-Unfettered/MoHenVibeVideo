@@ -86,7 +86,7 @@ export interface MediaColorMetadata {
 export interface MediaMetadata {
   kind: "video" | "image" | "audio" | "unknown";
   color: MediaColorMetadata;
-  /** Video audio stream ffmpeg can decode, when probed. Absent means the drop path stays muted. */
+  /** Decodable audio stream within a video/audio file, when probed. */
   hasAudio?: boolean;
   audioStream?: number;
   /** Video stream carries alpha (pix_fmt or the VP8/VP9 alpha_mode tag). */
@@ -310,14 +310,16 @@ function metadataFromProbe(kind: MediaMetadata["kind"], parsed: ProbeOutput): Me
   });
   const metadata: MediaMetadata = {
     kind,
-    color: classifyMediaColor(stream),
+    color: classifyMediaColor(kind === "audio" ? null : stream),
     streams: (parsed.streams ?? []).slice(0, STREAM_SUMMARY_MAX).map(summarizeStream),
   };
-  if (kind === "video") {
+  if (kind === "video" || kind === "audio") {
     Object.assign(metadata, audioOf(parsed.streams ?? []));
-    metadata.hasAlpha = stream !== undefined && videoStreamHasAlpha(stream);
     const duration = Number(parsed.format?.duration);
     if (Number.isFinite(duration) && duration > 0) metadata.durationSeconds = duration;
+  }
+  if (kind === "video") {
+    metadata.hasAlpha = stream !== undefined && videoStreamHasAlpha(stream);
     metadata.source = sourceFactsOf(stream, parsed.format?.bit_rate);
   }
   return metadata;
@@ -376,7 +378,7 @@ export async function probeMediaMetadata(
   head?: Buffer,
 ): Promise<MediaMetadata> {
   const kind = inferKindFromPath(filePath);
-  if (kind === "audio" || kind === "unknown") {
+  if (kind === "unknown") {
     return { kind, color: classifyMediaColor(null) };
   }
   if (head !== undefined ? startsAsMediaPlaylist(head) : await readsAsMediaPlaylist(filePath)) {

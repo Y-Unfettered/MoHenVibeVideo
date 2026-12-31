@@ -130,14 +130,45 @@ describe("probeMediaMetadata", () => {
       stderr: "",
     }));
     expect(silent).toMatchObject({ kind: "video", hasAudio: false });
+  });
 
-    // An audio file is not a video; the flag is a video question only.
-    const audioFile = await probeMediaMetadata("/tmp/music.wav", () => ({
+  it.each([
+    ["wav", "pcm_s16le"],
+    ["mp3", "mp3"],
+  ])(
+    "probes the actual duration and decodable stream of a %s audio file without assigning video color information",
+    async (ext, codec) => {
+      const runner = vi.fn(() => ({
+        status: 0,
+        stdout: JSON.stringify({
+          streams: [{ codec_type: "audio", codec_name: codec }],
+          format: { duration: "2.375" },
+        }),
+        stderr: "",
+      }));
+      const audioFile = await probeMediaMetadata(`/tmp/tone.${ext}`, runner);
+      expect(runner).toHaveBeenCalledOnce();
+      expect(audioFile).toMatchObject({
+        kind: "audio",
+        durationSeconds: 2.375,
+        hasAudio: true,
+        audioStream: 0,
+        color: { dynamicRange: "unknown", isHdr: false },
+      });
+      expect(audioFile).not.toHaveProperty("source");
+      expect(audioFile).not.toHaveProperty("hasAlpha");
+    },
+  );
+
+  it("reports no decodable audio stream rather than fabricating a duration", async () => {
+    const audioFile = await probeMediaMetadata("/tmp/invalid.wav", () => ({
       status: 0,
-      stdout: "{}",
+      stdout: JSON.stringify({ streams: [{ codec_type: "audio" }], format: { duration: "N/A" } }),
       stderr: "",
     }));
-    expect(audioFile).not.toHaveProperty("hasAudio");
+    expect(audioFile).toMatchObject({ kind: "audio", hasAudio: false });
+    expect(audioFile).not.toHaveProperty("durationSeconds");
+    expect(audioFile).not.toHaveProperty("audioStream");
   });
 
   it("reads a flac file as audio", async () => {
