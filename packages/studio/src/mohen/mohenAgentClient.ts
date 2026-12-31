@@ -165,6 +165,23 @@ export function providerSendGate(
   return { allowed: true };
 }
 /**
+ * How a provider's state may be presented. A WorkBuddy entry that is
+ * authenticated ("ready") but whose execution isolation is unverified must
+ * never read as connected/usable: it is labelled not-yet-sendable and its
+ * ready dot stays off, even though discovery (catalog) may still show.
+ */
+export function providerStatusDisplay(
+  provider: AgentProviderId,
+  status: AgentStatus | null,
+): { label: string; shortLabel: string; sendable: boolean } {
+  if (!status) return { label: "检测中", shortLabel: "检测中", sendable: false };
+  const sendable = providerSendGate(provider, status).allowed;
+  if (provider === "workbuddy" && status.state === "ready" && !sendable)
+    return { label: "已认证 · 暂不可发送", shortLabel: "不可发送", sendable };
+  const label = agentStatusLabels[status.state];
+  return { label, shortLabel: label, sendable };
+}
+/**
  * The effort actually sent with a run: only a tier the selected model's
  * real catalog entry lists. Without a catalog entry, Codex keeps its known
  * fallback tiers and WorkBuddy sends no tier (its tiers are unknown until
@@ -487,38 +504,83 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
   }, [refresh]);
   const runs = snapshot.key === key ? snapshot.runs : [];
   // Pending per-item approvals for the currently running run in this exact
-  // project/chat. Tagged by binding so a previous run's approvals can never
-  // surface (or be decided) under a new run. No decision = backend rejects
-  // on expiry; an old server without the route simply yields none.
-  const activeRun = runs.find((run) => runningAgentRun(run));
-  const approvalKey = activeRun ? key + "\0" + activeRun.id : "";
+  // project/chat. Polling is keyed by the stable project/chat/run IDs only:
+  // runs refresh replaces run objects every poll, and keying effects or
+  // callbacks on those objects would restart the approval poll (and let
+  // overlapping responses race) on every refresh. Tagged by binding so a
+  // previous run's approvals can never surface (or be decided) under a new
+  // run. No decision = backend rejects on expiry; an old server without
+  // the route simply yields none.
+  const activeRunId = runs.find((run) => runningAgentRun(run))?.id ?? "";
+  const approvalKey = activeRunId ? key + "\0" + activeRunId : "";
   const [approvalState, setApprovalState] = useState<{
     key: string;
     approvals: AgentApprovalRequest[];
   }>({ key: "", approvals: [] });
+  const approvalKeyRef = useRef(approvalKey);
+  approvalKeyRef.current = approvalKey;
+  const approvalSeq = useRef(0);
+  // Approvals already decided in this binding: a poll issued before the
+  // decision may still resolve afterwards carrying the handled card, and
+  // it must not reappear.
+  const decidedApprovals = useRef(new Set<string>());
   const refreshApprovals = useCallback(async () => {
-    if (!activeRun) return;
+    if (!activeRunId) return;
     const bindingKey = approvalKey;
+    const seq = ++approvalSeq.current;
+    const current = () =>
+      mounted.current && approvalSeq.current === seq && approvalKeyRef.current === bindingKey;
     try {
-      const approvals = await fetchAgentApprovals(project, chat, activeRun.id);
-      if (mounted.current) setApprovalState({ key: bindingKey, approvals });
+      const approvals = await fetchAgentApprovals(project, chat, activeRunId);
+      if (current())
+        setApprovalState({
+          key: bindingKey,
+          approvals: approvals.filter(
+            (approval) => !decidedApprovals.current.has(bindingKey + "\0" + approval.id),
+          ),
+        });
     } catch {
-      if (mounted.current) setApprovalState({ key: bindingKey, approvals: [] });
+      if (current()) setApprovalState({ key: bindingKey, approvals: [] });
     }
-  }, [project, chat, activeRun, approvalKey]);
+  }, [project, chat, activeRunId, approvalKey]);
   useEffect(() => {
-    if (!activeRun) return;
+    if (!activeRunId) return;
     void refreshApprovals();
     const timer = setInterval(() => void refreshApprovals(), 800);
     return () => clearInterval(timer);
-  }, [activeRun, refreshApprovals]);
+  }, [activeRunId, refreshApprovals]);
   const decideApproval = useCallback(
     async (approvalId: string, decision: AgentApprovalDecision) => {
-      if (!activeRun) throw new Error("当前没有运行中的任务，审批已失效。");
-      await decideAgentApproval(project, chat, activeRun.id, approvalId, decision);
+      // Re-verify against the live binding, not the render that created
+      // this callback: the card must still be pending for the currently
+      // active run in this project/chat.
+      const bindingKey = approvalKeyRef.current;
+      const pending =
+        bindingKey === approvalKey &&
+        approvalState.key === bindingKey &&
+        approvalState.approvals.some(
+          (approval) => approval.id === approvalId && approval.binding.runId === activeRunId,
+        );
+      if (!activeRunId || !pending)
+        throw new Error("当前审批已失效或不属于正在运行的任务，请刷新后重试。");
+      decidedApprovals.current.add(bindingKey + "\0" + approvalId);
+      // Invalidate any poll already in flight so its pre-decision snapshot
+      // cannot restore the handled card; the refresh below re-reads.
+      approvalSeq.current++;
+      setApprovalState((prev) =>
+        prev.key === bindingKey
+          ? { key: bindingKey, approvals: prev.approvals.filter((a) => a.id !== approvalId) }
+          : prev,
+      );
+      try {
+        await decideAgentApproval(project, chat, activeRunId, approvalId, decision);
+      } catch (e) {
+        decidedApprovals.current.delete(bindingKey + "\0" + approvalId);
+        throw e;
+      }
       await refreshApprovals();
     },
-    [project, chat, activeRun, refreshApprovals],
+    [project, chat, activeRunId, approvalKey, approvalState, refreshApprovals],
   );
   return {
     providers,

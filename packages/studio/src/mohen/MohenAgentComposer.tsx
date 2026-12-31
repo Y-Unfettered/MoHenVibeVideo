@@ -16,8 +16,8 @@ import {
 } from "@phosphor-icons/react";
 import {
   agentProviderLabels,
-  agentStatusLabels,
   codexFallbackEfforts,
+  providerStatusDisplay,
   validAgentModelId,
   type AgentProvider,
   type AgentProviderId,
@@ -290,9 +290,19 @@ export function MohenAgentComposer(props: Props) {
   const providerLabel = agentProviderLabels[provider];
   const providerStatus = (id: AgentProviderId): AgentStatus | null => {
     const item = props.providers?.find((entry) => entry.id === id);
-    if (item) return { state: item.state, message: item.message };
+    // Keep executionIsolation: dropping it made an authenticated but
+    // isolation-unverified WorkBuddy look plain "ready"/usable in lists.
+    if (item)
+      return {
+        state: item.state,
+        message: item.message,
+        ...(item.executionIsolation !== undefined
+          ? { executionIsolation: item.executionIsolation }
+          : {}),
+      };
     return id === provider ? status : null;
   };
+  const sendable = providerStatusDisplay(provider, status).sendable;
   function chooseProvider(id: AgentProviderId) {
     if (busy || id === provider) return;
     update({ ...prefs, provider: id, model: "", effort: "default" });
@@ -451,6 +461,7 @@ export function MohenAgentComposer(props: Props) {
                 <div className="mh-agent-settings-card" role="group" aria-label="选择 Agent">
                   {(["codex", "workbuddy"] as AgentProviderId[]).map((id) => {
                     const itemStatus = providerStatus(id);
+                    const display = providerStatusDisplay(id, itemStatus);
                     return (
                       <button
                         key={id}
@@ -462,16 +473,11 @@ export function MohenAgentComposer(props: Props) {
                       >
                         <div>
                           <strong>
-                            <i
-                              className="mh-agent-dot"
-                              data-ready={itemStatus?.state === "ready"}
-                            />{" "}
+                            <i className="mh-agent-dot" data-ready={display.sendable} />{" "}
                             {agentProviderLabels[id]}
                           </strong>
                           <small>
-                            {itemStatus
-                              ? `${agentStatusLabels[itemStatus.state]} · ${itemStatus.message}`
-                              : "正在检测…"}
+                            {itemStatus ? `${display.label} · ${itemStatus.message}` : "正在检测…"}
                           </small>
                         </div>
                         {provider === id && <Check size={16} />}
@@ -483,11 +489,11 @@ export function MohenAgentComposer(props: Props) {
                   <div className="mh-agent-setting-row">
                     <div>
                       <b>
-                        <i className="mh-agent-dot" data-ready={ready} /> {providerLabel}
+                        <i className="mh-agent-dot" data-ready={sendable} /> {providerLabel}
                       </b>
                       <small>
                         {status
-                          ? `${agentStatusLabels[status.state]} · ${status.message}`
+                          ? `${providerStatusDisplay(provider, status).label} · ${status.message}`
                           : "正在检测…"}
                       </small>
                     </div>
@@ -577,9 +583,11 @@ export function MohenAgentComposer(props: Props) {
                 <p className="mh-agent-catalog-note">
                   {provider === "workbuddy" && props.sendBlockedReason
                     ? props.sendBlockedReason
-                    : providerStatus("workbuddy")?.state === "ready"
+                    : providerStatusDisplay("workbuddy", providerStatus("workbuddy")).sendable
                       ? "WorkBuddy 已连接，可在上方切换使用；也可复制请求手动交接。"
-                      : "WorkBuddy 尚未直接连接时，可在“手动交接”复制请求粘贴给它；直接连接需官方 CodeBuddy CLI 的 ACP 登录，不复用桌面登录凭据。"}
+                      : providerStatus("workbuddy")?.state === "ready"
+                        ? "WorkBuddy 已认证，但执行隔离尚未确认，暂不可发送；可复制请求手动交接。"
+                        : "WorkBuddy 尚未直接连接时，可在“手动交接”复制请求粘贴给它；直接连接需官方 CodeBuddy CLI 的 ACP 登录，不复用桌面登录凭据。"}
                 </p>
               </>
             )}
@@ -676,7 +684,7 @@ export function MohenAgentComposer(props: Props) {
           disabled={busy}
           onClick={() => setMenu(menu === "model" || menu === "models" ? null : "model")}
         >
-          <i className="mh-agent-dot" data-ready={ready} />
+          <i className="mh-agent-dot" data-ready={sendable} />
           <span>
             {providerLabel} · {selectedModel}
           </span>
@@ -739,7 +747,7 @@ export function MohenAgentComposer(props: Props) {
             <>
               <div className="mh-agent-pop-header">
                 <b>
-                  <i className="mh-agent-dot" data-ready={ready} /> {selectedModel}
+                  <i className="mh-agent-dot" data-ready={sendable} /> {selectedModel}
                 </b>
                 <button onClick={() => setMenu("models")}>
                   切换模型 <CaretRight size={12} />
@@ -797,6 +805,7 @@ export function MohenAgentComposer(props: Props) {
                 <aside>
                   {(["codex", "workbuddy"] as AgentProviderId[]).map((id) => {
                     const itemStatus = providerStatus(id);
+                    const display = providerStatusDisplay(id, itemStatus);
                     const label =
                       props.providers?.find((entry) => entry.id === id)?.label ??
                       agentProviderLabels[id];
@@ -809,9 +818,8 @@ export function MohenAgentComposer(props: Props) {
                         title={itemStatus?.message}
                         onClick={() => chooseProvider(id)}
                       >
-                        <i className="mh-agent-dot" data-ready={itemStatus?.state === "ready"} />{" "}
-                        {label}{" "}
-                        <small>{itemStatus ? agentStatusLabels[itemStatus.state] : "检测中"}</small>
+                        <i className="mh-agent-dot" data-ready={display.sendable} /> {label}{" "}
+                        <small>{itemStatus ? display.shortLabel : "检测中"}</small>
                       </button>
                     );
                   })}
@@ -854,9 +862,9 @@ export function MohenAgentComposer(props: Props) {
                       ? props.sendBlockedReason
                         ? "来自本机 CLI 的发现目录；当前仅可查看，暂不可发送。"
                         : "来自本机 CLI 目录，实际账户可用性以发送结果为准。"
-                      : ready
+                      : sendable
                         ? "未取得模型目录，可使用本机默认或自定义 ID。"
-                        : `${providerLabel} ${status ? agentStatusLabels[status.state] : "检测中"}，连接后显示真实模型。`}
+                        : `${providerLabel} ${providerStatusDisplay(provider, status).label}，暂无模型目录。`}
                   </div>
                   <button className="mh-agent-option" onClick={() => openSettings("agents")}>
                     <strong>自定义模型 ID</strong>

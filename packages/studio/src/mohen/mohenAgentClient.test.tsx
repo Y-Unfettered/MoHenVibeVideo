@@ -8,6 +8,7 @@ import {
   parseAgentApprovals,
   parseAgentProviders,
   providerSendGate,
+  providerStatusDisplay,
   resolveProviderCatalog,
   resolveProviderStatus,
   resolveSendEffort,
@@ -188,5 +189,153 @@ describe("V15-002 review fixes", () => {
     expect(approvableApproval({ ...parsed[0], risk: "high" }, now)).toBe(false);
     expect(approvableApproval({ ...parsed[0], deniedReason: "shell_or_network" }, now)).toBe(false);
     expect(approvableApproval(parsed[0], Date.parse("2026-12-31T14:02:00.000Z"))).toBe(false);
+  });
+});
+
+describe("provider status display", () => {
+  it("labels ready-but-unverified WorkBuddy as not sendable, verified as connected", () => {
+    expect(providerStatusDisplay("workbuddy", { state: "ready", message: "已认证" })).toEqual({
+      label: "已认证 · 暂不可发送",
+      shortLabel: "不可发送",
+      sendable: false,
+    });
+    expect(
+      providerStatusDisplay("workbuddy", {
+        state: "ready",
+        message: "已认证",
+        executionIsolation: false,
+      }).sendable,
+    ).toBe(false);
+    expect(
+      providerStatusDisplay("workbuddy", {
+        state: "ready",
+        message: "已认证",
+        executionIsolation: "verified",
+      }),
+    ).toEqual({ label: "已连接", shortLabel: "已连接", sendable: true });
+    expect(providerStatusDisplay("codex", { state: "ready", message: "已登录" })).toEqual({
+      label: "已连接",
+      shortLabel: "已连接",
+      sendable: true,
+    });
+    expect(providerStatusDisplay("workbuddy", null)).toEqual({
+      label: "检测中",
+      shortLabel: "检测中",
+      sendable: false,
+    });
+  });
+});
+
+describe("useMohenAgent approval polling guards", () => {
+  it("does not resurrect a decided approval from a stale poll, and re-checks binding on decide", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const approvalGets: Array<(value: unknown) => void> = [];
+    let decisionPosts = 0;
+    const approval = {
+      version: 1,
+      id: "a1",
+      provider: "workbuddy",
+      tool: { title: "编辑文件", kind: "edit" },
+      path: "index.html",
+      outsideProject: false,
+      risk: "medium",
+      binding: { projectId: "demo", chatId: "main", runId: "r1" },
+      singleUse: true,
+      createdAt: new Date(Date.now() - 1000).toISOString(),
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    };
+    const json = (value: unknown) =>
+      Promise.resolve(new Response(JSON.stringify(value), { status: 200 }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string) => {
+        const url = String(input);
+        if (url.includes("/decision")) {
+          decisionPosts++;
+          return json({});
+        }
+        if (url.endsWith("/approvals"))
+          return new Promise<Response>((resolve) =>
+            approvalGets.push((value) =>
+              resolve(new Response(JSON.stringify(value), { status: 200 })),
+            ),
+          );
+        if (url.includes("/projects/"))
+          return json({
+            runs: [
+              {
+                id: "r1",
+                chatId: "main",
+                provider: "workbuddy",
+                instruction: "x",
+                createdAt: approval.createdAt,
+                state: "running",
+                output: "",
+                activity: "",
+                trace: [],
+              },
+            ],
+          });
+        if (url.includes("/providers"))
+          return json({
+            providers: [{ id: "workbuddy", label: "WorkBuddy", state: "ready", message: "已认证" }],
+          });
+        if (url.includes("/models")) return json({ source: "workbuddy", models: [] });
+        return json({ state: "ready", message: "已认证" });
+      }),
+    );
+    function Probe({ chat }: { chat: string }) {
+      const agent = useMohenAgent("demo", chat, "workbuddy");
+      return (
+        <div>
+          <output>{agent.approvals.map((a) => a.id).join(",") || "none"}</output>
+          <button onClick={() => void agent.refreshApprovals()}>refresh</button>
+          <button
+            onClick={() =>
+              void agent.decideApproval("a1", "allow_once").catch(() => {
+                host.dataset.error = "rejected";
+              })
+            }
+          >
+            decide
+          </button>
+        </div>
+      );
+    }
+    const button = (label: string) =>
+      [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label);
+    try {
+      act(() => root.render(<Probe chat="main" />));
+      await act(async () => {});
+      expect(approvalGets.length).toBeGreaterThanOrEqual(1);
+      await act(async () => approvalGets[0]({ approvals: [approval] }));
+      expect(host.querySelector("output")?.textContent).toBe("a1");
+      // A second poll goes in flight, then the user decides; the refresh
+      // after the decision resolves empty, and only then does the stale
+      // pre-decision poll land carrying the handled card.
+      act(() => button("refresh")?.click());
+      const stale = approvalGets[approvalGets.length - 1];
+      await act(async () => button("decide")?.click());
+      expect(decisionPosts).toBe(1);
+      const afterDecision = approvalGets[approvalGets.length - 1];
+      await act(async () => afterDecision({ approvals: [] }));
+      expect(host.querySelector("output")?.textContent).toBe("none");
+      await act(async () => stale({ approvals: [approval] }));
+      expect(host.querySelector("output")?.textContent).toBe("none");
+      // Switching chat: the old card is not pending here, so decide is
+      // rejected locally and no decision request is sent.
+      act(() => root.render(<Probe chat="other" />));
+      await act(async () => {});
+      expect(host.querySelector("output")?.textContent).toBe("none");
+      await act(async () => button("decide")?.click());
+      expect(host.dataset.error).toBe("rejected");
+      expect(decisionPosts).toBe(1);
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+      vi.unstubAllGlobals();
+    }
   });
 });

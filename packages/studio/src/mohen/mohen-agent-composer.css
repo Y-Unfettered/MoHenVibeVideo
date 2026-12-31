@@ -246,7 +246,7 @@
 }
 .mh-agent-picker-grid {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 136px minmax(0, 1fr);
   gap: 8px;
 }
 .mh-agent-picker-grid aside {
@@ -257,6 +257,8 @@
   gap: 3px;
 }
 .mh-agent-picker-grid aside button {
+  width: 100%;
+  box-sizing: border-box;
   justify-content: flex-start;
   font-size: 12px;
   white-space: nowrap;
