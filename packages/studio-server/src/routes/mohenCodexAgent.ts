@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import type { StudioApiAdapter } from "../types.js";
+import { validModelSettings } from "../helpers/mohenCodexModels.js";
 import { AgentFailure, type AgentRun } from "../helpers/mohenCodexAgent.js";
 import { isLoopbackHost, requestFromAnotherSite } from "../helpers/requestIdentity.js";
 
@@ -44,6 +45,7 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
     await next();
   });
   api.get("/mohen/agent/status", async (c) => c.json(await adapter.mohenAgent!.status()));
+  api.get("/mohen/agent/models", async (c) => c.json(await adapter.mohenAgent!.models()));
   const guarded = (action: (c: Context) => Promise<unknown>) => async (c: Context) => {
     try {
       return c.json(await action(c));
@@ -75,7 +77,12 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
         throw new AgentFailure(400, "无效请求。");
       const raw = await c.req.text();
       if (raw.length > 150000) throw new AgentFailure(400, "请求过长。");
-      const body = JSON.parse(raw);
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        throw new AgentFailure(400, "无效请求。");
+      }
       if (
         !body ||
         typeof body.id !== "string" ||
@@ -85,6 +92,7 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
         Array.isArray(body.context)
       )
         throw new AgentFailure(400, "无效请求。");
+      if (!validModelSettings(body)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
       const project = await projectFor(c);
       return {
         run: publicRun(
@@ -95,6 +103,10 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
               instruction: body.instruction,
               chatId: c.req.param("chat") ?? "",
               context: body.context,
+              ...(body.model !== undefined ? { model: body.model } : {}),
+              ...(body.reasoningEffort !== undefined
+                ? { reasoningEffort: body.reasoningEffort }
+                : {}),
             },
             await adapter.history?.(project),
           ),

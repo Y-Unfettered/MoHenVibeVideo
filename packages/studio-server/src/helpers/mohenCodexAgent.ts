@@ -13,23 +13,32 @@ import {
   type AgentTraceLog,
 } from "./mohenAgentTrace.js";
 
+import {
+  discoverCodexModels,
+  unavailableModelCatalog,
+  validModelSettings,
+  type AgentModelCatalog,
+  type AgentModelSettings,
+} from "./mohenCodexModels.js";
+
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
 };
-export type AgentRun = AgentTraceLog & {
-  id: string;
-  chatId: string;
-  instruction: string;
-  createdAt: string;
-  state: "running" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted";
-  output: string;
-  activity: string;
-  error?: string;
-  sessionId?: string;
-  finishedAt?: string;
-};
-export type AgentRequest = {
+export type AgentRun = AgentTraceLog &
+  AgentModelSettings & {
+    id: string;
+    chatId: string;
+    instruction: string;
+    createdAt: string;
+    state: "running" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted";
+    output: string;
+    activity: string;
+    error?: string;
+    sessionId?: string;
+    finishedAt?: string;
+  };
+export type AgentRequest = AgentModelSettings & {
   id: string;
   chatId: string;
   instruction: string;
@@ -63,11 +72,15 @@ export const isRegisteredCoreError = (text: string) =>
 const neutralError = (text: string) =>
   isRegisteredCoreError(text)
     ? registeredCoreMessage
-    : /login|authenticat|unauthorized|401/i.test(text)
-      ? "Codex 登录已失效，请在终端运行 codex login 后重试。"
-      : /rate.limit|quota|usage limit|429/i.test(text)
-        ? "Codex 使用额度或请求频率受限，请稍后重试。"
-        : "Codex 执行失败；请检查本机 Codex、网络、权限及项目文件。";
+    : /(?:model.{0,100}(?:not supported|not found|unavailable|does not exist|not available|unsupported|invalid)|(?:unsupported|invalid|unknown) model|(?:unsupported|invalid) reasoning|reasoning.{0,100}(?:not supported|invalid|unsupported))/i.test(
+          text,
+        )
+      ? "所选 Codex 模型或思考强度不可用，请更换配置或使用 Codex 默认值。"
+      : /login|authenticat|unauthorized|401/i.test(text)
+        ? "Codex 登录已失效，请在终端运行 codex login 后重试。"
+        : /rate.limit|quota|usage limit|429/i.test(text)
+          ? "Codex 使用额度或请求频率受限，请稍后重试。"
+          : "Codex 执行失败；请检查本机 Codex、网络、权限及项目文件。";
 export class AgentFailure extends Error {
   constructor(
     public status: 400 | 403 | 404 | 409 | 503,
@@ -98,7 +111,12 @@ export function findCodex(env = process.env, platform = process.platform): Launc
   }
   return null;
 }
-export function codexArgs(sessionId?: string, projectDir?: string): string[] {
+export function codexArgs(
+  sessionId?: string,
+  projectDir?: string,
+  settings: AgentModelSettings = {},
+): string[] {
+  if (!validModelSettings(settings)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
   // Explicit policy overrides even a permissive user default. No full-access option.
   const base = [
     "-a",
@@ -112,6 +130,10 @@ export function codexArgs(sessionId?: string, projectDir?: string): string[] {
     "exec",
     "--json",
     "--skip-git-repo-check",
+    ...(settings.model ? ["-m", settings.model] : []),
+    ...(settings.reasoningEffort
+      ? ["-c", "model_reasoning_effort=" + settings.reasoningEffort]
+      : []),
   ];
   return [
     ...(projectDir ? ["-C", projectDir] : []),
@@ -141,6 +163,7 @@ function promptFor(request: AgentRequest, skill: string, resume: boolean): strin
 
 export interface MohenCodexAgent {
   status(): Promise<AgentStatus>;
+  models(): Promise<AgentModelCatalog>;
   list(project: ResolvedProject, chatId: string): AgentRun[];
   start(
     project: ResolvedProject,
@@ -173,6 +196,7 @@ export function createMohenCodexAgent({
     string,
     { run: AgentRun; child?: ChildProcessWithoutNullStreams; cancel: boolean; scope: Scope }
   >();
+  let modelCache: { until: number; promise: Promise<AgentModelCatalog> } | undefined;
   let statusCache: { until: number; promise: Promise<AgentStatus> } | undefined;
 
   function scopeFor(project: ResolvedProject): Scope {
@@ -229,6 +253,7 @@ export function createMohenCodexAgent({
             !runStates.has(r.state) ||
             (r.error !== undefined && typeof r.error !== "string") ||
             (r.sessionId !== undefined && !uuid.test(r.sessionId)) ||
+            !validModelSettings(r) ||
             !validAgentTrace(r),
         )
       )
@@ -317,6 +342,16 @@ export function createMohenCodexAgent({
     statusCache = { until: Date.now() + 5000, promise };
     return promise;
   }
+  async function models(): Promise<AgentModelCatalog> {
+    const ready = await status();
+    if (ready.state !== "ready") return unavailableModelCatalog(ready.message);
+    const launch = locate();
+    if (!launch) return unavailableModelCatalog("未检测到 Codex CLI。");
+    if (modelCache && modelCache.until > Date.now()) return modelCache.promise;
+    const promise = discoverCodexModels(launch, dirname(skillPath), spawnProcess);
+    modelCache = { until: Date.now() + 30_000, promise };
+    return promise;
+  }
   function kill(entry: { child?: ChildProcessWithoutNullStreams; cancel: boolean }) {
     entry.cancel = true;
     const child = entry.child;
@@ -359,11 +394,17 @@ export function createMohenCodexAgent({
       JSON.stringify(request.context).length > 120000
     )
       throw new AgentFailure(400, "请求无效或上下文太长。");
+    if (!validModelSettings(request)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
     const scope = scopeFor(project),
       data = load(scope);
     const existing = data.runs.find((r) => r.id === request.id);
     if (existing) {
-      if (existing.chatId !== request.chatId || existing.instruction !== request.instruction)
+      if (
+        existing.chatId !== request.chatId ||
+        existing.instruction !== request.instruction ||
+        existing.model !== request.model ||
+        existing.reasoningEffort !== request.reasoningEffort
+      )
         throw new AgentFailure(409, "请求 ID 已使用。");
       return existing;
     }
@@ -380,6 +421,10 @@ export function createMohenCodexAgent({
       output: "",
       activity: "正在启动 Codex…",
       trace: [],
+      ...(request.model !== undefined ? { model: request.model } : {}),
+      ...(request.reasoningEffort !== undefined
+        ? { reasoningEffort: request.reasoningEffort }
+        : {}),
     };
     const entry = { run, cancel: false, scope } as {
       run: AgentRun;
@@ -395,6 +440,14 @@ export function createMohenCodexAgent({
       const launch = locate();
       if (!launch || scopeFor(project).key !== scope.key)
         throw new AgentFailure(409, "项目或 Codex 已变化，请重试。");
+      // If the picker already discovered this explicit model, enforce its
+      // advertised options. An unlisted custom ID is still verified by Codex.
+      if (request.model && request.reasoningEffort && modelCache && modelCache.until > Date.now()) {
+        const catalog = await modelCache.promise;
+        const model = catalog.models.find((item) => item.id === request.model);
+        if (model && !model.reasoningEfforts.includes(request.reasoningEffort))
+          throw new AgentFailure(400, "所选模型不支持该思考强度，请重新选择。");
+      }
       if (!history) throw new AgentFailure(503, "项目历史不可用，不能安全启动 Agent。");
       window = await history.beginWindow(
         { kind: "agent", name: "Codex" },
@@ -410,7 +463,7 @@ export function createMohenCodexAgent({
       persist(scope, run);
       const child = spawnProcess(
         launch.command,
-        [...launch.prefix, ...codexArgs(session, scope.dir)],
+        [...launch.prefix, ...codexArgs(session, scope.dir, request)],
         {
           cwd: scope.dir,
           windowsHide: true,
@@ -547,6 +600,7 @@ export function createMohenCodexAgent({
   }
   return {
     status,
+    models,
     list(project, chatId) {
       if (!validChat(chatId)) throw new AgentFailure(400, "对话 ID 无效。");
       const scope = scopeFor(project);

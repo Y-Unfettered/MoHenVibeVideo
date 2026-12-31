@@ -32,3 +32,15 @@
 
 ## 检查
 - 专项测试以可控子进程模拟 Codex JSONL 事件以验证传输、会话、文件写入、持久化、取消、地址限制和项目隔离；这与真正模型输出质量验收是两件事。
+
+## V14 输入框与 Agent 设置
+
+- 对话底部仅有添加文件、批准模式、Agent/模型与圆形发送/停止按钮；两类选择使用独立浮层，窄 Dock 自动隐藏低优先文字，不改变聊天区域大小。手动交接（复制本轮请求、记录指令、导出 JSON）保留在 Agent 设置内。
+- 「项目内自动」保持原来的项目沙箱执行；「发送前确认」增加一次本轮发送确认，不是逐命令批准；不提供完整系统访问或命令联网扩权，现有服务端权限不变。
+- 从已登录本机 Codex 的 app-server `model/list` 读取模型目录和支持的思考档位；目录不是账户使用权限的保证。默认留空尊重本机配置，也可填写合法的明确模型 ID。发送与恢复会话均传实际模型和思考参数。偏好在本机浏览器保存。
+- WorkBuddy：Flova Koda 官网明确支持本机 WorkBuddy/ACP；腾讯官方 CodeBuddy CLI 支持 `codebuddy --acp`。独立 CLI 可走浏览器登录，必须先验证本机账户/额度及路径权限。尚未接入执行；暂可在 Agent 设置复制结构化请求手动交接。不能使用其他应用的授权凭据或把未测试的登录标为已连接。
+  - https://koda.flova.ai/zh-CN/
+  - https://cloud.tencent.com/document/product/1831/137021
+  - https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json
+
+QA 截图来自隔离合成项目和受控 CLI fixture（QA 模型名是测试数据，不在实际 UI 中预置）。模型目录接口另由实际 Codex CLI 在独立临时配置中测试；未消耗真实推理额度。

@@ -6,6 +6,19 @@ export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
 };
+export type AgentReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
+export type AgentModel = {
+  id: string;
+  label: string;
+  isDefault: boolean;
+  reasoningEfforts: AgentReasoningEffort[];
+  defaultReasoningEffort?: AgentReasoningEffort;
+};
+export type AgentModelCatalog = {
+  source: "codex" | "unavailable";
+  models: AgentModel[];
+  message?: string;
+};
 export type AgentRun = AgentTraceLog & {
   id: string;
   chatId: string;
@@ -35,11 +48,13 @@ export async function startAgentRun(
   id: string,
   instruction: string,
   context: Record<string, unknown>,
+  model?: string,
+  reasoningEffort?: AgentReasoningEffort,
 ): Promise<AgentRun> {
   const result = await request(endpoint(project, chat), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, instruction, context }),
+    body: JSON.stringify({ id, instruction, context, model, reasoningEffort }),
   });
   return result.run;
 }
@@ -53,6 +68,16 @@ export async function stopAgentRun(project: string, chat: string, run: string): 
 export function useMohenAgent(project: string, chat: string) {
   const key = project + "\0" + chat;
   const [status, setStatus] = useState<AgentStatus | null>(null);
+  const [catalog, setCatalog] = useState<AgentModelCatalog | null>(null);
+  const fetchCatalog = useCallback(async () => {
+    try {
+      const result = await request("/api/mohen/agent/models");
+      if (mounted.current) setCatalog(result);
+    } catch {
+      if (mounted.current)
+        setCatalog({ source: "unavailable", models: [], message: "本机 CLI 无法提供模型目录。" });
+    }
+  }, []);
   const [snapshot, setSnapshot] = useState<{ key: string; runs: AgentRun[]; error?: string }>({
     key: "",
     runs: [],
@@ -81,6 +106,10 @@ export function useMohenAgent(project: string, chat: string) {
     const timer = setInterval(() => void detect(), 30000);
     return () => clearInterval(timer);
   }, [detect]);
+  useEffect(() => {
+    if (status?.state === "ready") void fetchCatalog();
+    else setCatalog(null);
+  }, [status?.state, fetchCatalog]);
   const refresh = useCallback(async () => {
     const version = generation.current;
     try {
@@ -108,6 +137,8 @@ export function useMohenAgent(project: string, chat: string) {
   const runs = snapshot.key === key ? snapshot.runs : [];
   return {
     status,
+    catalog,
+    refreshCatalog: fetchCatalog,
     runs,
     error: snapshot.key === key ? snapshot.error : undefined,
     detect,

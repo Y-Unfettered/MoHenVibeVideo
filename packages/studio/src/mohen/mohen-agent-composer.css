@@ -1,0 +1,452 @@
+/* A compact toolbar and independent portal surfaces; no expansion of the chat dock. */
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar {
+  border-top: 0;
+  margin: 0;
+  padding: 0;
+  gap: 3px;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #aab2bc;
+  border: 0;
+  background: transparent;
+  height: 28px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  flex: none;
+}
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > button:hover,
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > button[aria-expanded="true"] {
+  color: #f0f1f3;
+  background: #343941;
+}
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar .mh-agent-upload {
+  width: 28px;
+  padding: 0;
+}
+.mh-agent-spacer {
+  flex: 1;
+  min-width: 0;
+}
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar .mh-agent-model-trigger {
+  flex: 0 1 auto;
+  min-width: 32px;
+  max-width: 48%;
+}
+.mh-agent-model-trigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  color: #e4e8ec;
+}
+.mh-agent-model-trigger > small {
+  color: #a6aeb8;
+  white-space: nowrap;
+  font-size: 10px;
+}
+.mh-agent-toolbar svg,
+.mh-agent-dot {
+  flex: none;
+}
+.mh-agent-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #797f87;
+  vertical-align: middle;
+}
+.mh-agent-dot[data-ready="true"] {
+  background: #80c8aa;
+  box-shadow: 0 0 0 2px #80c8aa20;
+}
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > .mh-agent-send {
+  width: 30px;
+  height: 30px;
+  background: #edac7c;
+  color: #30231a;
+  padding: 0;
+  flex: none;
+}
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > .mh-agent-send:hover {
+  background: #f8bc91;
+  color: #30231a;
+}
+.mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > .mh-agent-send:disabled {
+  background: #676b70;
+  color: #1d2023;
+  opacity: 0.7;
+}
+.mh-agent-spin {
+  animation: mh-agent-spin 1s linear infinite;
+}
+@keyframes mh-agent-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.mh-agent-popover,
+.mh-agent-dialog {
+  color: #e5e7eb;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+  background: #1a1d21;
+  border: 1px solid #42474e;
+  border-radius: 13px;
+  box-shadow: 0 12px 35px #0009;
+  box-sizing: border-box;
+}
+.mh-agent-popover {
+  position: fixed;
+  z-index: 10000;
+  padding: 10px;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+.mh-agent-popover button,
+.mh-agent-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: #c1c7cf;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+.mh-agent-popover button:hover,
+.mh-agent-dialog button:hover,
+.mh-agent-popover button[data-active="true"],
+.mh-agent-dialog button[data-active="true"] {
+  background: #30353b;
+  color: #f5f6f8;
+}
+.mh-agent-popover button:focus-visible,
+.mh-agent-dialog button:focus-visible,
+.mh-agent-dialog input:focus-visible {
+  outline: 2px solid #e8a879;
+  outline-offset: 1px;
+}
+.mh-agent-popover button:disabled,
+.mh-agent-dialog button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mh-agent-pop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 7px;
+}
+.mh-agent-pop-header b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.mh-agent-pop-header button {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mh-agent-popover .mh-agent-option,
+.mh-agent-dialog .mh-agent-option {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  min-height: 36px;
+  padding: 8px;
+}
+.mh-agent-option strong {
+  font-weight: 600;
+  color: #e9ecf0;
+  overflow-wrap: anywhere;
+}
+.mh-agent-option small,
+.mh-agent-setting-row small {
+  display: block;
+  color: #929ba7;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+.mh-agent-option > svg {
+  flex: none;
+  color: #e8a879;
+}
+.mh-agent-pop-note {
+  border-top: 1px solid #30343b;
+  margin: 6px 0 0;
+  padding: 8px 5px 1px;
+  font-size: 10px;
+  color: #8d97a2;
+}
+.mh-agent-effort-label,
+.mh-agent-effort-range,
+.mh-agent-pop-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+.mh-agent-effort-label {
+  font-size: 12px;
+  color: #adb5be;
+  margin: 9px 2px;
+}
+.mh-agent-effort-label strong {
+  color: #eee;
+}
+.mh-agent-efforts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #2b3036;
+}
+.mh-agent-efforts button {
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 7px 0;
+}
+.mh-agent-efforts button[data-active="true"] {
+  color: #211914;
+  background: #edac7c;
+  font-weight: 700;
+}
+.mh-agent-effort-range {
+  font-size: 10px;
+  color: #7f8995;
+  padding: 5px 3px 8px;
+}
+.mh-agent-pop-footer {
+  border-top: 1px solid #30343b;
+  margin-top: 2px;
+  padding-top: 5px;
+}
+.mh-agent-pop-footer button {
+  font-size: 11px;
+}
+.mh-agent-picker-grid {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 8px;
+}
+.mh-agent-picker-grid aside {
+  border-right: 1px solid #343940;
+  padding-right: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mh-agent-picker-grid aside button {
+  justify-content: flex-start;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mh-agent-picker-grid aside small {
+  font-size: 9px;
+  color: #87919b;
+}
+.mh-agent-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: auto;
+}
+.mh-agent-dialog::backdrop {
+  background: #07080ab3;
+  backdrop-filter: blur(2px);
+}
+.mh-agent-dialog-content {
+  position: relative;
+  padding: 24px;
+}
+.mh-agent-close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+.mh-agent-settings-layout {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 24px;
+}
+.mh-agent-settings-layout nav {
+  border-right: 1px solid #31363b;
+  padding: 0 14px 0 0;
+}
+.mh-agent-settings-layout nav button {
+  width: 100%;
+  justify-content: flex-start;
+  margin: 3px 0;
+  white-space: nowrap;
+}
+.mh-agent-settings-layout nav small {
+  color: #828b96;
+  font-size: 11px;
+  display: block;
+  margin: 27px 8px 7px;
+}
+.mh-agent-dialog h2 {
+  font-size: 20px;
+  margin: 0 0 12px;
+  font-weight: 650;
+}
+.mh-agent-dialog p {
+  font-size: 12px;
+  color: #a0a9b3;
+  margin: 0 0 16px;
+}
+.mh-agent-dialog h3 {
+  font-size: 12px;
+  margin: 20px 0 8px;
+  color: #bfc5cc;
+}
+.mh-agent-settings-card {
+  border: 1px solid #363b42;
+  background: #202429;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.mh-agent-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+}
+.mh-agent-setting-row + .mh-agent-setting-row,
+.mh-agent-settings-card .mh-agent-option + .mh-agent-option {
+  border-top: 1px solid #363b42;
+}
+.mh-agent-setting-row > div {
+  min-width: 0;
+}
+.mh-agent-setting-row > span,
+.mh-agent-setting-row button {
+  flex: none;
+  font-size: 11px;
+  color: #aeb7c1;
+  white-space: nowrap;
+}
+.mh-agent-setting-row button,
+.mh-agent-model-form button {
+  border: 1px solid #464b53;
+  background: #2c3137;
+}
+.mh-agent-setting-row code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  color: #e6ad87;
+}
+.mh-agent-model-form {
+  display: flex;
+  gap: 6px;
+  padding: 0 12px 12px;
+}
+.mh-agent-model-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px;
+  background: #171a1e;
+  border: 1px solid #454b53;
+  color: #e5e7eb;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+}
+.mh-agent-dialog-compact {
+  width: min(400px, calc(100vw - 32px));
+}
+.mh-agent-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.mh-agent-dialog .mh-agent-accent {
+  background: #edac7c;
+  color: #2b211c;
+  font-weight: 700;
+}
+@media (max-width: 540px) {
+  .mh-agent-settings-layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .mh-agent-settings-layout nav {
+    border-right: 0;
+    border-bottom: 1px solid #31363b;
+    padding-bottom: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .mh-agent-settings-layout nav h2 {
+    flex-basis: 100%;
+  }
+  .mh-agent-settings-layout nav small {
+    display: none;
+  }
+  .mh-agent-settings-layout nav button {
+    width: auto;
+  }
+}
+.mh-agent-catalog-note {
+  font-size: 10px;
+  color: #89939e;
+  line-height: 1.5;
+  padding: 5px 6px;
+}
+.mh-agent-picker-grid > div {
+  max-height: min(320px, 45vh);
+  overflow: auto;
+}
+/* Dock width, not viewport: keep a single usable row even when the chat is narrow. */
+.mohen-edit-shell .mohen-native-chat .mohen-compose {
+  container-type: inline-size;
+}
+@container (max-width: 230px) {
+  .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar .mh-agent-approval-trigger > span {
+    display: none;
+  }
+  .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar .mh-agent-model-trigger {
+    max-width: none;
+    flex: 1 1 auto;
+  }
+  .mh-agent-spacer {
+    flex: 0;
+  }
+}
+@container (max-width: 160px) {
+  .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar .mh-agent-upload {
+    width: 23px;
+  }
+  .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar .mh-agent-model-trigger {
+    gap: 2px;
+    padding: 0 2px;
+  }
+  .mh-agent-model-trigger > small {
+    display: none;
+  }
+}

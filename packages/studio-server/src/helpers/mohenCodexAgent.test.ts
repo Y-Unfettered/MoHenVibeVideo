@@ -49,6 +49,20 @@ function fixture(enabled = true, registeredCoreHosted = false) {
 const fs=require("node:fs"); const crypto=require("node:crypto");
 const args=process.argv.slice(2);
 if(args[0]==="login"){console.log("Logged in using ChatGPT");process.exit(0);}
+if(args[0]==="app-server"){
+ const rl=require("node:readline").createInterface({input:process.stdin});
+ rl.on("line",line=>{
+  const req=JSON.parse(line);
+  if(req.method==="initialize")console.log(JSON.stringify({id:req.id,result:{}}));
+  if(req.method==="model/list")console.log(JSON.stringify({id:req.id,result:{data:[
+   {id:"catalog-other-id",model:"test-model",displayName:"Test model",isDefault:true,hidden:false,supportedReasoningEfforts:[{reasoningEffort:"medium"},{reasoningEffort:"high"},{reasoningEffort:"garbage"}],defaultReasoningEffort:"medium"},
+   {id:"hidden",model:"hidden",hidden:true},
+   {id:"unsafe",model:"--dangerously-bypass-approvals-and-sandbox"}
+  ],nextCursor:null}}));
+ });
+ return;
+}
+fs.writeFileSync(require("node:path").join(__dirname,"args.json"),JSON.stringify(args));
 if(!args.includes("workspace-write")||!args.includes("never")||args.includes("danger-full-access"))process.exit(12);
 const resume=args.indexOf("resume");const thread=resume>=0?args[resume+1]:crypto.randomUUID();
 let input="";process.stdin.setEncoding("utf8");process.stdin.on("data",s=>input+=s);process.stdin.on("end",()=>{
@@ -122,6 +136,7 @@ setTimeout(()=>{emit({type:"turn.completed"});},80);
     done,
     history,
     projectsDir,
+    args: () => JSON.parse(readFileSync(join(root, "args.json"), "utf8")) as string[],
     get windows() {
       return windows;
     },
@@ -135,6 +150,91 @@ describe("MoHen Codex local runner", () => {
     expect(codexArgs()).toContain("workspace-write");
     expect(codexArgs("session").slice(-3)).toEqual(["resume", "session", "-"]);
     expect(codexArgs()).not.toContain("danger-full-access");
+  });
+  it("passes only safe model/effort flags on first turn and resume; leaves old callers unchanged", async () => {
+    const f = fixture();
+    const models = await f.agent.models();
+    expect(models).toMatchObject({
+      source: "codex",
+      models: [
+        {
+          id: "test-model",
+          label: "Test model",
+          isDefault: true,
+          reasoningEfforts: ["medium", "high"],
+          defaultReasoningEffort: "medium",
+        },
+      ],
+    });
+    const first = {
+      ...f.req("main", "first"),
+      model: "test-model",
+      reasoningEffort: "medium" as const,
+    };
+    await f.agent.start(f.a, first, f.history);
+    const [original] = await f.done(f.agent, f.a, "main");
+    expect(original).toMatchObject({ model: "test-model", reasoningEffort: "medium" });
+    expect(f.args()).toContain("-m");
+    expect(f.args()).toContain("test-model");
+    expect(f.args()).toContain("model_reasoning_effort=medium");
+    expect(f.args()).toContain("sandbox_workspace_write.network_access=false");
+    expect(f.args()).toContain("sandbox_workspace_write.writable_roots=[]");
+    await expect(
+      f.agent.start(f.a, { ...first, reasoningEffort: "high" }, f.history),
+    ).rejects.toMatchObject({ status: 409 });
+
+    const second = {
+      ...f.req("main", "second"),
+      model: "test-model",
+      reasoningEffort: "high" as const,
+    };
+    await f.agent.start(f.a, second, f.history);
+    const resumed = (await f.done(f.agent, f.a, "main")).at(-1)!;
+    expect(resumed).toMatchObject({
+      model: "test-model",
+      reasoningEffort: "high",
+      sessionId: original?.sessionId,
+    });
+    expect(f.args()).toContain("model_reasoning_effort=high");
+    expect(f.args().slice(-3)).toEqual(["resume", original?.sessionId, "-"]);
+    expect(f.args()).not.toContain("danger-full-access");
+
+    const req = f.req("other", "ordinary");
+    await f.agent.start(f.a, req, f.history);
+    const old = (await f.done(f.agent, f.a, "other")).at(-1)!;
+    expect(old.model).toBeUndefined();
+    expect(old.reasoningEffort).toBeUndefined();
+    expect(f.args()).not.toContain("-m");
+    expect(f.args().some((a) => a.startsWith("model_reasoning_effort="))).toBe(false);
+  });
+  it("rejects unsafe options and incompatible advertised efforts without opening history or running Codex", async () => {
+    const f = fixture();
+    for (const opts of [
+      { model: "--danger-full-access" },
+      { model: "x y" },
+      { model: "https://evil.example" },
+      { model: "x\n-c" },
+      { model: "x\n" },
+      { model: null },
+      { reasoningEffort: "high\nworkspace-write" },
+      { reasoningEffort: "danger-full-access" },
+      { reasoningEffort: null },
+    ]) {
+      await expect(
+        f.agent.start(f.a, { ...f.req("main", "no"), ...opts } as AgentRequest, f.history),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    await f.agent.models();
+    await expect(
+      f.agent.start(
+        f.a,
+        { ...f.req("main", "no"), model: "test-model", reasoningEffort: "none" },
+        f.history,
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(f.windows).toBe(0);
+    expect(f.agent.busy(f.a.dir)).toBe(false);
+    expect(readFileSync(join(f.a.dir, "index.html"), "utf8")).toBe("before");
   });
   it("executes in the real project, streams JSONL, captures replies, resumes only its own chat and persists on reload", async () => {
     const f = fixture();

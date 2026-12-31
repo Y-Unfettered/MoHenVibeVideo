@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { CaretDown, ChatCircleDots, DotsThree, Plus } from "@phosphor-icons/react";
+import { CaretDown, ChatCircleDots } from "@phosphor-icons/react";
 import {
   useFileManagerContext,
   useFileManagerContextOptional,
@@ -30,6 +30,11 @@ import { MohenProjectTitleContext } from "./MohenWorkspaceNavigation";
 import { useMohenAgent, startAgentRun, stopAgentRun, runningAgentRun } from "./mohenAgentClient";
 import { MohenAgentTimeline } from "./MohenAgentTimeline";
 import "./mohen-agent.css";
+import {
+  MohenAgentComposer,
+  AgentPermissionDialog,
+  useAgentPreferences,
+} from "./MohenAgentComposer";
 import "./mohen-v12-1-chat.css";
 import "./mohen.css";
 
@@ -120,12 +125,17 @@ function MohenPanel() {
   const playing = usePlayerStore((s) => s.isPlaying);
   const [workspace, setWorkspace] = useState(() => readMohenWorkspace(projectId));
   const syncStatus = useMohenWorkspaceStatus(projectId);
-  const handoffRef = useRef<HTMLDetailsElement>(null);
   const chat = activeMohenChat(workspace);
   const draft = chat.draft ?? "";
   const agent = useMohenAgent(projectId, chat.id);
   const [sending, setSending] = useState(false);
-  const [connectOpen, setConnectOpen] = useState(false);
+  const [connectSignal, setConnectSignal] = useState(0);
+  const [preferences, setPreferences] = useAgentPreferences();
+  const [confirmChat, setConfirmChat] = useState<string | null>(null);
+  useEffect(() => {
+    setConfirmChat(null);
+    setConnectSignal(0);
+  }, [chat.id]);
   const activeRun = agent.runs.find((r) => runningAgentRun(r));
   const ready = agent.status?.state === "ready";
   const sentIds = new Set(agent.runs.map((r) => r.id));
@@ -134,6 +144,15 @@ function MohenPanel() {
     if (syncStatus !== "loading" && syncStatus !== "conflict" && syncStatus !== "local")
       recordMohenAgentReplies(projectId, chat.id, agent.runs);
   }, [projectId, chat.id, agent.runs, syncStatus]);
+  function requestSend() {
+    if (!ready) {
+      setConnectSignal((v) => v + 1);
+      return;
+    }
+    if (!hasDraft || sending || activeRun) return;
+    if (preferences.approval === "confirm") setConfirmChat(chat.id);
+    else void sendAgent();
+  }
   async function sendAgent() {
     if (sending || activeRun || !ready || !hasDraft) return;
     if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
@@ -156,6 +175,13 @@ function MohenPanel() {
         crypto.randomUUID(),
         payload.instruction,
         payload,
+        preferences.model || undefined,
+        preferences.effort === "default" ||
+          agent.catalog?.models
+            .find((m) => (preferences.model ? m.id === preferences.model : m.isDefault))
+            ?.reasoningEfforts.some((e) => e === preferences.effort) === false
+          ? undefined
+          : preferences.effort,
       );
       recordMohenAgentRequest(projectId, chatId, run.id, payload);
       await agent.refresh();
@@ -263,7 +289,6 @@ function MohenPanel() {
       })
     ) {
       showToast("指令已保存到本对话，未发送给 AI。", "info");
-      if (handoffRef.current) handoffRef.current.open = false;
     }
   }
   function downloadLocalBackup() {
@@ -287,8 +312,7 @@ function MohenPanel() {
     if (!payload) return showToast("先写一条修改指令或引用元素。", "info");
     try {
       await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-      showToast("已复制结构化请求，可手动粘贴给 Codex。", "info");
-      if (handoffRef.current) handoffRef.current.open = false;
+      showToast("已复制结构化请求，可粘贴给 WorkBuddy 或其他 Agent。", "info");
     } catch {
       showToast("剪贴板不可用。", "error");
     }
@@ -420,101 +444,55 @@ function MohenPanel() {
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (ready) void sendAgent();
-              else setConnectOpen(true);
+              requestSend();
             }
           }}
         />
-        <div className="mohen-compose-actions">
-          <button
-            aria-label="上传素材"
-            title="上传素材并附加到对话"
-            disabled={uploading || syncStatus === "loading"}
-            onClick={() => filesRef.current?.click()}
-          >
-            {uploading ? "…" : <Plus size={16} />}
-          </button>
-          <input
-            ref={filesRef}
-            type="file"
-            multiple
-            hidden
-            onChange={(e) => {
-              if (e.target.files?.length) {
-                const files = e.target.files;
-                void upload(files);
-                e.target.value = "";
-              }
+        <input
+          ref={filesRef}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            if (e.target.files?.length) {
+              void upload(e.target.files);
+              e.target.value = "";
+            }
+          }}
+        />
+        <MohenAgentComposer
+          key={chat.id}
+          status={agent.status}
+          catalog={agent.catalog}
+          preferences={preferences}
+          onPreferences={setPreferences}
+          uploading={uploading}
+          uploadDisabled={uploading || syncStatus === "loading"}
+          sendDisabled={sending || (ready && !hasDraft)}
+          sending={sending}
+          running={Boolean(activeRun)}
+          stopping={activeRun?.state === "stopping"}
+          onUpload={() => filesRef.current?.click()}
+          onSend={requestSend}
+          onStop={() => void stopAgent()}
+          onDetect={async () => {
+            await agent.detect();
+            await agent.refreshCatalog();
+          }}
+          onCopy={() => void copyRequest()}
+          onRecord={submit}
+          onBackup={downloadLocalBackup}
+          handoffDisabled={syncStatus === "loading"}
+          connectSignal={connectSignal}
+        />
+        {confirmChat === chat.id && (
+          <AgentPermissionDialog
+            onClose={() => setConfirmChat(null)}
+            onConfirm={() => {
+              setConfirmChat(null);
+              void sendAgent();
             }}
           />
-          <button
-            className="mohen-agent-connection"
-            onClick={() => setConnectOpen((v) => !v)}
-            title={agent.status?.message ?? "正在检测 Codex"}
-          >
-            <i data-ready={ready} />
-            <span>{ready ? "Codex · 已登录" : "Codex · 未连接"}</span>
-          </button>
-          <details ref={handoffRef} data-mohen-v121="handoff">
-            <summary className="mohen-agent-more" aria-label="手动交接" title="手动交接和备份">
-              <DotsThree size={18} weight="bold" />
-            </summary>
-            <div data-mohen-v121="handoff-menu">
-              <small>手动交接和备份</small>
-              <button
-                type="button"
-                disabled={syncStatus === "loading"}
-                title="复制本轮指令与当前对话最近五条历史，不包含其他对话"
-                onClick={() => void copyRequest()}
-              >
-                复制请求
-              </button>
-              <button type="button" disabled={syncStatus === "loading"} onClick={submit}>
-                记录指令
-              </button>
-              <button
-                type="button"
-                title="导出本地对话与草稿，不覆盖工程文件"
-                onClick={downloadLocalBackup}
-              >
-                导出对话备份
-              </button>
-            </div>
-          </details>
-          {activeRun ? (
-            <button
-              className="mohen-primary"
-              disabled={activeRun.state === "stopping"}
-              onClick={() => void stopAgent()}
-            >
-              停止
-            </button>
-          ) : (
-            <button
-              className="mohen-primary"
-              disabled={sending || (ready && !hasDraft)}
-              onClick={() => (ready ? void sendAgent() : setConnectOpen(true))}
-            >
-              {sending ? "正在发送…" : ready ? "发送" : "连接 Agent"}
-            </button>
-          )}
-        </div>
-        {connectOpen && (
-          <div className="mohen-agent-setup" role="status">
-            <b>本机 Codex Agent</b>
-            <p>{agent.status?.message ?? "正在检测…"}</p>
-            {agent.status?.state === "disabled" && (
-              <>
-                <small>仅为可信的本地项目启用。PowerShell 中先停止工作台，再执行：</small>
-                <code>bun run studio:agent</code>
-              </>
-            )}
-            {agent.status?.state === "missing" && <code>npm install -g @openai/codex</code>}
-            {agent.status?.state === "signed-out" && <code>codex login</code>}
-            <small>使用已登录的 Codex 账号及其额度。项目内写入，不开放完整系统访问。</small>
-            <button onClick={() => void agent.detect()}>重新检测</button>
-            <button onClick={() => setConnectOpen(false)}>关闭</button>
-          </div>
         )}
       </footer>
     </div>
