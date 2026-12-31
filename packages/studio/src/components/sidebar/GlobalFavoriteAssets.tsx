@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { File, FilmSlate, MusicNote, Star } from "@phosphor-icons/react";
 import {
   broadcastGlobalAsset,
   fetchGlobalAssets,
@@ -87,30 +88,32 @@ export function GlobalFavoriteAssets({ query }: { query: string }) {
 
   const favorites = assets ? filterGlobalAssets(assets, query, { favoritesOnly: true }) : [];
   return (
-    <section className="mh-home-fav-assets" aria-label="收藏资产">
-      <div className="mh-home-fav-head">
+    <section className="mohen-home-project-section mh-home-fav-assets" aria-label="收藏资产">
+      <div className="mohen-home-section-title mh-home-fav-head">
         <div>
           <span>SAVED ASSETS / 收藏资产</span>
           <h2>收藏资产</h2>
-          <p>与工作台全局资产同一份收藏，取消收藏不影响已加入项目的副本。</p>
+          <p>收藏工作台的全局资产，日后快速复用。</p>
         </div>
         <span>{assets ? `${favorites.length} 项` : ""}</span>
       </div>
       {error && (
-        <p className="mh-home-fav-empty">
+        <p className="mohen-home-empty mh-home-fav-empty">
           {error} <button onClick={() => void load()}>重试</button>
         </p>
       )}
-      {!error && assets === null && <p className="mh-home-fav-empty">载入收藏资产…</p>}
-      {!error && assets !== null && favorites.length === 0 && (
-        <p className="mh-home-fav-empty">
-          {query ? "没有匹配的收藏资产" : "在工作台全局资产里点星标，即可收藏到这里。"}
-        </p>
+      {!error && assets === null && (
+        <p className="mohen-home-empty mh-home-fav-empty">载入收藏资产…</p>
       )}
-      <div className="mh-home-fav-grid">
+      <div className="mohen-project-grid mh-home-fav-grid">
+        {!error && assets !== null && favorites.length === 0 && (
+          <p className="mohen-home-empty mh-home-fav-empty">
+            {query ? "没有匹配的收藏资产" : "在工作台全局资产里点星标，即可收藏到这里。"}
+          </p>
+        )}
         {favorites.map((a) => (
-          <article key={a.id} className="mh-home-fav-card">
-            <div className="mh-home-fav-thumb">
+          <article key={a.id} className="mohen-project-card mh-home-fav-card">
+            <div className="mohen-project-thumb mh-home-fav-thumb">
               {!a.verificationPending && a.available && a.previewUrl && a.kind === "image" && (
                 <img src={a.previewUrl} alt={a.label} loading="lazy" />
               )}
@@ -124,16 +127,20 @@ export function GlobalFavoriteAssets({ query }: { query: string }) {
                 />
               )}
               {(!a.available || a.kind === "audio" || a.kind === "other" || !a.previewUrl) && (
-                <span aria-hidden="true">
-                  {a.kind === "audio" ? "♪" : a.kind === "video" ? "▶" : "▦"}
-                </span>
+                a.kind === "audio" ? (
+                  <MusicNote size={42} aria-hidden="true" />
+                ) : a.kind === "video" ? (
+                  <FilmSlate size={42} aria-hidden="true" />
+                ) : (
+                  <File size={42} aria-hidden="true" />
+                )
               )}
               {a.verificationPending ? <em>等待验证</em> : !a.available && <em>文件丢失</em>}
               {a.durationSeconds != null && (
                 <em className="dur">{formatDuration(a.durationSeconds)}</em>
               )}
             </div>
-            <div className="mh-home-fav-info">
+            <div className="mohen-project-card-info mh-home-fav-info">
               <b title={a.label}>{a.label}</b>
               <button
                 type="button"
@@ -143,7 +150,7 @@ export function GlobalFavoriteAssets({ query }: { query: string }) {
                 title="取消收藏（不影响项目副本）"
                 onClick={() => void unfavorite(a)}
               >
-                ★
+                <Star weight="fill" size={19} />
               </button>
             </div>
             {a.tags.length > 0 && (
