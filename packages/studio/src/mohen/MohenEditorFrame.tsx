@@ -1,12 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  House,
-  Sparkle,
-  Plugs,
-  FolderOpen,
-  SidebarSimple,
-  ChatCircleDots,
-  MagnifyingGlass,
   CaretRight,
   SlidersHorizontal,
   Subtitles,
@@ -21,148 +14,182 @@ import { useStudioShellContext } from "../contexts/StudioContext";
 import { useDockLayoutStore, visiblePanelInZone } from "../components/dock/dockLayoutStore";
 import { type PanelId } from "../components/dock/panelRegistry";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { buildProjectHash } from "../utils/projectRouting";
+import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
 import { stopScreenRecording, startAutoRecordingOnOpen } from "./mohenRecording";
 
-type Project = { id: string; title?: string };
-function WorkMark() {
-  return (
-    <span className="mh-brand-mark">
-      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M5 17V7l7 5 7-5v10M8 17l4-3 4 3"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
-  );
-}
+import {
+  MohenProjectTitleContext,
+  MohenWorkspaceNavigation,
+  WorkMark,
+} from "./MohenWorkspaceNavigation";
+import {
+  applyLoadedHomeChatIntent,
+  projectDisplayName,
+  renameLoadedHomeChat,
+  setHomeChatIntent,
+  summaries,
+  takeHomeChatIntent,
+  type HomeChatIntent,
+  type MohenProject,
+} from "./mohenHomeChatNavigation";
+import { MOHEN_EVENT, readMohenWorkspace } from "./mohenReferences";
+import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
+
 export { WorkMark };
+export { projectDisplayName } from "./mohenHomeChatNavigation";
+
 export function MohenEditorFrame({ children }: { children: ReactNode }) {
-  const { projectId, waitForPendingDomEditSaves } = useStudioShellContext();
-  const [expanded, setExpanded] = useState(false),
-    [projects, setProjects] = useState<Project[]>([]),
-    [search, setSearch] = useState("");
+  const { projectId, waitForPendingDomEditSaves, showToast } = useStudioShellContext();
+  const [expanded, setExpanded] = useState(false);
+  const [projects, setProjects] = useState<MohenProject[]>([]);
+  const [search, setSearch] = useState("");
+  const [workspaceVersion, setWorkspaceVersion] = useState(0);
+  const [localIntent, setLocalIntent] = useState<{
+    project: string;
+    intent: HomeChatIntent;
+  } | null>(null);
+  const navigating = useRef(false);
+  const syncStatus = useMohenWorkspaceStatus(projectId);
   useEffect(() => {
-    if (!expanded) return;
+    setLocalIntent((current) => (current?.project === projectId ? current : null));
+  }, [projectId]);
+
+  // Keep navigation aware of draft, rename, creation and active chat changes
+  // even while the Dock chat panel is hidden or unmounted.
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      if ((event as CustomEvent<{ project?: string }>).detail?.project === projectId) {
+        setWorkspaceVersion((version) => version + 1);
+      }
+    };
+    window.addEventListener(MOHEN_EVENT, refresh);
+    return () => window.removeEventListener(MOHEN_EVENT, refresh);
+  }, [projectId]);
+  useEffect(() => {
     let live = true;
     studioApiFetch("/api/projects")
-      .then((r) => r.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("无法读取项目列表");
+        return response.json();
+      })
       .then((data) => {
         if (live) setProjects(Array.isArray(data.projects) ? data.projects : []);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Keep the current editor project available if listing fails.
+        if (live) showToast("无法读取其他项目，当前工程仍可操作。", "error");
+      });
     return () => {
       live = false;
     };
-  }, [expanded]);
-  async function navigate(hash: string, project?: string) {
-    if (project === projectId) return;
-    await waitForPendingDomEditSaves();
-    stopScreenRecording();
-    if (project) startAutoRecordingOnOpen(project);
-    window.location.hash = hash;
+  }, [projectId, showToast]);
+
+  // Cross-project intent is consumed at the frame, not by the Dock panel. Wait
+  // for the persistence effect to load the target project's file and defer one
+  // turn to avoid consuming a stale "saved" state from a prior mount.
+  useEffect(() => {
+    if (syncStatus === "loading" || syncStatus === "saving") return;
+    const timer = window.setTimeout(() => {
+      if (parseProjectIdFromHash(window.location.hash) !== projectId) return;
+      // Consume the incoming route intent even if a newer same-project click
+      // supersedes it. Otherwise a second timer could revert the user's latest
+      // explicit conversation selection after the local request is cleared.
+      const incoming = takeHomeChatIntent(projectId);
+      const intent = localIntent?.project === projectId ? localIntent.intent : incoming;
+      if (!intent) return;
+      if (localIntent?.project === projectId) setLocalIntent(null);
+      if (syncStatus === "conflict") {
+        showToast("工程对话存在保存冲突，请先处理后再切换。", "error");
+        return;
+      }
+      const result = applyLoadedHomeChatIntent(projectId, intent);
+      if (result === "missing") {
+        showToast("未找到该对话，请展开项目刷新选择。", "info");
+      } else if (result === "error") {
+        showToast("无法保存对话选择，请检查浏览器本地存储。", "error");
+      } else {
+        // Open or reveal the actual chat group; native Window can also recover
+        // any panel. No route changes, no player seek, no editing-state reset.
+        useDockLayoutStore.getState().activatePanel("mohenChat");
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [projectId, syncStatus, localIntent, showToast]);
+
+  async function navigate(hash: string, project?: string, intent?: HomeChatIntent) {
+    if (project === projectId || navigating.current) return;
+    navigating.current = true;
+    try {
+      await waitForPendingDomEditSaves();
+      if (!setHomeChatIntent(project ?? "", intent) && intent) {
+        showToast("无法传递对话选择，请检查浏览器会话存储后重试。", "error");
+        return;
+      }
+      setLocalIntent(null);
+      stopScreenRecording();
+      if (project) startAutoRecordingOnOpen(project);
+      window.location.hash = hash;
+    } catch {
+      showToast("当前工程尚未完成保存，暂未切换项目。", "error");
+    } finally {
+      navigating.current = false;
+    }
   }
-  const leftVisible = useDockLayoutStore(
-    (s) => visiblePanelInZone("left", s.lastActive, s.visiblePanels) !== null,
-  );
+  function selectChat(project: MohenProject, intent: HomeChatIntent) {
+    if (project.id !== projectId) {
+      void navigate(buildProjectHash(project.id), project.id, intent);
+      return;
+    }
+    // A local chat request does not need session storage or navigation.
+    setLocalIntent({ project: projectId, intent });
+  }
+  function renameChat(chatId: string, name: string) {
+    if (syncStatus === "loading" || syncStatus === "conflict") {
+      showToast("工程对话暂不可编辑，请等待读取或处理保存冲突。", "info");
+      return;
+    }
+    if (!renameLoadedHomeChat(projectId, chatId, name)) showToast("对话名称保存失败。", "error");
+  }
+
+  // workspaceVersion is a render subscription to the project-specific storage.
+  // Read only the active project's summary; other project files are lazy loaded
+  // by the shared navigation. Loading never exposes a stale provisional chat.
+  void workspaceVersion;
+  const workspace = syncStatus === "loading" ? null : readMohenWorkspace(projectId);
+  const navigationProjects = projects.some((project) => project.id === projectId)
+    ? projects
+    : [{ id: projectId }, ...projects];
+
   return (
-    <div className={"mohen-edit-shell" + (expanded ? " nav-expanded" : "")}>
-      <aside className="mh-editor-nav">
-        <button
-          className="mh-nav-rail-btn"
-          aria-label={expanded ? "收起导航" : "展开导航"}
-          title={expanded ? "收起导航" : "展开导航"}
-          onClick={() => setExpanded(!expanded)}
+    <div data-mohen-v121-shell className={"mohen-edit-shell" + (expanded ? " nav-expanded" : "")}>
+      <MohenWorkspaceNavigation
+        section="workspace"
+        projects={navigationProjects}
+        collapsed={!expanded}
+        onCollapsedChange={(value) => setExpanded(!value)}
+        query={search}
+        onQueryChange={setSearch}
+        onSectionChange={(value) => void navigate(value === "home" ? "#home" : "#home/" + value)}
+        onCreateProject={() => void navigate("#home/new")}
+        onChatIntent={selectChat}
+        onRenameChat={renameChat}
+        current={{
+          projectId,
+          active: workspace?.active ?? null,
+          chats: workspace ? summaries(workspace) : [],
+          loading: syncStatus === "loading",
+        }}
+      />
+      <main className="mh-editor-main">
+        <MohenProjectTitleContext.Provider
+          value={projectDisplayName(
+            projectId,
+            projects.find((project) => project.id === projectId)?.title,
+          )}
         >
-          <SidebarSimple size={19} />
-          {expanded && <span>WORKSPACE</span>}
-        </button>
-        <button className="mh-editor-logo" title="回首页" onClick={() => void navigate("#home")}>
-          <WorkMark />
-          {expanded && (
-            <strong>
-              MoHen <span>Studio</span>
-            </strong>
-          )}
-        </button>
-        {expanded && (
-          <div className="mh-rail-search">
-            <MagnifyingGlass size={15} />
-            <input
-              placeholder="搜索项目"
-              aria-label="搜索工作台项目"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        )}
-        <div className="mh-editor-links">
-          {(
-            [
-              ["#home", "首页", House],
-              ["#home/inspiration", "灵感", Sparkle],
-              ["#home/tools", "自定义", Plugs],
-            ] as const
-          ).map(([hash, label, Icon]) => (
-            <button key={hash} title={label} aria-label={label} onClick={() => void navigate(hash)}>
-              <Icon size={19} />
-              {expanded && <span>{label}</span>}
-            </button>
-          ))}
-          <button
-            title="项目"
-            aria-label="项目列表"
-            className="on"
-            onClick={() => setExpanded(!expanded)}
-          >
-            <FolderOpen size={19} />
-            {expanded && <span>项目</span>}
-          </button>
-          <button
-            title="AI 对话"
-            aria-label="切换 AI 对话栏"
-            className={leftVisible ? "on" : ""}
-            onClick={() => {
-              const dock = useDockLayoutStore.getState();
-              if (leftVisible) dock.setZoneVisible("left", false);
-              else dock.activatePanel("mohenChat");
-            }}
-          >
-            <ChatCircleDots size={19} />
-            {expanded && <span>AI 对话</span>}
-          </button>
-        </div>
-        {expanded && (
-          <div className="mh-editor-projects">
-            <small>我的项目</small>
-            {projects
-              .filter((p) => (p.title ?? p.id).toLowerCase().includes(search.toLowerCase()))
-              .map((p) => (
-                <button
-                  key={p.id}
-                  className={p.id === projectId ? "active" : ""}
-                  onClick={() => void navigate(buildProjectHash(p.id), p.id)}
-                >
-                  <FolderOpen size={15} />
-                  <span>{projectDisplayName(p.id, p.title)}</span>
-                </button>
-              ))}
-          </div>
-        )}
-        <div className="mh-nav-profile">
-          <span>M</span>
-          {expanded && (
-            <div>
-              MoHen 工作空间<small>原生 HyperFrames</small>
-            </div>
-          )}
-        </div>
-      </aside>
-      <main className="mh-editor-main">{children}</main>
+          {children}
+        </MohenProjectTitleContext.Provider>
+      </main>
     </div>
   );
 }
@@ -255,12 +282,4 @@ export function MohenRightRail() {
       ))}
     </aside>
   );
-}
-
-export function projectDisplayName(id: string, title?: string) {
-  return id === "mohen-v10-visual-reference"
-    ? "工作流该瘦身了 · V10"
-    : id === "mohen-demo"
-      ? "原生编辑验证"
-      : (title ?? id);
 }
