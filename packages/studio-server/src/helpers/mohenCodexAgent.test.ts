@@ -52,6 +52,8 @@ if(args[0]==="login"){console.log("Logged in using ChatGPT");process.exit(0);}
 if(!args.includes("workspace-write")||!args.includes("never")||args.includes("danger-full-access"))process.exit(12);
 const resume=args.indexOf("resume");const thread=resume>=0?args[resume+1]:crypto.randomUUID();
 let input="";process.stdin.setEncoding("utf8");process.stdin.on("data",s=>input+=s);process.stdin.on("end",()=>{
+// Verify both first-turn and resumed subprocesses get the creative-only scope.
+if(!input.includes("任务模式：内容创作，而非软件开发")||!input.includes("不要调用 dev-workflow")||!input.includes("本模式不扩大权限")||!input.includes("普通问答只回答"))process.exit(13);
 const p=JSON.parse(input.split("\\n\\n").at(-1));const emit=(x)=>console.log(JSON.stringify(x));
 emit({type:"thread.started",thread_id:thread});emit({type:"turn.started"});
 emit({type:"item.started",item:{type:"command_execution"}});
