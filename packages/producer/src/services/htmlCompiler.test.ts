@@ -1933,7 +1933,7 @@ describe("local font embedding", () => {
     const font = readFileSync(
       join(
         import.meta.dirname,
-        "../../../../docs/public/catalog/items/frost-sequence-camera-orbit/assets/fonts/Geist-Regular.ttf",
+        "../../../../registry/blocks/frost-sequence-camera-orbit/assets/fonts/Geist-Regular.ttf",
       ),
     );
     writeFileSync(join(projectDir, "a.ttf"), font);
@@ -2880,7 +2880,7 @@ h1 { font-size: 2rem; }`;
     const font = readFileSync(
       join(
         import.meta.dirname,
-        "../../../../docs/public/catalog/items/frost-sequence-camera-orbit/assets/fonts/Geist-Regular.ttf",
+        "../../../../registry/blocks/frost-sequence-camera-orbit/assets/fonts/Geist-Regular.ttf",
       ),
     );
     stubDownloadFetch.fetch = async () => new Response(font, { status: 200 });
