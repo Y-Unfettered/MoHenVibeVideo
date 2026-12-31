@@ -101,4 +101,50 @@ describe("local agent endpoints", () => {
     ).toBe(400);
     expect(start).not.toHaveBeenCalled();
   });
+
+  it("serves provider-aware status/models/providers and validates provider on run", async () => {
+    const api = new Hono();
+    const status = vi.fn(async (provider?: string) => ({ state: "ready", message: provider ?? "codex" }));
+    const models = vi.fn(async (provider?: string) => ({ source: provider ?? "codex", models: [] }));
+    const providers = vi.fn(async () => [
+      { id: "codex", label: "Codex", state: "ready", message: "ok" },
+      { id: "workbuddy", label: "WorkBuddy", state: "signed-out", message: "login" },
+    ]);
+    const start = vi.fn(async () => ({ id: "id" }));
+    registerMohenCodexAgentRoutes(api, {
+      resolveProject: () => ({ id: "one", dir: "/tmp" }),
+      mohenAgent: { status, models, providers, start },
+    } as unknown as StudioApiAdapter);
+    expect(
+      await (await api.request("http://localhost/mohen/agent/providers", { headers })).json(),
+    ).toMatchObject({ providers: [{ id: "codex" }, { id: "workbuddy" }] });
+    expect(
+      await (
+        await api.request("http://localhost/mohen/agent/status?provider=workbuddy", { headers })
+      ).json(),
+    ).toEqual({ state: "ready", message: "workbuddy" });
+    expect(
+      await (
+        await api.request("http://localhost/mohen/agent/models?provider=workbuddy", { headers })
+      ).json(),
+    ).toEqual({ source: "workbuddy", models: [] });
+    expect(
+      (await api.request("http://localhost/mohen/agent/status?provider=evil", { headers })).status,
+    ).toBe(400);
+    const url = "http://localhost/mohen/agent/projects/one/chats/main";
+    const post = (config: Record<string, unknown>) =>
+      api.request(url, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ id: "id", instruction: "hi", context: {}, ...config }),
+      });
+    expect((await post({ provider: "evil" })).status).toBe(400);
+    expect(start).not.toHaveBeenCalled();
+    expect((await post({ provider: "workbuddy", model: "wb/default" })).status).toBe(200);
+    expect(start).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ provider: "workbuddy", model: "wb/default" }),
+      undefined,
+    );
+  });
 });

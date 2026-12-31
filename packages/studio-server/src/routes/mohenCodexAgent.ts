@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import type { StudioApiAdapter } from "../types.js";
-import { validModelSettings } from "../helpers/mohenCodexModels.js";
+import { validAgentProvider, validModelSettings } from "../helpers/mohenCodexModels.js";
 import { AgentFailure, type AgentRun } from "../helpers/mohenCodexAgent.js";
 import { isLoopbackHost, requestFromAnotherSite } from "../helpers/requestIdentity.js";
 
@@ -44,8 +44,33 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
     c.header("Cache-Control", "no-store");
     await next();
   });
-  api.get("/mohen/agent/status", async (c) => c.json(await adapter.mohenAgent!.status()));
-  api.get("/mohen/agent/models", async (c) => c.json(await adapter.mohenAgent!.models()));
+  const providerFor = (c: Context) => {
+    const provider = c.req.query("provider");
+    if (provider === undefined) return undefined;
+    if (!validAgentProvider(provider)) throw new AgentFailure(400, "Agent provider 无效。");
+    return provider;
+  };
+  api.get("/mohen/agent/providers", async (c) =>
+    c.json({ providers: await adapter.mohenAgent!.providers() }),
+  );
+  api.get("/mohen/agent/status", async (c) => {
+    try {
+      return c.json(await adapter.mohenAgent!.status(providerFor(c)));
+    } catch (e) {
+      return e instanceof AgentFailure
+        ? c.json({ error: e.message }, e.status)
+        : c.json({ error: "本机 Agent 操作失败。" }, 503);
+    }
+  });
+  api.get("/mohen/agent/models", async (c) => {
+    try {
+      return c.json(await adapter.mohenAgent!.models(providerFor(c)));
+    } catch (e) {
+      return e instanceof AgentFailure
+        ? c.json({ error: e.message }, e.status)
+        : c.json({ error: "本机 Agent 操作失败。" }, 503);
+    }
+  });
   const guarded = (action: (c: Context) => Promise<unknown>) => async (c: Context) => {
     try {
       return c.json(await action(c));
@@ -93,6 +118,8 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
       )
         throw new AgentFailure(400, "无效请求。");
       if (!validModelSettings(body)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
+      if (body.provider !== undefined && !validAgentProvider(body.provider))
+        throw new AgentFailure(400, "Agent provider 无效。");
       const project = await projectFor(c);
       return {
         run: publicRun(
@@ -103,6 +130,7 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
               instruction: body.instruction,
               chatId: c.req.param("chat") ?? "",
               context: body.context,
+              ...(body.provider !== undefined ? { provider: body.provider } : {}),
               ...(body.model !== undefined ? { model: body.model } : {}),
               ...(body.reasoningEffort !== undefined
                 ? { reasoningEffort: body.reasoningEffort }
