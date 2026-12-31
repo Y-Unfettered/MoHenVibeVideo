@@ -1,5 +1,5 @@
 import type { RenderJob } from "./useRenderQueue";
-import { renderLabels, type RenderLocale } from "./renderLabels";
+import { localizeRenderStage, renderLabels, type RenderLocale } from "./renderLabels";
 
 function formatDuration(ms: number): string {
   if (ms < 1000) return `${ms}ms`;
@@ -31,7 +31,7 @@ export function RenderQueueInfo({ job, locale = "en" }: { job: RenderJob; locale
         <div className="mt-1">
           <div className="flex items-center justify-between mb-0.5">
             <span className="text-step-9 text-text-4">
-              {job.stage || t.rendering.replace("…", "")}
+              {job.stage ? localizeRenderStage(job.stage, locale) : t.rendering.replace("…", "")}
             </span>
             <span className="text-step-9 font-mono text-accent-ink">{job.progress}%</span>
           </div>

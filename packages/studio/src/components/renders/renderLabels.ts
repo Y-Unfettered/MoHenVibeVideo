@@ -157,3 +157,37 @@ const ZH: RenderLabels = {
 export function renderLabels(locale: RenderLocale = "en"): RenderLabels {
   return locale === "zh" ? ZH : EN;
 }
+
+const ZH_STAGE_EXACT: Record<string, string> = {
+  Queued: "排队中",
+  "Compiling composition": "正在编译合成",
+  "Extracting video frames": "正在提取视频帧",
+  "Processing audio tracks": "正在处理音频轨",
+  "Checking browser GPU": "正在检查浏览器 GPU",
+  "Measuring capture speed": "正在测量捕获速度",
+  "Starting frame capture": "正在开始帧捕获",
+  "Assembling final video": "正在组装最终视频",
+  "Render complete": "渲染完成",
+  "Render cancelled": "渲染已取消",
+};
+
+/**
+ * Display-only mapping of known native render stage messages. Numbers and
+ * progress are preserved; unknown text (including real errors) passes
+ * through unchanged, and English locale always shows the original.
+ */
+export function localizeRenderStage(stage: string, locale: RenderLocale = "en"): string {
+  if (locale !== "zh") return stage;
+  const exact = ZH_STAGE_EXACT[stage];
+  if (exact) return exact;
+  const browsers = stage.match(/^Starting browsers \((\d+)\/(\d+) ready\)$/);
+  if (browsers) return `正在启动浏览器（${browsers[1]}/${browsers[2]} 就绪）`;
+  const capturing = stage.match(/^Capturing frame (\d+)\/(\d+)(?: \((\d+) workers\))?$/);
+  if (capturing) {
+    const workers = capturing[3] ? `（${capturing[3]} 个工作进程）` : "";
+    return `正在捕获帧 ${capturing[1]}/${capturing[2]}${workers}`;
+  }
+  const encoding = stage.match(/^Encoding frame (\d+)\/(\d+)$/);
+  if (encoding) return `正在编码帧 ${encoding[1]}/${encoding[2]}`;
+  return stage;
+}
