@@ -129,9 +129,7 @@ export function GlobalFavoriteAssets({ query }: { query: string }) {
                 </span>
               )}
               {a.verificationPending ? <em>等待验证</em> : !a.available && <em>文件丢失</em>}
-              {a.durationSeconds != null && (
-                <em className="dur">{formatDuration(a.durationSeconds)}</em>
-              )}
+              {a.durationSeconds != null && <em>{formatDuration(a.durationSeconds)}</em>}
             </div>
             <div className="mh-home-fav-info">
               <b title={a.label}>{a.label}</b>
