@@ -9,15 +9,22 @@ export function useStudioSidePanels(
   right: ComponentProps<typeof StudioRightPanels>,
   projectId: string | null,
 ) {
-  const stableLeft = useStableHandlers(left, projectId);
+  // Adoption callbacks deliberately carry the initiating project/composition
+  // epoch. Wrapping them would redirect an in-flight adoption to later props.
+  const { onRefreshAssets, onAddAdoptedAssetAtTime, ...ordinaryLeft } = left;
+  const stableLeft = useStableHandlers(ordinaryLeft, projectId);
   const stableRight = useStableHandlers(right, projectId);
   return useMemo(
     () => (
       <>
-        <StudioLeftPanels {...stableLeft} />
+        <StudioLeftPanels
+          {...stableLeft}
+          onRefreshAssets={onRefreshAssets}
+          onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
+        />
         <StudioRightPanels {...stableRight} />
       </>
     ),
-    [stableLeft, stableRight],
+    [stableLeft, stableRight, onRefreshAssets, onAddAdoptedAssetAtTime],
   );
 }

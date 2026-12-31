@@ -285,13 +285,24 @@ it("shows a single MoHen settings trigger instead of stand-alone duplicated nati
   expect(host.querySelector(".mohen-record-controls")?.textContent).toContain("录屏");
   expect(host.querySelector('[data-testid="header-export"]')).not.toBeNull();
 });
-it("reuses the native 14-panel menu and layout reset from MoHen settings", async () => {
+it("shows 11 daily panels, reveals all 14 professional and daily panels, and resets layout", async () => {
   const controller = attachDock(PANEL_IDS.filter((id) => id !== "mohenChat" && id !== "design"));
   const host = mount({ mohenHost: true });
   const settings = await openSettings(host);
   await act(async () => byButtonText(settings, "窗口布局").click());
+  const daily = [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')];
+  expect(daily).toHaveLength(11);
+  const titles = (items: HTMLElement[]) => items.map((item) => item.querySelector("span.truncate")?.textContent?.trim());
+  for (const name of ["合成", "代码", "组件"]) expect(titles(daily)).not.toContain(name);
+  const showProfessional = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent?.includes("显示专业工具"),
+  );
+  expect(showProfessional).toBeDefined();
+  await act(async () => showProfessional!.click());
   const items = [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')];
   expect(items).toHaveLength(14);
+  for (const name of ["合成", "代码", "组件"]) expect(titles(items)).toContain(name);
+  for (const title of titles(daily)) expect(titles(items)).toContain(title);
   const chat = items.find((item) => item.textContent?.includes("AI 对话"))!;
   const design = items.find((item) => item.textContent?.includes("属性"))!;
   expect(chat.getAttribute("aria-checked")).toBe("false");
