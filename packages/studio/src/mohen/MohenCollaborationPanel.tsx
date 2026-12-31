@@ -211,7 +211,11 @@ function MohenPanel() {
       approval === "project" &&
       !!selectedSense &&
       hasCloudGrant(projectId, selectedSense.id);
-    if (approval === "confirm" || (provider === "sensenova" && !allowedCloud))
+    if (
+      provider === "workbuddy" ||
+      approval === "confirm" ||
+      (provider === "sensenova" && !allowedCloud)
+    )
       setConfirmChat(confirmKey);
     else void sendAgent(allowedCloud);
   }
@@ -221,7 +225,7 @@ function MohenPanel() {
       activeRun ||
       !ready ||
       !hasDraft ||
-      (provider === "workbuddy" && !workModel) ||
+      (provider === "workbuddy" && (!workModel || !cloudConsent)) ||
       (provider === "sensenova" && (!cloudConsent || !selectedSense))
     )
       return;
@@ -625,7 +629,7 @@ function MohenPanel() {
               setConfirmChat(null);
               if (provider === "sensenova" && selectedSense && approval === "project")
                 grantCloudForProject(projectId, selectedSense.id);
-              void sendAgent(provider === "sensenova");
+              void sendAgent(provider === "sensenova" || provider === "workbuddy");
             }}
           />
         )}
