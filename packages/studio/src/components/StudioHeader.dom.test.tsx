@@ -350,6 +350,12 @@ it("shows 11 daily panels, reveals all 14 professional and daily panels, and res
   await act(async () => reset.click());
   expect(controller.reset).toHaveBeenCalledTimes(1);
 });
+it("reports the host's dark workbench theme without offering a partial native theme toggle", async () => {
+  const host = mount({ mohenHost: true });
+  const settings = await openSettings(host);
+  expect(settings.textContent).toContain("工作台统一深色主题");
+  expect(settings.querySelector('[aria-label^="Switch to"]')).toBeNull();
+});
 it("preserves the actual PNG link, refresh and handler inside settings", async () => {
   const capture = vi.fn((event: React.MouseEvent<HTMLAnchorElement>) => event.preventDefault());
   const refresh = vi.fn();
