@@ -127,10 +127,10 @@ function MohenPanel() {
   const syncStatus = useMohenWorkspaceStatus(projectId);
   const chat = activeMohenChat(workspace);
   const draft = chat.draft ?? "";
-  const agent = useMohenAgent(projectId, chat.id);
+  const [preferences, setPreferences] = useAgentPreferences();
+  const agent = useMohenAgent(projectId, chat.id, preferences.provider);
   const [sending, setSending] = useState(false);
   const [connectSignal, setConnectSignal] = useState(0);
-  const [preferences, setPreferences] = useAgentPreferences();
   const [confirmChat, setConfirmChat] = useState<string | null>(null);
   useEffect(() => {
     setConfirmChat(null);
@@ -182,6 +182,7 @@ function MohenPanel() {
             ?.reasoningEfforts.some((e) => e === preferences.effort) === false
           ? undefined
           : preferences.effort,
+        preferences.provider,
       );
       recordMohenAgentRequest(projectId, chatId, run.id, payload);
       await agent.refresh();
@@ -462,6 +463,7 @@ function MohenPanel() {
         />
         <MohenAgentComposer
           key={chat.id}
+          providers={agent.providers}
           status={agent.status}
           catalog={agent.catalog}
           preferences={preferences}

@@ -118,3 +118,14 @@ describe("MoHen Agent toolbar", () => {
     expect(readAgentPreferences()).toEqual(defaultAgentPreferences);
   });
 });
+
+describe("V15 provider switching", () => {
+  it("defaults to codex and persists workbuddy choice", () => {
+    expect(readAgentPreferences().provider).toBe("codex");
+    localStorage.setItem(
+      "mohen-agent-composer-v1",
+      JSON.stringify({ provider: "workbuddy", approval: "project", model: "", effort: "default" }),
+    );
+    expect(readAgentPreferences().provider).toBe("workbuddy");
+  });
+});

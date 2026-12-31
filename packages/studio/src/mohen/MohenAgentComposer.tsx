@@ -14,17 +14,27 @@ import {
   TerminalWindow,
   X,
 } from "@phosphor-icons/react";
-import type { AgentStatus, AgentModelCatalog, AgentReasoningEffort } from "./mohenAgentClient";
+import {
+  agentProviderLabels,
+  agentStatusLabels,
+  type AgentProvider,
+  type AgentProviderId,
+  type AgentStatus,
+  type AgentModelCatalog,
+  type AgentReasoningEffort,
+} from "./mohenAgentClient";
 import "./mohen-agent-composer.css";
 
 export type AgentEffort = "default" | AgentReasoningEffort;
 export type AgentComposerPreferences = {
+  provider: AgentProviderId;
   approval: "project" | "confirm";
   model: string;
   effort: AgentEffort;
 };
 const storageKey = "mohen-agent-composer-v1";
 export const defaultAgentPreferences: AgentComposerPreferences = {
+  provider: "codex",
   approval: "project",
   model: "",
   effort: "default",
@@ -43,6 +53,7 @@ export function readAgentPreferences(): AgentComposerPreferences {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     if (value && typeof value === "object")
       return {
+        provider: value.provider === "workbuddy" ? "workbuddy" : "codex",
         approval: value.approval === "confirm" ? "confirm" : "project",
         model:
           typeof value.model === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value.model)
@@ -216,6 +227,7 @@ function AgentDialog({
 }
 
 type Props = {
+  providers?: AgentProvider[];
   status: AgentStatus | null;
   catalog: AgentModelCatalog | null;
   preferences: AgentComposerPreferences;
@@ -245,6 +257,15 @@ export function MohenAgentComposer(props: Props) {
   const modelRef = useRef<HTMLButtonElement>(null);
   const approved = approvals.find((a) => a.id === prefs.approval) ?? approvals[0];
   const ready = status?.state === "ready";
+  const provider = prefs.provider;
+  const providerLabel = agentProviderLabels[provider];
+  const providerStatus = (id: AgentProviderId) =>
+    props.providers?.find((item) => item.id === id)?.status ?? (id === provider ? status : null);
+  function chooseProvider(id: AgentProviderId) {
+    if (busy || id === provider) return;
+    update({ ...prefs, provider: id, model: "", effort: "default" });
+    setCustomModel("");
+  }
   const busy = props.running || props.sending;
   const [detecting, setDetecting] = useState(false);
   async function detect() {
@@ -274,7 +295,7 @@ export function MohenAgentComposer(props: Props) {
   const selectedEntry = catalog?.models.find((m) =>
     prefs.model ? m.id === prefs.model : m.isDefault,
   );
-  const selectedModel = prefs.model ? selectedEntry?.label || prefs.model : "Codex 默认";
+  const selectedModel = prefs.model ? selectedEntry?.label || prefs.model : `${providerLabel} 默认`;
   const supportedEfforts: AgentEffort[] = [
     "default",
     ...(selectedEntry?.reasoningEfforts ??
@@ -360,13 +381,41 @@ export function MohenAgentComposer(props: Props) {
               <>
                 <h2>Agent</h2>
                 <p>连接已安装的本机 Agent，使用各自的账户和额度。</p>
+                <div className="mh-agent-settings-card" role="group" aria-label="选择 Agent">
+                  {(["codex", "workbuddy"] as AgentProviderId[]).map((id) => {
+                    const itemStatus = providerStatus(id);
+                    return (
+                      <button
+                        key={id}
+                        className="mh-agent-option"
+                        aria-pressed={provider === id}
+                        disabled={busy}
+                        title={busy ? "运行中不能切换 Agent" : undefined}
+                        onClick={() => chooseProvider(id)}
+                      >
+                        <div>
+                          <strong>
+                            <i className="mh-agent-dot" data-ready={itemStatus?.state === "ready"} />{" "}
+                            {agentProviderLabels[id]}
+                          </strong>
+                          <small>
+                            {itemStatus
+                              ? `${agentStatusLabels[itemStatus.state]} · ${itemStatus.message}`
+                              : "正在检测…"}
+                          </small>
+                        </div>
+                        {provider === id && <Check size={16} />}
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
                       <b>
-                        <i className="mh-agent-dot" data-ready={ready} /> Codex
+                        <i className="mh-agent-dot" data-ready={ready} /> {providerLabel}
                       </b>
-                      <small>{status?.message ?? "正在检测…"}</small>
+                      <small>{status ? `${agentStatusLabels[status.state]} · ${status.message}` : "正在检测…"}</small>
                     </div>
                     <button onClick={() => void detect()} disabled={detecting}>
                       {detecting ? "检测中…" : "重新检测"}
@@ -389,7 +438,7 @@ export function MohenAgentComposer(props: Props) {
                     </div>
                   )}
                 </div>
-                <h3>Codex 模型</h3>
+                <h3>{providerLabel} 模型</h3>
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
@@ -409,7 +458,7 @@ export function MohenAgentComposer(props: Props) {
                     }}
                   >
                     <input
-                      aria-label="Codex 模型 ID"
+                      aria-label={`${providerLabel} 模型 ID`}
                       placeholder="本机默认模型"
                       maxLength={128}
                       pattern="[a-zA-Z0-9][a-zA-Z0-9._:\-]*"
@@ -534,7 +583,7 @@ export function MohenAgentComposer(props: Props) {
           onClick={() => setMenu(menu === "model" || menu === "models" ? null : "model")}
         >
           <i className="mh-agent-dot" data-ready={ready} />
-          <span>{selectedModel}</span>
+          <span>{providerLabel} · {selectedModel}</span>
           <small>{effortLabels[effectiveEffort]}</small>
           <CaretDown size={12} />
         </button>
@@ -635,7 +684,7 @@ export function MohenAgentComposer(props: Props) {
               <div className="mh-agent-picker-grid">
                 <aside>
                   <button data-active="true">
-                    <i className="mh-agent-dot" data-ready={ready} /> Codex
+                    <i className="mh-agent-dot" data-ready={ready} /> {providerLabel}
                   </button>
                   <button title="尚未接入 WorkBuddy" onClick={() => openSettings("agents")}>
                     WorkBuddy <small>待验证</small>
@@ -675,9 +724,11 @@ export function MohenAgentComposer(props: Props) {
                     </button>
                   )}
                   <div className="mh-agent-catalog-note">
-                    {catalog?.source === "codex"
+                    {catalog && catalog.source !== "unavailable"
                       ? "来自本机 CLI 目录，实际账户可用性以发送结果为准。"
-                      : "未取得模型目录，可使用本机默认或自定义 ID。"}
+                      : ready
+                        ? "未取得模型目录，可使用本机默认或自定义 ID。"
+                        : `${providerLabel} ${status ? agentStatusLabels[status.state] : "检测中"}，连接后显示真实模型。`}
                   </div>
                   <button className="mh-agent-option" onClick={() => openSettings("agents")}>
                     <strong>自定义模型 ID</strong>

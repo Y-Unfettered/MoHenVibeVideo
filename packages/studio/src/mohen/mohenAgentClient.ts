@@ -2,6 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentTraceLog } from "@hyperframes/studio-server";
 import { studioApiFetch } from "../utils/studioApiFetch";
 
+export type AgentProviderId = "codex" | "workbuddy";
+export type AgentProvider = { id: AgentProviderId; label: string; status: AgentStatus };
+export const agentProviderLabels: Record<AgentProviderId, string> = {
+  codex: "Codex",
+  workbuddy: "WorkBuddy",
+};
+export const agentStatusLabels: Record<AgentStatus["state"], string> = {
+  disabled: "不可用",
+  missing: "待安装",
+  "signed-out": "待登录",
+  ready: "已连接",
+  unavailable: "不可用",
+};
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
@@ -15,7 +28,7 @@ export type AgentModel = {
   defaultReasoningEffort?: AgentReasoningEffort;
 };
 export type AgentModelCatalog = {
-  source: "codex" | "unavailable";
+  source: AgentProviderId | "unavailable";
   models: AgentModel[];
   message?: string;
 };
@@ -50,11 +63,12 @@ export async function startAgentRun(
   context: Record<string, unknown>,
   model?: string,
   reasoningEffort?: AgentReasoningEffort,
+  provider: AgentProviderId = "codex",
 ): Promise<AgentRun> {
   const result = await request(endpoint(project, chat), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, instruction, context, model, reasoningEffort }),
+    body: JSON.stringify({ id, instruction, context, model, reasoningEffort, provider }),
   });
   return result.run;
 }
@@ -65,19 +79,20 @@ export async function stopAgentRun(project: string, chat: string, run: string): 
     })
   ).run;
 }
-export function useMohenAgent(project: string, chat: string) {
+export function useMohenAgent(project: string, chat: string, provider: AgentProviderId = "codex") {
   const key = project + "\0" + chat;
   const [status, setStatus] = useState<AgentStatus | null>(null);
   const [catalog, setCatalog] = useState<AgentModelCatalog | null>(null);
+  const [providers, setProviders] = useState<AgentProvider[]>([]);
   const fetchCatalog = useCallback(async () => {
     try {
-      const result = await request("/api/mohen/agent/models");
+      const result = await request(`/api/mohen/agent/models?provider=${provider}`);
       if (mounted.current) setCatalog(result);
     } catch {
       if (mounted.current)
         setCatalog({ source: "unavailable", models: [], message: "本机 CLI 无法提供模型目录。" });
     }
-  }, []);
+  }, [provider]);
   const [snapshot, setSnapshot] = useState<{ key: string; runs: AgentRun[]; error?: string }>({
     key: "",
     runs: [],
@@ -94,14 +109,20 @@ export function useMohenAgent(project: string, chat: string) {
   }, []);
   const detect = useCallback(async () => {
     try {
-      const result = await request("/api/mohen/agent/status");
+      const [result, list] = await Promise.all([
+        request(`/api/mohen/agent/status?provider=${provider}`),
+        request("/api/mohen/agent/providers").catch(() => null),
+      ]);
+      if (mounted.current && Array.isArray(list?.providers)) setProviders(list.providers);
       if (mounted.current) setStatus(result);
     } catch (e) {
       if (mounted.current)
         setStatus({ state: "unavailable", message: e instanceof Error ? e.message : "检测失败。" });
     }
-  }, []);
+  }, [provider]);
   useEffect(() => {
+    setStatus(null);
+    setCatalog(null);
     void detect();
     const timer = setInterval(() => void detect(), 30000);
     return () => clearInterval(timer);
@@ -136,6 +157,7 @@ export function useMohenAgent(project: string, chat: string) {
   }, [refresh]);
   const runs = snapshot.key === key ? snapshot.runs : [];
   return {
+    providers,
     status,
     catalog,
     refreshCatalog: fetchCatalog,
