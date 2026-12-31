@@ -142,6 +142,9 @@ export function createViteAdapter(
     // Dedicated WorkBuddy profile: never reuse a desktop app login/config.
     workBuddyConfigDir: resolve(dataDir, "../.mohen-workbuddy-profile"),
     skillPath: resolve(__dirname, "../../skills/hyperframes/SKILL.md"),
+    nativeRepoRoot: resolve(__dirname, "../.."),
+    nativeOutputDir: resolve(dataDir, "../renders"),
+    nativeBrowserPath: findSystemChrome,
     enabled: localAgentHost && process.env.MOHEN_ENABLE_CODEX === "1",
   });
   server.httpServer?.on("close", () => mohenAgent.close());
