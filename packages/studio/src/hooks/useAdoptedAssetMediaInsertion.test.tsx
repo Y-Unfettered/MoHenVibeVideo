@@ -7,11 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findFfBinary } from "@hyperframes/parsers/ff-binaries";
 import { encodeUrlPath } from "@hyperframes/parsers";
+// Test the checked-out native routes, not a possibly stale Node dist export.
 import {
   createStudioApi,
   openProjectHistory,
   type StudioApiAdapter,
-} from "@hyperframes/studio-server";
+} from "../../../studio-server/src/index.js";
 import { expect, it, vi } from "vitest";
 import { usePlayerStore, type TimelineElement } from "../player";
 import { installReactActEnvironment, mountReactHarness } from "./domSelectionTestHarness";
