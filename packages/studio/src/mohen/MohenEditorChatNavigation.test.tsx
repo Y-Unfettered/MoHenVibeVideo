@@ -104,6 +104,7 @@ function render() {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  localStorage.setItem("mohen.global-navigation.collapsed.v1", "true");
   sessionStorage.clear();
   mocks.status = "saved";
   mocks.projectId = "p";
@@ -118,6 +119,26 @@ afterEach(() => {
   host.remove();
 });
 describe("editor project/chat routing", () => {
+  it("shows the V10 project tree by default and restores a deliberate collapse without changing editing state", async () => {
+    localStorage.removeItem("mohen.global-navigation.collapsed.v1");
+    render();
+    await tick();
+    expect(button("收起导航")).not.toBeNull();
+    expect(button("打开对话：第二段")).not.toBeNull();
+    const engine = host.querySelector('[data-testid="native-engine"]');
+    await click("收起导航");
+    expect(button("展开导航")).not.toBeNull();
+    expect(localStorage.getItem("mohen.global-navigation.collapsed.v1")).toBe("true");
+    expect(host.querySelector('[data-testid="native-engine"]')).toBe(engine);
+    expect(readStoredMohenWorkspace("p")).toEqual(sample);
+    act(() => root.unmount());
+    root = createRoot(host);
+    render();
+    expect(button("展开导航")).not.toBeNull();
+    await click("展开导航");
+    expect(localStorage.getItem("mohen.global-navigation.collapsed.v1")).toBe("false");
+  });
+
   it("switches the current project chat without remounting the engine, seeking, recording or changing the route", async () => {
     render();
     await tick();
