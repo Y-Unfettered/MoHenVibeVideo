@@ -22,7 +22,7 @@ import { StudioAgentTools } from "../webmcp/StudioAgentTools";
 import type { TimelineDropPlacement } from "../player/components/timelineCallbacks";
 import type { TimelineProps } from "../player/components/TimelineTypes";
 import { Dock } from "./dock/Dock";
-import { MohenRightRail } from "../mohen/MohenEditorFrame";
+import { MohenRightRail } from "../mohen/MohenRightRail";
 import { MohenCollaborationPanel } from "../mohen/MohenCollaborationPanel";
 import { MohenWorkspacePersistence } from "../mohen/mohenWorkspacePersistence";
 
