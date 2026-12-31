@@ -28,13 +28,17 @@ function controllerMock(): DockController {
 
 function seed(state: {
   open?: PanelId[];
+  panels?: readonly PanelId[];
   visible?: PanelId[];
   lastActive?: Partial<Record<"left" | "center" | "right", PanelId>>;
 }) {
   const controller = controllerMock();
   useDockLayoutStore.setState({
     controller,
-    openPanels: new Set(state.open ?? PANEL_IDS.filter((id) => id !== "slideshow")),
+    panels: state.panels ?? PANEL_IDS,
+    openPanels: new Set(
+      state.open ?? (state.panels ?? PANEL_IDS).filter((id) => id !== "slideshow"),
+    ),
     visiblePanels: new Set(state.visible ?? []),
     lastActive: state.lastActive ?? {},
     activePanel: null,
@@ -162,6 +166,39 @@ describe("useCaptionDesignFocus", () => {
     const activate = vi.spyOn(useDockLayoutStore.getState(), "activatePanel");
     view.render(true);
     expect(activate).toHaveBeenCalledWith("design");
+  });
+
+  it("respects later explicit right-panel changes during the same caption session", () => {
+    const controller = seed({ visible: ["layers"], lastActive: { right: "layers" } });
+    const view = mountHook(useCaptionDesignFocus, false);
+    view.render(true);
+    expect(controller.activate).toHaveBeenCalledWith("design");
+    act(() => useDockLayoutStore.setState({ visiblePanels: new Set<PanelId>(["design"]) }));
+    act(() => useDockLayoutStore.setState({ visiblePanels: new Set<PanelId>(["assets"]) }));
+    expect(controller.activate).toHaveBeenCalledTimes(1);
+    view.render(false);
+    view.render(true);
+    expect(controller.activate).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not steal the chosen panel when the right column is expanded later", () => {
+    const controller = seed({ visible: [], lastActive: { right: "layers" } });
+    mountHook(useCaptionDesignFocus, true);
+    act(() => useDockLayoutStore.setState({ visiblePanels: new Set<PanelId>(["assets"]) }));
+    expect(controller.activate).not.toHaveBeenCalled();
+  });
+
+  it("preserves the native host's caption-owned inspector behavior", () => {
+    const controller = seed({
+      panels: ["preview", "timeline", "design", "layers"],
+      visible: ["layers"],
+      lastActive: { right: "layers" },
+    });
+    mountHook(useCaptionDesignFocus, true);
+    expect(controller.activate).toHaveBeenCalledWith("design");
+    act(() => useDockLayoutStore.setState({ visiblePanels: new Set<PanelId>(["design"]) }));
+    act(() => useDockLayoutStore.setState({ visiblePanels: new Set<PanelId>(["layers"]) }));
+    expect(controller.activate).toHaveBeenCalledTimes(2);
   });
 
   it("leaves a collapsed right column alone", () => {

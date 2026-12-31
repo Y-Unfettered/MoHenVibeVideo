@@ -137,6 +137,9 @@ export const StudioRightPanels = memo(function StudioRightPanels({
     coalesceKey: activeCompPath ? `slideshow-notes:${activeCompPath}` : "slideshow-notes",
   });
 
+  const mohenHost = useDockLayoutStore(
+    (state) => state.panels.includes("mohenChat") && state.panels.includes("mohenCaptions"),
+  );
   const renderJobs = renderQueue.jobs as RenderJob[];
   const slideshowVisible = useDockLayoutStore((state) => state.visiblePanels.has("slideshow"));
   const { isSlideshowComposition, slideshowScenes } = useSlideshowTabState({
@@ -297,7 +300,13 @@ export const StudioRightPanels = memo(function StudioRightPanels({
       </Dock.Panel>
       <Dock.Panel
         id="renders"
-        title={renderJobs.length > 0 ? `Renders (${renderJobs.length})` : undefined}
+        title={
+          renderJobs.length > 0
+            ? mohenHost
+              ? `渲染记录（${renderJobs.length}）`
+              : `Renders (${renderJobs.length})`
+            : undefined
+        }
       >
         <RenderQueuePanel />
       </Dock.Panel>

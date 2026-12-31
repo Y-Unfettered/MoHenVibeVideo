@@ -26,7 +26,18 @@ interface StudioLeftPanelsProps {
   onAddCompositionToTimeline?: (path: string) => void;
 }
 
-function PanelColumn({ footer, children }: { footer: ReactNode; children: ReactNode }) {
+/** Neutral diagnostics belong in Code in a complete MoHen workspace. Real
+ * findings and in-flight checks still get their native status/entry anywhere. */
+export function shouldShowContextualLint(
+  consolidate: boolean,
+  linting: boolean,
+  findingCount?: number,
+  hasError?: boolean,
+): boolean {
+  return !consolidate || linting || !!hasError || (findingCount ?? 0) > 0;
+}
+
+function PanelColumn({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
@@ -84,6 +95,14 @@ export const StudioLeftPanels = memo(function StudioLeftPanels({
   const importFiles = async (files: FileList, dir?: string) => {
     await handleImportFiles(files, dir);
   };
+  // Only consolidate a MoHen host that actually registers Code. Native and
+  // restricted embedders must retain their existing accessible diagnostics.
+  const consolidateLint = useDockLayoutStore(
+    (state) =>
+      state.panels.includes("mohenChat") &&
+      state.panels.includes("mohenCaptions") &&
+      state.panels.includes("code"),
+  );
   const lintButton = (
     <SidebarLintButton
       onLint={onLint}
@@ -93,10 +112,19 @@ export const StudioLeftPanels = memo(function StudioLeftPanels({
     />
   );
 
+  const contextualLint = shouldShowContextualLint(
+    consolidateLint,
+    linting,
+    lintFindingCount,
+    lintHasError,
+  )
+    ? lintButton
+    : undefined;
+
   return (
     <>
       <Dock.Panel id="compositions">
-        <PanelColumn footer={lintButton}>
+        <PanelColumn footer={contextualLint}>
           <CompositionsPanel
             projectId={projectId}
             compositions={compositions}
@@ -110,7 +138,7 @@ export const StudioLeftPanels = memo(function StudioLeftPanels({
         </PanelColumn>
       </Dock.Panel>
       <Dock.Panel id="assets">
-        <PanelColumn footer={lintButton}>
+        <PanelColumn footer={contextualLint}>
           <AssetsTab
             projectId={projectId}
             assets={assets}
@@ -153,7 +181,7 @@ export const StudioLeftPanels = memo(function StudioLeftPanels({
         </PanelColumn>
       </Dock.Panel>
       <Dock.Panel id="catalog">
-        <PanelColumn footer={lintButton}>
+        <PanelColumn footer={contextualLint}>
           <BlocksTab onAddBlock={onAddBlock} onPreviewBlock={onPreviewBlock} />
         </PanelColumn>
       </Dock.Panel>

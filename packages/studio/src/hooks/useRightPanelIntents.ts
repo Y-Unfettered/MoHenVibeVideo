@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useDockLayoutStore, visiblePanelInZone } from "../components/dock/dockLayoutStore";
+import {
+  useDockLayoutStore,
+  visiblePanelInZone,
+  type DockController,
+} from "../components/dock/dockLayoutStore";
 
 /** Opens the Slideshow panel when the file becomes a slideshow, closes it when it stops being one.
  * A user's own close, and a restored layout's placement, stick. */
@@ -43,17 +47,30 @@ export function useDismissingTabSetter<Tab extends string>(
   );
 }
 
-/** Caption edit mode owns the Design panel: whenever the right column shows something else, bring Design back. */
+/** In MoHen, reveal the caption inspector when editing starts in a visible
+ * right column. Later explicit panel choices must not be stolen back.
+ * Native/restricted hosts retain their original caption-owned inspector behavior. */
 export function useCaptionDesignFocus(captionEditMode: boolean) {
+  const controller = useDockLayoutStore((state) => state.controller);
+  const mohenHost = useDockLayoutStore(
+    (state) => state.panels.includes("mohenChat") && state.panels.includes("mohenCaptions"),
+  );
   const designVisible = useDockLayoutStore((state) => state.visiblePanels.has("design"));
   const rightShown = useDockLayoutStore(
     (state) => visiblePanelInZone("right", state.lastActive, state.visiblePanels) !== null,
   );
+  const entered = useRef<DockController | null>(null);
   useEffect(() => {
-    if (captionEditMode && rightShown && !designVisible) {
-      useDockLayoutStore.getState().activatePanel("design");
+    if (!captionEditMode) {
+      entered.current = null;
+      return;
     }
-  }, [captionEditMode, rightShown, designVisible]);
+    if (mohenHost) {
+      if (!controller || entered.current === controller) return;
+      entered.current = controller;
+    }
+    if (rightShown && !designVisible) useDockLayoutStore.getState().activatePanel("design");
+  }, [captionEditMode, controller, mohenHost, rightShown, designVisible]);
 }
 
 /** The right-column panel the user last focused, whether or not the column is currently showing. */
