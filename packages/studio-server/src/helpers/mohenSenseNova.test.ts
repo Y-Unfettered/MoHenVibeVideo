@@ -49,6 +49,38 @@ describe("SenseNova direct Responses connection", () => {
     expect(provider.status().state).toBe("signed-out");
     await expect(provider.run(task())).rejects.toThrow();
   });
+  it("records real read start, finish and length without storing source content in the trace", async () => {
+    const f = task();
+    const events: Array<[string, string | undefined, string | undefined]> = [];
+    const p = providerFor([
+      call("list_project"),
+      call("read_hyperframes"),
+      call("read_project", { path: "index.html" }),
+      done(),
+    ]);
+    await p.connect(fixtureKey);
+    expect(
+      await p.run({
+        ...f,
+        activity(label, phase, summary) {
+          events.push([label, phase, summary]);
+        },
+      }),
+    ).toBe("已完成");
+    expect(events.map((e) => e[1])).toEqual([
+      "started",
+      "finished",
+      "started",
+      "finished",
+      "started",
+      "finished",
+    ]);
+    expect(events.at(-1)?.[2]).toContain(
+      `返回 ${readFileSync(join(f.projectDir, "index.html"), "utf8").length} 个字符`,
+    );
+    expect(JSON.stringify(events)).not.toContain("hiddenCode");
+    expect(JSON.stringify(events)).not.toContain(fixtureKey);
+  });
   it("fails closed on rejected key or absent free candidate model", async () => {
     const provider = createSenseNovaProvider(
       vi.fn(async () =>

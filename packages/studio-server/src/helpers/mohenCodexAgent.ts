@@ -730,7 +730,7 @@ export function createMohenCodexAgent({
               )
                 throw new ProjectToolError("工程已变化，本轮已停止。");
             },
-            activity(label, phase = "finished") {
+            activity(label, phase = "finished", summary) {
               const now = Date.now();
               run.activity = label;
               const trace = run.trace;
@@ -742,12 +742,14 @@ export function createMohenCodexAgent({
               ) {
                 previous.state = phase;
                 previous.endedAt = now;
+                if (summary) previous.text = summary;
               } else
                 trace?.push({
                   id: "sense-" + trace.length,
                   kind: "tool",
                   state: phase === "started" ? "running" : phase,
                   label,
+                  ...(summary ? { text: summary } : {}),
                   startedAt: now,
                   ...(phase === "started" ? {} : { endedAt: now }),
                 });

@@ -19,7 +19,7 @@ export type SenseTask = {
   skillPath: string;
   signal: AbortSignal;
   verify: () => void;
-  activity: (label: string, phase?: "started" | "finished" | "failed") => void;
+  activity: (label: string, phase?: "started" | "finished" | "failed", summary?: string) => void;
   native?: NativeProjectOptions;
   completedArtifacts?: (names: string[]) => void;
 };
@@ -33,6 +33,31 @@ const labels = new Map([
   ["read_skill_reference", "读取 HyperFrames 技能参考"],
   ["run_hyperframes", "运行本机 HyperFrames"],
 ]);
+/** Host-produced metrics only: never persist source text, prompts, raw tool
+ * arguments/results, credentials or absolute project paths in the trace. */
+function summarizeTool(name: string, args: Record<string, unknown>, value: unknown): string {
+  if (name === "list_project" && Array.isArray(value))
+    return `已列出 ${value.length} 个工程文件条目。`;
+  if (
+    ["read_project", "read_hyperframes", "read_skill_reference"].includes(name) &&
+    typeof value === "string"
+  ) {
+    const what =
+      name === "read_project"
+        ? args.path === "index.html"
+          ? "index.html"
+          : "工程源码"
+        : "HyperFrames 规范";
+    return `已读取 ${what}，返回 ${value.length} 个字符。`;
+  }
+  if (["write_source", "edit_source", "replace_text"].includes(name))
+    return "已暂存源码修改，任务正常结束后才保存。";
+  if (name === "run_hyperframes" && validObject(value) && typeof value.exitCode === "number") {
+    const images = Array.isArray(value.images) ? value.images.length : 0;
+    return `原生工具退出码 ${value.exitCode}。${images ? `生成 ${images} 张实际截图。` : ""}${typeof value.video === "string" ? "生成 MP4，待最终版本发布。" : ""}`;
+  }
+  return "工具已返回结果。";
+}
 function cooldown(response: Response) {
   const retry = response.headers.get("retry-after");
   const ms =
@@ -323,13 +348,13 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
             const label = labels.get(name) ?? "检查工程";
             const actionLabel =
               name === "run_hyperframes" ? label + " · " + String(args.command) : label;
-            if (name === "run_hyperframes") task.activity(actionLabel, "started");
+            task.activity(actionLabel, "started");
             let value;
             try {
               value = await functions.call(name, args);
               verify();
             } catch (error) {
-              if (name === "run_hyperframes") task.activity(actionLabel, "failed");
+              task.activity(actionLabel, "failed", "工具调用未完成，未返回有效结果。");
               throw error;
             }
             if (name === "run_hyperframes" && validObject(value) && "exitCode" in value)
@@ -345,6 +370,7 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
                 value.exitCode !== 0
                 ? "failed"
                 : "finished",
+              summarizeTool(name, args, value),
             );
             input.push({ type: "function_call", name, call_id: id, arguments: raw });
             replies.push({
