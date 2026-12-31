@@ -3,7 +3,10 @@ export const STUDIO_PORT = 5191;
 export const STUDIO_ORIGIN = `http://${STUDIO_HOST}:${STUDIO_PORT}`;
 export const STUDIO_URL = STUDIO_ORIGIN + "/";
 export const TITLEBAR_HEIGHT = 40;
-export const APP_BACKGROUND = "#1b2024";
+// The initial window surface matches the studio HTML first paint. The native
+// title bar retains its distinct header surface.
+export const APP_BACKGROUND = "#111316";
+export const TITLEBAR_BACKGROUND = "#1b2024";
 
 /** Only the actual local Studio shell is a permissible top-level document. */
 export function isStudioShell(url) {
@@ -62,7 +65,7 @@ export function windowOptions(platform = process.platform) {
     titleBarOverlay:
       platform === "darwin"
         ? true
-        : { height: TITLEBAR_HEIGHT, color: APP_BACKGROUND, symbolColor: "#d5d9dc" },
+        : { height: TITLEBAR_HEIGHT, color: TITLEBAR_BACKGROUND, symbolColor: "#d5d9dc" },
     resizable: true,
     minimizable: true,
     maximizable: true,
