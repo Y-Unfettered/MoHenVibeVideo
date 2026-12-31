@@ -112,6 +112,31 @@ describe("MoHen Agent activity timeline", () => {
     expect(step.open).toBe(true);
     expect(host.querySelector(".mh-agent-final-reply")?.textContent).toBe("标题已经更新");
   });
+  it("shows a saved SenseNova final reply when only real tools are in its trace", () => {
+    const sense: AgentRun = {
+      ...run,
+      provider: "sensenova",
+      output: "已读取 index.html，画面包含标题与数字动画。",
+      trace: [
+        {
+          id: "tool1",
+          kind: "tool",
+          state: "finished",
+          label: "读取工程源码",
+          startedAt: 2,
+          endedAt: 5,
+          text: "已读取 index.html，返回 1270 个字符。",
+        },
+      ],
+    };
+    act(() => root.render(<MohenAgentTimeline run={sense} />));
+    expect(host.querySelector(".mh-agent-trace-root")).not.toBeNull();
+    expect(host.querySelector(".mh-agent-final-reply")?.textContent).toBe(sense.output);
+    expect(host.querySelectorAll(".mh-agent-final-reply")).toHaveLength(1);
+    expect(host.querySelector(".mh-agent-trace-detail")?.textContent).toContain("返回 1270 个字符");
+    expect(host.querySelector(".mh-agent-trace-meta")?.textContent).toContain("3 毫秒");
+    expect(host.querySelector(".mh-agent-trace-root")?.textContent).not.toContain(sense.output);
+  });
   it("preserves legacy reply without invented execution history", () => {
     act(() => root.render(<MohenAgentTimeline run={{ ...run, trace: undefined }} />));
     expect(host.querySelector(".mh-agent-trace-root")).toBeNull();
