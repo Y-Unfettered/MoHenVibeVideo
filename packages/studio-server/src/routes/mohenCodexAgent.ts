@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import type { StudioApiAdapter } from "../types.js";
-import { validModelSettings } from "../helpers/mohenCodexModels.js";
+import { validModelSettings, validAgentProvider } from "../helpers/mohenCodexModels.js";
 import { AgentFailure, type AgentRun } from "../helpers/mohenCodexAgent.js";
 import { isLoopbackHost, requestFromAnotherSite } from "../helpers/requestIdentity.js";
 
@@ -44,8 +44,34 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
     c.header("Cache-Control", "no-store");
     await next();
   });
-  api.get("/mohen/agent/status", async (c) => c.json(await adapter.mohenAgent!.status()));
-  api.get("/mohen/agent/models", async (c) => c.json(await adapter.mohenAgent!.models()));
+  api.get("/mohen/agent/providers", async (c) =>
+    c.json({ providers: await adapter.mohenAgent!.providers() }),
+  );
+  api.get("/mohen/agent/status", async (c) => {
+    const provider = c.req.query("provider") ?? "codex";
+    if (!validAgentProvider(provider)) return c.json({ error: "Agent provider 无效。" }, 400);
+    return c.json(await adapter.mohenAgent!.status(provider));
+  });
+  api.get("/mohen/agent/models", async (c) => {
+    const provider = c.req.query("provider") ?? "codex";
+    if (!validAgentProvider(provider)) return c.json({ error: "Agent provider 无效。" }, 400);
+    return c.json(await adapter.mohenAgent!.models(provider));
+  });
+  api.post("/mohen/agent/sensenova/connect", async (c) => {
+    if (!c.req.header("content-type")?.startsWith("application/json"))
+      return c.json({ error: "请求无效。" }, 400);
+    const raw = await c.req.text();
+    if (raw.length > 1200) return c.json({ error: "请求无效。" }, 400);
+    try {
+      const { key } = JSON.parse(raw);
+      return c.json(await adapter.mohenAgent!.connectSenseNova(key));
+    } catch {
+      return c.json({ error: "商汤连接失败。" }, 503);
+    }
+  });
+  api.post("/mohen/agent/sensenova/disconnect", (c) =>
+    c.json(adapter.mohenAgent!.disconnectSenseNova()),
+  );
   const guarded = (action: (c: Context) => Promise<unknown>) => async (c: Context) => {
     try {
       return c.json(await action(c));
@@ -92,6 +118,8 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
         Array.isArray(body.context)
       )
         throw new AgentFailure(400, "无效请求。");
+      if (body.provider !== undefined && !validAgentProvider(body.provider))
+        throw new AgentFailure(400, "Agent provider 无效。");
       if (!validModelSettings(body)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
       const project = await projectFor(c);
       return {
@@ -103,6 +131,8 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
               instruction: body.instruction,
               chatId: c.req.param("chat") ?? "",
               context: body.context,
+              ...(body.provider !== undefined ? { provider: body.provider } : {}),
+              ...(body.cloudConsent === true ? { cloudConsent: true } : {}),
               ...(body.model !== undefined ? { model: body.model } : {}),
               ...(body.reasoningEffort !== undefined
                 ? { reasoningEffort: body.reasoningEffort }
