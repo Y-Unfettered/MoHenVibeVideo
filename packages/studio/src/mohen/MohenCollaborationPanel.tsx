@@ -27,8 +27,19 @@ import {
 import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
 import { matchesMohenChatTarget, projectDisplayName } from "./mohenHomeChatNavigation";
 import { MohenProjectTitleContext } from "./MohenWorkspaceNavigation";
-import { useMohenAgent, startAgentRun, stopAgentRun, runningAgentRun } from "./mohenAgentClient";
+import {
+  useMohenAgent,
+  startAgentRun,
+  stopAgentRun,
+  runningAgentRun,
+  providerSendGate,
+  resolveSendEffort,
+  validAgentModelId,
+  type AgentApprovalDecision,
+  type AgentProviderId,
+} from "./mohenAgentClient";
 import { MohenAgentTimeline } from "./MohenAgentTimeline";
+import { MohenAgentApprovalCard } from "./MohenAgentApproval";
 import "./mohen-agent.css";
 import {
   MohenAgentComposer,
@@ -131,13 +142,29 @@ function MohenPanel() {
   const agent = useMohenAgent(projectId, chat.id, preferences.provider);
   const [sending, setSending] = useState(false);
   const [connectSignal, setConnectSignal] = useState(0);
-  const [confirmChat, setConfirmChat] = useState<string | null>(null);
+  // A send confirmation is bound to the exact chat AND provider it was
+  // opened for; switching either invalidates it, so a confirmation can
+  // never release a send to a different provider or conversation.
+  const [confirmTarget, setConfirmTarget] = useState<{
+    chatId: string;
+    provider: AgentProviderId;
+  } | null>(null);
+  const [decidingApprovals, setDecidingApprovals] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    setConfirmChat(null);
+    setConfirmTarget(null);
     setConnectSignal(0);
-  }, [chat.id]);
+  }, [chat.id, preferences.provider]);
   const activeRun = agent.runs.find((r) => runningAgentRun(r));
   const ready = agent.status?.state === "ready";
+  // Discovery/status is not executability: WorkBuddy stays unsendable
+  // until the backend confirms execution isolation, even when ready.
+  const sendGate = providerSendGate(preferences.provider, agent.status);
+  const sendBlockedReason =
+    preferences.provider === "workbuddy" && !sendGate.allowed && ready
+      ? sendGate.reason
+      : preferences.provider === "workbuddy" && agent.status?.state === "unavailable"
+        ? `${agent.status.message} 可查看发现的模型目录，但暂不可发送。`
+        : undefined;
   const sentIds = new Set(agent.runs.map((r) => r.id));
   const hasDraft = Boolean(draft.trim() || chat.pending.length || chat.pendingAssets?.length);
   useEffect(() => {
@@ -145,16 +172,23 @@ function MohenPanel() {
       recordMohenAgentReplies(projectId, chat.id, agent.runs);
   }, [projectId, chat.id, agent.runs, syncStatus]);
   function requestSend() {
-    if (!ready) {
+    if (!sendGate.allowed) {
+      // Not connected, or WorkBuddy isolation unconfirmed: explain via
+      // the settings card instead of sending (never fall back to Codex).
       setConnectSignal((v) => v + 1);
       return;
     }
     if (!hasDraft || sending || activeRun) return;
-    if (preferences.approval === "confirm") setConfirmChat(chat.id);
+    // WorkBuddy always confirms the send itself (per-item tool approval
+    // follows during the run); Codex follows the chosen approval mode.
+    if (preferences.provider === "workbuddy" || preferences.approval === "confirm")
+      setConfirmTarget({ chatId: chat.id, provider: preferences.provider });
     else void sendAgent();
   }
   async function sendAgent() {
-    if (sending || activeRun || !ready || !hasDraft) return;
+    if (sending || activeRun || !sendGate.allowed || !hasDraft) return;
+    if (preferences.model && !validAgentModelId(preferences.model))
+      return showToast("模型 ID 无效，请在 Agent 设置中修正后再发送。", "error");
     if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
       return showToast(
         `请先解决工程保存问题，再发送给 ${preferences.provider === "workbuddy" ? "WorkBuddy" : "Codex"}。`,
@@ -179,12 +213,15 @@ function MohenPanel() {
         payload.instruction,
         payload,
         preferences.model || undefined,
-        preferences.effort === "default" ||
-          agent.catalog?.models
-            .find((m) => (preferences.model ? m.id === preferences.model : m.isDefault))
-            ?.reasoningEfforts.some((e) => e === preferences.effort) === false
-          ? undefined
-          : preferences.effort,
+        // Only a tier the selected model's real catalog entry lists is
+        // sent (WorkBuddy tiers such as "max" included); anything else
+        // falls back to the provider default instead of being invented.
+        resolveSendEffort(
+          preferences.provider,
+          agent.catalog,
+          preferences.model,
+          preferences.effort,
+        ),
         preferences.provider,
       );
       recordMohenAgentRequest(projectId, chatId, run.id, payload);
@@ -202,6 +239,24 @@ function MohenPanel() {
       await agent.refresh();
     } catch (error) {
       showToast(error instanceof Error ? error.message : "停止失败。", "error");
+    }
+  }
+  async function decideApproval(approvalId: string, decision: AgentApprovalDecision) {
+    setDecidingApprovals((prev) => new Set(prev).add(approvalId));
+    try {
+      await agent.decideApproval(approvalId, decision);
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "审批提交失败，请求仍按拒绝处理。",
+        "error",
+      );
+      await agent.refreshApprovals().catch(() => {});
+    } finally {
+      setDecidingApprovals((prev) => {
+        const next = new Set(prev);
+        next.delete(approvalId);
+        return next;
+      });
     }
   }
   const setDraft = (value: string) => setMohenChatDraft(projectId, chat.id, value);
@@ -430,6 +485,14 @@ function MohenPanel() {
             {agent.error}
           </small>
         )}
+        {agent.approvals.map((approval) => (
+          <MohenAgentApprovalCard
+            key={approval.id}
+            approval={approval}
+            deciding={decidingApprovals.has(approval.id)}
+            onDecide={(approvalId, decision) => void decideApproval(approvalId, decision)}
+          />
+        ))}
       </main>
       <footer className="mohen-compose">
         <div className="mohen-pending">
@@ -479,7 +542,8 @@ function MohenPanel() {
           onPreferences={setPreferences}
           uploading={uploading}
           uploadDisabled={uploading || syncStatus === "loading"}
-          sendDisabled={sending || (ready && !hasDraft)}
+          sendDisabled={sending || (sendGate.allowed && !hasDraft)}
+          sendBlockedReason={sendBlockedReason}
           sending={sending}
           running={Boolean(activeRun)}
           stopping={activeRun?.state === "stopping"}
@@ -496,12 +560,18 @@ function MohenPanel() {
           handoffDisabled={syncStatus === "loading"}
           connectSignal={connectSignal}
         />
-        {confirmChat === chat.id && (
+        {sendBlockedReason && (
+          <p role="status" className="mohen-agent-error">
+            {sendBlockedReason}
+          </p>
+        )}
+        {confirmTarget?.chatId === chat.id && confirmTarget.provider === preferences.provider && (
           <AgentPermissionDialog
-            provider={preferences.provider}
-            onClose={() => setConfirmChat(null)}
+            provider={confirmTarget.provider}
+            chatName={chat.name}
+            onClose={() => setConfirmTarget(null)}
             onConfirm={() => {
-              setConfirmChat(null);
+              setConfirmTarget(null);
               void sendAgent();
             }}
           />

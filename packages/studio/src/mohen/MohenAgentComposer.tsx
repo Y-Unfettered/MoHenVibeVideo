@@ -17,6 +17,8 @@ import {
 import {
   agentProviderLabels,
   agentStatusLabels,
+  codexFallbackEfforts,
+  validAgentModelId,
   type AgentProvider,
   type AgentProviderId,
   type AgentStatus,
@@ -39,7 +41,7 @@ export const defaultAgentPreferences: AgentComposerPreferences = {
   model: "",
   effort: "default",
 };
-const effortLabels: Record<AgentEffort, string> = {
+const effortLabels: Record<string, string> = {
   default: "默认",
   none: "无",
   minimal: "极低",
@@ -47,7 +49,10 @@ const effortLabels: Record<AgentEffort, string> = {
   medium: "中",
   high: "高",
   xhigh: "更高",
+  max: "最高",
 };
+/** Catalog tiers drive the choices; unknown tiers keep their real name. */
+export const effortLabel = (effort: AgentEffort) => effortLabels[effort] ?? effort;
 export function readAgentPreferences(): AgentComposerPreferences {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? "null");
@@ -55,11 +60,15 @@ export function readAgentPreferences(): AgentComposerPreferences {
       return {
         provider: value.provider === "workbuddy" ? "workbuddy" : "codex",
         approval: value.approval === "confirm" ? "confirm" : "project",
-        model:
-          typeof value.model === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value.model)
-            ? value.model
-            : "",
-        effort: Object.hasOwn(effortLabels, value.effort) ? value.effort : "default",
+        // Same rule as the backend: slash-namespaced IDs are legal.
+        model: validAgentModelId(value.model) ? value.model : "",
+        // Tiers come from the provider catalog (e.g. "max"); a persisted
+        // tier is kept only in a safe shape and is dropped at send time
+        // unless the selected model's catalog entry lists it.
+        effort:
+          typeof value.effort === "string" && /^[a-z][a-z0-9_-]{0,31}$/.test(value.effort)
+            ? value.effort
+            : "default",
       };
   } catch {
     /* preferences are optional */
@@ -165,17 +174,30 @@ function FloatingCard({
 
 export function AgentPermissionDialog({
   provider = "codex",
+  chatName,
   onClose,
   onConfirm,
 }: {
   provider?: AgentProviderId;
+  /** The exact chat this confirmation is bound to, shown to the user. */
+  chatName?: string;
   onClose: () => void;
   onConfirm: () => void;
 }) {
   return (
     <AgentDialog label="确认发送" close={onClose} compact>
-      <h2>发送给本机 {agentProviderLabels[provider]}？</h2>
-      <p>本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。</p>
+      <h2>
+        发送给本机 {agentProviderLabels[provider]}
+        {chatName ? ` · 对话「${chatName}」` : ""}？
+      </h2>
+      {provider === "workbuddy" ? (
+        <p>
+          本轮每个工具操作都要逐项批准（仅允许一次 / 拒绝 / 取消），不决定不执行；
+          高风险、项目外、命令或网络操作会被服务端硬性拒绝。
+        </p>
+      ) : (
+        <p>本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。</p>
+      )}
       <div className="mh-agent-dialog-actions">
         <button onClick={onClose}>取消</button>
         <button className="mh-agent-accent" onClick={onConfirm}>
@@ -237,6 +259,8 @@ type Props = {
   uploading: boolean;
   uploadDisabled: boolean;
   sendDisabled: boolean;
+  /** Set when sending is hard-blocked (e.g. WorkBuddy isolation unconfirmed). */
+  sendBlockedReason?: string;
   sending: boolean;
   running: boolean;
   stopping: boolean;
@@ -257,6 +281,7 @@ export function MohenAgentComposer(props: Props) {
   const [menu, setMenu] = useState<Menu>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [customModel, setCustomModel] = useState(prefs.model);
+  const [customModelError, setCustomModelError] = useState("");
   const approvalRef = useRef<HTMLButtonElement>(null);
   const modelRef = useRef<HTMLButtonElement>(null);
   const approved = approvals.find((a) => a.id === prefs.approval) ?? approvals[0];
@@ -306,14 +331,36 @@ export function MohenAgentComposer(props: Props) {
   const supportedEfforts: AgentEffort[] = [
     "default",
     ...(selectedEntry?.reasoningEfforts ??
-      // Only Codex has known fallback tiers; WorkBuddy shows tiers it reports.
-      (provider === "codex" ? (["low", "medium", "high", "xhigh"] as AgentReasoningEffort[]) : [])),
+      // Only Codex has known fallback tiers; WorkBuddy shows the tiers its
+      // real catalog reports (including tiers like "max").
+      (provider === "codex" ? codexFallbackEfforts : [])),
   ];
   const effectiveEffort = supportedEfforts.includes(prefs.effort) ? prefs.effort : "default";
   useEffect(() => {
-    if (prefs.effort !== effectiveEffort) update({ ...prefs, effort: effectiveEffort });
-  }, [effectiveEffort, prefs.effort]);
+    // Only reset a stored tier once the real catalog entry proves it is
+    // unsupported; before the catalog arrives the choice is kept (and is
+    // still filtered again at send time).
+    if (selectedEntry && prefs.effort !== effectiveEffort)
+      update({ ...prefs, effort: effectiveEffort });
+  }, [effectiveEffort, prefs.effort, selectedEntry]);
+  const approvalLabel = provider === "workbuddy" ? "逐项批准" : approved.label;
   function approvalOptions() {
+    // WorkBuddy has no project-auto or confirm-only mode: every tool
+    // operation needs a per-item allow_once, and high-risk requests are
+    // hard-denied by the server. Showing the Codex modes here would be a
+    // false promise about how execution is constrained.
+    if (provider === "workbuddy")
+      return (
+        <button className="mh-agent-option" aria-pressed onClick={() => setMenu(null)}>
+          <div>
+            <strong>逐项批准</strong>
+            <small>
+              每个工具操作单独决定：允许一次 / 拒绝 / 取消；不决定不执行，高风险操作硬性拒绝。
+            </small>
+          </div>
+          <Check size={16} />
+        </button>
+      );
     return approvals.map((a) => (
       <button
         key={a.id}
@@ -356,7 +403,15 @@ export function MohenAgentComposer(props: Props) {
             {settings === "permissions" && (
               <>
                 <h2>批准与权限</h2>
-                <p>调整发送任务的方式。权限始终受到本机 Agent 的项目沙箱限制。</p>
+                {provider === "workbuddy" ? (
+                  <p>
+                    WorkBuddy
+                    每个工具操作都要逐项批准，不决定不执行；高风险、项目外、命令或网络操作由服务端硬性拒绝。
+                    {props.sendBlockedReason ? ` ${props.sendBlockedReason}` : ""}
+                  </p>
+                ) : (
+                  <p>调整发送任务的方式。权限始终受到本机 Agent 的项目沙箱限制。</p>
+                )}
                 <h3>默认批准模式</h3>
                 <div className="mh-agent-settings-card">{approvalOptions()}</div>
                 <h3>Agent 可以用的</h3>
@@ -364,9 +419,13 @@ export function MohenAgentComposer(props: Props) {
                   <div className="mh-agent-setting-row">
                     <div>
                       <b>项目目录</b>
-                      <small>仅允许当前项目内的写入。</small>
+                      <small>
+                        {provider === "workbuddy"
+                          ? "逐项批准只放行项目内的低/中风险操作；执行隔离以服务端确认为准。"
+                          : "仅允许当前项目内的写入。"}
+                      </small>
                     </div>
-                    <span>已启用</span>
+                    <span>{provider === "workbuddy" ? "逐项批准" : "已启用"}</span>
                   </div>
                   <div className="mh-agent-setting-row">
                     <div>
@@ -476,20 +535,34 @@ export function MohenAgentComposer(props: Props) {
                     onSubmit={(e) => {
                       e.preventDefault();
                       const model = customModel.trim();
-                      if (!model || /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(model))
+                      // Same rule as the backend, slash namespaces included.
+                      if (!model || validAgentModelId(model)) {
+                        setCustomModelError("");
                         update({ ...prefs, model, effort: "default" });
+                      } else
+                        setCustomModelError(
+                          "模型 ID 无效：可用字母、数字与 . _ : / -，不能含 ://、.. 或以 / 结尾。",
+                        );
                     }}
                   >
                     <input
                       aria-label={`${providerLabel} 模型 ID`}
                       placeholder="本机默认模型"
                       maxLength={128}
-                      pattern="[a-zA-Z0-9][a-zA-Z0-9._:\-]*"
+                      pattern="[A-Za-z0-9][A-Za-z0-9._:/-]*"
                       value={customModel}
-                      onChange={(e) => setCustomModel(e.target.value)}
+                      onChange={(e) => {
+                        setCustomModel(e.target.value);
+                        setCustomModelError("");
+                      }}
                     />
                     <button type="submit">应用</button>
                   </form>
+                  {customModelError && (
+                    <div className="mh-agent-setting-row" role="alert">
+                      <small>{customModelError}</small>
+                    </div>
+                  )}
                 </div>
                 <h3>添加更多 Agent</h3>
                 <div className="mh-agent-settings-card">
@@ -502,9 +575,11 @@ export function MohenAgentComposer(props: Props) {
                   </div>
                 </div>
                 <p className="mh-agent-catalog-note">
-                  {providerStatus("workbuddy")?.state === "ready"
-                    ? "WorkBuddy 已连接，可在上方切换使用；也可复制请求手动交接。"
-                    : "WorkBuddy 尚未直接连接时，可在“手动交接”复制请求粘贴给它；直接连接需官方 CodeBuddy CLI 的 ACP 登录，不复用桌面登录凭据。"}
+                  {provider === "workbuddy" && props.sendBlockedReason
+                    ? props.sendBlockedReason
+                    : providerStatus("workbuddy")?.state === "ready"
+                      ? "WorkBuddy 已连接，可在上方切换使用；也可复制请求手动交接。"
+                      : "WorkBuddy 尚未直接连接时，可在“手动交接”复制请求粘贴给它；直接连接需官方 CodeBuddy CLI 的 ACP 登录，不复用桌面登录凭据。"}
                 </p>
               </>
             )}
@@ -578,14 +653,18 @@ export function MohenAgentComposer(props: Props) {
         <button
           ref={approvalRef}
           className="mh-agent-approval-trigger"
-          title={approved.label + " · " + approved.description}
+          title={
+            provider === "workbuddy"
+              ? "逐项批准 · 每个工具操作单独决定，不决定不执行"
+              : approved.label + " · " + approved.description
+          }
           aria-label="批准模式"
           aria-expanded={menu === "approval"}
           disabled={busy}
           onClick={() => setMenu(menu === "approval" ? null : "approval")}
         >
           <ShieldCheck size={15} />
-          <span>{approved.label}</span>
+          <span>{approvalLabel}</span>
         </button>
         <div className="mh-agent-spacer" />
         <button
@@ -593,7 +672,7 @@ export function MohenAgentComposer(props: Props) {
           className="mh-agent-model-trigger"
           aria-label="Agent 与模型"
           aria-expanded={menu === "model" || menu === "models"}
-          title={`${selectedModel} · 思考程度${effortLabels[effectiveEffort]} · ${status?.message ?? "正在检测"}`}
+          title={`${selectedModel} · 思考程度${effortLabel(effectiveEffort)} · ${status?.message ?? "正在检测"}`}
           disabled={busy}
           onClick={() => setMenu(menu === "model" || menu === "models" ? null : "model")}
         >
@@ -601,16 +680,32 @@ export function MohenAgentComposer(props: Props) {
           <span>
             {providerLabel} · {selectedModel}
           </span>
-          <small>{effortLabels[effectiveEffort]}</small>
+          <small>{effortLabel(effectiveEffort)}</small>
           <CaretDown size={12} />
         </button>
         <button
           className="mh-agent-send"
-          aria-label={props.running ? "停止" : ready ? "发送" : "连接 Agent"}
-          title={props.running ? "停止" : ready ? "发送 · Ctrl+Enter" : "连接 Agent"}
-          disabled={props.running ? props.stopping : props.sendDisabled}
+          aria-label={
+            props.running
+              ? "停止"
+              : props.sendBlockedReason
+                ? "暂不可发送"
+                : ready
+                  ? "发送"
+                  : "连接 Agent"
+          }
+          title={
+            props.running
+              ? "停止"
+              : (props.sendBlockedReason ?? (ready ? "发送 · Ctrl+Enter" : "连接 Agent"))
+          }
+          disabled={props.running ? props.stopping : props.sendDisabled && !props.sendBlockedReason}
           onClick={
-            props.running ? props.onStop : ready ? props.onSend : () => openSettings("agents")
+            props.running
+              ? props.onStop
+              : ready && !props.sendBlockedReason
+                ? props.onSend
+                : () => openSettings("agents")
           }
         >
           {props.sending || props.stopping ? (
@@ -652,7 +747,7 @@ export function MohenAgentComposer(props: Props) {
               </div>
               <div className="mh-agent-effort-label">
                 <span>思考程度</span>
-                <strong>{effortLabels[effectiveEffort]}</strong>
+                <strong>{effortLabel(effectiveEffort)}</strong>
               </div>
               <div
                 className="mh-agent-efforts"
@@ -667,7 +762,7 @@ export function MohenAgentComposer(props: Props) {
                     data-active={effectiveEffort === e}
                     onClick={() => update({ ...prefs, effort: e })}
                   >
-                    {effortLabels[e]}
+                    {effortLabel(e)}
                   </button>
                 ))}
               </div>
@@ -756,7 +851,9 @@ export function MohenAgentComposer(props: Props) {
                   )}
                   <div className="mh-agent-catalog-note">
                     {catalog && catalog.source !== "unavailable"
-                      ? "来自本机 CLI 目录，实际账户可用性以发送结果为准。"
+                      ? props.sendBlockedReason
+                        ? "来自本机 CLI 的发现目录；当前仅可查看，暂不可发送。"
+                        : "来自本机 CLI 目录，实际账户可用性以发送结果为准。"
                       : ready
                         ? "未取得模型目录，可使用本机默认或自定义 ID。"
                         : `${providerLabel} ${status ? agentStatusLabels[status.state] : "检测中"}，连接后显示真实模型。`}

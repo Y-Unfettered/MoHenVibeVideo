@@ -30,7 +30,12 @@ afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
 });
-function mount(initial = defaultAgentPreferences, onChange = vi.fn(), onSend = vi.fn()) {
+function mount(
+  initial = defaultAgentPreferences,
+  onChange = vi.fn(),
+  onSend = vi.fn(),
+  extra: { sendBlockedReason?: string; catalog?: AgentModelCatalog } = {},
+) {
   function Harness() {
     const [prefs, setPrefs] = useState<AgentComposerPreferences>(initial);
     return (
@@ -45,7 +50,8 @@ function mount(initial = defaultAgentPreferences, onChange = vi.fn(), onSend = v
           onChange(next);
         }}
         status={{ state: "ready", message: "已登录" }}
-        catalog={catalog}
+        catalog={extra.catalog ?? catalog}
+        sendBlockedReason={extra.sendBlockedReason}
         uploading={false}
         uploadDisabled={false}
         sendDisabled={false}
@@ -123,12 +129,30 @@ describe("MoHen Agent toolbar", () => {
     });
     expect(send).not.toHaveBeenCalled();
   });
-  it("rejects invalid persisted model and effort without changing the safe default", () => {
+  it("rejects invalid persisted model but keeps a safe-shaped catalog tier", () => {
     localStorage.setItem(
       "mohen-agent-composer-v1",
       JSON.stringify({ model: "--unsafe", approval: "full", effort: "maximum" }),
     );
-    expect(readAgentPreferences()).toEqual(defaultAgentPreferences);
+    // "maximum" is only a stored shape; resolveSendEffort drops it at send
+    // time unless the selected model's real catalog lists it.
+    expect(readAgentPreferences()).toEqual({ ...defaultAgentPreferences, effort: "maximum" });
+  });
+  it("keeps slash-namespaced model ids and max effort from preferences", () => {
+    localStorage.setItem(
+      "mohen-agent-composer-v1",
+      JSON.stringify({
+        provider: "workbuddy",
+        approval: "project",
+        model: "wb/default-1",
+        effort: "max",
+      }),
+    );
+    expect(readAgentPreferences()).toMatchObject({
+      provider: "workbuddy",
+      model: "wb/default-1",
+      effort: "max",
+    });
   });
 });
 
@@ -140,5 +164,44 @@ describe("V15 provider switching", () => {
       JSON.stringify({ provider: "workbuddy", approval: "project", model: "", effort: "default" }),
     );
     expect(readAgentPreferences().provider).toBe("workbuddy");
+  });
+});
+
+describe("V15-002 WorkBuddy approval and send gate UI", () => {
+  const workbuddyPrefs: AgentComposerPreferences = {
+    ...defaultAgentPreferences,
+    provider: "workbuddy",
+    model: "wb/default",
+    effort: "max",
+  };
+  const workbuddyCatalog: AgentModelCatalog = {
+    source: "workbuddy",
+    models: [
+      { id: "wb/default", label: "WB Default", isDefault: true, reasoningEfforts: ["low", "max"] },
+    ],
+  };
+  it("shows per-item approval only, never project-auto, for WorkBuddy", () => {
+    mount(workbuddyPrefs, vi.fn(), vi.fn(), { catalog: workbuddyCatalog });
+    expect(document.body.textContent).toContain("逐项批准");
+    click("批准模式");
+    const popover = document.body.querySelector(".mh-agent-popover");
+    expect(popover?.textContent).toContain("允许一次");
+    expect(popover?.textContent).not.toContain("项目内自动");
+    expect(popover?.textContent).not.toContain("不逐条批准");
+  });
+  it("does not send when blocked; the button explains instead", () => {
+    const send = vi.fn();
+    mount(workbuddyPrefs, vi.fn(), send, {
+      catalog: workbuddyCatalog,
+      sendBlockedReason: "WorkBuddy 执行隔离尚未经后端确认，暂不可发送。",
+    });
+    click("暂不可发送");
+    expect(send).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("暂不可发送");
+  });
+  it("labels the catalog max tier from the real catalog", () => {
+    mount(workbuddyPrefs, vi.fn(), vi.fn(), { catalog: workbuddyCatalog });
+    click("Agent 与模型");
+    expect(document.body.querySelector(".mh-agent-efforts")?.textContent).toBe("默认低最高");
   });
 });

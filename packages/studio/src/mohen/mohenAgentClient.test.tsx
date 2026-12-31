@@ -4,10 +4,15 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   agentRunProvider,
+  approvableApproval,
+  parseAgentApprovals,
   parseAgentProviders,
+  providerSendGate,
   resolveProviderCatalog,
   resolveProviderStatus,
+  resolveSendEffort,
   useMohenAgent,
+  validAgentModelId,
   type AgentProviderId,
 } from "./mohenAgentClient";
 
@@ -111,5 +116,77 @@ describe("useMohenAgent provider switching", () => {
       });
     });
     expect(host.textContent).toBe("signed-out:请先登录");
+  });
+});
+
+describe("V15-002 review fixes", () => {
+  it("blocks WorkBuddy sending until isolation is explicitly verified", () => {
+    expect(providerSendGate("workbuddy", { state: "ready", message: "已认证" }).allowed).toBe(
+      false,
+    );
+    expect(providerSendGate("workbuddy", { state: "unavailable", message: "仅发现" }).allowed).toBe(
+      false,
+    );
+    expect(
+      providerSendGate("workbuddy", {
+        state: "ready",
+        message: "已认证",
+        executionIsolation: "verified",
+      }).allowed,
+    ).toBe(true);
+    expect(providerSendGate("codex", { state: "ready", message: "已登录" }).allowed).toBe(true);
+    expect(providerSendGate("codex", null).allowed).toBe(false);
+  });
+  it("keeps slash-namespaced model ids and rejects unsafe ones like the backend", () => {
+    expect(validAgentModelId("wb/default-1")).toBe(true);
+    expect(validAgentModelId("https://evil.example/model")).toBe(false);
+    expect(validAgentModelId("../model")).toBe(false);
+    expect(validAgentModelId("wb/")).toBe(false);
+    expect(validAgentModelId("--unsafe")).toBe(false);
+  });
+  it("sends only catalog-listed effort tiers, including max", () => {
+    const catalog = {
+      source: "workbuddy" as const,
+      models: [
+        { id: "wb/default", label: "WB", isDefault: true, reasoningEfforts: ["low", "max"] },
+      ],
+    };
+    expect(resolveSendEffort("workbuddy", catalog, "wb/default", "max")).toBe("max");
+    expect(resolveSendEffort("workbuddy", catalog, "wb/default", "xhigh")).toBeUndefined();
+    expect(resolveSendEffort("workbuddy", null, "", "max")).toBeUndefined();
+    expect(resolveSendEffort("codex", null, "", "high")).toBe("high");
+    expect(resolveSendEffort("codex", null, "", "max")).toBeUndefined();
+  });
+  it("keeps only well-formed approvals bound to this project/chat/run", () => {
+    const binding = { projectId: "p1", chatId: "c1", runId: "r1" };
+    const base = {
+      version: 1,
+      id: "a1",
+      provider: "workbuddy",
+      tool: { title: "编辑文件", kind: "edit" },
+      path: "index.html",
+      outsideProject: false,
+      risk: "medium",
+      binding,
+      singleUse: true,
+      createdAt: "2026-12-31T14:00:00.000Z",
+      expiresAt: "2026-12-31T14:01:00.000Z",
+    };
+    const parsed = parseAgentApprovals(
+      [
+        base,
+        { ...base, id: "a2", binding: { ...binding, runId: "other" } },
+        { ...base, id: "a3", path: "../outside.txt" },
+        { ...base, id: "a4", singleUse: false },
+        "junk",
+      ],
+      binding,
+    );
+    expect(parsed.map((a) => a.id)).toEqual(["a1"]);
+    const now = Date.parse("2026-12-31T14:00:30.000Z");
+    expect(approvableApproval(parsed[0], now)).toBe(true);
+    expect(approvableApproval({ ...parsed[0], risk: "high" }, now)).toBe(false);
+    expect(approvableApproval({ ...parsed[0], deniedReason: "shell_or_network" }, now)).toBe(false);
+    expect(approvableApproval(parsed[0], Date.parse("2026-12-31T14:02:00.000Z"))).toBe(false);
   });
 });
