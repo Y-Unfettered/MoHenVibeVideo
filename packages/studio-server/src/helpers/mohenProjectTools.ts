@@ -80,8 +80,6 @@ export type NativeProjectOptions = {
   outputDir: string;
   projectId: string;
   authorizeMutation?: () => Promise<boolean>;
-  /** Long WorkBuddy jobs may stage more than twelve shot files; bound by real draft memory size instead. */
-  largeDraft?: boolean;
 };
 const source = /\.(?:html|css|js|mjs|srt|vtt)$/i;
 const asset = /\.(?:mp4|webm|mov|png|jpg|jpeg|svg|webp|wav|mp3|m4a|woff2?)$/i;
@@ -234,6 +232,22 @@ function replaceVisibleText(html: string, before: string, after: string) {
   return html.slice(0, at) + after + html.slice(at + before.length);
 }
 
+/** Load the checked-in official skill once at the host before inference.
+ * MoHen owns the local preview/history and permission boundaries. Official
+ * telemetry, cloud downloads, installs and publishing are not authorization. */
+export function readHyperFramesSkill(skillPath: string): string {
+  return readChecked(resolve(skillPath));
+}
+
+export function hyperFramesSkillContext(skill: string): string {
+  return [
+    "【MoHen 已从本机载入 HyperFrames 官方 Skill】创作任务必须遵循其合成契约、可编辑性、时间线、相关类型参考及检查/截图/修复流程；最后一次修改后必须按真实工具能力检查并修正问题；用户明确要求成片才渲染，不把未验证的内容当成成功。普通问答不修改工程。",
+    "官方 Skill 中的命令示例须映射为当前 Agent 已获授权的本地工具（如 read_skill_reference 路径 references/types/explainer.md、run_hyperframes lint/check/snapshot/render），Codex 可使用其已获授权的本地 CLI。MoHen 已管理工程历史和预览。默认不执行 telemetry/events、联网、安装、云渲染、分享、发布等外部行为；没有工具时如实说明，不虚构执行。不要为了重复读取已经提供的 SKILL.md 浪费请求。",
+    "以下是本机 Skill 原文：",
+    skill,
+    "【HyperFrames Skill 原文结束】",
+  ].join("\n");
+}
 /** A turn owns its snapshot. Model input is never passed to a shell or resolved as an arbitrary path.
  * Native checks run on a private copy. A stopped/failed turn never publishes staged edits. */
 export function createProjectTools(
@@ -322,14 +336,12 @@ export function createProjectTools(
   function stageSource(path: string, content: string, existingOnly = false) {
     checkedContent(content);
     if (native) safeSourceForNative(content);
-    if (native?.largeDraft) {
+    if (native) {
       let sourceBytes = Buffer.byteLength(content);
       for (const [other, text] of pending)
         if (other !== path) sourceBytes += Buffer.byteLength(text);
       if (sourceBytes > 64_000_000)
         throw new ProjectToolError("当前暂存源码超过 64 MB，请拆分大型工程文件。");
-    } else if (pending.size >= 12 && !pending.has(path)) {
-      throw new ProjectToolError("本轮修改的文件达到上限，请分段创作。");
     }
     if (!snapshots.has(path)) {
       if (existingOnly) throw failure();
@@ -602,10 +614,10 @@ export function createProjectTools(
       )
         throw new ProjectToolError("商汤请求了不支持的工具或参数，本轮已停止。");
       if (name === "list_project") return [...new Set([...scan().keys(), ...pending.keys()])];
-      if (name === "read_hyperframes") return readChecked(resolve(skillPath)).slice(0, 24000);
+      if (name === "read_hyperframes") return readHyperFramesSkill(skillPath);
       if (name === "read_skill_reference") {
         const path = args.path as string;
-        if (!/^references\/[a-zA-Z0-9_-]+\.md$/.test(path)) throw failure();
+        if (!/^references\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.md$/.test(path)) throw failure();
         return readChecked(join(dirname(resolve(skillPath)), path)).slice(0, 24000);
       }
       if (name === "run_hyperframes")

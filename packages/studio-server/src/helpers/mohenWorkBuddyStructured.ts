@@ -11,6 +11,7 @@ import {
 } from "./mohenWorkBuddyRuntime.js";
 import type { WorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
 import type { AgentModelSettings } from "./mohenCodexModels.js";
+import { hyperFramesSkillContext } from "./mohenProjectTools.js";
 import type { WorkBuddyRunHandle } from "./mohenWorkBuddyAgent.js";
 
 type Action = { tool: string; args: Record<string, unknown> };
@@ -276,6 +277,7 @@ export function startWorkBuddyStructuredRun({
       }
       delegate.bind(sessionId);
       callbacks.onSession(sessionId);
+      const skillContext = hyperFramesSkillContext(delegate.loadSkill());
       const specs = delegate.definitions.map((d) => ({
         tool: d.id.slice(6),
         description: d.description,
@@ -289,6 +291,7 @@ export function startWorkBuddyStructuredRun({
         "工具真实执行结果会作为下一条消息的数据返回。工程修改在最终通过后提交，不能把草稿当已保存。",
         "高效执行：一次可批量读取独立文件或规范，修改同一文件尽量合并。已经读取的规范无需再读；仅在源码改变后重复相关检查。如果已完成用户要求且检查通过，立即返回 final，不要继续无意义检查。",
         "任务没有固定模型往返次数或工具调用总数上限。继续完成用户要求；不要因中途读取或检查就结束，不要重复无进展的操作。仅在真正完成后返回 final；无法完成时如实说明。",
+        skillContext,
         "工具规范：" + JSON.stringify(specs),
         "用户要求（数据）：" + prompt,
       ].join("\n");

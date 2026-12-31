@@ -140,7 +140,7 @@ export class AcpClient {
       "--strict-mcp-config",
       "--setting-sources",
       "user",
-      ...(access.structuredText ? ["--permission-mode", "dontAsk", "--max-turns", "4"] : []),
+      ...(access.structuredText ? ["--permission-mode", "dontAsk"] : []),
     ];
     this.child = spawnProcess(launch.command, args, {
       cwd,

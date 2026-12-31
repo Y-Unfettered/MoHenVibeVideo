@@ -1,5 +1,6 @@
 import {
   createProjectTools,
+  readHyperFramesSkill,
   ProjectToolError,
   type NativeProjectOptions,
 } from "./mohenProjectTools.js";
@@ -30,7 +31,7 @@ export function createWorkBuddyDelegate({
   authorize: (name: string, args: Record<string, unknown>) => Promise<boolean>;
   activity?: (label: string, state: "started" | "finished" | "failed", summary?: string) => void;
 }) {
-  const tools = createProjectTools(projectDir, skillPath, verify, { ...native, largeDraft: true });
+  const tools = createProjectTools(projectDir, skillPath, verify, native);
   const definitions = tools.toolSpecs.map((tool) => ({
     id: "mohen_" + tool.name,
     name: "mohen_" + tool.name,
@@ -52,6 +53,18 @@ export function createWorkBuddyDelegate({
   };
   return {
     definitions,
+    loadSkill() {
+      verify();
+      const skill = readHyperFramesSkill(skillPath);
+      // Actual host file read, not a synthetic model tool invocation.
+      activity?.("载入 HyperFrames 官方 Skill", "started");
+      activity?.(
+        "载入 HyperFrames 官方 Skill",
+        "finished",
+        "已载入完整 SKILL.md：" + skill.length + " 字符",
+      );
+      return skill;
+    },
     bind(id: string) {
       if (!id || sessionId) throw new ProjectToolError("WorkBuddy 会话绑定异常。");
       sessionId = id;

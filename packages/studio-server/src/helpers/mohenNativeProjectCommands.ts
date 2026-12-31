@@ -30,8 +30,6 @@ export function nativeCommandArgs({ command, dir, output, times }: NativeCommand
         "--json",
         "--snapshots",
         "--no-browser-gpu",
-        "--budget",
-        "120s",
         ...(at ? ["--at", at] : []),
       ];
     case "snapshot":
@@ -213,9 +211,10 @@ export function createNativeProjectRunner(
         cancelled = true;
         stopTree(child);
       };
-      const deadline = setTimeout(abort, req.command === "render" ? 300_000 : 150_000);
+      // The underlying CLI has its own stage/navigation error handling; a
+      // long render or full-project check must not be killed by elapsed time.
+      // JSON render is quiet by design, so silence isn't evidence of a stall.
       const cleanup = () => {
-        clearTimeout(deadline);
         req.signal.removeEventListener("abort", abort);
       };
       req.signal.addEventListener("abort", abort, { once: true });
@@ -247,7 +246,11 @@ export function createNativeProjectRunner(
         settled = true;
         cleanup();
         if (cancelled || req.signal.aborted || overflow) {
-          reject(new ProjectToolError("HyperFrames 工具已停止、超时或输出超限；本轮不保存工程。"));
+          reject(
+            new ProjectToolError(
+              "HyperFrames 工具已手动停止或输出超出单次响应安全范围；本轮不保存工程。",
+            ),
+          );
           return;
         }
         let report: unknown;

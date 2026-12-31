@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { createProjectTools } from "./mohenProjectTools.js";
+import { createProjectTools, readHyperFramesSkill } from "./mohenProjectTools.js";
 import {
   createNativeProjectRunner,
   nativeCommandArgs,
@@ -145,6 +145,14 @@ describe("Native SenseNova project workflow", () => {
     expect(args).toContain("project with spaces");
     expect(args).toContain("agent.mp4");
     expect(args).not.toContain("exec_command");
+    const check = nativeCommandArgs({
+      command: "check",
+      dir: "project",
+      output: "",
+      times: [],
+      signal: new AbortController().signal,
+    });
+    expect(check).not.toContain("--budget");
   });
   it("does not publish stale artifacts generated before a later source edit", async () => {
     const f = fixture(),
@@ -312,4 +320,44 @@ describe("Native SenseNova project workflow", () => {
     },
     180000,
   );
+});
+
+it("loads the complete official skill and nested video-type references without opening other paths", () => {
+  const f = fixture();
+  const official = join(rootRepo, "skills", "hyperframes", "SKILL.md");
+  const t = createProjectTools(f.dir, official, () => {}, {
+    runner,
+    signal: new AbortController().signal,
+    outputDir: f.outputDir,
+    projectId: "Demo",
+  });
+  try {
+    expect(readHyperFramesSkill(official)).toBe(readFileSync(official, "utf8"));
+    expect(t.call("read_hyperframes", {})).toBe(readFileSync(official, "utf8"));
+    expect(t.call("read_skill_reference", { path: "references/types/explainer.md" })).toBe(
+      readFileSync(join(rootRepo, "skills/hyperframes/references/types/explainer.md"), "utf8"),
+    );
+    expect(() =>
+      t.call("read_skill_reference", { path: "references/../../package.json" }),
+    ).toThrow();
+  } finally {
+    t.close();
+  }
+});
+it("supports many shot files for all native providers, not just WorkBuddy", () => {
+  const f = fixture(),
+    t = tools(f);
+  try {
+    for (let i = 0; i < 26; i++)
+      t.call("write_source", {
+        path: "compositions/shot-" + i + ".html",
+        content: "<div>shot " + i + "</div>",
+      });
+    t.commit();
+    expect(readFileSync(join(f.dir, "compositions/shot-25.html"), "utf8")).toBe(
+      "<div>shot 25</div>",
+    );
+  } finally {
+    t.close();
+  }
 });

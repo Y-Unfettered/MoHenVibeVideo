@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -68,9 +68,13 @@ if(!args.includes("workspace-write")||!args.includes("never")||args.includes("da
 const resume=args.indexOf("resume");const thread=resume>=0?args[resume+1]:crypto.randomUUID();
 let input="";process.stdin.setEncoding("utf8");process.stdin.on("data",s=>input+=s);process.stdin.on("end",()=>{
 // Verify both first-turn and resumed subprocesses get the creative-only scope.
-if(!input.includes("任务模式：内容创作，而非软件开发")||!input.includes("不要调用 dev-workflow")||!input.includes("本模式不扩大权限")||!input.includes("普通问答只回答"))process.exit(13);
+if(!input.includes("任务模式：内容创作，而非软件开发")||!input.includes("不要调用 dev-workflow")||!input.includes("本模式不扩大权限")||!input.includes("普通问答只回答")||!input.includes("HyperFrames test skill"))process.exit(13);
 const p=JSON.parse(input.split("\\n\\n").at(-1));const emit=(x)=>console.log(JSON.stringify(x));
 emit({type:"thread.started",thread_id:thread});emit({type:"turn.started"});
+if(p.instruction==="many-steps"){
+for(let i=0;i<115;i++){emit({type:"item.started",item:{id:"step-"+i,type:"command_execution",command:"Get-Content index.html",status:"in_progress"}});emit({type:"item.completed",item:{id:"step-"+i,type:"command_execution",command:"Get-Content index.html",exit_code:0,status:"completed"}});}
+fs.writeFileSync("index.html","long task completed");emit({type:"item.completed",item:{type:"agent_message",text:"long task complete"}});emit({type:"turn.completed"});return;
+}
 if(p.instruction==="trace-test"){
 emit({type:"item.completed",item:{id:"s1",type:"agent_message",text:"先检查标题"}});
 emit({type:"item.started",item:{id:"c1",type:"command_execution",command:"Get-Content index.html",status:"in_progress"}});
@@ -336,11 +340,21 @@ describe("MoHen Codex local runner", () => {
     const f = fixture();
     await f.agent.start(f.a, f.req("main", "trace-test"), f.history);
     const run = (await f.done(f.agent, f.a, "main")).at(-1)!;
-    expect(run.trace?.map((x) => x.kind)).toEqual(["message", "command", "files", "message"]);
+    expect(run.trace?.map((x) => x.kind)).toEqual([
+      "tool",
+      "message",
+      "command",
+      "files",
+      "message",
+    ]);
     expect(run.output).toBe("先检查标题\n\n已修改标题");
     expect(JSON.stringify(run)).not.toContain("PRIVATE_STDOUT");
     expect(JSON.stringify(run)).not.toContain("PRIVATE_REASONING");
-    expect(run.trace?.[1]).toMatchObject({ state: "finished", exitCode: 0 });
+    expect(run.trace?.[0]).toMatchObject({
+      label: "载入 HyperFrames 官方 Skill",
+      state: "finished",
+    });
+    expect(run.trace?.[2]).toMatchObject({ state: "finished", exitCode: 0 });
     const reopened = f.make();
     cleanups.push(() => reopened.close());
     expect(reopened.list(f.a, "main").at(-1)?.trace).toEqual(run.trace);
@@ -380,4 +394,42 @@ describe("SenseNova provider without a Codex subprocess", () => {
       ),
     ).rejects.toMatchObject({ status: 503 });
   });
+});
+
+it("does not schedule a 10/20 minute task deadline for Codex or SenseNova", async () => {
+  const f = fixture();
+  const original = globalThis.setTimeout;
+  const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+    fn: (...args: unknown[]) => unknown,
+    delay?: number,
+    ...args: unknown[]
+  ) => {
+    if (delay === 600_000 || delay === 20 * 60_000)
+      throw new Error("fixed task deadline scheduled");
+    return original(fn, delay, ...args);
+  }) as typeof setTimeout);
+  try {
+    await f.agent.start(f.a, f.req("main", "long task"), f.history);
+    expect((await f.done(f.agent, f.a, "main")).at(-1)?.state).toBe("completed");
+    await f.agent.connectSenseNova("sk-fixture-only-fake-key");
+    const request = {
+      ...f.req("sense", "long task"),
+      provider: "sensenova" as const,
+      model: "sensenova-6.8-flash-lite",
+      cloudConsent: true,
+    };
+    await f.agent.start(f.a, request, f.history);
+    expect((await f.done(f.agent, f.a, "sense")).at(-1)?.state).toBe("completed");
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it("accepts more than 100 real subprocess tool events without ending the Codex task", async () => {
+  const f = fixture();
+  await f.agent.start(f.a, f.req("main", "many-steps"), f.history);
+  const run = (await f.done(f.agent, f.a, "main")).at(-1)!;
+  expect(run.state).toBe("completed");
+  expect(run.trace?.filter((t) => t.kind === "command")).toHaveLength(115);
+  expect(readFileSync(join(f.a.dir, "index.html"), "utf8")).toBe("long task completed");
 });

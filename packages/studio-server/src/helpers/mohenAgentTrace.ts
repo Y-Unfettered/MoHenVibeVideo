@@ -398,9 +398,9 @@ export function recordAcpMessage(log: AgentTraceLog, text: string, now = Date.no
   });
 }
 
-/** Bounded, redacted record of MoHen-owned WorkBuddy tools. Log retention
+/** Bounded, redacted record of MoHen-owned tools. Log retention
  * limits cannot stop an otherwise productive long-running project. */
-export function recordWorkBuddyToolTrace(
+export function recordHostToolTrace(
   log: AgentTraceLog,
   id: string,
   label: string,
@@ -411,7 +411,7 @@ export function recordWorkBuddyToolTrace(
   return appendTrace(log, {
     id,
     kind: "tool",
-    label: safeDetail(label, 160) || "WorkBuddy 工具",
+    label: safeDetail(label, 160) || "工程工具",
     state: phase === "started" ? "running" : phase,
     startedAt: now,
     ...(phase !== "started" ? { endedAt: now } : {}),

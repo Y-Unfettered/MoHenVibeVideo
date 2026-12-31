@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   recordAgentTrace,
-  recordWorkBuddyToolTrace,
+  recordHostToolTrace,
   interruptOpenTrace,
   validAgentTrace,
   type AgentTraceLog,
@@ -262,15 +262,8 @@ describe("MoHen public agent activity trace", () => {
 it("retains a bounded valid trace after hundreds of successful WorkBuddy tool calls", () => {
   const log: AgentTraceLog = {};
   for (let i = 0; i < 350; i++) {
-    recordWorkBuddyToolTrace(
-      log,
-      "wb-" + i,
-      "WorkBuddy · edit_source",
-      "started",
-      undefined,
-      i * 10,
-    );
-    recordWorkBuddyToolTrace(
+    recordHostToolTrace(log, "wb-" + i, "WorkBuddy · edit_source", "started", undefined, i * 10);
+    recordHostToolTrace(
       log,
       "wb-" + i,
       "WorkBuddy · edit_source",

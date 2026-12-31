@@ -67,7 +67,10 @@ describe("SenseNova direct Responses connection", () => {
         },
       }),
     ).toBe("已完成");
-    expect(events.map((e) => e[1])).toEqual([
+    const tools = events.filter((e) => e[1]);
+    expect(tools.map((e) => e[1])).toEqual([
+      "started",
+      "finished",
       "started",
       "finished",
       "started",
@@ -75,7 +78,8 @@ describe("SenseNova direct Responses connection", () => {
       "started",
       "finished",
     ]);
-    expect(events.at(-1)?.[2]).toContain(
+    expect(tools[0]?.[0]).toBe("载入 HyperFrames 官方 Skill");
+    expect(tools.at(-1)?.[2]).toContain(
       `返回 ${readFileSync(join(f.projectDir, "index.html"), "utf8").length} 个字符`,
     );
     expect(JSON.stringify(events)).not.toContain("hiddenCode");
@@ -115,6 +119,8 @@ describe("SenseNova direct Responses connection", () => {
     expect(await p.run({ ...f, model: "deepseek-flash" })).toEqual("已完成");
     expect(readFileSync(join(f.projectDir, "index.html"), "utf8")).toContain("新标题");
     expect(requests).toHaveLength(5);
+    expect(requests[0]).toContain("data-composition-id");
+    expect(requests[0]).toContain("HyperFrames 官方 Skill");
     const last = JSON.parse(requests[4]!);
     expect(last).toMatchObject({ model: "deepseek-flash", store: false, stream: false });
     expect(last.tools.map((t: { name: string }) => t.name)).toEqual([
@@ -352,5 +358,73 @@ describe("SenseNova encrypted credential lifecycle", () => {
     expect((await provider.connect(fixtureKey)).message).toContain("仅在本次进程");
     expect((await provider.refresh()).message).toContain("仅在本次进程");
     expect(vault.clear).toHaveBeenCalledOnce();
+  });
+});
+
+describe("SenseNova long-running task policy", () => {
+  it("runs over 100 model requests and tools, then saves actual source", async () => {
+    const f = task();
+    const sequence = [
+      call("read_project", { path: "index.html" }),
+      ...Array.from({ length: 105 }, (_, i) =>
+        edit(i ? "value" + (i - 1) + "!" : "旧标题", "value" + i + "!"),
+      ),
+      done(),
+    ];
+    const requests: string[] = [];
+    const p = providerFor(sequence, requests);
+    await p.connect(fixtureKey);
+    await expect(p.run(f)).resolves.toBe("已完成");
+    expect(requests).toHaveLength(107);
+    expect(readFileSync(join(f.projectDir, "index.html"), "utf8")).toContain("value104!");
+  });
+  it("rolls older complete exchanges out of a large context while preserving task, skill and matched calls", async () => {
+    const f = task(),
+      responses: Response[] = [],
+      requests: string[] = [];
+    for (let i = 0; i < 18; i++) {
+      const path = "scene" + i + ".html";
+      writeFileSync(join(f.projectDir, path), "<div>" + String(i).padEnd(180_000, "a") + "</div>");
+      responses.push(call("read_project", { path }));
+    }
+    responses.push(call("read_project", { path: "index.html" }), edit(), done());
+    const p = providerFor(responses, requests);
+    await p.connect(fixtureKey);
+    await expect(p.run(f)).resolves.toBe("已完成");
+    expect(requests).toHaveLength(21);
+    expect(requests.some((r) => r.includes("批工具对话已移出模型上下文"))).toBe(true);
+    for (const raw of requests) {
+      expect(Buffer.byteLength(raw)).toBeLessThan(2_000_000);
+      const body = JSON.parse(raw);
+      expect(body.input.some((i: any) => i.role === "user" && i.content === f.prompt)).toBe(true);
+      expect(
+        body.input.some(
+          (i: any) => i.role === "system" && i.content.includes("data-composition-id"),
+        ),
+      ).toBe(true);
+      const callIds = body.input
+        .filter((i: any) => i.type === "function_call")
+        .map((i: any) => i.call_id);
+      const outputIds = body.input
+        .filter((i: any) => i.type === "function_call_output")
+        .map((i: any) => i.call_id);
+      expect(callIds).toEqual(outputIds);
+    }
+    expect(readFileSync(join(f.projectDir, "index.html"), "utf8")).toContain("新标题");
+  });
+  it("keeps 429 protection even after many successful requests", async () => {
+    const f = task(),
+      responses: Response[] = [];
+    for (let i = 0; i < 36; i++) {
+      const path = "s" + i + ".html";
+      writeFileSync(join(f.projectDir, path), "<div>scene</div>");
+      responses.push(call("read_project", { path }));
+    }
+    responses.push(new Response("", { status: 429, headers: { "retry-after": "60" } }), done());
+    const requests: string[] = [];
+    const p = providerFor(responses, requests);
+    await p.connect(fixtureKey);
+    await expect(p.run(f)).rejects.toThrow("HTTP 429");
+    expect(requests).toHaveLength(37);
   });
 });

@@ -44,6 +44,7 @@ reply(m,{configOptions:[{id:"model",currentValue:"hy4.1-flash",options:[{value:"
 }
 if(m.method==="session/prompt"){
 n++;
+if(n===1&&!m.params.prompt[0].text.includes("test skill"))process.exit(14);
 if(${rogue}){send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"tool_call",status:"in_progress",title:"Bash"}}});return;}
 const scripted=${JSON.stringify(sequence ?? null)};
 const response=scripted?(scripted[n-1]??{final:"已完成"}):n===1?{actions:[{tool:"read_project",args:{path:"index.html"}}]}:n===2?{actions:[{tool:"edit_source",args:{path:"index.html",before:"before",after:"after"}}]}:{final:"已完成"};
