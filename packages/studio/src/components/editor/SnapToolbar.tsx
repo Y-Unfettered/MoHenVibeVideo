@@ -1,6 +1,17 @@
 import { trackPreviewFeatureUsed } from "../../utils/previewFeatureUsage";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { MagnetStraight, GridFour, Path, Ruler, FrameCorners } from "@phosphor-icons/react";
+import { memo, useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  MagnetStraight,
+  GridFour,
+  Path,
+  Ruler,
+  FrameCorners,
+  CaretDown,
+  Check,
+  SlidersHorizontal,
+} from "@phosphor-icons/react";
+import { createPortal } from "react-dom";
+import { useMohenPreviewPresentation } from "./MohenPreviewPresentation";
 import { usePlayerStore } from "../../player/store/playerStore";
 import { usePreviewOverlayContext } from "./PreviewOverlayProvider";
 import { ownsPlainKeys } from "@hyperframes/core/typing-target";
@@ -9,6 +20,14 @@ import { keyHint, matchesKey, useStudioKeys } from "../../player/components/stud
 // fallow-ignore-next-line complexity
 export const SnapToolbar = memo(function SnapToolbar() {
   const keys = useStudioKeys();
+  const presentation = useMohenPreviewPresentation();
+  const auxiliaryTarget = presentation?.auxiliaryTarget;
+  const auxiliaryId = useId();
+  const auxiliaryRef = useRef<HTMLDivElement>(null);
+  const auxiliaryButtonRef = useRef<HTMLButtonElement>(null);
+  const auxiliaryPopupRef = useRef<HTMLDivElement>(null);
+  const [auxiliaryOpen, setAuxiliaryOpen] = useState(false);
+  const [auxiliarySpacingDraft, setAuxiliarySpacingDraft] = useState<string | null>(null);
   const [gridPopoverOpen, setGridPopoverOpen] = useState(false);
   const { state, actions } = usePreviewOverlayContext();
   const { snapPrefs: prefs, rulerVisible, safeMarginsVisible } = state;
@@ -79,6 +98,208 @@ export const SnapToolbar = memo(function SnapToolbar() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [gridPopoverOpen, settleGridSpacing]);
+
+  const closeAuxiliary = useCallback(() => {
+    settleGridSpacing();
+    setAuxiliarySpacingDraft(null);
+    setAuxiliaryOpen(false);
+  }, [settleGridSpacing]);
+  useEffect(() => {
+    if (!auxiliaryOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (!auxiliaryRef.current?.contains(e.target as Node)) closeAuxiliary();
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [auxiliaryOpen, closeAuxiliary]);
+
+  useEffect(() => {
+    if (!auxiliaryOpen) return;
+    const popup = auxiliaryPopupRef.current;
+    const pane = auxiliaryTarget?.closest("[data-mohen-preview-chrome]");
+    if (!popup || !pane) return;
+    const fitMenuHeight = () => {
+      const available = pane.getBoundingClientRect().bottom - popup.getBoundingClientRect().top - 4;
+      popup.style.maxHeight = `${Math.max(0, available)}px`;
+    };
+    fitMenuHeight();
+    const observer = new ResizeObserver(fitMenuHeight);
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [auxiliaryOpen, auxiliaryTarget]);
+
+  // Use exactly the native preferences/actions and telemetry used below.
+  // The editor header owns the presentation slot, not the overlay's state.
+  if (auxiliaryTarget) {
+    const entries = [
+      {
+        id: "ruler",
+        label: "标尺",
+        Icon: Ruler,
+        enabled: rulerVisible,
+        toggle: () => {
+          actions.toggleRulers();
+          trackPreviewFeatureUsed("ruler", "button");
+        },
+      },
+      {
+        id: "safe-margins",
+        label: "安全区域",
+        Icon: FrameCorners,
+        enabled: safeMarginsVisible,
+        toggle: () => {
+          actions.toggleSafeMargins();
+          trackPreviewFeatureUsed("safe_margins", "button");
+        },
+      },
+      {
+        id: "snap",
+        label: "自动吸附",
+        Icon: MagnetStraight,
+        enabled: prefs.snapEnabled,
+        shortcut: keyHint("snap", keys),
+        toggle: toggleSnap,
+      },
+      {
+        id: "grid",
+        label: "网格",
+        Icon: GridFour,
+        enabled: prefs.gridVisible,
+        shortcut: keyHint("grid", keys),
+        toggle: toggleGrid,
+      },
+    ];
+    const active = rulerVisible || safeMarginsVisible || prefs.gridVisible || prefs.snapToGrid;
+    return createPortal(
+      <div
+        ref={auxiliaryRef}
+        className="mh-preview-auxiliary"
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && auxiliaryOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAuxiliary();
+            auxiliaryButtonRef.current?.focus();
+          }
+        }}
+        onBlur={(e) => {
+          if (auxiliaryOpen && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
+            closeAuxiliary();
+        }}
+      >
+        {motionPathCreateAvailable && (
+          <button
+            type="button"
+            className="mh-preview-tool-trigger"
+            data-mohen-preview-control="motion-destination"
+            aria-label="Set motion destination"
+            aria-pressed={motionPathArmed}
+            title={motionPathArmed ? "点击画布设置运动终点" : "设置运动终点"}
+            onClick={() => setMotionPathArmed(!motionPathArmed)}
+          >
+            <Path size={16} weight={motionPathArmed ? "fill" : "regular"} />
+          </button>
+        )}
+        <button
+          ref={auxiliaryButtonRef}
+          type="button"
+          className="mh-preview-tool-trigger"
+          data-mohen-preview-control="auxiliary"
+          data-active={active || undefined}
+          aria-label="画布辅助"
+          aria-expanded={auxiliaryOpen}
+          aria-controls={auxiliaryOpen ? auxiliaryId : undefined}
+          title="画布辅助：标尺、网格、安全区域与吸附"
+          onClick={() => {
+            if (auxiliaryOpen) closeAuxiliary();
+            else setAuxiliaryOpen(true);
+          }}
+        >
+          <SlidersHorizontal size={16} />
+          <span className="mh-preview-auxiliary-label">画布辅助</span>
+          <CaretDown size={10} />
+        </button>
+        {auxiliaryOpen && (
+          <div
+            ref={auxiliaryPopupRef}
+            id={auxiliaryId}
+            role="group"
+            aria-label="画布辅助选项"
+            className="mh-preview-auxiliary-popup"
+          >
+            {entries.map(({ id, label, Icon, enabled, shortcut, toggle }) => (
+              <button
+                key={id}
+                type="button"
+                className="mh-preview-auxiliary-option"
+                data-mohen-preview-control={id}
+                aria-pressed={enabled}
+                onClick={toggle}
+              >
+                <Icon size={15} />
+                <span>{label}</span>
+                {shortcut && <kbd>{shortcut}</kbd>}
+                <span className="mh-preview-auxiliary-check" aria-hidden="true">
+                  {enabled && <Check size={14} weight="bold" />}
+                </span>
+              </button>
+            ))}
+            <div className="mh-preview-auxiliary-settings">
+              <label>
+                <span>网格间距（px）</span>
+                <input
+                  data-mohen-preview-control="grid-spacing"
+                  type="number"
+                  min={10}
+                  max={500}
+                  step={10}
+                  value={auxiliarySpacingDraft ?? String(prefs.gridSpacing)}
+                  onFocus={() => {
+                    gridSpacingAtFocus.current = prefs.gridSpacing;
+                    setAuxiliarySpacingDraft(String(prefs.gridSpacing));
+                  }}
+                  onBlur={() => {
+                    settleGridSpacing();
+                    setAuxiliarySpacingDraft(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                  }}
+                  onChange={(e) => {
+                    // Permit a transient empty/one-digit draft while typing. The
+                    // native preference only receives values inside its range.
+                    setAuxiliarySpacingDraft(e.target.value);
+                    const val = Number.parseInt(e.target.value, 10);
+                    if (
+                      Number.isFinite(val) &&
+                      val >= 10 &&
+                      val <= 500 &&
+                      val !== prefs.gridSpacing
+                    )
+                      updatePrefs({ gridSpacing: val });
+                  }}
+                />
+              </label>
+              <label>
+                <span>吸附到网格</span>
+                <input
+                  type="checkbox"
+                  data-mohen-preview-control="snap-to-grid"
+                  checked={prefs.snapToGrid}
+                  onChange={() => {
+                    updatePrefs({ snapToGrid: !prefs.snapToGrid });
+                    trackPreviewFeatureUsed("snap_to_grid", "button");
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+      </div>,
+      auxiliaryTarget,
+    );
+  }
 
   return (
     <div

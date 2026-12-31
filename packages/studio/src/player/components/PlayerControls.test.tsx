@@ -4,6 +4,8 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { liveTime, usePlayerStore } from "../store/playerStore";
+import { MohenPreviewPresentation } from "../../components/editor/MohenPreviewPresentation";
+import { useLinkedClipPreferences } from "../../utils/linkedClipPreferences";
 import { PlayerControls } from "./PlayerControls";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -113,5 +115,82 @@ describe("PlayerControls timecode", () => {
     expect(timecode?.textContent).toBe("00:03");
     expect(writes.length).toBeGreaterThan(0);
     observer.disconnect();
+  });
+});
+
+describe("MoHen V10 transport navigation", () => {
+  it("does not add the four MoHen entries to standalone native controls", () => {
+    expect(host.querySelector('[data-mohen-preview-control="next"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="Pause"]')).not.toBeNull();
+  });
+
+  it("keeps all genuine playback rate options in the compact MoHen menu", async () => {
+    act(() => usePlayerStore.setState({ playbackRate: 1 }));
+    try {
+      await act(async () =>
+        root.render(
+          <MohenPreviewPresentation.Provider value={{ auxiliaryTarget: null, zoomTarget: null }}>
+            <PlayerControls onTogglePlay={vi.fn()} onSeek={onSeek} />
+          </MohenPreviewPresentation.Provider>,
+        ),
+      );
+      const speed = host.querySelector<HTMLButtonElement>('[aria-label="Playback speed"]')!;
+      expect(speed.textContent).toBe("1.0×");
+      act(() => speed.click());
+      const options = [...host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+      expect(options.map((button) => button.textContent)).toEqual([
+        "0.25×",
+        "0.5×",
+        "1×",
+        "1.5×",
+        "2×",
+      ]);
+      act(() => options[3].click());
+      expect(usePlayerStore.getState().playbackRate).toBe(1.5);
+      expect(speed.textContent).toBe("1.5×");
+    } finally {
+      act(() => usePlayerStore.setState({ playbackRate: 1 }));
+    }
+  });
+
+  it("seeks start/end and the actual composition FPS from the live clock", async () => {
+    const oldFps = useLinkedClipPreferences.getState().compositionFps;
+    try {
+      useLinkedClipPreferences.setState({ compositionFps: 24 });
+      await act(async () =>
+        root.render(
+          <MohenPreviewPresentation.Provider value={{ auxiliaryTarget: null, zoomTarget: null }}>
+            <PlayerControls onTogglePlay={vi.fn()} onSeek={onSeek} />
+          </MohenPreviewPresentation.Provider>,
+        ),
+      );
+      const click = (action: string) =>
+        act(() =>
+          host
+            .querySelector<HTMLButtonElement>(`[data-mohen-preview-control="${action}"]`)!
+            .click(),
+        );
+      liveTime.notify(2.5);
+      click("previous");
+      expect(onSeek).toHaveBeenLastCalledWith(59 / 24, { settled: true });
+      click("next");
+      expect(onSeek).toHaveBeenLastCalledWith(61 / 24, { settled: true });
+      click("start");
+      expect(onSeek).toHaveBeenLastCalledWith(0, { settled: true });
+      click("end");
+      expect(onSeek).toHaveBeenLastCalledWith(30, { settled: true });
+      liveTime.notify(30);
+      click("next");
+      expect(onSeek).toHaveBeenLastCalledWith(30, { settled: true });
+      liveTime.notify(0);
+      click("previous");
+      expect(onSeek).toHaveBeenLastCalledWith(0, { settled: true });
+      await act(async () => usePlayerStore.setState({ timelineReady: false }));
+      expect(
+        host.querySelector<HTMLButtonElement>('[data-mohen-preview-control="next"]')!.disabled,
+      ).toBe(true);
+    } finally {
+      useLinkedClipPreferences.setState({ compositionFps: oldFps });
+    }
   });
 });
