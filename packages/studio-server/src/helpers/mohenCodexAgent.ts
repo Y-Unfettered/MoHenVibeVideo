@@ -1,10 +1,11 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { replaceFileAtomically } from "@hyperframes/core/atomic-file";
 import type { ProjectHistory, HistoryWindow } from "../history/projectHistory.js";
+import { createNativeProjectRunner } from "./mohenNativeProjectCommands.js";
 import type { ResolvedProject } from "../types.js";
 import {
   recordAgentTrace,
@@ -78,6 +79,7 @@ export type AgentRequest = AgentModelSettings & {
   context: Record<string, unknown>;
   provider?: AgentProvider;
   cloudConsent?: boolean;
+  projectApproval?: boolean;
 };
 type Launch = { command: string; prefix: string[] };
 type Scope = { dir: string; key: string; file: string };
@@ -243,6 +245,9 @@ export function createMohenCodexAgent({
   approvalTtlMs,
   spawnProcess = spawn,
   senseNovaFetch = fetch,
+  nativeRepoRoot,
+  nativeOutputDir,
+  nativeBrowserPath,
   registeredCoreHosted = process.platform === "win32" &&
     process.env.CODEX_WINDOWS_REGISTERED_CORE === "1",
 }: {
@@ -256,6 +261,9 @@ export function createMohenCodexAgent({
   approvalTtlMs?: number;
   spawnProcess?: typeof spawn;
   senseNovaFetch?: typeof fetch;
+  nativeRepoRoot?: string;
+  nativeOutputDir?: string;
+  nativeBrowserPath?: () => string | undefined | null;
   registeredCoreHosted?: boolean;
 }): MohenCodexAgent {
   const active = new Map<
@@ -272,6 +280,10 @@ export function createMohenCodexAgent({
   const wbConfigDir = workBuddyConfigDir ?? join(stateDir, "workbuddy-profile");
   const wbProbeDir = join(stateDir, "workbuddy-probe");
   const senseNova = createSenseNovaProvider(senseNovaFetch);
+  const nativeRunner =
+    nativeRepoRoot && nativeOutputDir
+      ? createNativeProjectRunner(nativeRepoRoot, nativeBrowserPath)
+      : undefined;
   let modelCache: { until: number; promise: Promise<AgentModelCatalog> } | undefined;
   let statusCache: { until: number; promise: Promise<AgentStatus> } | undefined;
   let workBuddyCache: { until: number; promise: Promise<WorkBuddyProbe> } | undefined;
@@ -666,6 +678,10 @@ export function createMohenCodexAgent({
       if (provider === "sensenova" && senseModel) {
         const controller = new AbortController();
         const deadline = setTimeout(() => controller.abort(), 600_000);
+        const binding = { projectId: project.id, chatId: run.chatId, runId: run.id };
+        controller.signal.addEventListener("abort", () => approvals.cancel(binding), {
+          once: true,
+        });
         entry.cancelRun = () => controller.abort();
         void senseNova
           .run({
@@ -673,6 +689,38 @@ export function createMohenCodexAgent({
             projectDir: scope.dir,
             skillPath,
             signal: controller.signal,
+            ...(nativeRunner && nativeOutputDir
+              ? {
+                  native: {
+                    runner: nativeRunner,
+                    signal: controller.signal,
+                    outputDir: nativeOutputDir,
+                    projectId: project.id,
+                    async authorizeMutation() {
+                      if (request.projectApproval === true) return true;
+                      const now = Date.now();
+                      run.activity = "商汤请求本轮项目内创作修改或导出授权…";
+                      persist(scope, run);
+                      const decision = await approvals.request(
+                        {
+                          version: 1,
+                          id: randomUUID(),
+                          provider: "sensenova",
+                          tool: { title: "本轮视频工程创作、修改与导出", kind: "edit" },
+                          path: ".",
+                          outsideProject: false,
+                          risk: "medium",
+                          singleUse: true,
+                          createdAt: new Date(now).toISOString(),
+                          expiresAt: new Date(now + 120_000).toISOString(),
+                        },
+                        binding,
+                      );
+                      return decision?.decision === "allow_once" && !controller.signal.aborted;
+                    },
+                  },
+                }
+              : {}),
             prompt: JSON.stringify({ ...request.context, instruction: request.instruction }),
             verify() {
               if (
@@ -682,17 +730,27 @@ export function createMohenCodexAgent({
               )
                 throw new ProjectToolError("工程已变化，本轮已停止。");
             },
-            activity(label) {
+            activity(label, phase = "finished") {
               const now = Date.now();
               run.activity = label;
-              run.trace?.push({
-                id: "sense-" + run.trace.length,
-                kind: "tool",
-                state: "finished",
-                label,
-                startedAt: now,
-                endedAt: now,
-              });
+              const trace = run.trace;
+              const previous = trace?.at(-1);
+              if (
+                phase !== "started" &&
+                previous?.label === label &&
+                previous.state === "running"
+              ) {
+                previous.state = phase;
+                previous.endedAt = now;
+              } else
+                trace?.push({
+                  id: "sense-" + trace.length,
+                  kind: "tool",
+                  state: phase === "started" ? "running" : phase,
+                  label,
+                  startedAt: now,
+                  ...(phase === "started" ? {} : { endedAt: now }),
+                });
               persist(scope, run);
             },
           })
@@ -713,6 +771,7 @@ export function createMohenCodexAgent({
           })
           .finally(async () => {
             clearTimeout(deadline);
+            approvals.cancel(binding);
             if (entry.cancel) {
               run.state = "cancelled";
               run.activity = "已停止";

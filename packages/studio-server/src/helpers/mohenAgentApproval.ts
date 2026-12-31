@@ -31,7 +31,7 @@ export type AgentApprovalDeniedReason =
 export type AgentApprovalRequest = {
   version: 1;
   id: string;
-  provider: "codex" | "workbuddy";
+  provider: "codex" | "workbuddy" | "sensenova";
   tool: { title: string; kind: string };
   /** Project-relative canonical path, present only when safely inside. */
   path?: string;
@@ -288,7 +288,7 @@ export function buildApprovalRequest({
   ttlMs = 60_000,
   id = randomUUID(),
 }: {
-  provider: "codex" | "workbuddy";
+  provider: "codex" | "workbuddy" | "sensenova";
   params: unknown;
   projectDir: string;
   binding?: AgentApprovalBinding;
@@ -407,7 +407,9 @@ export function validApprovalRequest(value: unknown): value is AgentApprovalRequ
     typeof value.id === "string" &&
     value.id.length > 0 &&
     value.id.length <= 128 &&
-    (value.provider === "codex" || value.provider === "workbuddy") &&
+    (value.provider === "codex" ||
+      value.provider === "workbuddy" ||
+      value.provider === "sensenova") &&
     !!tool &&
     typeof tool.title === "string" &&
     tool.title.length > 0 &&
