@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlayerStore, type TimelineElement } from "../player";
-import { useAdoptedAssetBridge } from "./useAdoptedAssetBridge";
+import { resolveAdoptedCompositionScope, useAdoptedAssetBridge } from "./useAdoptedAssetBridge";
 import type { AdoptedAssetScope } from "./useTimelineAssetDropOps";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -155,5 +155,64 @@ describe("adopted asset host bridge", () => {
     const unavailable = render("one", null, false);
     expect(unavailable.onAddAdoptedAssetAtTime).toBeUndefined();
     expect(unavailable.onRefreshAssets).toBeDefined();
+  });
+});
+
+describe("native master composition scope", () => {
+  const ready = {
+    fileTree: ["index.html", "compositions/child.html"],
+    previewLoadedForProject: true,
+  };
+
+  it("treats the loaded root stack null and explicit index.html as the same verified composition", () => {
+    const list = ["index.html", "compositions/child.html"];
+    expect(resolveAdoptedCompositionScope(null, true, true, list, ready)).toEqual({
+      compositionPath: "index.html",
+      compositionReady: true,
+    });
+    expect(resolveAdoptedCompositionScope("index.html", true, true, list, ready)).toEqual(
+      resolveAdoptedCompositionScope(null, true, true, list, ready),
+    );
+    expect(
+      resolveAdoptedCompositionScope("compositions/child.html", true, true, list, ready),
+    ).toEqual({
+      compositionPath: "compositions/child.html",
+      compositionReady: true,
+    });
+  });
+
+  it("permits only the verified, booted native index fallback when composition scan was omitted", () => {
+    expect(resolveAdoptedCompositionScope(null, true, true, [], ready).compositionReady).toBe(true);
+    expect(
+      resolveAdoptedCompositionScope(null, true, true, [], { ...ready, fileTree: [] })
+        .compositionReady,
+    ).toBe(false);
+    expect(
+      resolveAdoptedCompositionScope(null, true, true, [], {
+        ...ready,
+        previewLoadedForProject: false,
+      }).compositionReady,
+    ).toBe(false);
+    expect(
+      resolveAdoptedCompositionScope("compositions/child.html", true, true, [], ready)
+        .compositionReady,
+    ).toBe(false);
+  });
+
+  it("does not assume a missing root or unhydrated composition is editable", () => {
+    expect(
+      resolveAdoptedCompositionScope(null, true, true, ["compositions/child.html"], ready)
+        .compositionReady,
+    ).toBe(false);
+    expect(
+      resolveAdoptedCompositionScope(null, false, true, ["index.html"], ready).compositionReady,
+    ).toBe(false);
+    expect(
+      resolveAdoptedCompositionScope(null, true, false, ["index.html"], ready).compositionReady,
+    ).toBe(false);
+    expect(
+      resolveAdoptedCompositionScope("missing.html", true, true, ["index.html"], ready)
+        .compositionReady,
+    ).toBe(false);
   });
 });

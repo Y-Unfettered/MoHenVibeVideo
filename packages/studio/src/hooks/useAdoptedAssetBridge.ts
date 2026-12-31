@@ -30,6 +30,35 @@ function isProjectAssetPath(path: string): boolean {
 }
 
 /**
+ * The NLE master stack reports null, even when index.html is open. Match
+ * native timeline insertion's effective path, while still requiring that the
+ * hydrated server composition list identifies the actual target.
+ */
+export function resolveAdoptedCompositionScope(
+  activeCompPath: string | null,
+  activeCompPathHydrated: boolean,
+  fileTreeLoaded: boolean,
+  compositions: readonly string[],
+  root: { fileTree: readonly string[]; previewLoadedForProject: boolean },
+): Pick<Options, "compositionPath" | "compositionReady"> {
+  const compositionPath = activeCompPath || "index.html";
+  // When the server's composition scan times out it can omit the filtered
+  // list entirely, yet the native master preview successfully opens index.html.
+  // Only this canonical native entry gets a fallback, and only if both the
+  // current project's real file listing and booted player independently agree.
+  const targetReady =
+    compositionPath === "index.html"
+      ? root.previewLoadedForProject &&
+        root.fileTree.includes("index.html") &&
+        (compositions.includes(compositionPath) || compositions.length === 0)
+      : compositions.includes(compositionPath);
+  return {
+    compositionPath,
+    compositionReady: activeCompPathHydrated && fileTreeLoaded && targetReady,
+  };
+}
+
+/**
  * Adoption copies the asset on the server before the UI calls these callbacks.
  * Keep their identities tied to the project/composition at the start of that
  * request, not to the latest render. A retained callback must not silently

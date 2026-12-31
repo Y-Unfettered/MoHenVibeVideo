@@ -312,7 +312,7 @@ export function useTimelineAssetDropOps({
       const isCurrentScope = () =>
         scope.isCurrent() &&
         projectIdRef.current === scope.projectId &&
-        activeCompPath === scope.compositionPath;
+        (activeCompPath || "index.html") === scope.compositionPath;
       return dropAssetAt(assetPath, placement, undefined, undefined, isCurrentScope);
     },
     [dropAssetAt, activeCompPath, projectIdRef],
