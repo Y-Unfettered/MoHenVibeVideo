@@ -16,6 +16,7 @@ import { trackStudioEvent } from "../utils/studioTelemetry";
 import { Button, buttonBase, buttonSizes, buttonVariants, cn, Popover, Tooltip } from "./ui";
 import { Dock } from "./dock/Dock";
 import { projectDisplayName } from "../mohen/MohenEditorFrame";
+import { MohenProjectTitleContext } from "../mohen/MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "../mohen/MohenRecordingControls";
 import { stopScreenRecording } from "../mohen/mohenRecording";
 import { useDockLayoutStore, visiblePanelInZone } from "./dock/dockLayoutStore";
@@ -64,6 +65,7 @@ export const StudioHeader = memo(function StudioHeader({
   beforeShare,
 }: StudioHeaderProps) {
   const showThemeToggle = useContext(ShowThemeToggle);
+  const projectTitle = useContext(MohenProjectTitleContext);
   // The shared Header may also be hosted by native Studio. Detect the real
   // MoHen wrapper, not the presence of a Dock controller or theme preference.
   // Layout effect resolves before paint; native hosts keep their old controls.
@@ -170,7 +172,7 @@ export const StudioHeader = memo(function StudioHeader({
           }}
         >
           <FolderOpen size={18} />
-          <strong>{projectDisplayName(projectId)}</strong>
+          <strong>{projectTitle ?? projectDisplayName(projectId)}</strong>
           <span>/</span>
           <small>工作台</small>
         </button>
