@@ -146,7 +146,9 @@ describe("GlobalAssetsView actions", () => {
     const host = mount(<GlobalAssetsView {...props({ assets: [gif, missing] })} />);
     expect(host.textContent).toContain("暂未支持");
     expect(host.textContent).toContain("文件丢失");
-    for (const b of Array.from(host.querySelectorAll(".mh-global-actions button"))) {
+    for (const b of Array.from(
+      host.querySelectorAll<HTMLButtonElement>(".mh-global-actions button"),
+    )) {
       expect(b.disabled).toBe(true);
     }
   });
@@ -210,6 +212,76 @@ describe("GlobalAssetsView actions", () => {
     await act(async () => card.click());
     await act(async () => button(host, "刷新").click());
     expect(p.onRetry).toHaveBeenCalled();
+  });
+
+  it("002B: no favorites -> ★ filter keeps controls reachable, 清空筛选 recovers", async () => {
+    const host = mount(<GlobalAssetsView {...props({ assets: [png] })} />);
+    await act(async () => button(host, "★ 收藏").click());
+    expect(host.textContent).toContain("还没有收藏的全局资产");
+    // Filter bar must not vanish with the empty result.
+    expect(button(host, "全部")).toBeTruthy();
+    expect(button(host, "★ 收藏")).toBeTruthy();
+    await act(async () => button(host, "清空筛选").click());
+    expect(host.textContent).toContain("logo.png");
+  });
+
+  it("002B: unfavoriting the last favorite keeps filters reachable", async () => {
+    const p = props({ assets: [mp3] });
+    const host = mount(<GlobalAssetsView {...p} />);
+    await act(async () => button(host, "★ 收藏").click());
+    expect(host.textContent).toContain("bgm.mp3");
+    act(() => root?.render(<GlobalAssetsView {...p} assets={[{ ...mp3, favorite: false }]} />));
+    expect(host.textContent).toContain("还没有收藏的全局资产");
+    await act(async () => button(host, "全部").click());
+    expect(host.textContent).toContain("bgm.mp3");
+  });
+
+  it("002B: pending preview refreshes to the same id's available record without reselecting", async () => {
+    const pendingAsset = normalizeGlobalAsset({
+      id: "g6",
+      type: "video",
+      name: "new.mp4",
+      available: false,
+      verificationPending: true,
+    });
+    const p = props({ assets: [pendingAsset] });
+    const host = mount(<GlobalAssetsView {...p} />);
+    const card = host.querySelector(".mh-global-card") as HTMLElement;
+    await act(async () => card.click());
+    expect(host.querySelector(".mh-global-preview")?.textContent).toContain("等待验证");
+    const ready = normalizeGlobalAsset({
+      id: "g6",
+      type: "video",
+      name: "new.mp4",
+      previewUrl: "/preview/new.mp4",
+    });
+    act(() => root?.render(<GlobalAssetsView {...p} assets={[ready]} />));
+    expect(host.querySelector(".mh-global-preview video")).toBeTruthy();
+    expect(host.querySelector(".mh-global-preview")?.textContent).not.toContain("等待验证");
+    // Deleted record clears the preview safely.
+    act(() => root?.render(<GlobalAssetsView {...p} assets={[png]} />));
+    expect(host.querySelector(".mh-global-preview")).toBeNull();
+  });
+
+  it("002B: tag editor round-trips space tags and >=13 tags; server error keeps draft", async () => {
+    const tags = ["motion graphics", ...Array.from({ length: 14 }, (_, i) => `tag ${i + 2}`)];
+    const tagged = { ...png, tags };
+    const onUpdateMetadata = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("标签不合法，请修改后重试"))
+      .mockResolvedValue(undefined);
+    const host = mount(<GlobalAssetsView {...props({ assets: [tagged], onUpdateMetadata })} />);
+    await act(async () => button(host, "编辑标签").click());
+    const input = host.querySelector("input") as HTMLInputElement;
+    expect(input.value).toContain("motion graphics");
+    await act(async () => button(host, "保存").click());
+    expect(onUpdateMetadata).toHaveBeenCalledWith("g1", { tags });
+    // Draft retained with the server error for correction/retry.
+    expect(host.querySelector("input")).toBeTruthy();
+    expect(host.textContent).toContain("标签不合法，请修改后重试");
+    await act(async () => button(host, "保存").click());
+    expect(onUpdateMetadata).toHaveBeenCalledTimes(2);
+    expect(host.querySelector("input")).toBeNull();
   });
 
   it("pending locks repeat clicks", () => {

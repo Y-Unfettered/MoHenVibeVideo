@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   broadcastGlobalAsset,
   fetchGlobalAssets,
@@ -15,16 +15,36 @@ import "./globalFavoriteAssets.css";
  * id — this reads/writes the same records as the workspace panel, never a
  * localStorage copy. Unfavorite/tag edits don't touch project copies.
  */
+function mergedAssets(existing: GlobalAsset[], incoming: Iterable<GlobalAsset>): GlobalAsset[] {
+  const byId = new Map(existing.map((a) => [a.id, a]));
+  for (const asset of incoming) byId.set(asset.id, asset);
+  return Array.from(byId.values());
+}
+
 export function GlobalFavoriteAssets({ query }: { query: string }) {
   const [assets, setAssets] = useState<GlobalAsset[] | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  // Same discipline as useGlobalAssets: a list generation plus the
+  // server-confirmed records seen while that GET is in flight. A late,
+  // stale list must never overwrite a confirmed favorite/tag change, and
+  // a broadcast arriving before the first list resolves (assets === null)
+  // is retained, not dropped.
+  const loadGeneration = useRef(0);
+  const confirmedDuringLoad = useRef(new Map<string, GlobalAsset>());
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
+    // A new authoritative GET supersedes earlier confirmed records; only
+    // changes confirmed while this request is in flight overlay it.
+    confirmedDuringLoad.current.clear();
     setError("");
     try {
-      setAssets(await fetchGlobalAssets());
+      const list = await fetchGlobalAssets();
+      if (loadGeneration.current !== generation) return;
+      setAssets(mergedAssets(list, confirmedDuringLoad.current.values()));
     } catch (e) {
+      if (loadGeneration.current !== generation) return;
       setError(e instanceof Error ? e.message : "加载收藏资产失败，请重试");
     }
   }, []);
@@ -35,7 +55,9 @@ export function GlobalFavoriteAssets({ query }: { query: string }) {
   useEffect(() => {
     const onMeta = (e: Event) => {
       const asset = (e as CustomEvent<GlobalAsset>).detail;
-      if (asset?.id) setAssets((prev) => prev?.map((a) => (a.id === asset.id ? asset : a)) ?? prev);
+      if (!asset?.id) return;
+      confirmedDuringLoad.current.set(asset.id, asset);
+      setAssets((prev) => (prev ? mergedAssets(prev, [asset]) : prev));
     };
     window.addEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
     return () => window.removeEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
@@ -47,7 +69,8 @@ export function GlobalFavoriteAssets({ query }: { query: string }) {
       setPending(new Set(pending).add(asset.id));
       try {
         const updated = await updateGlobalAssetMetadata(asset.id, { favorite: false });
-        setAssets((prev) => prev?.map((a) => (a.id === updated.id ? updated : a)) ?? prev);
+        confirmedDuringLoad.current.set(updated.id, updated);
+        setAssets((prev) => (prev ? mergedAssets(prev, [updated]) : prev));
         broadcastGlobalAsset(updated);
       } catch (e) {
         setError(e instanceof Error ? e.message : "取消收藏失败，请重试");

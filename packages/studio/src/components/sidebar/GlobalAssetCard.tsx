@@ -12,7 +12,7 @@ export interface GlobalAssetCardProps {
   onPreview: (asset: GlobalAsset) => void;
   onAddAtPlayhead: (asset: GlobalAsset) => void;
   onAdoptOnly: (asset: GlobalAsset) => void;
-  onUpdateMetadata?: (asset: GlobalAsset, patch: GlobalAssetMetadataPatch) => void;
+  onUpdateMetadata?: (asset: GlobalAsset, patch: GlobalAssetMetadataPatch) => Promise<void> | void;
 }
 
 /** One global-library card: real media thumbnail, favorite star, tags with
@@ -28,9 +28,14 @@ export function GlobalAssetCard({
   onAdoptOnly,
   onUpdateMetadata,
 }: GlobalAssetCardProps) {
-  const [mediaError, setMediaError] = useState(false);
+  // A media load error is not "file missing", and it belongs to the exact
+  // previewUrl that failed — a refreshed record gets a fresh chance.
+  const [mediaErrorUrl, setMediaErrorUrl] = useState<string | null>(null);
+  const mediaError = mediaErrorUrl !== null && mediaErrorUrl === asset.previewUrl;
   const [editingTags, setEditingTags] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
+  const [tagError, setTagError] = useState("");
+  const [savingTags, setSavingTags] = useState(false);
   const sourceLabel =
     asset.source === "managed"
       ? "全局素材库"
@@ -38,7 +43,7 @@ export function GlobalAssetCard({
         ? "历史素材"
         : asset.source;
   const pendingVerify = asset.verificationPending;
-  const missing = !pendingVerify && (!asset.available || mediaError);
+  const missing = !pendingVerify && !asset.available;
   const unsupported = !asset.insertable;
   const reason = missing
     ? "文件丢失，无法使用"
@@ -72,7 +77,7 @@ export function GlobalAssetCard({
             src={asset.previewUrl}
             alt={asset.label}
             loading="lazy"
-            onError={() => setMediaError(true)}
+            onError={() => setMediaErrorUrl(asset.previewUrl ?? null)}
           />
         )}
         {asset.previewUrl && !mediaError && asset.kind === "video" && (
@@ -82,7 +87,7 @@ export function GlobalAssetCard({
             muted
             playsInline
             aria-label={`${asset.label} 视频缩略`}
-            onError={() => setMediaError(true)}
+            onError={() => setMediaErrorUrl(asset.previewUrl ?? null)}
           />
         )}
         {showFallback && (
@@ -101,6 +106,11 @@ export function GlobalAssetCard({
             等待验证
           </span>
         )}
+        {mediaError && !missing && !pendingVerify && (
+          <span className="mh-global-badge" style={{ left: "auto", right: 4 }}>
+            预览加载失败
+          </span>
+        )}
         {duration && <span className="mh-global-duration">{duration}</span>}
         {onUpdateMetadata && (
           <button
@@ -113,7 +123,10 @@ export function GlobalAssetCard({
             title={asset.favorite ? "取消收藏（不影响项目副本）" : "收藏"}
             onClick={(e) => {
               e.stopPropagation();
-              onUpdateMetadata(asset, { favorite: !asset.favorite });
+              // Parent surfaces the error notice; avoid an unhandled rejection.
+              void Promise.resolve(onUpdateMetadata(asset, { favorite: !asset.favorite })).catch(
+                () => undefined,
+              );
             }}
           >
             {asset.favorite ? "★" : "☆"}
@@ -140,7 +153,9 @@ export function GlobalAssetCard({
             className="mh-global-tag-edit"
             disabled={metadataPending}
             onClick={() => {
-              setTagDraft(asset.tags.join(" "));
+              // Comma-separated so tags containing spaces round-trip intact.
+              setTagDraft(asset.tags.join(", "));
+              setTagError("");
               setEditingTags(true);
             }}
           >
@@ -153,7 +168,7 @@ export function GlobalAssetCard({
               value={tagDraft}
               autoFocus
               aria-label={`编辑 ${asset.label} 标签`}
-              placeholder="空格分隔"
+              placeholder="逗号分隔，标签可含空格"
               onChange={(e) => setTagDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") setEditingTags(false);
@@ -161,10 +176,19 @@ export function GlobalAssetCard({
             />
             <button
               type="button"
-              disabled={metadataPending}
+              disabled={metadataPending || savingTags}
+              aria-busy={savingTags}
               onClick={() => {
-                onUpdateMetadata?.(asset, { tags: parseTagsInput(tagDraft) });
-                setEditingTags(false);
+                // Keep the draft open on server validation errors so the
+                // user can fix and retry instead of losing the edit.
+                setSavingTags(true);
+                setTagError("");
+                Promise.resolve(onUpdateMetadata?.(asset, { tags: parseTagsInput(tagDraft) }))
+                  .then(() => setEditingTags(false))
+                  .catch((e: unknown) =>
+                    setTagError(e instanceof Error ? e.message : "保存标签失败，请重试"),
+                  )
+                  .finally(() => setSavingTags(false));
               }}
             >
               保存
@@ -172,6 +196,11 @@ export function GlobalAssetCard({
             <button type="button" onClick={() => setEditingTags(false)}>
               取消
             </button>
+            {tagError && (
+              <span role="alert" className="text-[9px] text-danger-ink">
+                {tagError}
+              </span>
+            )}
           </span>
         )}
       </div>

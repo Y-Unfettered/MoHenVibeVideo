@@ -3,7 +3,12 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GlobalFavoriteAssets } from "./GlobalFavoriteAssets";
-import { fetchGlobalAssets, normalizeGlobalAsset, updateGlobalAssetMetadata } from "./globalAssets";
+import {
+  broadcastGlobalAsset,
+  fetchGlobalAssets,
+  normalizeGlobalAsset,
+  updateGlobalAssetMetadata,
+} from "./globalAssets";
 
 vi.mock("./globalAssets", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./globalAssets")>()),
@@ -44,6 +49,24 @@ describe("GlobalFavoriteAssets (home)", () => {
     await act(async () => btn.click());
     expect(updateGlobalAssetMetadata).toHaveBeenCalledWith("g1", { favorite: false });
     expect(host.textContent).toContain("点星标");
+  });
+
+  it("002B: confirmed favorite during first GET survives the late stale list", async () => {
+    let resolveList!: (v: (typeof fav)[]) => void;
+    vi.mocked(fetchGlobalAssets).mockReturnValue(
+      new Promise((yes) => {
+        resolveList = yes;
+      }),
+    );
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root?.render(<GlobalFavoriteAssets query="" />));
+    // assets === null here; the confirmed broadcast must be retained.
+    act(() => broadcastGlobalAsset(fav));
+    await act(async () => resolveList([{ ...fav, favorite: false }, other]));
+    expect(host.textContent).toContain("clip.mp4");
+    expect(host.textContent).toContain("1 项");
   });
 
   it("error is retryable", async () => {

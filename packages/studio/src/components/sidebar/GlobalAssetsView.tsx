@@ -82,7 +82,14 @@ export function GlobalAssetsView({
   onNotice,
   onUpdateMetadata,
 }: GlobalAssetsViewProps) {
-  const [preview, setPreview] = useState<GlobalAsset | null>(null);
+  // Store only the selected id and read the record from the latest assets,
+  // so a verificationPending asset refreshed into an available one previews
+  // immediately; a deleted record simply resolves to no preview.
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+  const [previewErrorUrl, setPreviewErrorUrl] = useState<string | null>(null);
+  const preview = assets.find((a) => a.id === selectedAssetId) ?? null;
+  const previewMediaError =
+    preview !== null && previewErrorUrl !== null && previewErrorUrl === preview.previewUrl;
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const allTags = useMemo(() => globalAssetTags(assets), [assets]);
@@ -96,10 +103,18 @@ export function GlobalAssetsView({
         await onUpdateMetadata?.(asset.id, patch);
       } catch (e) {
         onNotice?.(e instanceof Error ? e.message : "更新失败，请重试", false);
+        // Rethrow so the tag editor keeps its draft for correction/retry.
+        throw e;
       }
     },
     [onUpdateMetadata, onNotice],
   );
+
+  // Project/view switch: never carry a preview selection across scopes.
+  useLayoutEffect(() => {
+    setSelectedAssetId(null);
+    setPreviewErrorUrl(null);
+  }, [actionScope]);
 
   const viewLifetime = useRef<object | null>(null);
   useLayoutEffect(() => {
@@ -180,19 +195,10 @@ export function GlobalAssetsView({
       </p>
     );
   }
-  if (rows.length === 0) {
-    return (
-      <p className="px-4 py-3 text-[11px] text-panel-text-5">
-        {favoritesOnly ? (
-          "还没有收藏的全局资产"
-        ) : activeTag ? (
-          `没有标签为「${activeTag}」的素材`
-        ) : (
-          <>全局资产中没有与 &ldquo;{searchQuery}&rdquo; 匹配的素材</>
-        )}
-      </p>
-    );
-  }
+  // With assets present the filter controls stay reachable even when the
+  // current filter/search matches nothing — otherwise clicking ★ with no
+  // favorites (or unfavoriting the last one) strands the user with no way
+  // back to 全部. The empty message lives in the grid area below.
   return (
     <div className="mh-global-assets">
       <div className="px-4 py-2 border-t border-panel-border text-[11px] text-panel-text-5">
@@ -247,6 +253,21 @@ export function GlobalAssetsView({
             <p className="px-3 py-6 text-center text-[11px] text-panel-text-5">
               文件丢失，无法预览
             </p>
+          ) : previewMediaError ? (
+            // A failed preview load is not a missing file.
+            <div className="px-3 py-6 text-center">
+              <p className="text-[11px] text-panel-text-5">预览加载失败，请重试</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewErrorUrl(null);
+                  onRetry();
+                }}
+                className="mt-2 px-2.5 py-1 text-[11px] font-medium rounded-md bg-panel-input text-panel-text-3 hover:text-panel-text-1"
+              >
+                刷新
+              </button>
+            </div>
           ) : preview.previewUrl && preview.kind === "video" ? (
             <video
               src={preview.previewUrl}
@@ -254,6 +275,7 @@ export function GlobalAssetsView({
               preload="metadata"
               playsInline
               aria-label={`${preview.label} 视频预览`}
+              onError={() => setPreviewErrorUrl(preview.previewUrl ?? null)}
             />
           ) : preview.previewUrl && preview.kind === "audio" ? (
             <div className="mh-global-audio-preview">
@@ -263,10 +285,15 @@ export function GlobalAssetsView({
                 controls
                 preload="metadata"
                 aria-label={`${preview.label} 音频试听`}
+                onError={() => setPreviewErrorUrl(preview.previewUrl ?? null)}
               />
             </div>
           ) : preview.previewUrl && preview.kind === "image" ? (
-            <img src={preview.previewUrl} alt={preview.label} />
+            <img
+              src={preview.previewUrl}
+              alt={preview.label}
+              onError={() => setPreviewErrorUrl(preview.previewUrl ?? null)}
+            />
           ) : (
             <p className="px-3 py-6 text-center text-[11px] text-panel-text-5">
               暂未支持预览此格式
@@ -276,7 +303,7 @@ export function GlobalAssetsView({
             <span className="text-[11px] text-panel-text-2 truncate">{preview.label}</span>
             <button
               type="button"
-              onClick={() => setPreview(null)}
+              onClick={() => setSelectedAssetId(null)}
               className="text-[10px] text-panel-text-5 hover:text-panel-text-1 shrink-0 ml-2"
             >
               关闭预览
@@ -284,24 +311,53 @@ export function GlobalAssetsView({
           </div>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-1 px-2 pb-2">
-        {rows.map((asset) => (
-          <GlobalAssetCard
-            key={asset.id}
-            asset={asset}
-            showSource={showSource}
-            pending={pending.has(`adopt:${asset.id}`)}
-            metadataPending={pending.has(`meta:${asset.id}`)}
-            canInsert={canInsert}
-            onUpdateMetadata={
-              onUpdateMetadata ? (a, patch) => void handleMetadata(a, patch) : undefined
-            }
-            onPreview={setPreview}
-            onAddAtPlayhead={(a) => void runAdopt(a, true)}
-            onAdoptOnly={(a) => void runAdopt(a, false)}
-          />
-        ))}
-      </div>
+      {rows.length === 0 ? (
+        <div className="px-4 py-3 flex flex-col items-start gap-2">
+          <p className="text-[11px] text-panel-text-5">
+            {favoritesOnly ? (
+              "还没有收藏的全局资产"
+            ) : activeTag ? (
+              `没有标签为「${activeTag}」的素材`
+            ) : (
+              <>全局资产中没有与 &ldquo;{searchQuery}&rdquo; 匹配的素材</>
+            )}
+          </p>
+          {(favoritesOnly || activeTag) && (
+            <button
+              type="button"
+              onClick={() => {
+                setFavoritesOnly(false);
+                setActiveTag(null);
+              }}
+              className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-panel-input text-panel-text-3 hover:text-panel-text-1 active:scale-[0.98] transition-colors"
+            >
+              清空筛选
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-1 px-2 pb-2">
+          {rows.map((asset) => (
+            <GlobalAssetCard
+              key={asset.id}
+              asset={asset}
+              showSource={showSource}
+              pending={pending.has(`adopt:${asset.id}`)}
+              metadataPending={pending.has(`meta:${asset.id}`)}
+              canInsert={canInsert}
+              onUpdateMetadata={
+                onUpdateMetadata ? (a, patch) => handleMetadata(a, patch) : undefined
+              }
+              onPreview={(a) => {
+                setPreviewErrorUrl(null);
+                setSelectedAssetId(a.id);
+              }}
+              onAddAtPlayhead={(a) => void runAdopt(a, true)}
+              onAdoptOnly={(a) => void runAdopt(a, false)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

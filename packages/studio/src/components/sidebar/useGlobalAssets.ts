@@ -194,9 +194,13 @@ export function useGlobalAssets(
       lock(`meta:${assetId}`, async (session) => {
         // Only the server-confirmed record is merged/broadcast — no fake success.
         const asset = await updateGlobalAssetMetadata(assetId, patch);
-        if (!mergeAssets(session, [asset])) return null;
+        const applied = mergeAssets(session, [asset]);
+        // Metadata is global, not project-bound: even if this project
+        // unmounted/switched while the PATCH was in flight, broadcast the
+        // confirmed record so other surfaces (e.g. home favorites with a
+        // late GET) don't lose it. The stale local UI is not applied.
         broadcastGlobalAsset(asset);
-        return asset;
+        return applied ? asset : null;
       }),
     [lock, mergeAssets],
   );

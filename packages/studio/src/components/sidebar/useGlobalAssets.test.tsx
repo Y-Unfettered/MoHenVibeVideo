@@ -10,6 +10,8 @@ import {
   saveAssetToGlobal,
   updateGlobalAssetMetadata,
   broadcastGlobalAsset,
+  GLOBAL_ASSET_METADATA_EVENT,
+  type GlobalAsset,
 } from "./globalAssets";
 
 vi.mock("./globalAssets", async (importOriginal) => ({
@@ -255,4 +257,26 @@ describe("metadata sync", () => {
     await act(async () => {});
     expect(state.assets[0].tags).toEqual(["开场"]);
   });
+});
+
+it("002B: PATCH confirmed after project unmount still broadcasts the global record", async () => {
+  vi.mocked(fetchGlobalAssets).mockResolvedValue([asset]);
+  const patch = deferred<typeof asset>();
+  vi.mocked(updateGlobalAssetMetadata).mockReturnValue(patch.promise);
+  render();
+  await act(async () => {});
+  const seen: GlobalAsset[] = [];
+  const onMeta = (e: Event) => seen.push((e as CustomEvent<GlobalAsset>).detail);
+  window.addEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
+  let request!: Promise<unknown>;
+  act(() => {
+    request = state.updateMetadata("png", { favorite: true });
+  });
+  act(() => root?.unmount());
+  root = null;
+  const confirmed = { ...asset, favorite: true };
+  await act(async () => patch.resolve(confirmed));
+  window.removeEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
+  expect(await request).toBeNull();
+  expect(seen).toEqual([confirmed]);
 });

@@ -74,7 +74,20 @@ describe("normalizeGlobalAsset / filterGlobalAssets", () => {
     expect(filterGlobalAssets([fav], "", { favoritesOnly: true })).toHaveLength(1);
     expect(filterGlobalAssets([fav], "", { tag: "燃" })).toHaveLength(1);
     expect(filterGlobalAssets([fav], "", { tag: "静" })).toHaveLength(0);
-    expect(parseTagsInput("开场, 燃 开场")).toEqual(["开场", "燃"]);
+    expect(parseTagsInput("开场, 燃")).toEqual(["开场", "燃"]);
+  });
+
+  it("parseTagsInput keeps space-containing tags and all 20 tags, comma/newline only", () => {
+    const tags = ["motion graphics", ...Array.from({ length: 19 }, (_, i) => `tag ${i + 2}`)];
+    expect(tags).toHaveLength(20);
+    // Round-trip: opening the editor joins with ", " and saving unchanged
+    // must not split multi-word tags or drop tags 13-20.
+    expect(parseTagsInput(tags.join(", "))).toEqual(tags);
+    expect(parseTagsInput("motion graphics\n开场，燃, motion graphics")).toEqual([
+      "motion graphics",
+      "开场",
+      "燃",
+    ]);
   });
 });
 

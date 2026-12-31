@@ -74,16 +74,21 @@ export function globalMediaKind(type = "", mimeType = "", name = ""): GlobalMedi
   return "other";
 }
 
-/** Parse a comma/space separated tag editor value. Pure. */
+/**
+ * Parse the tag editor value. Only commas / newlines separate tags — a tag
+ * may itself contain spaces ("motion graphics") and the server allows up
+ * to 20 distinct tags, so never split on whitespace or silently truncate;
+ * over-limit input is rejected by the server and the draft is kept. Pure.
+ */
 export function parseTagsInput(value: string): string[] {
   return [
     ...new Set(
       value
-        .split(/[,，\s]+/)
+        .split(/[,，\r\n]+/)
         .map((t) => t.trim())
         .filter(Boolean),
     ),
-  ].slice(0, 12);
+  ];
 }
 
 /** Whether a local asset path may be saved to the global library. */

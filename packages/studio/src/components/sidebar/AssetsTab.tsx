@@ -10,6 +10,7 @@ import {
   type CopyFeedback,
   getCategory,
   basename,
+  filename,
   CATEGORY_LABELS,
   FILTER_ORDER,
 } from "./assetHelpers";
@@ -45,6 +46,22 @@ export function filterByUsage(
   if (usageFilter === "used") return assets.filter((a) => usedPaths.has(a));
   if (usageFilter === "unused") return assets.filter((a) => !usedPaths.has(a));
   return assets;
+}
+
+/**
+ * Whether a project asset matches the sidebar search. Matches the FULL
+ * filename (extension included, so "小帧-角色.svg" and ".wav" work and
+ * same-stem WAV/MP3 files stay distinguishable), the short name, and the
+ * manifest description. Pure — unit-tested.
+ */
+export function matchesAssetSearch(asset: string, query: string, description?: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    filename(asset).toLowerCase().includes(q) ||
+    basename(asset).toLowerCase().includes(q) ||
+    (description?.toLowerCase().includes(q) ?? false)
+  );
 }
 
 /** Count used vs unused over a media set. Pure — unit-tested. */
@@ -249,12 +266,7 @@ export const AssetsTab = memo(function AssetsTab({
   const mediaAssets = useMemo(() => {
     const all = filterByUsage(allMediaAssets, usedPaths, usageFilter);
     if (!searchQuery) return all;
-    const q = searchQuery.toLowerCase();
-    return all.filter((a) => {
-      if (basename(a).toLowerCase().includes(q)) return true;
-      const rec = manifest.get(a);
-      return rec?.description?.toLowerCase().includes(q);
-    });
+    return all.filter((a) => matchesAssetSearch(a, searchQuery, manifest.get(a)?.description));
   }, [allMediaAssets, searchQuery, manifest, usageFilter, usedPaths]);
 
   const categorized = useMemo(() => {
