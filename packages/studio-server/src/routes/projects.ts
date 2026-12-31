@@ -93,6 +93,11 @@ export function registerProjectRoutes(api: Hono, adapter: StudioApiAdapter): voi
   api.patch("/mohen/navigation", async (c) => {
     if (!adapter.projectNavigation) return c.json({ error: "当前运行方式不支持项目导航管理" }, 501);
     const body = await c.req.json().catch(() => null);
+    if (body && typeof body === "object" && (body as { type?: unknown }).type === "trash") {
+      const host = c.req.header("host") ?? new URL(c.req.url).host;
+      if (!isLoopbackHost(host) || c.req.header("x-forwarded-host"))
+        return c.json({ error: "仅可在本机工作台使用系统回收站" }, 403);
+    }
     const result = await adapter.projectNavigation.mutate(body);
     return result.ok ? c.json(result.snapshot) : c.json({ error: result.error }, result.status);
   });
@@ -158,6 +163,6 @@ export function registerProjectRevealRoute(api: Hono, adapter: StudioApiAdapter)
       return c.json({ error: "仅可在本机工作台打开文件资源管理器" }, 403);
     }
     const result = await adapter.revealProject(c.req.param("id"));
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, result.status);
+    return result.ok ? c.json(result) : c.json({ error: result.error }, result.status);
   });
 }

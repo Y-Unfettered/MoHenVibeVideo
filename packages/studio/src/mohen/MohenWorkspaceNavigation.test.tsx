@@ -188,12 +188,13 @@ describe("project management navigation", () => {
     groupId: null as string | null,
     order,
   });
-  function fixture() {
+  function fixture(options: { recycleFailure?: boolean; revealFailure?: boolean } = {}) {
     const first = fixtureProject("p", "项目甲", 1);
     const second = fixtureProject("q", "项目乙", 2);
     const state = {
       projects: [first, second],
       trashedProjects: [] as (typeof first)[],
+      recycleMode: "system" as "system" | "unsupported" | undefined,
       groups: [] as { id: string; name: string }[],
       sort: "recent",
       chatPins: {} as Record<string, string[]>,
@@ -206,6 +207,10 @@ describe("project management navigation", () => {
         if (init?.method === "PATCH") {
           const action = JSON.parse(String(init.body));
           actions.push(action);
+          if (action.type === "trash" && options.recycleFailure)
+            return new Response(JSON.stringify({ error: "系统回收站操作未确认成功" }), {
+              status: 503,
+            });
           const project = [...state.projects, ...state.trashedProjects].find(
             (p) => p.id === action.id,
           );
@@ -220,13 +225,7 @@ describe("project management navigation", () => {
               project!.groupId = action.groupId;
               break;
             case "trash":
-              if (action.trashed) {
-                state.projects = state.projects.filter((p) => p.id !== action.id);
-                state.trashedProjects.push(project!);
-              } else {
-                state.trashedProjects = state.trashedProjects.filter((p) => p.id !== action.id);
-                state.projects.push(project!);
-              }
+              if (action.trashed) state.projects = state.projects.filter((p) => p.id !== action.id);
               break;
             case "createGroup":
               state.groups.push({ id: "group1", name: action.name });
@@ -246,7 +245,10 @@ describe("project management navigation", () => {
         }
         return new Response(JSON.stringify(state));
       }
-      if (input.endsWith("/reveal")) return new Response(JSON.stringify({ ok: true }));
+      if (input.endsWith("/reveal"))
+        return options.revealFailure
+          ? new Response(JSON.stringify({ error: "资源管理器窗口未确认显示" }), { status: 503 })
+          : new Response(JSON.stringify({ ok: true, foreground: false }));
       return new Response(JSON.stringify({ content: JSON.stringify(sample), version: "v1" }));
     });
     vi.stubGlobal("fetch", fetcher);
@@ -473,7 +475,7 @@ describe("project management navigation", () => {
       vi.useRealTimers();
     }
   });
-  it("uses real mutations for rename, pin, group and recoverable trash", async () => {
+  it("uses real mutations for rename, pin, group and native recycle", async () => {
     const f = fixture();
     await act(async () => f.mount());
     await contextProject("项目甲");
@@ -497,8 +499,10 @@ describe("project management navigation", () => {
     await contextProject("项目新名");
     await chooseMenu("在资源管理器中显示");
     expect(f.calls).toContain("/api/projects/p/reveal");
+    expect(document.querySelector(".mh-project-operation-notice")?.textContent).toContain("任务栏");
     await contextProject("项目新名");
-    await chooseMenu("移到回收站");
+    await chooseMenu("移到电脑回收站");
+    expect(document.querySelector(".mh-project-dialog")?.textContent).toContain("系统回收站");
     expect(f.state.projects).toHaveLength(2);
     await act(async () =>
       document
@@ -507,10 +511,63 @@ describe("project management navigation", () => {
     );
     expect(f.actions.at(-1)).toEqual({ type: "trash", id: "p", trashed: true });
     expect(button("展开对话：项目新名")).toBeNull();
-    await click("回收站");
-    await click("恢复项目：项目新名");
-    expect(f.actions.at(-1)).toEqual({ type: "trash", id: "p", trashed: false });
-    expect(button("展开对话：项目新名")).not.toBeNull();
+    expect(button("回收站")).toBeNull();
+    expect(document.querySelector('[data-mohen-v121="nav-trash"]')).toBeNull();
+    expect(f.state.trashedProjects).toHaveLength(0);
+  });
+  it("keeps the project and shows real native-operation failures", async () => {
+    const f = fixture({ recycleFailure: true, revealFailure: true });
+    await act(async () => f.mount());
+    await contextProject("项目甲");
+    await chooseMenu("在资源管理器中显示");
+    expect(document.querySelector(".mh-project-operation-notice")?.textContent).toContain(
+      "窗口未确认显示",
+    );
+    await contextProject("项目甲");
+    await chooseMenu("移到电脑回收站");
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>(".mh-project-dialog button[type=submit]")!.click(),
+    );
+    expect(document.querySelector(".mh-project-dialog")?.textContent).toContain("操作未确认成功");
+    expect(button("展开对话：项目甲")).not.toBeNull();
+    expect(f.state.projects).toHaveLength(2);
+  });
+  it("never calls a legacy soft-trash backend when native recycle capability is absent", async () => {
+    const f = fixture();
+    f.state.recycleMode = undefined;
+    await act(async () => f.mount());
+    await contextProject("项目甲");
+    await chooseMenu("移到电脑回收站");
+    expect(document.querySelector(".mh-project-dialog")).toBeNull();
+    expect(document.querySelector(".mh-project-operation-notice")?.textContent).toContain(
+      "不支持系统回收站",
+    );
+    expect(f.actions).toHaveLength(0);
+    expect(f.state.projects).toHaveLength(2);
+  });
+  it("refuses to recycle a currently open project", async () => {
+    const f = fixture();
+    await act(async () =>
+      root.render(
+        <MohenWorkspaceNavigation
+          {...f.initial}
+          section="workspace"
+          projects={f.state.projects}
+          onProjectsChange={vi.fn()}
+          current={{ projectId: "p", active: null, chats: [] }}
+        />,
+      ),
+    );
+    const row = button("收起对话：项目甲").closest('[data-mohen-v121="project-row"]')!;
+    await act(async () =>
+      row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })),
+    );
+    await chooseMenu("移到电脑回收站");
+    expect(document.querySelector(".mh-project-dialog")).toBeNull();
+    expect(document.querySelector(".mh-project-operation-notice")?.textContent).toContain(
+      "当前工程正在打开",
+    );
+    expect(f.actions).toHaveLength(0);
   });
   it("switches ordering modes, supports real manual reordering and pins project-local chats", async () => {
     const f = fixture();

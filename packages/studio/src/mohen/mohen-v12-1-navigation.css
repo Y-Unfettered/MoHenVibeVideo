@@ -403,32 +403,6 @@
 [data-mohen-v121-shell] [data-mohen-v121="group-projects"] {
   padding-left: 8px;
 }
-[data-mohen-v121-shell] [data-mohen-v121="nav-trash"] {
-  border-top: 1px solid var(--nav-border);
-  padding-top: 5px;
-  margin-top: 8px;
-}
-[data-mohen-v121-shell] [data-mohen-v121="nav-trash"] > button {
-  width: 100%;
-  color: var(--nav-subtle);
-}
-[data-mohen-v121-shell] [data-mohen-v121="trash-row"] {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding-left: 8px;
-  min-width: 0;
-}
-[data-mohen-v121-shell] [data-mohen-v121="trash-row"] > span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-mohen-v121-shell] [data-mohen-v121="trash-row"] button {
-  color: var(--nav-warm-text);
-  font-size: 11px;
-}
 [data-mohen-v121-shell] [data-mohen-v121="nav-error"] {
   font-size: 11px;
   color: #e5a98d;
@@ -617,4 +591,38 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.mh-project-operation-notice {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 10030;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(440px, calc(100vw - 48px));
+  padding: 12px 14px;
+  background: #24272b;
+  border: 1px solid #42464b;
+  border-radius: 10px;
+  color: #e9e9e9;
+  box-shadow: 0 8px 25px #0007;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+}
+.mh-project-operation-notice[role="alert"] {
+  border-color: #9a5a50;
+  color: #f0b090;
+}
+.mh-project-operation-notice button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: none;
+  border: 0;
+  padding: 4px;
+  color: inherit;
+  cursor: pointer;
 }
