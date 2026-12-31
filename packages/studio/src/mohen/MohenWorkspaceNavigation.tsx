@@ -1,5 +1,12 @@
-import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import {
+  ArrowsDownUp,
+  ArrowUp,
+  ArrowDown,
+  PushPin,
+  Tag,
+  Trash,
   CaretDown,
   CaretRight,
   ChatCircleDots,
@@ -21,9 +28,18 @@ import {
   type HomeChatList,
   type MohenProject,
 } from "./mohenHomeChatNavigation";
+import {
+  type ManagedProject,
+  type NavigationSnapshot,
+  type NavigationMutation,
+  readProjectNavigation,
+  mutateProjectNavigation,
+  revealProject,
+  renameRemoteChat,
+} from "./mohenProjectNavigationClient";
 import "./mohen-v12-1-navigation.css";
 
-export type MohenNavSection = "home" | "inspiration" | "tools" | "workspace";
+export type MohenNavSection = "home" | "inspiration" | "tools" | "chat" | "workspace";
 type CurrentChatList = {
   projectId: string;
   active: string | null;
@@ -56,6 +72,24 @@ export function useMohenNavigationCollapsed() {
 
 type ListState = HomeChatList | "loading" | "error";
 
+function ChatCirclePlus({ size }: { size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M11.5 3.7H4.2A2.5 2.5 0 0 0 1.7 6.2v7a2.5 2.5 0 0 0 2.5 2.5v2l3.1-2H14A2.5 2.5 0 0 0 16.5 13.2v-3" />
+      <path d="M15.7 1.7v6.2m-3.1-3.1h6.2" />
+    </svg>
+  );
+}
 export function WorkMark() {
   return (
     <span className="mh-brand-mark">
@@ -81,6 +115,8 @@ interface Props {
   onQueryChange: (query: string) => void;
   onSectionChange: (section: Exclude<MohenNavSection, "workspace">) => void;
   onCreateProject: () => void;
+  onNewChat?: (project?: MohenProject) => void;
+  onProjectsChange?: (projects: MohenProject[]) => void;
   onChatIntent: (project: MohenProject, intent: HomeChatIntent) => void;
   onRenameChat?: (chatId: string, name: string) => void;
   current?: CurrentChatList;
@@ -92,6 +128,40 @@ const sections = [
   ["tools", "自定义", Plugs],
 ] as const;
 type Naming = { projectId: string; value: string; chatId?: string };
+type Menu = {
+  kind: "sort" | "new" | "project" | "group";
+  x: number;
+  y: number;
+  project?: MohenProject;
+};
+type ManagerDialog = {
+  kind: "rename" | "createGroup" | "trash";
+  project?: MohenProject;
+  value: string;
+};
+function managementName(project: MohenProject) {
+  return project.title && project.title !== project.id
+    ? project.title
+    : projectDisplayName(project.id, project.title);
+}
+function managed(project: MohenProject, snapshot: NavigationSnapshot | null): ManagedProject {
+  const found = snapshot?.projects.find((p) => p.id === project.id);
+  return (
+    found ?? {
+      ...project,
+      updatedAt:
+        typeof (project as Partial<ManagedProject>).updatedAt === "number"
+          ? (project as ManagedProject).updatedAt
+          : 0,
+      order:
+        typeof (project as Partial<ManagedProject>).order === "number"
+          ? (project as ManagedProject).order
+          : Number.MAX_SAFE_INTEGER,
+      pinned: (project as Partial<ManagedProject>).pinned ?? false,
+      groupId: (project as Partial<ManagedProject>).groupId ?? null,
+    }
+  );
+}
 export function MohenWorkspaceNavigation({
   section,
   projects,
@@ -101,6 +171,8 @@ export function MohenWorkspaceNavigation({
   onQueryChange,
   onSectionChange,
   onCreateProject,
+  onNewChat,
+  onProjectsChange,
   onChatIntent,
   onRenameChat,
   current,
@@ -110,12 +182,144 @@ export function MohenWorkspaceNavigation({
   );
   const [lists, setLists] = useState<Record<string, ListState>>({});
   const [naming, setNaming] = useState<Naming | null>(null);
+  const [treeOpen, setTreeOpen] = useState(true);
+  const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [snapshot, setSnapshot] = useState<NavigationSnapshot | null>(null);
+  const [managementError, setManagementError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuAnchor = useRef<HTMLElement | null>(null);
+  const [dialog, setDialog] = useState<ManagerDialog | null>(null);
+  const dragId = useRef<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const requests = useRef(new Map<string, number>());
+  const managementEnabled = Boolean(onProjectsChange);
+  const navigationEpoch = useRef(0);
+  const projectKey = JSON.stringify(projects.map((project) => project.id));
+  const readSnapshot = useCallback(() => {
+    if (!managementEnabled) return;
+    let live = true;
+    const epoch = ++navigationEpoch.current;
+    void readProjectNavigation()
+      .then((value) => {
+        if (live && mounted.current && epoch === navigationEpoch.current && !busyRef.current) {
+          setSnapshot(value);
+          setManagementError("");
+        }
+      })
+      .catch((error) => {
+        if (live && mounted.current && epoch === navigationEpoch.current && !busyRef.current)
+          setManagementError(error instanceof Error ? error.message : "无法读取项目管理信息。");
+      });
+    return () => {
+      live = false;
+    };
+  }, [managementEnabled]);
+  useEffect(() => readSnapshot(), [readSnapshot, projectKey, current?.projectId]);
+  useEffect(() => {
+    if (!menu) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenu(null);
+    };
+    menuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const closeKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenu(null);
+        menuAnchor.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeKey);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeKey);
+    };
+  }, [menu]);
+  useEffect(() => {
+    if (collapsed) setMenu(null);
+  }, [collapsed]);
+  async function perform(operation: NavigationMutation): Promise<boolean> {
+    if (!managementEnabled || busyRef.current) return false;
+    busyRef.current = true;
+    ++navigationEpoch.current;
+    setBusy(true);
+    setManagementError("");
+    try {
+      const value = await mutateProjectNavigation(operation);
+      if (mounted.current) {
+        setSnapshot(value);
+        onProjectsChange?.(value.projects);
+      }
+      return true;
+    } catch (error) {
+      if (mounted.current)
+        setManagementError(error instanceof Error ? error.message : "项目操作失败。");
+      return false;
+    } finally {
+      busyRef.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+  async function reveal(project: MohenProject) {
+    setMenu(null);
+    setManagementError("");
+    try {
+      await revealProject(project.id);
+    } catch (error) {
+      if (mounted.current)
+        setManagementError(error instanceof Error ? error.message : "打开文件夹失败。");
+    }
+  }
+  function openMenu(event: MouseEvent, kind: Menu["kind"], project?: MohenProject) {
+    event.preventDefault();
+    event.stopPropagation();
+    menuAnchor.current = event.currentTarget as HTMLElement;
+    const rect = event.currentTarget.getBoundingClientRect();
+    // Menus are portalled outside the clipped/scrolling navigation; clamp them
+    // to the viewport (large right-click menus may open above the pointer).
+    const width = 220;
+    const height = kind === "project" ? 335 : kind === "group" ? 240 : 105;
+    const x = Math.max(
+      6,
+      Math.min(
+        event.type === "contextmenu" ? event.clientX : rect.left,
+        window.innerWidth - width - 6,
+      ),
+    );
+    const anchorY = event.type === "contextmenu" ? event.clientY : rect.bottom + 3;
+    setMenu({
+      kind,
+      x,
+      y: Math.max(6, Math.min(anchorY, window.innerHeight - height - 6)),
+      project,
+    });
+  }
+  function openProjectMenuFromKeyboard(element: HTMLElement, project: MohenProject) {
+    menuAnchor.current = element;
+    const rect = element.getBoundingClientRect();
+    setMenu({
+      kind: "project",
+      project,
+      x: Math.max(6, Math.min(rect.left, window.innerWidth - 226)),
+      y: Math.max(6, Math.min(rect.bottom, window.innerHeight - 341)),
+    });
+  }
   const searchRef = useRef<HTMLInputElement>(null);
   const searchRequested = useRef(false);
 
   const projectId = current?.projectId;
   const previousCurrent = useRef(projectId);
+  const currentProjectRef = useRef(projectId);
+  currentProjectRef.current = projectId;
   useEffect(() => {
     const previousId = previousCurrent.current;
     previousCurrent.current = projectId;
@@ -166,6 +370,7 @@ export function MohenWorkspaceNavigation({
     if (!opening && naming?.projectId === id) setNaming(null);
   }
   const openSearch = useCallback(() => {
+    setTreeOpen(true);
     if (searchRef.current) searchRef.current.focus();
     else {
       searchRequested.current = true;
@@ -198,20 +403,492 @@ export function MohenWorkspaceNavigation({
     }
     setNaming({ projectId: project.id, value: chat?.name ?? "", chatId: chat?.id });
   }
-  function submitName(project: MohenProject) {
+  function startNewChat(project: MohenProject) {
+    if (onNewChat) onNewChat(project);
+    else startNaming(project);
+  }
+  async function submitName(project: MohenProject) {
     if (!naming || naming.projectId !== project.id || !naming.value.trim()) return;
     const name = naming.value.trim();
-    if (naming.chatId) onRenameChat?.(naming.chatId, name);
-    else onChatIntent(project, { kind: "create", name });
-    setNaming(null);
+    if (naming.chatId) {
+      if (project.id === current?.projectId && onRenameChat) onRenameChat(naming.chatId, name);
+      else {
+        if (busyRef.current) return;
+        busyRef.current = true;
+        setBusy(true);
+        setManagementError("");
+        try {
+          const chatId = naming.chatId;
+          const list = await renameRemoteChat(
+            project.id,
+            chatId,
+            name,
+            () => currentProjectRef.current !== project.id,
+          );
+          if (mounted.current) {
+            requests.current.set(project.id, (requests.current.get(project.id) ?? 0) + 1);
+            setLists((previous) => ({ ...previous, [project.id]: list }));
+          }
+        } catch (error) {
+          if (mounted.current)
+            setManagementError(error instanceof Error ? error.message : "对话名称保存失败。");
+          return;
+        } finally {
+          busyRef.current = false;
+          if (mounted.current) setBusy(false);
+        }
+      }
+    } else onChatIntent(project, { kind: "create", name });
+    if (mounted.current) setNaming(null);
   }
 
   const filter = query.trim().toLowerCase();
-  const shown = projects.filter((project) =>
-    (projectDisplayName(project.id, project.title) + " " + project.id)
-      .toLowerCase()
-      .includes(filter),
+  const trashed = new Set(snapshot?.trashedProjects.map((p) => p.id));
+  // Parent projects remain authoritative for live creation; enrich them with
+  // persisted metadata and omit tombstones even when the editor inserts its
+  // current project as a fallback into the parent list.
+  const available = projects.filter((p) => !trashed.has(p.id));
+  const enriched = available.map((p) => managed(p, snapshot));
+  const ranking = (a: ManagedProject, b: ManagedProject) =>
+    Number(b.pinned) - Number(a.pinned) ||
+    (snapshot?.sort === "manual" ? a.order - b.order : b.updatedAt - a.updatedAt) ||
+    managementName(a).localeCompare(managementName(b), "zh-CN");
+  const allOrdered = [...enriched].sort(ranking);
+  const shown = allOrdered.filter((project) =>
+    (managementName(project) + " " + project.id).toLowerCase().includes(filter),
   );
+  const groups = snapshot?.groups ?? [];
+  const knownGroups = new Set(groups.map((group) => group.id));
+  const ungrouped = shown.filter(
+    (project) => !project.groupId || !knownGroups.has(project.groupId),
+  );
+  function reorder(sourceId: string, targetId: string) {
+    if (snapshot?.sort !== "manual" || sourceId === targetId || filter) return;
+    const source = allOrdered.find((p) => p.id === sourceId);
+    const target = allOrdered.find((p) => p.id === targetId);
+    if (!source || !target || source.groupId !== target.groupId || source.pinned !== target.pinned)
+      return;
+    const ids = allOrdered.map((p) => p.id);
+    const start = ids.indexOf(sourceId);
+    const end = ids.indexOf(targetId);
+    ids.splice(start, 1);
+    ids.splice(end, 0, sourceId);
+    void perform({ type: "reorder", ids });
+  }
+  function move(project: ManagedProject, delta: number) {
+    const siblings = allOrdered.filter(
+      (p) => p.pinned === project.pinned && p.groupId === project.groupId,
+    );
+    const index = siblings.findIndex((p) => p.id === project.id);
+    const destination = siblings[index + delta];
+    if (destination) reorder(project.id, destination.id);
+  }
+  function renderProject(project: ManagedProject) {
+    const label = managementName(project);
+    const open = expanded.has(project.id);
+    const isCurrent = current?.projectId === project.id;
+    const list: ListState | undefined = isCurrent
+      ? current.loading
+        ? "loading"
+        : { source: "local", chats: current.chats }
+      : lists[project.id];
+    const pins = snapshot?.chatPins[project.id] ?? [];
+    const chats =
+      list && typeof list !== "string"
+        ? [...list.chats].sort((a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)))
+        : [];
+    return (
+      <div data-mohen-v121="project" key={project.id}>
+        <div
+          data-mohen-v121="project-row"
+          data-mohen-current={isCurrent ? "true" : undefined}
+          onContextMenu={
+            managementEnabled ? (event) => openMenu(event, "project", project) : undefined
+          }
+          draggable={snapshot?.sort === "manual" && !filter && !busy}
+          onDragStart={(event) => {
+            dragId.current = project.id;
+            event.dataTransfer.setData("text/plain", project.id);
+            event.dataTransfer.effectAllowed = "move";
+          }}
+          onDragEnd={() => {
+            dragId.current = null;
+          }}
+          onDragOver={(event) => {
+            if (dragId.current) {
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+            }
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            if (dragId.current) reorder(dragId.current, project.id);
+            dragId.current = null;
+          }}
+        >
+          <button
+            data-mohen-v121="project-folder"
+            title={label}
+            aria-label={(open ? "收起对话：" : "展开对话：") + label}
+            aria-expanded={open}
+            onClick={() => toggle(project.id)}
+            onKeyDown={(event) => {
+              if (
+                managementEnabled &&
+                (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
+              ) {
+                event.preventDefault();
+                openProjectMenuFromKeyboard(event.currentTarget, project);
+              }
+            }}
+          >
+            <span data-mohen-v121="project-icon">
+              <FolderOpen size={16} className="mh-project-folder-icon" />
+              {open ? (
+                <CaretDown size={13} className="mh-project-caret-icon" />
+              ) : (
+                <CaretRight size={13} className="mh-project-caret-icon" />
+              )}
+            </span>
+            <span>{label}</span>
+            {project.pinned && <PushPin size={12} weight="fill" aria-label="已置顶" />}
+          </button>
+          <button
+            data-mohen-v121="project-add"
+            title="项目内新增对话"
+            aria-label={"新对话：" + label}
+            onClick={() => startNewChat(project)}
+          >
+            <ChatCirclePlus size={15} />
+          </button>
+        </div>
+        {open && (
+          <div data-mohen-v121="project-chats" aria-label={label + "的对话"}>
+            {list === "loading" || !list ? (
+              <small>读取工程对话…</small>
+            ) : list === "error" ? (
+              <button onClick={() => load(project.id)}>读取失败 · 重试</button>
+            ) : (
+              <>
+                {!isCurrent && list.source === "local" && <small>本地对话缓存</small>}
+                {chats.map((chat) => (
+                  <div
+                    data-mohen-v121="chat-row"
+                    key={chat.id}
+                    data-pinned={pins.includes(chat.id) ? "true" : undefined}
+                  >
+                    <button
+                      data-mohen-v121="chat-open"
+                      title={chat.name}
+                      aria-label={"打开对话：" + chat.name}
+                      aria-current={isCurrent && current.active === chat.id ? "true" : undefined}
+                      onClick={() =>
+                        onChatIntent(available.find((p) => p.id === project.id) ?? project, {
+                          kind: "select",
+                          chatId: chat.id,
+                        })
+                      }
+                    >
+                      <ChatCircleDots size={15} />
+                      <span>{chat.name}</span>
+                    </button>
+                    {((isCurrent && onRenameChat) || managementEnabled) && (
+                      <button
+                        data-mohen-v121="chat-rename"
+                        title="重命名对话"
+                        aria-label={"重命名对话：" + chat.name}
+                        disabled={busy}
+                        onClick={() => startNaming(project, chat)}
+                      >
+                        <PencilSimple size={13} />
+                      </button>
+                    )}
+                    {managementEnabled && (
+                      <button
+                        data-mohen-v121="chat-pin"
+                        title={pins.includes(chat.id) ? "取消置顶" : "置顶"}
+                        aria-label={
+                          (pins.includes(chat.id) ? "取消置顶对话：" : "置顶对话：") + chat.name
+                        }
+                        disabled={busy}
+                        onClick={() =>
+                          void perform({
+                            type: "pinChat",
+                            id: project.id,
+                            chatId: chat.id,
+                            pinned: !pins.includes(chat.id),
+                          })
+                        }
+                      >
+                        <PushPin size={13} weight={pins.includes(chat.id) ? "fill" : "regular"} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {!chats.length && <small>暂无已保存对话</small>}
+              </>
+            )}
+            {naming?.projectId === project.id && (
+              <form
+                data-mohen-v121="chat-name-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submitName(available.find((p) => p.id === project.id) ?? project);
+                }}
+              >
+                <input
+                  autoFocus
+                  aria-label={naming.chatId ? "重命名对话名称" : "新对话名称"}
+                  placeholder={naming.chatId ? "修改名称" : "例如：第三段 · 动效优化"}
+                  value={naming.value}
+                  onChange={(event) => setNaming({ ...naming, value: event.target.value })}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      setNaming(null);
+                    }
+                  }}
+                />
+                <button
+                  type="submit"
+                  aria-label={naming.chatId ? "确认重命名" : "创建对话"}
+                  disabled={!naming.value.trim() || busy}
+                >
+                  <Check size={15} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="取消"
+                  disabled={busy}
+                  onClick={() => setNaming(null)}
+                >
+                  <X size={14} />
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+  const menuProject = menu?.project ? managed(menu.project, snapshot) : null;
+  function choose(operation: NavigationMutation) {
+    setMenu(null);
+    void perform(operation);
+  }
+  function startDialog(kind: ManagerDialog["kind"], project?: MohenProject) {
+    setMenu(null);
+    setManagementError("");
+    setDialog({
+      kind,
+      project,
+      value: kind === "rename" && project ? managementName(project) : "",
+    });
+  }
+  async function submitDialog() {
+    if (!dialog) return;
+    const value = dialog.value.trim();
+    const operation: NavigationMutation | null =
+      dialog.kind === "createGroup" && value
+        ? { type: "createGroup", name: value }
+        : dialog.kind === "rename" && value && dialog.project
+          ? { type: "rename", id: dialog.project.id, title: value }
+          : dialog.kind === "trash" && dialog.project
+            ? { type: "trash", id: dialog.project.id, trashed: true }
+            : null;
+    if (operation && (await perform(operation))) setDialog(null);
+  }
+  const overlay =
+    menu &&
+    createPortal(
+      <div
+        className="mh-project-menu"
+        role="menu"
+        ref={menuRef}
+        style={{ left: menu.x, top: menu.y }}
+      >
+        {menu.kind === "sort" && (
+          <>
+            <button role="menuitem" onClick={() => choose({ type: "sort", sort: "recent" })}>
+              最近更新{snapshot?.sort !== "manual" && <Check size={14} />}
+            </button>
+            <button role="menuitem" onClick={() => choose({ type: "sort", sort: "manual" })}>
+              手动排序{snapshot?.sort === "manual" && <Check size={14} />}
+            </button>
+          </>
+        )}
+        {menu.kind === "new" && (
+          <>
+            <button
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                onCreateProject();
+              }}
+            >
+              <FolderOpen size={15} />
+              新建项目
+            </button>
+            <button role="menuitem" onClick={() => startDialog("createGroup")}>
+              <Tag size={15} />
+              新建分组
+            </button>
+          </>
+        )}
+        {menu.kind === "project" && menuProject && (
+          <>
+            <button role="menuitem" onClick={() => startDialog("rename", menuProject)}>
+              重命名
+            </button>
+            <button
+              role="menuitem"
+              onClick={() =>
+                choose({ type: "pin", id: menuProject.id, pinned: !menuProject.pinned })
+              }
+            >
+              {menuProject.pinned ? "取消置顶" : "置顶"}
+            </button>
+            <button
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                startNewChat(menuProject);
+              }}
+            >
+              新建对话
+            </button>
+            <button role="menuitem" onClick={() => void reveal(menuProject)}>
+              在资源管理器中显示
+            </button>
+            <div className="mh-project-menu-divider" />
+            <button role="menuitem" onClick={() => setMenu({ ...menu, kind: "group" })}>
+              移到分组
+              <CaretRight size={14} />
+            </button>
+            {snapshot?.sort === "manual" && !filter && (
+              <>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(null);
+                    move(menuProject, -1);
+                  }}
+                >
+                  <ArrowUp size={14} />
+                  上移
+                </button>
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(null);
+                    move(menuProject, 1);
+                  }}
+                >
+                  <ArrowDown size={14} />
+                  下移
+                </button>
+              </>
+            )}
+            <div className="mh-project-menu-divider" />
+            <button
+              role="menuitem"
+              className="mh-project-danger"
+              onClick={() => startDialog("trash", menuProject)}
+            >
+              移到回收站
+            </button>
+          </>
+        )}
+        {menu.kind === "group" && menuProject && (
+          <>
+            <button role="menuitem" onClick={() => setMenu({ ...menu, kind: "project" })}>
+              返回项目菜单
+            </button>
+            <div className="mh-project-menu-divider" />
+            <button
+              role="menuitem"
+              onClick={() => choose({ type: "group", id: menuProject.id, groupId: null })}
+            >
+              未分组{!menuProject.groupId && <Check size={14} />}
+            </button>
+            {groups.map((group) => (
+              <button
+                role="menuitem"
+                key={group.id}
+                onClick={() => choose({ type: "group", id: menuProject.id, groupId: group.id })}
+              >
+                {group.name}
+                {menuProject.groupId === group.id && <Check size={14} />}
+              </button>
+            ))}
+          </>
+        )}
+      </div>,
+      document.body,
+    );
+  const dialogOverlay =
+    dialog &&
+    createPortal(
+      <div
+        className="mh-project-dialog-shade"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !busy) setDialog(null);
+        }}
+      >
+        <form
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            dialog.kind === "trash"
+              ? "移到回收站"
+              : dialog.kind === "rename"
+                ? "重命名项目"
+                : "新建分组"
+          }
+          className="mh-project-dialog"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitDialog();
+          }}
+        >
+          <h3>
+            {dialog.kind === "trash"
+              ? "移到回收站"
+              : dialog.kind === "rename"
+                ? "重命名项目"
+                : "新建分组"}
+          </h3>
+          {dialog.kind === "trash" ? (
+            <p>
+              将「{managementName(dialog.project!)}」移到回收站？项目文件不会删除，可以随时恢复。
+            </p>
+          ) : (
+            <label>
+              {dialog.kind === "rename" ? "项目名称" : "分组名称"}
+              <input
+                autoFocus
+                value={dialog.value}
+                maxLength={60}
+                onChange={(event) => setDialog({ ...dialog, value: event.target.value })}
+              />
+            </label>
+          )}
+          {managementError && <small role="alert">{managementError}</small>}
+          <div>
+            <button type="button" onClick={() => setDialog(null)} disabled={busy}>
+              取消
+            </button>
+            <button
+              type="submit"
+              disabled={busy || (dialog.kind !== "trash" && !dialog.value.trim())}
+            >
+              {dialog.kind === "trash" ? "移动" : "确认"}
+            </button>
+          </div>
+        </form>
+      </div>,
+      document.body,
+    );
   return (
     <aside data-mohen-v121="nav" aria-label="全局导航">
       <button
@@ -248,7 +925,7 @@ export function MohenWorkspaceNavigation({
           <MagnifyingGlass size={19} />
         </button>
       ) : (
-        <div data-mohen-v121="nav-search">
+        <div data-mohen-v121="nav-search" data-panel-search>
           <MagnifyingGlass size={16} />
           <input
             ref={searchRef}
@@ -274,138 +951,146 @@ export function MohenWorkspaceNavigation({
           </button>
         ))}
       </nav>
+      {collapsed && (
+        <button
+          data-mohen-v121="nav-projects"
+          title="项目列表"
+          aria-label="项目列表"
+          onClick={() => {
+            setTreeOpen(true);
+            onCollapsedChange(false);
+          }}
+        >
+          <FolderOpen size={19} />
+        </button>
+      )}
       <button
         data-mohen-v121="nav-new"
-        title="新建项目"
-        aria-label="新建项目"
-        onClick={onCreateProject}
+        title={onNewChat ? "新建对话" : "新建项目"}
+        aria-label={onNewChat ? "新建对话" : "新建项目"}
+        onClick={() => (onNewChat ? onNewChat() : onCreateProject())}
       >
-        <Plus size={17} />
-        {!collapsed && <span>新建项目</span>}
+        <ChatCirclePlus size={18} />
+        {!collapsed && <span>{onNewChat ? "新建对话" : "新建项目"}</span>}
       </button>
       {!collapsed && (
         <>
-          <div data-mohen-v121="nav-heading">项目</div>
-          <div data-mohen-v121="nav-tree" aria-label="项目与对话">
-            {shown.map((project) => {
-              const label = projectDisplayName(project.id, project.title);
-              const open = expanded.has(project.id);
-              const isCurrent = current?.projectId === project.id;
-              const list: ListState | undefined = isCurrent
-                ? current.loading
-                  ? "loading"
-                  : { source: "local", chats: current.chats }
-                : lists[project.id];
-              return (
-                <div data-mohen-v121="project" key={project.id}>
-                  <div
-                    data-mohen-v121="project-row"
-                    data-mohen-current={isCurrent ? "true" : undefined}
+          <div data-mohen-v121="nav-heading">
+            <button
+              data-mohen-v121="nav-heading-toggle"
+              aria-label={treeOpen ? "收起项目列表" : "展开项目列表"}
+              aria-expanded={treeOpen}
+              onClick={() => setTreeOpen((value) => !value)}
+            >
+              项目{treeOpen ? <CaretDown size={11} /> : <CaretRight size={11} />}
+            </button>
+            {managementEnabled && (
+              <div data-mohen-v121="nav-heading-actions">
+                <button
+                  aria-label="项目排序"
+                  title="项目排序"
+                  disabled={busy}
+                  onClick={(event) => openMenu(event, "sort")}
+                >
+                  <ArrowsDownUp size={14} />
+                </button>
+                <button
+                  aria-label="新建项目或分组"
+                  title="新建项目或分组"
+                  disabled={busy}
+                  onClick={(event) => openMenu(event, "new")}
+                >
+                  <Plus size={13} />
+                  新建
+                </button>
+              </div>
+            )}
+          </div>
+          {managementError && (
+            <div data-mohen-v121="nav-error" role="alert">
+              {managementError}
+              <button aria-label="重新读取项目管理信息" onClick={() => readSnapshot()}>
+                重试
+              </button>
+            </div>
+          )}
+          {treeOpen && (
+            <div data-mohen-v121="nav-tree" aria-label="项目与对话">
+              {ungrouped.map(renderProject)}
+              {groups.map((group) => (
+                <div data-mohen-v121="project-group" key={group.id}>
+                  <button
+                    data-mohen-v121="group-toggle"
+                    aria-label={
+                      (closedGroups.has(group.id) ? "展开分组：" : "收起分组：") + group.name
+                    }
+                    aria-expanded={!closedGroups.has(group.id)}
+                    onClick={() =>
+                      setClosedGroups((previous) => {
+                        const next = new Set(previous);
+                        if (next.has(group.id)) next.delete(group.id);
+                        else next.add(group.id);
+                        return next;
+                      })
+                    }
                   >
-                    <button
-                      data-mohen-v121="project-folder"
-                      title={label}
-                      aria-label={(open ? "收起对话：" : "展开对话：") + label}
-                      aria-expanded={open}
-                      onClick={() => toggle(project.id)}
-                    >
-                      {open ? <CaretDown size={13} /> : <CaretRight size={13} />}
-                      <FolderOpen size={15} />
-                      <span>{label}</span>
-                    </button>
-                    <button
-                      data-mohen-v121="project-add"
-                      title="项目内新增对话"
-                      aria-label={"新对话：" + label}
-                      onClick={() => startNaming(project)}
-                    >
-                      <Plus size={15} />
-                    </button>
-                  </div>
-                  {open && (
-                    <div data-mohen-v121="project-chats" aria-label={label + "的对话"}>
-                      {list === "loading" || !list ? (
-                        <small>读取工程对话…</small>
-                      ) : list === "error" ? (
-                        <button onClick={() => load(project.id)}>读取失败 · 重试</button>
-                      ) : (
-                        <>
-                          {!isCurrent && list.source === "local" && <small>本地对话缓存</small>}
-                          {list.chats.map((chat) => (
-                            <div data-mohen-v121="chat-row" key={chat.id}>
-                              <button
-                                data-mohen-v121="chat-open"
-                                title={chat.name}
-                                aria-label={"打开对话：" + chat.name}
-                                aria-current={
-                                  isCurrent && current.active === chat.id ? "true" : undefined
-                                }
-                                onClick={() =>
-                                  onChatIntent(project, { kind: "select", chatId: chat.id })
-                                }
-                              >
-                                <ChatCircleDots size={15} />
-                                <span>{chat.name}</span>
-                              </button>
-                              {isCurrent && onRenameChat && (
-                                <button
-                                  data-mohen-v121="chat-rename"
-                                  title="重命名对话"
-                                  aria-label={"重命名对话：" + chat.name}
-                                  onClick={() => startNaming(project, chat)}
-                                >
-                                  <PencilSimple size={13} />
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                          {list.chats.length === 0 && <small>暂无已保存对话</small>}
-                        </>
-                      )}
-                      {naming?.projectId === project.id && (
-                        <form
-                          data-mohen-v121="chat-name-form"
-                          onSubmit={(event) => {
-                            event.preventDefault();
-                            submitName(project);
-                          }}
-                        >
-                          <input
-                            autoFocus
-                            aria-label={naming.chatId ? "重命名对话名称" : "新对话名称"}
-                            placeholder={naming.chatId ? "修改名称" : "例如：第三段 · 动效优化"}
-                            value={naming.value}
-                            onChange={(event) =>
-                              setNaming({ ...naming, value: event.target.value })
-                            }
-                            onKeyDown={(event) => {
-                              if (event.key === "Escape") {
-                                event.preventDefault();
-                                setNaming(null);
-                              }
-                            }}
-                          />
-                          <button
-                            type="submit"
-                            aria-label={naming.chatId ? "确认重命名" : "创建对话"}
-                            disabled={!naming.value.trim()}
-                          >
-                            <Check size={15} />
-                          </button>
-                          <button type="button" aria-label="取消" onClick={() => setNaming(null)}>
-                            <X size={14} />
-                          </button>
-                        </form>
-                      )}
+                    {closedGroups.has(group.id) ? (
+                      <CaretRight size={13} />
+                    ) : (
+                      <CaretDown size={13} />
+                    )}
+                    <Tag size={14} />
+                    <span>{group.name}</span>
+                  </button>
+                  {!closedGroups.has(group.id) && (
+                    <div data-mohen-v121="group-projects">
+                      {shown.filter((project) => project.groupId === group.id).map(renderProject)}
                     </div>
                   )}
                 </div>
-              );
-            })}
-            {!shown.length && <small>{filter ? "没有匹配的项目" : "暂无项目"}</small>}
-          </div>
+              ))}
+              {!shown.length && <small>{filter ? "没有匹配的项目" : "暂无项目"}</small>}
+              {managementEnabled && (
+                <div data-mohen-v121="nav-trash">
+                  <button
+                    aria-label="回收站"
+                    aria-expanded={trashOpen}
+                    onClick={() => setTrashOpen((previous) => !previous)}
+                  >
+                    <Trash size={15} />
+                    回收站
+                    {snapshot?.trashedProjects.length ? (
+                      <span>{snapshot.trashedProjects.length}</span>
+                    ) : null}
+                    {trashOpen ? <CaretDown size={12} /> : <CaretRight size={12} />}
+                  </button>
+                  {trashOpen &&
+                    (snapshot?.trashedProjects.length ? (
+                      snapshot.trashedProjects.map((project) => (
+                        <div data-mohen-v121="trash-row" key={project.id}>
+                          <span title={managementName(project)}>{managementName(project)}</span>
+                          <button
+                            aria-label={"恢复项目：" + managementName(project)}
+                            disabled={busy}
+                            onClick={() =>
+                              void perform({ type: "trash", id: project.id, trashed: false })
+                            }
+                          >
+                            恢复
+                          </button>
+                        </div>
+                      ))
+                    ) : (
+                      <small>回收站为空</small>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
+      {overlay}
+      {dialogOverlay}
       <div data-mohen-v121="nav-foot">
         <span data-mohen-v121="nav-avatar">M</span>
         {!collapsed && (
