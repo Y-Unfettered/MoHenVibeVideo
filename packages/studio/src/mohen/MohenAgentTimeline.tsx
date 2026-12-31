@@ -8,7 +8,12 @@ import {
   ListChecks,
 } from "@phosphor-icons/react";
 import type { AgentTraceEntry, AgentTraceKind, AgentTraceState } from "@hyperframes/studio-server";
-import { runningAgentRun, type AgentRun } from "./mohenAgentClient";
+import {
+  agentProviderLabels,
+  agentRunProvider,
+  runningAgentRun,
+  type AgentRun,
+} from "./mohenAgentClient";
 import "./mohen-agent-trace.css";
 
 const stepLabel: Record<AgentTraceState, string> = {
@@ -193,7 +198,7 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
   return (
     <article className="mohen-agent-response mh-agent-timeline">
       <small className="mh-agent-turn-state" role="status">
-        Codex · {run.activity}
+        {agentProviderLabels[agentRunProvider(run)]} · {run.activity}
         {elapsed && chunks.length === 0 && !run.traceOmitted ? " · " + elapsed : ""}
       </small>
       {(chunks.length > 0 || !!run.traceOmitted) && (

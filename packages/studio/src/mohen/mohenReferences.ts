@@ -37,6 +37,8 @@ export interface MohenMessage {
   text: string;
   role?: "assistant";
   agentRunId?: string;
+  /** Provider that produced an assistant reply; absent on legacy Codex records. */
+  provider?: "codex" | "workbuddy";
   references: MohenReference[];
   assets?: string[];
   scope?: { composition: string; time: number };
@@ -391,6 +393,7 @@ export function recordMohenAgentReplies(
     error?: string;
     createdAt: string;
     finishedAt?: string;
+    provider?: "codex" | "workbuddy";
   }>,
 ) {
   const workspace = readMohenWorkspace(project),
@@ -425,7 +428,10 @@ export function recordMohenAgentReplies(
         id: run.id + "-reply",
         agentRunId: run.id,
         role: "assistant",
-        text: text || "Codex 已完成执行，无文字回复。",
+        provider: run.provider === "workbuddy" ? "workbuddy" : "codex",
+        text:
+          text ||
+          `${run.provider === "workbuddy" ? "WorkBuddy" : "Codex"} 已完成执行，无文字回复。`,
         references: [],
         createdAt: run.finishedAt ?? run.createdAt,
       });

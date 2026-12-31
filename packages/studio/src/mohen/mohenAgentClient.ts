@@ -40,6 +40,7 @@ export type AgentModelCatalog = {
 export type AgentRun = AgentTraceLog & {
   id: string;
   chatId: string;
+  provider?: AgentProviderId;
   instruction: string;
   createdAt: string;
   state: "running" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted";
@@ -49,6 +50,64 @@ export type AgentRun = AgentTraceLog & {
   finishedAt?: string;
 };
 export const runningAgentRun = (r: AgentRun) => r.state === "running" || r.state === "stopping";
+/** Runs recorded before provider support have no provider field; they were Codex. */
+export const agentRunProvider = (r: Pick<AgentRun, "provider">): AgentProviderId =>
+  r.provider === "workbuddy" ? "workbuddy" : "codex";
+const providerStates: AgentStatus["state"][] = [
+  "disabled",
+  "missing",
+  "signed-out",
+  "ready",
+  "unavailable",
+];
+export function parseAgentProviders(value: unknown): AgentProvider[] | null {
+  if (!Array.isArray(value)) return null;
+  const providers: AgentProvider[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const { id, label, state, message } = item as Record<string, unknown>;
+    if (
+      (id === "codex" || id === "workbuddy") &&
+      typeof label === "string" &&
+      providerStates.includes(state as AgentStatus["state"]) &&
+      typeof message === "string" &&
+      !providers.some((item) => item.id === id)
+    )
+      providers.push({ id, label, state: state as AgentStatus["state"], message });
+  }
+  return providers;
+}
+/**
+ * An older server may ignore `?provider=workbuddy` and answer with Codex's
+ * ready status. WorkBuddy is therefore only trusted when the providers list
+ * itself contains a WorkBuddy entry; its state wins over the status reply.
+ */
+export function resolveProviderStatus(
+  provider: AgentProviderId,
+  status: AgentStatus,
+  providers: AgentProvider[] | null,
+): AgentStatus {
+  if (provider === "codex") return status;
+  const entry = providers?.find((item) => item.id === "workbuddy");
+  if (!entry)
+    return {
+      state: "unavailable",
+      message: "当前服务未提供 WorkBuddy 连接（可能是旧版本服务），已禁止发送，避免误发给 Codex。",
+    };
+  return { state: entry.state, message: entry.message };
+}
+/** A catalog is only usable when it provably came from the selected provider. */
+export function resolveProviderCatalog(
+  provider: AgentProviderId,
+  catalog: AgentModelCatalog,
+): AgentModelCatalog {
+  if (catalog.source === provider && Array.isArray(catalog.models)) return catalog;
+  return {
+    source: "unavailable",
+    models: [],
+    message: "模型目录与当前 Agent 不一致，已忽略，避免串用其他 Agent 的模型。",
+  };
+}
 const endpoint = (project: string, chat: string) =>
   `/api/mohen/agent/projects/${encodeURIComponent(project)}/chats/${encodeURIComponent(chat)}`;
 async function request(url: string, init?: RequestInit) {
@@ -89,12 +148,23 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
   const [status, setStatus] = useState<AgentStatus | null>(null);
   const [catalog, setCatalog] = useState<AgentModelCatalog | null>(null);
   const [providers, setProviders] = useState<AgentProvider[]>([]);
+  const providerGeneration = useRef(0);
+  const providerRef = useRef(provider);
+  if (providerRef.current !== provider) {
+    providerRef.current = provider;
+    providerGeneration.current++;
+  }
   const fetchCatalog = useCallback(async () => {
+    const generation = providerGeneration.current;
+    const current = () =>
+      mounted.current &&
+      providerGeneration.current === generation &&
+      providerRef.current === provider;
     try {
       const result = await request(`/api/mohen/agent/models?provider=${provider}`);
-      if (mounted.current) setCatalog(result);
+      if (current()) setCatalog(resolveProviderCatalog(provider, result));
     } catch {
-      if (mounted.current)
+      if (current())
         setCatalog({ source: "unavailable", models: [], message: "本机 CLI 无法提供模型目录。" });
     }
   }, [provider]);
@@ -113,15 +183,22 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
     };
   }, []);
   const detect = useCallback(async () => {
+    const generation = providerGeneration.current;
+    const current = () =>
+      mounted.current &&
+      providerGeneration.current === generation &&
+      providerRef.current === provider;
     try {
       const [result, list] = await Promise.all([
         request(`/api/mohen/agent/status?provider=${provider}`),
         request("/api/mohen/agent/providers").catch(() => null),
       ]);
-      if (mounted.current && Array.isArray(list?.providers)) setProviders(list.providers);
-      if (mounted.current) setStatus(result);
+      if (!current()) return;
+      const parsed = parseAgentProviders(list?.providers);
+      if (parsed) setProviders(parsed);
+      setStatus(resolveProviderStatus(provider, result, parsed));
     } catch (e) {
-      if (mounted.current)
+      if (current())
         setStatus({ state: "unavailable", message: e instanceof Error ? e.message : "检测失败。" });
     }
   }, [provider]);

@@ -164,15 +164,17 @@ function FloatingCard({
 }
 
 export function AgentPermissionDialog({
+  provider = "codex",
   onClose,
   onConfirm,
 }: {
+  provider?: AgentProviderId;
   onClose: () => void;
   onConfirm: () => void;
 }) {
   return (
     <AgentDialog label="确认发送" close={onClose} compact>
-      <h2>发送给本机 Codex？</h2>
+      <h2>发送给本机 {agentProviderLabels[provider]}？</h2>
       <p>本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。</p>
       <div className="mh-agent-dialog-actions">
         <button onClick={onClose}>取消</button>
@@ -249,7 +251,9 @@ type Props = {
   connectSignal: number;
 };
 export function MohenAgentComposer(props: Props) {
-  const { status, catalog, preferences: prefs, onPreferences: update } = props;
+  const { status, preferences: prefs, onPreferences: update } = props;
+  // Never show another provider's catalog while switching.
+  const catalog = props.catalog?.source === prefs.provider ? props.catalog : null;
   const [menu, setMenu] = useState<Menu>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [customModel, setCustomModel] = useState(prefs.model);
@@ -302,7 +306,8 @@ export function MohenAgentComposer(props: Props) {
   const supportedEfforts: AgentEffort[] = [
     "default",
     ...(selectedEntry?.reasoningEfforts ??
-      (["low", "medium", "high", "xhigh"] as AgentReasoningEffort[])),
+      // Only Codex has known fallback tiers; WorkBuddy shows tiers it reports.
+      (provider === "codex" ? (["low", "medium", "high", "xhigh"] as AgentReasoningEffort[]) : [])),
   ];
   const effectiveEffort = supportedEfforts.includes(prefs.effort) ? prefs.effort : "default";
   useEffect(() => {
@@ -398,7 +403,10 @@ export function MohenAgentComposer(props: Props) {
                       >
                         <div>
                           <strong>
-                            <i className="mh-agent-dot" data-ready={itemStatus?.state === "ready"} />{" "}
+                            <i
+                              className="mh-agent-dot"
+                              data-ready={itemStatus?.state === "ready"}
+                            />{" "}
                             {agentProviderLabels[id]}
                           </strong>
                           <small>
@@ -418,7 +426,11 @@ export function MohenAgentComposer(props: Props) {
                       <b>
                         <i className="mh-agent-dot" data-ready={ready} /> {providerLabel}
                       </b>
-                      <small>{status ? `${agentStatusLabels[status.state]} · ${status.message}` : "正在检测…"}</small>
+                      <small>
+                        {status
+                          ? `${agentStatusLabels[status.state]} · ${status.message}`
+                          : "正在检测…"}
+                      </small>
                     </div>
                     <button onClick={() => void detect()} disabled={detecting}>
                       {detecting ? "检测中…" : "重新检测"}
@@ -430,14 +442,22 @@ export function MohenAgentComposer(props: Props) {
                       <code>bun run studio:agent</code>
                     </div>
                   )}
-                  {status?.state === "missing" && (
+                  {status?.state === "missing" && provider === "codex" && (
                     <div className="mh-agent-setting-row">
                       <code>npm install -g @openai/codex</code>
                     </div>
                   )}
-                  {status?.state === "signed-out" && (
+                  {status?.state === "signed-out" && provider === "codex" && (
                     <div className="mh-agent-setting-row">
                       <code>codex login</code>
+                    </div>
+                  )}
+                  {provider === "workbuddy" && status && status.state !== "ready" && (
+                    <div className="mh-agent-setting-row">
+                      <small>
+                        WorkBuddy 通过官方 CodeBuddy CLI 的 ACP 连接，使用独立配置目录登录；
+                        不复用桌面版登录凭据。安装并登录 CLI 后点“重新检测”。
+                      </small>
                     </div>
                   )}
                 </div>
@@ -475,20 +495,6 @@ export function MohenAgentComposer(props: Props) {
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
-                      <b>WorkBuddy</b>
-                      <small>
-                        {providerStatus("workbuddy")
-                          ? `${agentStatusLabels[providerStatus("workbuddy")!.state]} · ${providerStatus("workbuddy")!.message}`
-                          : "正在检测…"}
-                        ；也可复制请求交给 WorkBuddy。
-                      </small>
-                    </div>
-                    <button disabled={props.handoffDisabled} onClick={props.onCopy}>
-                      复制请求
-                    </button>
-                  </div>
-                  <div className="mh-agent-setting-row">
-                    <div>
                       <b>Claude Code / OpenCode / Copilot</b>
                       <small>尚未实现 MoHen 本机执行适配。</small>
                     </div>
@@ -497,8 +503,8 @@ export function MohenAgentComposer(props: Props) {
                 </div>
                 <p className="mh-agent-catalog-note">
                   {providerStatus("workbuddy")?.state === "ready"
-                    ? "WorkBuddy 已连接，可在上方切换使用。"
-                    : "WorkBuddy 尚未直接连接。优先使用官方 CodeBuddy CLI 的 ACP 登录，需验证账号、额度与权限；不复用桌面登录凭据。"}
+                    ? "WorkBuddy 已连接，可在上方切换使用；也可复制请求手动交接。"
+                    : "WorkBuddy 尚未直接连接时，可在“手动交接”复制请求粘贴给它；直接连接需官方 CodeBuddy CLI 的 ACP 登录，不复用桌面登录凭据。"}
                 </p>
               </>
             )}
@@ -592,7 +598,9 @@ export function MohenAgentComposer(props: Props) {
           onClick={() => setMenu(menu === "model" || menu === "models" ? null : "model")}
         >
           <i className="mh-agent-dot" data-ready={ready} />
-          <span>{providerLabel} · {selectedModel}</span>
+          <span>
+            {providerLabel} · {selectedModel}
+          </span>
           <small>{effortLabels[effectiveEffort]}</small>
           <CaretDown size={12} />
         </button>
@@ -708,9 +716,7 @@ export function MohenAgentComposer(props: Props) {
                       >
                         <i className="mh-agent-dot" data-ready={itemStatus?.state === "ready"} />{" "}
                         {label}{" "}
-                        <small>
-                          {itemStatus ? agentStatusLabels[itemStatus.state] : "检测中"}
-                        </small>
+                        <small>{itemStatus ? agentStatusLabels[itemStatus.state] : "检测中"}</small>
                       </button>
                     );
                   })}

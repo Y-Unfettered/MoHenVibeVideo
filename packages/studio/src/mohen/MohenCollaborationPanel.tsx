@@ -156,7 +156,10 @@ function MohenPanel() {
   async function sendAgent() {
     if (sending || activeRun || !ready || !hasDraft) return;
     if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
-      return showToast("请先解决工程保存问题，再发送给 Codex。", "error");
+      return showToast(
+        `请先解决工程保存问题，再发送给 ${preferences.provider === "workbuddy" ? "WorkBuddy" : "Codex"}。`,
+        "error",
+      );
     const chatId = chat.id;
     const payload = buildMohenRequest(
       projectId,
@@ -392,7 +395,13 @@ function MohenPanel() {
               className={message.role === "assistant" ? "mohen-agent-response" : undefined}
               key={message.id}
             >
-              <small>{message.role === "assistant" ? "Codex" : "你 · 已记录"}</small>
+              <small>
+                {message.role === "assistant"
+                  ? message.provider === "workbuddy"
+                    ? "WorkBuddy"
+                    : "Codex"
+                  : "你 · 已记录"}
+              </small>
               {message.references.map((ref) => (
                 <RefCard key={ref.id} reference={ref} />
               ))}
@@ -489,6 +498,7 @@ function MohenPanel() {
         />
         {confirmChat === chat.id && (
           <AgentPermissionDialog
+            provider={preferences.provider}
             onClose={() => setConfirmChat(null)}
             onConfirm={() => {
               setConfirmChat(null);
