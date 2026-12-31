@@ -3,8 +3,9 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GlobalAssetsView, type GlobalAssetsViewProps } from "./GlobalAssetsView";
-import { normalizeGlobalAsset } from "./globalAssets";
 import { usePlayerStore } from "../../player/store/playerStore";
+import type { CompleteAdoption } from "./useGlobalAssets";
+import { normalizeGlobalAsset } from "./globalAssets";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,6 +43,7 @@ const missing = normalizeGlobalAsset({
 
 function props(over: Partial<GlobalAssetsViewProps> = {}): GlobalAssetsViewProps {
   return {
+    actionScope: "p:global",
     status: "ready",
     assets: [png],
     error: null,
@@ -49,30 +51,16 @@ function props(over: Partial<GlobalAssetsViewProps> = {}): GlobalAssetsViewProps
     pending: new Set(),
     canInsert: true,
     onRetry: vi.fn(),
-    onAdopt: vi.fn(async () => ({ path: "assets/logo.png", reused: false })),
+    onAdopt: vi.fn(async (_id: string, complete?: CompleteAdoption) => {
+      const result = { path: "assets/logo.png", reused: false };
+      await complete?.(result, () => true);
+      return result;
+    }),
     onRefreshAssets: vi.fn(),
     onAddAdoptedAssetAtTime: vi.fn(),
     onNotice: vi.fn(),
     ...over,
   };
-}
-
-function rerender(node: React.ReactElement): void {
-  act(() => root?.render(node));
-}
-
-function deferred<T>(): {
-  promise: Promise<T>;
-  resolve: (v: T) => void;
-  reject: (e: unknown) => void;
-} {
-  let resolve!: (v: T) => void;
-  let reject!: (e: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
 }
 
 function button(host: HTMLElement, text: string): HTMLButtonElement {
@@ -114,11 +102,12 @@ describe("GlobalAssetsView actions", () => {
     expect(host.textContent).toContain("关闭预览");
     expect(p.onAdopt).not.toHaveBeenCalled();
 
+    act(() => usePlayerStore.getState().setCurrentTime(2.5));
     await act(async () => button(host, "添加到播放头").click());
     expect(p.onAdopt).toHaveBeenCalledTimes(1);
-    expect(p.onAdopt).toHaveBeenCalledWith("g1");
+    expect(p.onAdopt).toHaveBeenCalledWith("g1", expect.any(Function));
     expect(p.onRefreshAssets).toHaveBeenCalledOnce();
-    expect(p.onAddAdoptedAssetAtTime).toHaveBeenCalledWith("assets/logo.png", 0);
+    expect(p.onAddAdoptedAssetAtTime).toHaveBeenCalledWith("assets/logo.png", 2.5);
   });
 
   it("仅加入本期 adopts once without inserting", async () => {
@@ -153,85 +142,129 @@ describe("GlobalAssetsView actions", () => {
   });
 });
 
-describe("GlobalAssetsView adopt boundary (V13-MUSE-001B)", () => {
-  it("captures playhead at start; a later playhead move does not retarget insert", async () => {
-    usePlayerStore.setState({ currentTime: 3.5 });
-    const adopt = deferred<{ path: string; reused: boolean }>();
-    const p = props({ onAdopt: vi.fn(() => adopt.promise) });
-    const host = mount(<GlobalAssetsView {...p} />);
-    act(() => button(host, "添加到播放头").click());
-    usePlayerStore.setState({ currentTime: 7 });
-    await act(async () => adopt.resolve({ path: "assets/logo.png", reused: false }));
-    expect(p.onAddAdoptedAssetAtTime).toHaveBeenCalledWith("assets/logo.png", 3.5);
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+describe("adoption asynchronous boundaries", () => {
+  it("captures original playhead and native callback, awaits insertion before success", async () => {
+    const refresh = deferred();
+    const native = deferred();
+    const add = vi.fn(() => native.promise);
+    const replacement = vi.fn();
+    const p = props({ onRefreshAssets: () => refresh.promise, onAddAdoptedAssetAtTime: add });
+    const host = mount(
+      <React.StrictMode>
+        <GlobalAssetsView {...p} />
+      </React.StrictMode>,
+    );
+    act(() => usePlayerStore.getState().setCurrentTime(3.25));
+    await act(async () => button(host, "添加到播放头").click());
+    expect(add).not.toHaveBeenCalled();
+    act(() => {
+      usePlayerStore.getState().setCurrentTime(9);
+      root?.render(
+        <React.StrictMode>
+          <GlobalAssetsView {...p} onAddAdoptedAssetAtTime={replacement} />
+        </React.StrictMode>,
+      );
+    });
+    await act(async () => refresh.resolve());
+    expect(add).toHaveBeenCalledWith("assets/logo.png", 3.25);
+    expect(replacement).not.toHaveBeenCalled();
+    expect(p.onNotice).not.toHaveBeenCalled();
+    await act(async () => native.resolve());
     expect(p.onNotice).toHaveBeenCalledWith("已添加到播放头", true);
   });
 
-  it("awaited insert failure reports saved-but-not-inserted, never success", async () => {
-    const p = props({
-      onAddAdoptedAssetAtTime: vi.fn(async () => {
-        throw new Error("轨道被占用");
-      }),
-    });
+  it("reports copied but failed native insertion as a failure, not success", async () => {
+    const native = deferred();
+    const p = props({ onAddAdoptedAssetAtTime: () => native.promise });
     const host = mount(<GlobalAssetsView {...p} />);
     await act(async () => button(host, "添加到播放头").click());
-    expect(p.onNotice).toHaveBeenCalledTimes(1);
-    const [message, ok] = (p.onNotice as ReturnType<typeof vi.fn>).mock.calls[0];
-    expect(ok).toBe(false);
-    expect(message).toContain("已加入本期");
-    expect(message).toContain("未插入时间线");
-    expect(message).toContain("轨道被占用");
+    await act(async () => native.reject(new Error("native rejected")));
+    expect(p.onNotice).toHaveBeenCalledWith(
+      expect.stringContaining("素材已加入本期，但未能添加到播放头"),
+      false,
+    );
+    expect(p.onNotice).not.toHaveBeenCalledWith(expect.anything(), true);
   });
 
-  it("search change during adopt suppresses the late insert", async () => {
-    const adopt = deferred<{ path: string; reused: boolean }>();
-    const p = props({ onAdopt: vi.fn(() => adopt.promise) });
-    const host = mount(<GlobalAssetsView {...p} />);
-    act(() => button(host, "添加到播放头").click());
-    rerender(<GlobalAssetsView {...p} searchQuery="logo" />);
-    await act(async () => adopt.resolve({ path: "assets/logo.png", reused: false }));
-    expect(p.onAddAdoptedAssetAtTime).not.toHaveBeenCalled();
-    expect(p.onNotice).not.toHaveBeenCalled();
-  });
+  it.each(["change scope", "unmount"])(
+    "does not insert after delayed refresh: %s",
+    async (mode) => {
+      const refresh = deferred();
+      const p = props({ onRefreshAssets: () => refresh.promise });
+      const host = mount(<GlobalAssetsView {...p} />);
+      await act(async () => button(host, "添加到播放头").click());
+      act(() => {
+        if (mode === "unmount") root?.unmount();
+        else root?.render(<GlobalAssetsView {...p} actionScope="p:local:search" />);
+      });
+      if (mode === "unmount") root = null;
+      await act(async () => refresh.resolve());
+      expect(p.onAddAdoptedAssetAtTime).not.toHaveBeenCalled();
+      expect(p.onNotice).not.toHaveBeenCalled();
+    },
+  );
+});
 
-  it("scope (view/filter/project) change during refresh suppresses insert", async () => {
-    const refresh = deferred<void>();
-    const p = props({ onRefreshAssets: vi.fn(() => refresh.promise), scopeKey: "projA|global" });
-    const host = mount(<GlobalAssetsView {...p} />);
-    await act(async () => button(host, "添加到播放头").click());
-    rerender(<GlobalAssetsView {...p} scopeKey="projA|local" />);
-    await act(async () => refresh.resolve());
-    expect(p.onAddAdoptedAssetAtTime).not.toHaveBeenCalled();
-    expect(p.onNotice).not.toHaveBeenCalled();
+// Reconciled Muse V13-MUSE-001B coverage: delayed copy and source labels.
+it.each(["search", "unmount"] as const)("delayed copy must not insert after %s", async (change) => {
+  const copy = deferred<{ path: string; reused: boolean }>();
+  const p = props({
+    onAdopt: vi.fn(async (_id: string, done?: CompleteAdoption) => {
+      const result = await copy.promise;
+      await done?.(result, () => true);
+      return result;
+    }),
   });
+  const host = mount(<GlobalAssetsView {...p} />);
+  act(() => button(host, "添加到播放头").click());
+  act(() => {
+    if (change === "unmount") root?.unmount();
+    else root?.render(<GlobalAssetsView {...p} searchQuery="logo" />);
+  });
+  if (change === "unmount") root = null;
+  await act(async () => copy.resolve({ path: "assets/logo.png", reused: false }));
+  expect(p.onAddAdoptedAssetAtTime).not.toHaveBeenCalled();
+  expect(p.onNotice).not.toHaveBeenCalled();
+});
 
-  it("unmount during adopt suppresses insert and notice", async () => {
-    const adopt = deferred<{ path: string; reused: boolean }>();
-    const p = props({ onAdopt: vi.fn(() => adopt.promise) });
-    const host = mount(<GlobalAssetsView {...p} />);
-    act(() => button(host, "添加到播放头").click());
-    act(() => root?.unmount());
-    await act(async () => adopt.resolve({ path: "assets/logo.png", reused: false }));
-    expect(p.onAddAdoptedAssetAtTime).not.toHaveBeenCalled();
-    expect(p.onNotice).not.toHaveBeenCalled();
-  });
+it("scope A → B → A during refresh must never revive an earlier adoption", async () => {
+  const refresh = deferred();
+  const p = props({ onRefreshAssets: () => refresh.promise, actionScope: "A" });
+  const host = mount(<GlobalAssetsView {...p} />);
+  await act(async () => button(host, "添加到播放头").click());
+  act(() => root?.render(<GlobalAssetsView {...p} actionScope="B" />));
+  act(() => root?.render(<GlobalAssetsView {...p} actionScope="A" />));
+  await act(async () => refresh.resolve());
+  expect(p.onAddAdoptedAssetAtTime).not.toHaveBeenCalled();
+  expect(p.onNotice).not.toHaveBeenCalled();
+});
 
-  it("managed/legacy sources display as Chinese labels, never internal words", () => {
-    const managed = normalizeGlobalAsset({
-      id: "g4",
-      type: "image",
-      name: "mine.png",
-      source: "managed",
-    });
-    const legacy = normalizeGlobalAsset({
-      id: "g5",
-      type: "image",
-      name: "cache.png",
-      source: "legacy",
-    });
-    const host = mount(<GlobalAssetsView {...props({ assets: [managed, legacy] })} />);
-    expect(host.textContent).toContain("来源：自存资产");
-    expect(host.textContent).toContain("来源：原生缓存");
-    expect(host.textContent).not.toContain("managed");
-    expect(host.textContent).not.toContain("legacy");
+it("managed/legacy sources display as Chinese labels, never internal words", () => {
+  const managed = normalizeGlobalAsset({
+    id: "g4",
+    type: "image",
+    name: "mine.png",
+    source: "managed",
   });
+  const legacy = normalizeGlobalAsset({
+    id: "g5",
+    type: "image",
+    name: "cache.png",
+    source: "legacy",
+  });
+  const host = mount(<GlobalAssetsView {...props({ assets: [managed, legacy] })} />);
+  expect(host.textContent).toContain("来源：全局素材库");
+  expect(host.textContent).toContain("来源：历史素材");
+  expect(host.textContent).not.toContain("managed");
+  expect(host.textContent).not.toContain("legacy");
 });
