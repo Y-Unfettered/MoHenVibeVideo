@@ -1,0 +1,87 @@
+/* MoHen's product header is a small set of creation actions. The native
+ * embedded header remains unchanged; settings live in a Base UI portal. */
+.mohen-edit-shell [data-mohen-v121-header] .mh-header-actions [data-testid="header-export"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  border-color: var(--color-accent);
+  flex-shrink: 0;
+}
+.mohen-edit-shell [data-mohen-v121-header] .mh-header-actions [data-testid="header-export"]:hover {
+  background: var(--color-accent-hover);
+}
+.mohen-edit-shell [data-mohen-v121-header] .mh-header-actions [aria-label="工作台设置"] {
+  gap: 6px;
+  flex-shrink: 0;
+}
+[data-mohen-v121-header-settings] {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--color-text-1);
+}
+[data-mohen-v121-header-settings] h2 {
+  margin: 0;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-1);
+  font-weight: 650;
+  font-size: 13px;
+}
+[data-mohen-v121-settings-row] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+[data-mohen-v121-settings-row] > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+[data-mohen-v121-settings-row] strong,
+[data-mohen-v121-settings-row] small {
+  display: block;
+  line-height: 1.45;
+}
+[data-mohen-v121-settings-row] small {
+  color: var(--color-text-4);
+  font-size: 10px;
+}
+[data-mohen-v121-settings-row] a {
+  min-height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  flex: none;
+}
+[data-mohen-v121-settings-extras]:empty {
+  display: none;
+}
+[data-mohen-v121-settings-extras] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+[data-mohen-v121-history-status] {
+  border-top: 1px solid var(--color-border);
+  padding-top: 8px;
+  margin: 0;
+  font-size: 10px;
+  color: var(--color-text-4);
+}
+/* The generic legacy toolbar skin must not erase the active recording state. */
+.mohen-edit-shell
+  [data-mohen-v121-header]
+  .mh-header-actions
+  .mohen-record-controls
+  button.mohen-record-active {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  border-color: var(--color-danger);
+}
+.mohen-edit-shell
+  [data-mohen-v121-header]
+  .mh-header-actions
+  .mohen-record-controls
+  button.mohen-record-active:hover {
+  background: color-mix(in oklab, var(--color-danger) 88%, var(--color-on-danger));
+}

@@ -347,14 +347,17 @@ function Panel({ id, title, children }: { id: PanelId; title?: string; children:
   return element && shown ? createPortal(children, element) : null;
 }
 
-function WindowMenu() {
+function WindowMenu({
+  label = "Window",
+  resetLabel = "Reset layout",
+}: { label?: string; resetLabel?: string } = {}) {
   const visiblePanels = useDockLayoutStore((state) => state.visiblePanels);
   const panels = useDockLayoutStore((state) => state.panels);
   const resetLayout = useDockLayoutStore((state) => state.resetLayout);
   return (
     <Menu
       align="end"
-      aria-label="Window"
+      aria-label={label}
       className="hf-dock-panel-menu"
       trigger={
         <button
@@ -362,7 +365,7 @@ function WindowMenu() {
           data-mohen-dock-control
           className="h-7 px-2.5 rounded-md text-[11px] font-medium text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
         >
-          Window
+          {label}
         </button>
       }
     >
@@ -376,7 +379,7 @@ function WindowMenu() {
         </MenuCheckboxItem>
       ))}
       <MenuSeparator />
-      <MenuItem onClick={resetLayout}>Reset layout</MenuItem>
+      <MenuItem onClick={resetLayout}>{resetLabel}</MenuItem>
     </Menu>
   );
 }
