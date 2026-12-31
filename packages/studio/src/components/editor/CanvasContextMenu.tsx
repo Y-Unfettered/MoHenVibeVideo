@@ -313,7 +313,7 @@ export const CanvasContextMenu = memo(function CanvasContextMenu({
             <button
               key={role}
               type="button"
-              className="w-full flex items-center px-3 py-1.5 text-xs text-left text-[#e9b590] hover:bg-neutral-800 cursor-pointer"
+              className="w-full flex items-center px-3 py-1.5 text-xs text-left text-[color:var(--mohen-palette-canvas-action)] hover:bg-neutral-800 cursor-pointer"
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 e.preventDefault();
