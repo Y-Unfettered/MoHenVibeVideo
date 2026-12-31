@@ -1,7 +1,8 @@
 import { useRef, useEffect, memo } from "react";
 import gsap from "gsap";
 import { MorphSVGPlugin } from "gsap/MorphSVGPlugin";
-import { formatFrameTime, formatTime } from "../lib/time";
+import { SkipBack, SkipForward, CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { clampToDuration, formatFrameTime, formatTime, stepFrameTime } from "../lib/time";
 import { liveTime, usePlayerStore } from "../store/playerStore";
 import { trackStudioEvent } from "../../utils/studioTelemetry";
 import { Tooltip } from "../../components/ui";
@@ -11,6 +12,7 @@ import { ShortcutsButton } from "./ShortcutsPanel";
 import { keyHint, useStudioKeys, type ShortcutSection } from "./studioShortcuts";
 import { SpeedMenu } from "./SpeedMenu";
 import { VolumeControl } from "./VolumeControl";
+import { useMohenPreviewPresentation } from "../../components/editor/MohenPreviewPresentation";
 import { PreviewSeekBar } from "./PreviewSeekBar";
 
 /* ── Icon sub-components ─────────────────────────────────────────── */
@@ -68,8 +70,9 @@ const LoopButton = memo(function LoopButton({
   disabled: boolean;
   setLoopEnabled: (v: boolean) => void;
 }) {
+  const mohen = !!useMohenPreviewPresentation();
   return (
-    <Tooltip label="Loop playback">
+    <Tooltip label={mohen ? (loopEnabled ? "关闭循环播放" : "循环播放") : "Loop playback"}>
       <button
         type="button"
         onClick={() => {
@@ -80,6 +83,7 @@ const LoopButton = memo(function LoopButton({
         className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:opacity-30 ${
           loopEnabled ? "text-accent-ink" : "text-neutral-500 hover:text-neutral-200"
         }`}
+        data-mohen-preview-control="loop"
         aria-label={loopEnabled ? "Disable loop playback" : "Enable loop playback"}
         aria-pressed={loopEnabled}
       >
@@ -112,8 +116,19 @@ const FullscreenButton = memo(function FullscreenButton({
   onToggleFullscreen: () => void;
 }) {
   const fsKey = keyHint("fullscreen", useStudioKeys());
+  const mohen = !!useMohenPreviewPresentation();
   return (
-    <Tooltip label={isFullscreen ? `Exit fullscreen (${fsKey})` : `Enter fullscreen (${fsKey})`}>
+    <Tooltip
+      label={
+        mohen
+          ? isFullscreen
+            ? `退出全屏 (${fsKey})`
+            : `全屏 (${fsKey})`
+          : isFullscreen
+            ? `Exit fullscreen (${fsKey})`
+            : `Enter fullscreen (${fsKey})`
+      }
+    >
       <button
         type="button"
         onClick={() => {
@@ -123,6 +138,7 @@ const FullscreenButton = memo(function FullscreenButton({
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors ${
           isFullscreen ? "text-accent-ink" : "text-neutral-500 hover:text-neutral-200"
         }`}
+        data-mohen-preview-control="fullscreen"
         aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
       >
         <svg
@@ -157,6 +173,45 @@ const FullscreenButton = memo(function FullscreenButton({
   );
 });
 
+// The four V10 navigation actions share the native seek path (which pauses
+// playback) and the same frame arithmetic as usePlaybackKeyboard. They are
+// presentation-only and do not manufacture another playback clock.
+const frameActions = {
+  start: { label: "跳到开头", Icon: SkipBack },
+  previous: { label: "上一帧", Icon: CaretLeft, shortcut: "frameBack" },
+  next: { label: "下一帧", Icon: CaretRight, shortcut: "frameForward" },
+  end: { label: "跳到结尾", Icon: SkipForward },
+} as const;
+type FrameNavigationAction = keyof typeof frameActions;
+
+function FrameNavigationButton({
+  action,
+  disabled,
+  onNavigate,
+}: {
+  action: FrameNavigationAction;
+  disabled: boolean;
+  onNavigate: (action: FrameNavigationAction) => void;
+}) {
+  const entry = frameActions[action];
+  const keys = useStudioKeys();
+  const shortcut = "shortcut" in entry ? keyHint(entry.shortcut, keys) : undefined;
+  return (
+    <Tooltip label={entry.label} shortcut={shortcut}>
+      <button
+        type="button"
+        className="mh-preview-frame-navigation"
+        data-mohen-preview-control={action}
+        aria-label={entry.label}
+        disabled={disabled}
+        onClick={() => onNavigate(action)}
+      >
+        <entry.Icon size={15} />
+      </button>
+    </Tooltip>
+  );
+}
+
 /* ── Main component ──────────────────────────────────────────────── */
 
 interface PlayerControlsProps {
@@ -179,6 +234,7 @@ export const PlayerControls = memo(function PlayerControls({
   onToggleFullscreen,
   shortcutSections,
 }: PlayerControlsProps) {
+  const mohen = !!useMohenPreviewPresentation();
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const duration = usePlayerStore((s) => s.duration);
   const timelineReady = usePlayerStore((s) => s.timelineReady);
@@ -225,10 +281,45 @@ export const PlayerControls = memo(function PlayerControls({
     return unsubscribe;
   });
 
+  const navigateFrame = (action: FrameNavigationAction) => {
+    const currentTime = currentTimeRef.current;
+    const time =
+      action === "start"
+        ? 0
+        : action === "end"
+          ? duration
+          : clampToDuration(
+              stepFrameTime(currentTime, action === "previous" ? -1 : 1, compositionFps()),
+              duration,
+            );
+    onSeek(time, { settled: true });
+  };
+  const playbackButton = (
+    <Tooltip label={mohen ? (isPlaying ? "暂停" : "播放") : isPlaying ? "Pause" : "Play"}>
+      <button
+        type="button"
+        data-mohen-preview-control="playback"
+        aria-label={isPlaying ? "Pause" : "Play"}
+        onClick={() => {
+          trackStudioEvent("playback", { action: isPlaying ? "pause" : "play" });
+          onTogglePlay();
+        }}
+        disabled={controlsDisabled}
+        className="flex h-7 w-8 items-center justify-center justify-self-center rounded-md text-neutral-100 transition-colors hover:text-white disabled:pointer-events-none disabled:opacity-30"
+      >
+        <PlayPauseMorphIcon playing={isPlaying} />
+      </button>
+    </Tooltip>
+  );
+
   return (
-    <div className="mh-player-controls relative z-20">
+    <div
+      className="mh-player-controls relative z-20"
+      data-mohen-preview-transport={mohen || undefined}
+    >
       <PreviewSeekBar duration={duration} disabled={controlsDisabled} onSeek={onSeek} />
       <div
+        data-mohen-preview-transport-row=""
         className="grid h-7 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-3"
         aria-disabled={disabled || undefined}
         style={{
@@ -236,10 +327,19 @@ export const PlayerControls = memo(function PlayerControls({
         }}
       >
         <Tooltip
-          label={timeDisplayMode === "time" ? "Switch to frame display" : "Switch to time display"}
+          label={
+            mohen
+              ? timeDisplayMode === "time"
+                ? "切换到帧数"
+                : "切换到时间"
+              : timeDisplayMode === "time"
+                ? "Switch to frame display"
+                : "Switch to time display"
+          }
         >
           <button
             type="button"
+            data-mohen-preview-control="time-display"
             onClick={() => setTimeDisplayMode(timeDisplayMode === "time" ? "frame" : "time")}
             disabled={disabled}
             className="min-w-0 justify-self-start whitespace-nowrap font-mono text-[11px] tabular-nums text-neutral-400 transition-colors hover:text-neutral-200 disabled:pointer-events-none"
@@ -254,22 +354,38 @@ export const PlayerControls = memo(function PlayerControls({
           </button>
         </Tooltip>
 
-        <Tooltip label={isPlaying ? "Pause" : "Play"}>
-          <button
-            type="button"
-            aria-label={isPlaying ? "Pause" : "Play"}
-            onClick={() => {
-              trackStudioEvent("playback", { action: isPlaying ? "pause" : "play" });
-              onTogglePlay();
-            }}
-            disabled={controlsDisabled}
-            className="flex h-7 w-8 items-center justify-center justify-self-center rounded-md text-neutral-100 transition-colors hover:text-white disabled:pointer-events-none disabled:opacity-30"
-          >
-            <PlayPauseMorphIcon playing={isPlaying} />
-          </button>
-        </Tooltip>
+        {mohen ? (
+          <div className="mh-preview-transport-primary">
+            <FrameNavigationButton
+              action="start"
+              disabled={controlsDisabled || duration <= 0}
+              onNavigate={navigateFrame}
+            />
+            <FrameNavigationButton
+              action="previous"
+              disabled={controlsDisabled || duration <= 0}
+              onNavigate={navigateFrame}
+            />
+            {playbackButton}
+            <FrameNavigationButton
+              action="next"
+              disabled={controlsDisabled || duration <= 0}
+              onNavigate={navigateFrame}
+            />
+            <FrameNavigationButton
+              action="end"
+              disabled={controlsDisabled || duration <= 0}
+              onNavigate={navigateFrame}
+            />
+          </div>
+        ) : (
+          playbackButton
+        )}
 
-        <div className="flex min-w-0 items-center justify-self-end">
+        <div
+          data-mohen-preview-secondary-controls=""
+          className="flex min-w-0 items-center justify-self-end"
+        >
           <VolumeControl
             audioMuted={audioMuted}
             audioVolume={audioVolume}

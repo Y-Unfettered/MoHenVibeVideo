@@ -1,6 +1,7 @@
 import { useState, useCallback, memo } from "react";
 import { trackStudioEvent } from "../../utils/studioTelemetry";
 import { Tooltip } from "../../components/ui";
+import { useMohenPreviewPresentation } from "../../components/editor/MohenPreviewPresentation";
 import { useContextMenuDismiss } from "../../hooks/useContextMenuDismiss";
 
 const SPEED_OPTIONS = [0.25, 0.5, 1, 1.5, 2] as const;
@@ -16,6 +17,7 @@ export const SpeedMenu = memo(function SpeedMenu({
   setPlaybackRate,
   disabled,
 }: SpeedMenuProps) {
+  const mohen = !!useMohenPreviewPresentation();
   const [showSpeedMenu, setShowSpeedMenu] = useState(false);
   const closeMenu = useCallback(() => setShowSpeedMenu(false), []);
   // Ref on the container (trigger + menu) so trigger clicks toggle instead of
@@ -24,7 +26,7 @@ export const SpeedMenu = memo(function SpeedMenu({
 
   return (
     <div ref={speedMenuContainerRef} className="relative shrink-0">
-      <Tooltip label="Playback speed">
+      <Tooltip label={mohen ? "播放倍速" : "Playback speed"}>
         <button
           type="button"
           onClick={() => setShowSpeedMenu((v) => !v)}
@@ -32,17 +34,27 @@ export const SpeedMenu = memo(function SpeedMenu({
           aria-haspopup="menu"
           aria-expanded={showSpeedMenu}
           aria-label="Playback speed"
+          data-mohen-preview-control="speed"
           className="h-7 w-8 rounded-md font-mono text-[10px] tabular-nums text-neutral-500 transition-colors hover:text-neutral-200 disabled:opacity-30"
         >
-          {playbackRate === 1 ? "1x" : `${playbackRate}x`}
+          {mohen
+            ? `${playbackRate === 1 ? "1.0" : playbackRate}×`
+            : playbackRate === 1
+              ? "1x"
+              : `${playbackRate}x`}
         </button>
       </Tooltip>
       {showSpeedMenu && (
         <div
           role="menu"
+          data-mohen-preview-speed-menu={mohen || undefined}
           aria-label="Playback speed options"
           className="absolute bottom-full right-0 mb-1.5 rounded-lg shadow-xl z-50 min-w-[56px] overflow-hidden"
-          style={{ background: "#161618", border: "1px solid rgba(255,255,255,0.08)" }}
+          style={
+            mohen
+              ? undefined
+              : { background: "#161618", border: "1px solid rgba(255,255,255,0.08)" }
+          }
         >
           {SPEED_OPTIONS.map((rate) => {
             const isCurrent = rate === playbackRate;
@@ -51,6 +63,7 @@ export const SpeedMenu = memo(function SpeedMenu({
                 key={rate}
                 type="button"
                 role="menuitemradio"
+                data-mohen-preview-speed-option=""
                 aria-checked={isCurrent}
                 onClick={() => {
                   trackStudioEvent("playback", { action: "speed_change", rate });
@@ -61,7 +74,8 @@ export const SpeedMenu = memo(function SpeedMenu({
                   isCurrent ? "text-neutral-50 bg-white/6" : "text-neutral-500 hover:bg-white/4"
                 }`}
               >
-                {rate}x
+                {rate}
+                {mohen ? "×" : "x"}
               </button>
             );
           })}

@@ -46,6 +46,7 @@ export const PreviewSeekBar = memo(function PreviewSeekBar({
         defaultValue={0}
         disabled={disabled || duration <= 0}
         aria-label="Seek preview"
+        data-mohen-preview-control="seek"
         onPointerDown={() => {
           settledRef.current = false;
         }}

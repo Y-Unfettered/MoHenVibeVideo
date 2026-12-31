@@ -1,3 +1,4 @@
+import { useMohenPreviewPresentation } from "../../components/editor/MohenPreviewPresentation";
 import { memo } from "react";
 import { Tooltip } from "../../components/ui";
 import { trackStudioEvent } from "../../utils/studioTelemetry";
@@ -47,13 +48,24 @@ export const VolumeControl = memo(function VolumeControl({
   setAudioMuted,
   setAudioVolume,
 }: VolumeControlProps) {
+  const mohen = !!useMohenPreviewPresentation();
   const percentage = Math.round(audioVolume * 100);
   const silent = audioMuted || audioVolume === 0;
   const muteLabel = silent ? "Unmute audio" : "Mute audio";
 
   return (
-    <div className="group flex shrink-0 items-center">
-      <div className="w-0 overflow-hidden opacity-0 transition-[width,opacity] duration-150 ease-out group-hover:w-14 group-hover:opacity-100 group-focus-within:w-14 group-focus-within:opacity-100">
+    <div
+      className="group flex shrink-0 items-center"
+      data-mohen-preview-volume={mohen || undefined}
+    >
+      <div
+        className={
+          mohen
+            ? ""
+            : "w-0 overflow-hidden opacity-0 transition-[width,opacity] duration-150 ease-out group-hover:w-14 group-hover:opacity-100 group-focus-within:w-14 group-focus-within:opacity-100"
+        }
+        data-mohen-preview-volume-popover=""
+      >
         <div className="relative mx-1 flex h-6 w-12 items-center">
           <div className="absolute inset-x-0 h-0.5 overflow-hidden rounded-full bg-neutral-700">
             <div
@@ -69,8 +81,9 @@ export const VolumeControl = memo(function VolumeControl({
             value={percentage}
             disabled={disabled}
             aria-label="Preview volume"
+            data-mohen-preview-control="volume-level"
             aria-valuetext={`${percentage}%`}
-            title={`Preview volume: ${percentage}%`}
+            title={mohen ? `预览音量：${percentage}%` : `Preview volume: ${percentage}%`}
             onChange={(event) => {
               const volume = Number(event.currentTarget.value) / 100;
               setAudioVolume(volume);
@@ -81,7 +94,10 @@ export const VolumeControl = memo(function VolumeControl({
         </div>
       </div>
 
-      <Tooltip label={muteLabel}>
+      <Tooltip
+        label={mohen ? (silent ? "取消静音" : "静音") : muteLabel}
+        side={mohen ? "bottom" : "top"}
+      >
         <button
           type="button"
           onClick={() => {
@@ -91,6 +107,7 @@ export const VolumeControl = memo(function VolumeControl({
           }}
           disabled={disabled}
           aria-label={muteLabel}
+          data-mohen-preview-control="mute"
           aria-pressed={silent}
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors disabled:pointer-events-none disabled:opacity-30 ${
             silent ? "text-accent-ink" : "text-neutral-500 hover:text-neutral-200"
