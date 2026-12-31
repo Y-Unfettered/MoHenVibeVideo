@@ -7,14 +7,17 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import {
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { createFileAtomically, replaceFileAtomically } from "@hyperframes/core/atomic-file";
+import {
+  createFileAtomically,
+  replaceFileAtomically,
+  createStagingDir,
+} from "@hyperframes/core/atomic-file";
 import {
   isLinkFreeWithinProject,
   isPrivateProjectPath,
@@ -389,7 +392,7 @@ export async function saveManaged(
   if (!existing) {
     // Both metadata and content become visible together. Readers never observe
     // a new reusable entry whose bytes are not yet complete.
-    const staging = mkdtempSync(join(root, ".pending-"));
+    const staging = createStagingDir(root, ".pending-");
     try {
       writeFileSync(join(staging, `content.${format(prepared.name)}`), prepared.bytes, {
         flag: "wx",
