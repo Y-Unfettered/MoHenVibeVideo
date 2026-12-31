@@ -13,6 +13,7 @@ import {
 } from "./mohenCodexModels.js";
 import {
   AgentApprovalGate,
+  approvable,
   buildApprovalRequest,
   type AgentApprovalDecision,
   type AgentApprovalOutcome,
@@ -88,6 +89,11 @@ export function workBuddyEnv(configDir: string, base = process.env): NodeJS.Proc
   for (const [key, value] of Object.entries(base)) {
     if (value === undefined) continue;
     if (/^CODEBUDDY_/i.test(key) || /^WORKBUDDY_/i.test(key)) continue;
+    // Other products' credentials must not leak into the ACP process, where
+    // a permissive global config could otherwise auto-approve tools. The
+    // isolated CODEBUDDY_CONFIG_DIR below is the only config source.
+    if (/(API[_-]?KEY|ACCESS[_-]?TOKEN|AUTH[_-]?TOKEN|SECRET|PASSWORD|CREDENTIAL)/i.test(key))
+      continue;
     env[key] = value;
   }
   env.CODEBUDDY_CONFIG_DIR = configDir;
@@ -220,6 +226,7 @@ class AcpClient {
     spawnProcess: typeof spawn = spawn,
     private approval?: {
       projectDir: string;
+      ttlMs?: number;
       requestApproval?: (
         request: AgentApprovalRequest,
       ) => Promise<AgentApprovalDecision | undefined>;
@@ -337,9 +344,10 @@ class AcpClient {
       provider: "workbuddy",
       params,
       projectDir: this.approval?.projectDir ?? process.cwd(),
+      ...(this.approval?.ttlMs !== undefined ? { ttlMs: this.approval.ttlMs } : {}),
     });
     let decision: AgentApprovalDecision | undefined;
-    if (this.approval?.requestApproval && request.risk !== "high" && !request.outsideProject) {
+    if (this.approval?.requestApproval && approvable(request)) {
       try {
         decision = await Promise.race([
           this.approval.requestApproval(request),
@@ -648,6 +656,7 @@ export function startWorkBuddyRun({
   callbacks,
   spawnProcess = spawn,
   handshakeTimeoutMs,
+  approvalTtlMs,
 }: {
   launch: WorkBuddyLaunch;
   configDir: string;
@@ -658,6 +667,7 @@ export function startWorkBuddyRun({
   callbacks: WorkBuddyRunCallbacks;
   spawnProcess?: typeof spawn;
   handshakeTimeoutMs?: number;
+  approvalTtlMs?: number;
 }): WorkBuddyRunHandle {
   let sessionId = "";
   let replaying = false;
@@ -702,6 +712,7 @@ export function startWorkBuddyRun({
     spawnProcess,
     {
       projectDir,
+      ...(approvalTtlMs !== undefined ? { ttlMs: approvalTtlMs } : {}),
       requestApproval: callbacks.onApprovalRequest,
       onRejected(request, outcome) {
         permissionDenied++;

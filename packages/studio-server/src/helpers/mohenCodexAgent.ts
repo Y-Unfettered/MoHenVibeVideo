@@ -22,6 +22,15 @@ import {
   type WorkBuddyLaunch,
   type WorkBuddyProbe,
 } from "./mohenWorkBuddyAgent.js";
+import {
+  ApprovalRegistryError,
+  PendingApprovalRegistry,
+  type AgentApprovalBinding,
+  type AgentApprovalDecision,
+  type AgentApprovalOutcome,
+  type AgentApprovalRequest,
+} from "./mohenAgentApproval.js";
+export type { AgentApprovalBinding, AgentApprovalDecision, AgentApprovalOutcome, AgentApprovalRequest };
 
 import {
   discoverCodexModels,
@@ -98,7 +107,7 @@ const neutralError = (text: string) =>
           : "Codex 执行失败；请检查本机 Codex、网络、权限及项目文件。";
 export class AgentFailure extends Error {
   constructor(
-    public status: 400 | 403 | 404 | 409 | 503,
+    public status: 400 | 403 | 404 | 409 | 410 | 503,
     message: string,
   ) {
     super(message);
@@ -187,6 +196,22 @@ export interface MohenCodexAgent {
     history?: ProjectHistory | null,
   ): Promise<AgentRun>;
   stop(project: ResolvedProject, chatId: string, id: string): AgentRun;
+  listApprovals(
+    project: ResolvedProject,
+    chatId: string,
+    runId: string,
+  ): Array<AgentApprovalRequest & { binding: AgentApprovalBinding }>;
+  decideApproval(
+    project: ResolvedProject,
+    chatId: string,
+    runId: string,
+    approvalId: string,
+    input: unknown,
+  ): {
+    approval: AgentApprovalRequest & { binding: AgentApprovalBinding };
+    decision: AgentApprovalDecision;
+    outcome: AgentApprovalOutcome;
+  };
   busy(dir: string): boolean;
   close(): void;
 }
@@ -198,6 +223,7 @@ export function createMohenCodexAgent({
   locate = findCodex,
   locateWorkBuddy = findWorkBuddy,
   workBuddyConfigDir,
+  approvalTtlMs,
   spawnProcess = spawn,
   registeredCoreHosted = process.platform === "win32" &&
     process.env.CODEX_WINDOWS_REGISTERED_CORE === "1",
@@ -209,6 +235,7 @@ export function createMohenCodexAgent({
   locate?: () => Launch | null;
   locateWorkBuddy?: () => WorkBuddyLaunch | null;
   workBuddyConfigDir?: string;
+  approvalTtlMs?: number;
   spawnProcess?: typeof spawn;
   registeredCoreHosted?: boolean;
 }): MohenCodexAgent {
@@ -222,6 +249,7 @@ export function createMohenCodexAgent({
       cancelRun?: () => void;
     }
   >();
+  const approvals = new PendingApprovalRegistry();
   const wbConfigDir = workBuddyConfigDir ?? join(stateDir, "workbuddy-profile");
   const wbProbeDir = join(stateDir, "workbuddy-probe");
   let modelCache: { until: number; promise: Promise<AgentModelCatalog> } | undefined;
@@ -582,6 +610,7 @@ export function createMohenCodexAgent({
           settings: request,
           previousSessionId: session,
           spawnProcess,
+          ...(approvalTtlMs !== undefined ? { approvalTtlMs } : {}),
           callbacks: {
             onSession(sessionId) {
               run.sessionId = sessionId;
@@ -601,6 +630,15 @@ export function createMohenCodexAgent({
             onPermissionRejected() {
               run.activity = "WorkBuddy 请求了未授权操作，已拒绝";
               schedulePersist();
+            },
+            onApprovalRequest(approval) {
+              run.activity = "WorkBuddy 请求逐项授权，等待确认…";
+              schedulePersist();
+              return approvals.request(approval, {
+                projectId: project.id,
+                chatId: run.chatId,
+                runId: run.id,
+              });
             },
           },
         });
@@ -643,6 +681,7 @@ export function createMohenCodexAgent({
               run.error = "项目历史保存失败，请检查修改后手动备份。";
               if (run.state === "completed") run.state = "failed";
             }
+            approvals.cancel({ projectId: project.id, chatId: run.chatId, runId: run.id });
             try {
               persist(scope, run);
             } finally {
@@ -807,14 +846,36 @@ export function createMohenCodexAgent({
         throw new AgentFailure(409, "该对话没有正在运行的任务。");
       entry.run.state = "stopping";
       entry.run.activity = "正在停止…";
+      approvals.cancel({ projectId: project.id, chatId, runId: id });
       kill(entry);
       persist(scope, entry.run);
       return entry.run;
+    },
+    listApprovals(project, chatId, runId) {
+      if (!validChat(chatId) || !uuid.test(runId)) throw new AgentFailure(400, "审批绑定无效。");
+      const scope = scopeFor(project);
+      const known =
+        active.get(scope.dir)?.run.id === runId ||
+        load(scope).runs.some((r) => r.id === runId && r.chatId === chatId);
+      if (!known) throw new AgentFailure(404, "运行不存在。");
+      return approvals.list({ projectId: project.id, chatId, runId });
+    },
+    decideApproval(project, chatId, runId, approvalId, input) {
+      if (!validChat(chatId) || !uuid.test(runId) || !approvalId || approvalId.length > 128)
+        throw new AgentFailure(400, "审批绑定无效。");
+      scopeFor(project);
+      try {
+        return approvals.decide({ projectId: project.id, chatId, runId }, approvalId, input);
+      } catch (e) {
+        if (e instanceof ApprovalRegistryError) throw new AgentFailure(e.status, e.message);
+        throw e;
+      }
     },
     busy(dir) {
       return active.has(dir);
     },
     close() {
+      approvals.cancelAll();
       for (const entry of active.values()) kill(entry);
     },
   };

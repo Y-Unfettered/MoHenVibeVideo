@@ -1,30 +1,45 @@
 import { randomUUID } from "node:crypto";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /**
  * Explicit per-item approval contract for local agent tool permissions.
  *
- * A request is single-use and short-lived. It carries only a safe projection
- * of the tool call: a cleaned title/kind, a project-relative path when the
- * target is inside the project, and a risk level. Raw tool input/output,
+ * Risk is judged by the server, never by the agent: the tool kind must be
+ * on an explicit allowlist and every target path is canonicalized against
+ * the project root (symlink escapes, internal config dirs, unknown or
+ * multiple paths, shell/network/delete and unknown kinds are high risk and
+ * denied even if a user clicks allow). A request is single-use, expiring,
+ * and bound to one run/project/chat. It carries only a safe projection:
+ * cleaned title/kind, a project-relative path when safely inside, the
+ * server-computed risk, expiry and binding ids. Raw tool input/output,
  * credentials and absolute outside-project paths are never included.
  *
  * Default is reject/cancel. `allow_always` is deliberately not part of the
  * decision shape and can never be inherited from an earlier approval.
- * High-risk and outside-project requests are denied even if a decision
- * claims to allow them; a future UI may only approve low/medium in-project
- * requests, one at a time.
  */
 export type AgentApprovalRisk = "low" | "medium" | "high";
+export type AgentApprovalBinding = { projectId: string; chatId: string; runId: string };
+export type AgentApprovalDeniedReason =
+  | "unknown_tool"
+  | "unknown_path"
+  | "multiple_paths"
+  | "outside_project"
+  | "internal_path"
+  | "shell_or_network"
+  | "delete";
 export type AgentApprovalRequest = {
   version: 1;
   id: string;
   provider: "codex" | "workbuddy";
   tool: { title: string; kind: string };
-  /** Project-relative path, present only when safely inside the project. */
+  /** Project-relative canonical path, present only when safely inside. */
   path?: string;
   outsideProject: boolean;
   risk: AgentApprovalRisk;
+  /** Server-computed hard-deny reason; present means allow_once cannot pass. */
+  deniedReason?: AgentApprovalDeniedReason;
+  binding?: AgentApprovalBinding;
   singleUse: true;
   createdAt: string;
   expiresAt: string;
@@ -61,22 +76,98 @@ const clean = (value: unknown, fallback: string, limit = 128) =>
         .slice(0, limit) || fallback
     : fallback;
 
-const highRiskKinds = new Set(["delete", "execute", "terminal", "shell", "fetch", "network"]);
-const mediumRiskKinds = new Set(["edit", "move", "write", "create"]);
-const lowRiskKinds = new Set(["read", "search", "think", "plan"]);
+const shellNetworkKinds = new Set(["execute", "terminal", "shell", "fetch", "network"]);
+const mediumRiskKinds = new Set(["edit", "write", "create"]);
+const lowRiskKinds = new Set(["read", "search"]);
+const noPathKinds = new Set(["think", "plan"]);
+const internalDirs = new Set([".codebuddy", ".workbuddy", ".hyperframes"]);
 
 export function approvalRiskForKind(kind: string, outsideProject: boolean): AgentApprovalRisk {
-  if (outsideProject || highRiskKinds.has(kind)) return "high";
+  if (outsideProject || shellNetworkKinds.has(kind) || kind === "delete") return "high";
   if (mediumRiskKinds.has(kind)) return "medium";
-  if (lowRiskKinds.has(kind)) return "low";
+  if (lowRiskKinds.has(kind) || noPathKinds.has(kind)) return "low";
   return "high"; // Unknown tool kinds fail closed.
 }
+
+type CanonicalPath =
+  | { state: "inside"; rel: string; isDirectory: boolean }
+  | { state: "outside" }
+  | { state: "internal" }
+  | { state: "unknown" };
+
+/**
+ * Canonicalize a candidate path against the project root. Existing
+ * ancestors are resolved with realpath so a symlinked directory escaping
+ * the project is detected; a final-component symlink is never approved
+ * (writing through it could land anywhere). Non-existent tails (create)
+ * are appended to the canonical existing ancestor.
+ */
+function canonicalProjectPath(projectDir: string, candidate: string): CanonicalPath {
+  let root: string;
+  try {
+    root = realpathSync(projectDir);
+  } catch {
+    root = resolve(projectDir);
+  }
+  const absolute = isAbsolute(candidate) ? resolve(candidate) : resolve(root, candidate);
+  // Lexical internal-dir check first: .codebuddy etc. are never targets,
+  // even when reached through an in-project symlink name.
+  const lexicalRel = relative(root, absolute);
+  if (
+    lexicalRel &&
+    !lexicalRel.startsWith(`..${sep}`) &&
+    lexicalRel.split(sep).some((part) => internalDirs.has(part))
+  )
+    return { state: "internal" };
+
+  let current = absolute;
+  const tail: string[] = [];
+  let canonical: string | undefined;
+  let targetIsDirectory = false;
+  for (;;) {
+    let stat;
+    try {
+      stat = lstatSync(current);
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return { state: "unknown" };
+      tail.unshift(basename(current));
+      current = parent;
+      continue;
+    }
+    if (stat.isSymbolicLink()) {
+      if (current === absolute) return { state: "unknown" }; // final symlink: never approve
+      try {
+        canonical = join(realpathSync(current), ...tail);
+      } catch {
+        return { state: "unknown" };
+      }
+    } else {
+      if (current === absolute) targetIsDirectory = stat.isDirectory();
+      try {
+        canonical = join(realpathSync(current), ...tail);
+      } catch {
+        return { state: "unknown" };
+      }
+    }
+    break;
+  }
+  const rel = relative(root, canonical);
+  if (!rel) return { state: "inside", rel: ".", isDirectory: true }; // project root: search only
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return { state: "outside" };
+  if (rel.split(sep).some((part) => internalDirs.has(part))) return { state: "internal" };
+  return { state: "inside", rel: rel.split(sep).join("/"), isDirectory: targetIsDirectory };
+}
+
+const rawPathKeys = ["path", "file_path", "filePath", "filename", "file"];
+const rawCommandKeys = ["command", "cmd", "script", "shell", "url", "href"];
 
 /** Project a raw ACP permission params object into the safe approval shape. */
 export function buildApprovalRequest({
   provider,
   params,
   projectDir,
+  binding,
   now = Date.now(),
   ttlMs = 60_000,
   id = randomUUID(),
@@ -84,35 +175,69 @@ export function buildApprovalRequest({
   provider: "codex" | "workbuddy";
   params: unknown;
   projectDir: string;
+  binding?: AgentApprovalBinding;
   now?: number;
   ttlMs?: number;
   id?: string;
 }): AgentApprovalRequest {
   const root = isObject(params) ? params : {};
   const toolCall = isObject(root.toolCall) ? root.toolCall : {};
+  // Agent-reported risk/outsideProject are deliberately never read.
   const kind = clean(toolCall.kind, "other", 32).toLowerCase();
-  const locations = Array.isArray(toolCall.locations) ? toolCall.locations.filter(isObject) : [];
+  const rawInput = isObject(toolCall.rawInput) ? toolCall.rawInput : {};
+
+  const candidates: string[] = [];
+  let malformedLocation = false;
+  if (toolCall.locations !== undefined) {
+    if (!Array.isArray(toolCall.locations)) malformedLocation = true;
+    else
+      for (const location of toolCall.locations) {
+        if (isObject(location) && typeof location.path === "string" && location.path)
+          candidates.push(location.path);
+        else malformedLocation = true;
+      }
+  }
+  for (const key of rawPathKeys) {
+    const value = rawInput[key];
+    if (typeof value === "string" && value) candidates.push(value);
+  }
+  const hasCommand = rawCommandKeys.some(
+    (key) => typeof rawInput[key] === "string" && (rawInput[key] as string).trim().length > 0,
+  );
+
   let path: string | undefined;
   let outsideProject = false;
-  for (const location of locations) {
-    if (typeof location.path !== "string" || !location.path) continue;
-    const absolute = isAbsolute(location.path)
-      ? resolve(location.path)
-      : resolve(projectDir, location.path);
-    const rel = relative(resolve(projectDir), absolute);
-    if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
-      outsideProject = true;
-      path = undefined;
-      break;
+  let deniedReason: AgentApprovalDeniedReason | undefined;
+  const insideRels = new Set<string>();
+  for (const candidate of candidates) {
+    const result = canonicalProjectPath(projectDir, candidate);
+    if (result.state === "inside") {
+      // Only search may target a directory; file tools need a file target.
+      if (result.isDirectory && kind !== "search") deniedReason ??= "unknown_path";
+      else insideRels.add(result.rel);
     }
-    // Internal agent/config paths are never approval targets.
-    if (rel.split(sep).some((part) => [".codebuddy", ".workbuddy", ".hyperframes"].includes(part))) {
+    else if (result.state === "outside") {
       outsideProject = true;
-      path = undefined;
-      break;
-    }
-    path ??= rel.split(sep).join("/");
+      deniedReason ??= "outside_project";
+    } else if (result.state === "internal") {
+      outsideProject = true;
+      deniedReason ??= "internal_path";
+    } else deniedReason ??= "unknown_path";
   }
+  if (malformedLocation) deniedReason ??= "unknown_path";
+  if (insideRels.size > 1) deniedReason = "multiple_paths";
+  else if (insideRels.size === 1 && !deniedReason) path = [...insideRels][0];
+
+  if (shellNetworkKinds.has(kind) || hasCommand) deniedReason = "shell_or_network";
+  else if (kind === "delete") deniedReason = "delete";
+  else if (!mediumRiskKinds.has(kind) && !lowRiskKinds.has(kind) && !noPathKinds.has(kind))
+    deniedReason ??= "unknown_tool";
+  else if (!noPathKinds.has(kind) && !path && !deniedReason) deniedReason = "unknown_path";
+  if (deniedReason) path = undefined;
+
+  const risk: AgentApprovalRisk = deniedReason
+    ? "high"
+    : approvalRiskForKind(kind, outsideProject);
   return {
     version: 1,
     id,
@@ -120,12 +245,36 @@ export function buildApprovalRequest({
     tool: { title: clean(toolCall.title, "工具操作"), kind },
     ...(path ? { path } : {}),
     outsideProject,
-    risk: approvalRiskForKind(kind, outsideProject),
+    risk,
+    ...(deniedReason ? { deniedReason } : {}),
+    ...(binding ? { binding } : {}),
     singleUse: true,
     createdAt: new Date(now).toISOString(),
     expiresAt: new Date(now + ttlMs).toISOString(),
   };
 }
+
+const validBinding = (value: unknown): value is AgentApprovalBinding =>
+  isObject(value) &&
+  typeof value.projectId === "string" &&
+  value.projectId.length > 0 &&
+  value.projectId.length <= 128 &&
+  typeof value.chatId === "string" &&
+  value.chatId.length > 0 &&
+  value.chatId.length <= 128 &&
+  typeof value.runId === "string" &&
+  value.runId.length > 0 &&
+  value.runId.length <= 128;
+
+const deniedReasons = new Set([
+  "unknown_tool",
+  "unknown_path",
+  "multiple_paths",
+  "outside_project",
+  "internal_path",
+  "shell_or_network",
+  "delete",
+]);
 
 export function validApprovalRequest(value: unknown): value is AgentApprovalRequest {
   if (!isObject(value)) return false;
@@ -148,6 +297,9 @@ export function validApprovalRequest(value: unknown): value is AgentApprovalRequ
         !value.path.split(/[\\/]/).includes(".."))) &&
     typeof value.outsideProject === "boolean" &&
     (value.risk === "low" || value.risk === "medium" || value.risk === "high") &&
+    (value.deniedReason === undefined ||
+      (typeof value.deniedReason === "string" && deniedReasons.has(value.deniedReason))) &&
+    (value.binding === undefined || validBinding(value.binding)) &&
     value.singleUse === true &&
     typeof value.createdAt === "string" &&
     Number.isFinite(Date.parse(value.createdAt)) &&
@@ -171,6 +323,22 @@ export function validApprovalDecision(value: unknown): value is AgentApprovalDec
   );
 }
 
+/** True only for requests a user allow_once may ever pass. */
+export function approvable(request: AgentApprovalRequest): boolean {
+  return !request.deniedReason && !request.outsideProject && request.risk !== "high";
+}
+
+function outcomeFor(
+  request: AgentApprovalRequest,
+  decision: AgentApprovalDecision,
+): AgentApprovalOutcome {
+  if (decision.decision === "reject") return { allowed: false, reason: "rejected" };
+  if (decision.decision === "cancelled") return { allowed: false, reason: "cancelled" };
+  if (request.outsideProject) return { allowed: false, reason: "outside_project" };
+  if (!approvable(request)) return { allowed: false, reason: "high_risk" };
+  return { allowed: true, reason: "approved_once" };
+}
+
 /**
  * Single-use approval gate. Each request id can be consumed exactly once;
  * expiry, mismatch, reuse, high risk and outside-project targets all deny.
@@ -188,16 +356,163 @@ export class AgentApprovalGate {
     if (this.consumed.has(request.id)) return { allowed: false, reason: "reused" };
     this.consumed.add(request.id);
     if (now > Date.parse(request.expiresAt)) return { allowed: false, reason: "expired" };
-    if (request.outsideProject) return { allowed: false, reason: "outside_project" };
-    if (request.risk === "high") return { allowed: false, reason: "high_risk" };
     if (decision === undefined || decision === null)
       return { allowed: false, reason: "no_approver" };
     if (!validApprovalDecision(decision)) return { allowed: false, reason: "invalid" };
     if (decision.requestId !== request.id) return { allowed: false, reason: "mismatch" };
     if (Date.parse(decision.decidedAt) > Date.parse(request.expiresAt))
       return { allowed: false, reason: "expired" };
-    if (decision.decision === "reject") return { allowed: false, reason: "rejected" };
-    if (decision.decision === "cancelled") return { allowed: false, reason: "cancelled" };
-    return { allowed: true, reason: "approved_once" };
+    return outcomeFor(request, decision);
+  }
+}
+
+export class ApprovalRegistryError extends Error {
+  constructor(
+    public status: 400 | 404 | 409 | 410,
+    public code: "invalid_decision" | "not_found" | "binding_mismatch" | "reused" | "expired",
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApprovalRegistryError";
+  }
+}
+
+type PendingEntry = {
+  request: AgentApprovalRequest & { binding: AgentApprovalBinding };
+  state: "pending" | "decided" | "expired" | "cancelled";
+  resolve: (decision: AgentApprovalDecision | undefined) => void;
+  timer?: NodeJS.Timeout;
+  settledAt?: number;
+};
+
+const sameBinding = (a: AgentApprovalBinding, b: AgentApprovalBinding) =>
+  a.projectId === b.projectId && a.chatId === b.chatId && a.runId === b.runId;
+
+/**
+ * Pending-approval registry bridging ACP session/request_permission to the
+ * HTTP approval routes. A request is exposed only under its exact
+ * run/project/chat binding; decisions are single-use and expiring, and a
+ * hard-denied request (server risk high / deniedReason) stays denied even
+ * when the posted decision is allow_once. Without a UI decision the entry
+ * expires and resolves undefined, which the gate treats as rejection.
+ */
+export class PendingApprovalRegistry {
+  private entries = new Map<string, PendingEntry>();
+
+  private prune(now = Date.now()) {
+    for (const [id, entry] of this.entries) {
+      if (entry.state === "pending" && now > Date.parse(entry.request.expiresAt)) {
+        entry.state = "expired";
+        entry.settledAt = now;
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.resolve(undefined);
+      } else if (entry.settledAt && now - entry.settledAt > 10 * 60_000) {
+        this.entries.delete(id);
+      }
+    }
+  }
+
+  /** Register a request and wait for a UI decision (undefined on expiry/cancel). */
+  request(
+    request: AgentApprovalRequest,
+    binding: AgentApprovalBinding,
+  ): Promise<AgentApprovalDecision | undefined> {
+    this.prune();
+    if (this.entries.size >= 100) return Promise.resolve(undefined);
+    const bound = { ...request, binding };
+    return new Promise((resolve) => {
+      const entry: PendingEntry = { request: bound, state: "pending", resolve };
+      const wait = Math.max(0, Date.parse(request.expiresAt) - Date.now());
+      entry.timer = setTimeout(() => {
+        if (entry.state !== "pending") return;
+        entry.state = "expired";
+        entry.settledAt = Date.now();
+        resolve(undefined);
+      }, wait);
+      entry.timer.unref?.();
+      this.entries.set(request.id, entry);
+    });
+  }
+
+  /** Pending approvals for exactly this run/project/chat, safe projection only. */
+  list(binding: AgentApprovalBinding): Array<AgentApprovalRequest & { binding: AgentApprovalBinding }> {
+    this.prune();
+    return [...this.entries.values()]
+      .filter((e) => e.state === "pending" && sameBinding(e.request.binding, binding))
+      .map((e) => e.request);
+  }
+
+  /**
+   * Apply a UI decision. Input is `{ decision: "allow_once"|"reject"|"cancelled" }`
+   * (or a full decision object); the server stamps version/requestId/decidedAt.
+   * Binding mismatch is reported as not_found so other runs' approvals are
+   * not enumerable. Returns the stamped decision and the enforced outcome.
+   */
+  decide(
+    binding: AgentApprovalBinding,
+    approvalId: string,
+    input: unknown,
+    now = Date.now(),
+  ): {
+    approval: AgentApprovalRequest & { binding: AgentApprovalBinding };
+    decision: AgentApprovalDecision;
+    outcome: AgentApprovalOutcome;
+  } {
+    this.prune(now);
+    const entry = this.entries.get(approvalId);
+    if (!entry || !sameBinding(entry.request.binding, binding))
+      throw new ApprovalRegistryError(404, "not_found", "审批请求不存在或已失效。");
+    if (entry.state === "expired" || now > Date.parse(entry.request.expiresAt)) {
+      if (entry.state === "pending") {
+        entry.state = "expired";
+        entry.settledAt = now;
+        entry.resolve(undefined);
+      }
+      throw new ApprovalRegistryError(410, "expired", "审批请求已过期，已按拒绝处理。");
+    }
+    if (entry.state !== "pending")
+      throw new ApprovalRegistryError(409, "reused", "审批请求已被处理，不能重复决定。");
+    const raw = isObject(input) ? input.decision : input;
+    if (raw !== "allow_once" && raw !== "reject" && raw !== "cancelled")
+      throw new ApprovalRegistryError(
+        400,
+        "invalid_decision",
+        "审批决定无效，仅允许 allow_once、reject 或 cancelled。",
+      );
+    const decision: AgentApprovalDecision = {
+      version: 1,
+      requestId: approvalId,
+      decision: raw,
+      decidedAt: new Date(now).toISOString(),
+    };
+    entry.state = "decided";
+    entry.settledAt = now;
+    if (entry.timer) clearTimeout(entry.timer);
+    const outcome = outcomeFor(entry.request, decision);
+    entry.resolve(decision);
+    return { approval: entry.request, decision, outcome };
+  }
+
+  /** Cancel pending approvals for one binding (run stopped/finished). */
+  cancel(binding: AgentApprovalBinding) {
+    for (const entry of this.entries.values()) {
+      if (entry.state === "pending" && sameBinding(entry.request.binding, binding)) {
+        entry.state = "cancelled";
+        entry.settledAt = Date.now();
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.resolve(undefined);
+      }
+    }
+  }
+
+  cancelAll() {
+    for (const entry of this.entries.values()) {
+      if (entry.state === "pending") {
+        entry.state = "cancelled";
+        entry.settledAt = Date.now();
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.resolve(undefined);
+      }
+    }
   }
 }

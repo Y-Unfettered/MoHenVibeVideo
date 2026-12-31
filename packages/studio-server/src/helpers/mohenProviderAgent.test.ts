@@ -146,7 +146,24 @@ describe("provider-aware local agent", () => {
 
   it("marks a permission-denied WorkBuddy run failed/incomplete, preserving public progress", async () => {
     const f = fixture();
-    await f.agent.start(f.project, f.req("permission-denied", "workbuddy"), f.history);
+    const run = await f.agent.start(f.project, f.req("permission-denied", "workbuddy"), f.history);
+    // The permission request pends in the registry until a UI decision;
+    // wrong binding cannot decide it, the exact binding can reject it.
+    let pending = f.agent.listApprovals(f.project, "main", run.id);
+    for (let i = 0; i < 100 && !pending.length; i++) {
+      await new Promise((r) => setTimeout(r, 30));
+      pending = f.agent.listApprovals(f.project, "main", run.id);
+    }
+    expect(pending).toMatchObject([
+      { path: "index.html", risk: "medium", binding: { projectId: "one", chatId: "main", runId: run.id } },
+    ]);
+    expect(() =>
+      f.agent.decideApproval(f.project, "other", run.id, pending[0].id, { decision: "allow_once" }),
+    ).toThrowError(expect.objectContaining({ status: 404 }));
+    const decided = f.agent.decideApproval(f.project, "main", run.id, pending[0].id, {
+      decision: "reject",
+    });
+    expect(decided.outcome).toEqual({ allowed: false, reason: "rejected" });
     const runs = await f.done();
     expect(runs.at(-1)).toMatchObject({
       provider: "workbuddy",
@@ -155,6 +172,23 @@ describe("provider-aware local agent", () => {
       output: "partial-progress",
     });
     expect(runs.at(-1)?.error).toContain("未完成创建");
+  });
+
+  it("completes a WorkBuddy run when the bound approval is allowed once via the registry", async () => {
+    const f = fixture();
+    const run = await f.agent.start(f.project, f.req("permission-denied", "workbuddy"), f.history);
+    let pending = f.agent.listApprovals(f.project, "main", run.id);
+    for (let i = 0; i < 100 && !pending.length; i++) {
+      await new Promise((r) => setTimeout(r, 30));
+      pending = f.agent.listApprovals(f.project, "main", run.id);
+    }
+    expect(pending).toHaveLength(1);
+    const decided = f.agent.decideApproval(f.project, "main", run.id, pending[0].id, {
+      decision: "allow_once",
+    });
+    expect(decided.outcome).toEqual({ allowed: true, reason: "approved_once" });
+    const runs = await f.done();
+    expect(runs.at(-1)).toMatchObject({ provider: "workbuddy", state: "completed" });
   });
 
   it("allows only one run per project across providers and stops it", async () => {
