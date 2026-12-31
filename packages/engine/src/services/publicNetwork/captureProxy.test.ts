@@ -45,6 +45,29 @@ describe("capture proxy", () => {
     });
   }
 
+  it("blocks public as well as private network requests in a MoHen project-only render", async () => {
+    vi.stubEnv("MOHEN_PROJECT_ONLY_RENDER", "1");
+    try {
+      expect(await proxyGet("https://example.com/resource")).toBe(403);
+      expect(await proxyGet("http://127.0.0.1/private")).toBe(403);
+      const proxy = await startCaptureProxy(null);
+      proxies.push(proxy);
+      const status = await new Promise<number>((resolve, reject) => {
+        const req = request(proxy.url, { method: "CONNECT", path: "example.com:443" });
+        req.on("connect", (res, socket) => {
+          socket.destroy();
+          resolve(res.statusCode!);
+        });
+        req.on("error", reject);
+        req.end();
+      });
+      expect(status).toBe(403);
+      expect(resolveAddress).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("refuses a private target before opening an upstream connection", async () => {
     resolveAddress.mockRejectedValue(new Error("Private destination"));
     expect(await proxyGet("http://127.0.0.1/private")).toBe(403);

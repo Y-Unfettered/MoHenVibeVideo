@@ -263,20 +263,28 @@ export async function startCaptureProxy(
   const sockets = new Set<Socket>();
   const clients = new Set<Socket>();
   const fail = () => closing || onFailed({ reason: "upstream_failed", open: clients.size });
-  const server = createServer(
-    (incoming, response) => void forwardHttp(incoming, response, sockets, proxy, onRefused, fail),
-  );
+  const localOnly = process.env.MOHEN_PROJECT_ONLY_RENDER === "1";
+  const server = createServer((incoming, response) => {
+    if (localOnly) {
+      response.writeHead(403);
+      response.end();
+      return;
+    }
+    void forwardHttp(incoming, response, sockets, proxy, onRefused, fail);
+  });
   server.on("connection", (socket) => {
     trackSocket(socket, sockets);
     clients.add(socket);
     socket.once("close", () => clients.delete(socket));
   });
   server.on("drop", () => onFailed({ reason: "connection_cap", open: clients.size }));
-  server.on(
-    "connect",
-    (incoming, socket, head) =>
-      void forwardTunnel(incoming, socket, head, sockets, proxy, onRefused, fail),
-  );
+  server.on("connect", (incoming, socket, head) => {
+    if (localOnly) {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+      return;
+    }
+    void forwardTunnel(incoming, socket, head, sockets, proxy, onRefused, fail);
+  });
   server.on("upgrade", (_incoming, socket) => socket.destroy());
   server.maxConnections = maxConnections;
   server.headersTimeout = CONNECTION_TIMEOUT_MS;
