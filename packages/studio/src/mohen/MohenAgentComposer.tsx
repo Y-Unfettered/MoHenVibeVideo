@@ -259,8 +259,11 @@ export function MohenAgentComposer(props: Props) {
   const ready = status?.state === "ready";
   const provider = prefs.provider;
   const providerLabel = agentProviderLabels[provider];
-  const providerStatus = (id: AgentProviderId) =>
-    props.providers?.find((item) => item.id === id)?.status ?? (id === provider ? status : null);
+  const providerStatus = (id: AgentProviderId): AgentStatus | null => {
+    const item = props.providers?.find((entry) => entry.id === id);
+    if (item) return { state: item.state, message: item.message };
+    return id === provider ? status : null;
+  };
   function chooseProvider(id: AgentProviderId) {
     if (busy || id === provider) return;
     update({ ...prefs, provider: id, model: "", effort: "default" });
@@ -473,7 +476,12 @@ export function MohenAgentComposer(props: Props) {
                   <div className="mh-agent-setting-row">
                     <div>
                       <b>WorkBuddy</b>
-                      <small>ACP 接入待联调；可先复制请求交给 WorkBuddy。</small>
+                      <small>
+                        {providerStatus("workbuddy")
+                          ? `${agentStatusLabels[providerStatus("workbuddy")!.state]} · ${providerStatus("workbuddy")!.message}`
+                          : "正在检测…"}
+                        ；也可复制请求交给 WorkBuddy。
+                      </small>
                     </div>
                     <button disabled={props.handoffDisabled} onClick={props.onCopy}>
                       复制请求
@@ -488,8 +496,9 @@ export function MohenAgentComposer(props: Props) {
                   </div>
                 </div>
                 <p className="mh-agent-catalog-note">
-                  WorkBuddy 尚未直接连接。优先使用官方 CodeBuddy CLI 的 ACP
-                  登录，需验证账号、额度与权限；不复用桌面登录凭据。
+                  {providerStatus("workbuddy")?.state === "ready"
+                    ? "WorkBuddy 已连接，可在上方切换使用。"
+                    : "WorkBuddy 尚未直接连接。优先使用官方 CodeBuddy CLI 的 ACP 登录，需验证账号、额度与权限；不复用桌面登录凭据。"}
                 </p>
               </>
             )}
@@ -683,12 +692,28 @@ export function MohenAgentComposer(props: Props) {
               </div>
               <div className="mh-agent-picker-grid">
                 <aside>
-                  <button data-active="true">
-                    <i className="mh-agent-dot" data-ready={ready} /> {providerLabel}
-                  </button>
-                  <button title="尚未接入 WorkBuddy" onClick={() => openSettings("agents")}>
-                    WorkBuddy <small>待验证</small>
-                  </button>
+                  {(["codex", "workbuddy"] as AgentProviderId[]).map((id) => {
+                    const itemStatus = providerStatus(id);
+                    const label =
+                      props.providers?.find((entry) => entry.id === id)?.label ??
+                      agentProviderLabels[id];
+                    return (
+                      <button
+                        key={id}
+                        data-active={provider === id || undefined}
+                        aria-pressed={provider === id}
+                        disabled={busy}
+                        title={itemStatus?.message}
+                        onClick={() => chooseProvider(id)}
+                      >
+                        <i className="mh-agent-dot" data-ready={itemStatus?.state === "ready"} />{" "}
+                        {label}{" "}
+                        <small>
+                          {itemStatus ? agentStatusLabels[itemStatus.state] : "检测中"}
+                        </small>
+                      </button>
+                    );
+                  })}
                   <button onClick={() => openSettings("agents")}>
                     <Plus size={13} /> 更多
                   </button>

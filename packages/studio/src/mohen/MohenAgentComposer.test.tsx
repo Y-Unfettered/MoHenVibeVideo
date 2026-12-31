@@ -35,6 +35,10 @@ function mount(initial = defaultAgentPreferences, onChange = vi.fn(), onSend = v
     const [prefs, setPrefs] = useState<AgentComposerPreferences>(initial);
     return (
       <MohenAgentComposer
+        providers={[
+          { id: "codex", label: "Codex", state: "ready", message: "已登录" },
+          { id: "workbuddy", label: "WorkBuddy", state: "signed-out", message: "请先登录" },
+        ]}
         preferences={prefs}
         onPreferences={(next) => {
           setPrefs(next);
@@ -98,16 +102,25 @@ describe("MoHen Agent toolbar", () => {
       effort: "xhigh",
     });
   });
-  it("does not invent WorkBuddy login or send a task on opening settings", () => {
+  it("shows real provider state/message in the model sidebar", () => {
     const send = vi.fn();
-    mount(defaultAgentPreferences, vi.fn(), send);
+    const change = vi.fn();
+    mount(defaultAgentPreferences, change, send);
     click("Agent 与模型");
     click("切换模型");
     const button = [
       ...document.querySelectorAll<HTMLButtonElement>(".mh-agent-picker-grid aside button"),
     ].find((b) => b.textContent?.includes("WorkBuddy"));
+    expect(button?.textContent).toContain("待登录");
+    expect(button?.textContent).not.toContain("待验证");
+    expect(button?.title).toBe("请先登录");
     act(() => button?.click());
-    expect(document.querySelector("dialog")?.textContent).toContain("尚未直接连接");
+    expect(change).toHaveBeenLastCalledWith({
+      ...defaultAgentPreferences,
+      provider: "workbuddy",
+      model: "",
+      effort: "default",
+    });
     expect(send).not.toHaveBeenCalled();
   });
   it("rejects invalid persisted model and effort without changing the safe default", () => {

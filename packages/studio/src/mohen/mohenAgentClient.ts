@@ -3,7 +3,12 @@ import type { AgentTraceLog } from "@hyperframes/studio-server";
 import { studioApiFetch } from "../utils/studioApiFetch";
 
 export type AgentProviderId = "codex" | "workbuddy";
-export type AgentProvider = { id: AgentProviderId; label: string; status: AgentStatus };
+export type AgentProvider = {
+  id: AgentProviderId;
+  label: string;
+  state: AgentStatus["state"];
+  message: string;
+};
 export const agentProviderLabels: Record<AgentProviderId, string> = {
   codex: "Codex",
   workbuddy: "WorkBuddy",
