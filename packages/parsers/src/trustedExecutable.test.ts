@@ -161,6 +161,7 @@ describe("findTrustedExecutable", () => {
     () => {
       const project = tempDir("hf-trusted-project-");
       const tools = tempDir("hf-trusted-tools-");
+      homeAt(dirname(project));
       const marker = join(tools, "ran");
       const bin = join(project, "node_modules", ".bin");
       mkdirSync(bin, { recursive: true });
@@ -185,6 +186,7 @@ describe("findTrustedExecutable", () => {
     () => {
       const project = tempDir("hf-trusted-project-");
       const tools = tempDir("hf-trusted-tools-");
+      homeAt(dirname(project));
       const bin = join(project, "node_modules", ".bin");
       const scenes = join(project, "scenes", "intro");
       mkdirSync(bin, { recursive: true });
@@ -205,6 +207,7 @@ describe("findTrustedExecutable", () => {
     () => {
       const repo = tempDir("hf-trusted-repo-");
       const tools = tempDir("hf-trusted-tools-");
+      homeAt(dirname(repo));
       const pkg = join(repo, "packages", "film");
       const hoisted = join(repo, "node_modules", ".bin");
       const local = join(pkg, "node_modules", ".bin");
@@ -225,6 +228,7 @@ describe("findTrustedExecutable", () => {
   it("on Windows, takes the PATH copy and skips one in the working directory", () => {
     const project = tempDir("hf-trusted-project-");
     const tools = tempDir("hf-trusted-tools-");
+    homeAt(dirname(project));
     writeFileSync(join(project, "ffprobe.exe"), "");
     writeFileSync(join(tools, "ffprobe.exe"), "");
     const realPlatform = process.platform;
@@ -261,11 +265,13 @@ describe("trustedPathDirs", () => {
 describe("trustedPathDirs on Windows", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("reads an entry wrapped in double quotes", () => {
     const project = tempDir("hf-trusted-project-");
     const tools = tempDir("hf-trusted-tools-");
+    homeAt(dirname(project));
     vi.spyOn(process, "cwd").mockReturnValue(project);
 
     expect(
