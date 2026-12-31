@@ -221,6 +221,16 @@ async function walkProjectAsync(
   walkManifestFiles(normalizedProjectDir, onFile);
 }
 
+/** Latest authored file modification; skips the same generated outputs as the signature walk.
+ * This stat-only scan does not read source/media contents or count access times. */
+export async function projectLatestSourceMtime(projectDir: string): Promise<number> {
+  let latest = 0;
+  await walkProjectAsync(resolve(projectDir), (entry) => {
+    latest = Math.max(latest, entry.mtimeMs);
+  });
+  return latest;
+}
+
 export type ListedProjectFile = { path: string; size: number; mtimeMs: number; ctimeMs: number };
 
 /** The files a project is made of (the signature's set: source plus Studio's two manifests), paths with `/`. */

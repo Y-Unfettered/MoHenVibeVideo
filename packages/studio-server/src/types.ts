@@ -11,6 +11,47 @@ export interface ResolvedProject {
   sessionId?: string;
 }
 
+/** Local workspace navigation metadata. The project ID and directory never change. */
+export interface NavigationProject extends ResolvedProject {
+  title: string;
+  updatedAt: number;
+  pinned: boolean;
+  groupId: string | null;
+  order: number;
+}
+
+export interface ProjectNavigationSnapshot {
+  projects: NavigationProject[];
+  trashedProjects: NavigationProject[];
+  groups: Array<{ id: string; name: string }>;
+  sort: "recent" | "manual";
+  chatPins: Record<string, string[]>;
+}
+
+export type ProjectNavigationAction =
+  | { type: "rename"; id: string; title: string }
+  | { type: "pin"; id: string; pinned: boolean }
+  | { type: "group"; id: string; groupId: string | null }
+  | { type: "trash"; id: string; trashed: boolean }
+  | { type: "createGroup"; name: string }
+  | { type: "sort"; sort: "recent" | "manual" }
+  | { type: "reorder"; ids: string[] }
+  | { type: "pinChat"; id: string; chatId: string; pinned: boolean };
+
+export type NavigationErrorStatus = 400 | 403 | 404 | 409 | 501 | 503;
+export type ProjectNavigationFailure = {
+  ok: false;
+  status: NavigationErrorStatus;
+  error: string;
+};
+
+export interface ProjectNavigationStore {
+  snapshot(): Promise<ProjectNavigationSnapshot>;
+  mutate(
+    value: unknown,
+  ): Promise<{ ok: true; snapshot: ProjectNavigationSnapshot } | ProjectNavigationFailure>;
+}
+
 /** Observable render job state, polled by the SSE progress handler. */
 export interface RenderJobState {
   id: string;
@@ -118,6 +159,10 @@ export interface StudioRefusal {
 export interface StudioApiAdapter {
   /** List all available projects. */
   listProjects(): Promise<ResolvedProject[]> | ResolvedProject[];
+  /** Optional local-only navigation manifest; native embedded adapters retain their original API. */
+  projectNavigation?: ProjectNavigationStore;
+  /** Reveal an actual listed local project folder, never a caller-supplied path. */
+  revealProject?: (id: string) => Promise<{ ok: true } | ProjectNavigationFailure>;
   /** Optional local workspace project creation (never replaces existing folders). */
   createProject?: (
     name: string,
