@@ -62,8 +62,10 @@ export function EmptyState({
   onClearSearch: () => void;
 }) {
   if (searchQuery) {
+    // Compact, not h-full: global-asset matches render right below this
+    // notice and must be visible without scrolling past a full-height block.
     return (
-      <div className="flex flex-col items-center justify-center h-full px-4 gap-2">
+      <div className="flex flex-col items-center justify-center px-4 py-4 gap-2">
         <p className="text-[11px] text-neutral-500 text-center">
           未找到与 &ldquo;{searchQuery}&rdquo; 匹配的素材
         </p>

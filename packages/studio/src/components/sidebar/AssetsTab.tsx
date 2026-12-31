@@ -30,8 +30,11 @@ interface AssetsTabProps {
   onAddAssetToTimeline?: (path: string) => void;
   /** Refresh the host asset list after a global adopt lands a local file. */
   onRefreshAssets?: () => void | Promise<void>;
-  /** Insert an adopted asset at the playhead. Absent = insertion disabled. */
-  onAddAdoptedAssetAtTime?: (path: string) => void;
+  /**
+   * Insert an adopted asset at the playhead time captured when the action
+   * started. Absent = insertion disabled.
+   */
+  onAddAdoptedAssetAtTime?: (path: string, time: number) => void | Promise<void>;
 }
 
 export type UsageFilter = "all" | "used" | "unused";
@@ -179,14 +182,14 @@ export const AssetsTab = memo(function AssetsTab({
   // Filter/view changes invalidate in-flight adopt callbacks.
   const prevFilterRef = useRef("");
   useEffect(() => {
-    const key = `${searchQuery}|${activeFilter}|${usageFilter}`;
+    const key = `${projectId}|${viewMode}|${searchQuery}|${activeFilter}|${usageFilter}`;
     if (prevFilterRef.current === key) return;
     const first = prevFilterRef.current === "";
     prevFilterRef.current = key;
     if (first) return;
     globalAssets.invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, activeFilter, usageFilter]);
+  }, [projectId, viewMode, searchQuery, activeFilter, usageFilter]);
   const handleImport = useCallback(
     async (files: FileList) => {
       setImporting(true);
@@ -444,6 +447,7 @@ export const AssetsTab = memo(function AssetsTab({
             onRefreshAssets={onRefreshAssets}
             onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
             onNotice={showNotice}
+            scopeKey={`${projectId}|${viewMode}|${activeFilter}|${usageFilter}`}
           />
         ) : mediaAssets.length === 0 ? (
           <>
@@ -463,6 +467,7 @@ export const AssetsTab = memo(function AssetsTab({
                 onRefreshAssets={onRefreshAssets}
                 onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
                 onNotice={showNotice}
+                scopeKey={`${projectId}|${viewMode}|${activeFilter}|${usageFilter}`}
               />
             )}
           </>

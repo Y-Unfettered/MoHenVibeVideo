@@ -18,7 +18,11 @@ export interface UseGlobalAssets {
   /** Asset ids / action keys currently locked against repeat clicks. */
   pending: ReadonlySet<string>;
   reload: () => void;
-  /** Invalidate in-flight callbacks (filter/view changed). */
+  /**
+   * Invalidate in-flight adopt/save/upload callbacks (filter/view changed).
+   * Deliberately does NOT touch list loading: typing in search must not
+   * discard an in-flight first fetch and strand the view on "loading".
+   */
   invalidate: () => void;
   save: (path: string) => Promise<GlobalAsset | null>;
   upload: (files: FileList | File[]) => Promise<GlobalAsset[] | null>;
@@ -36,46 +40,65 @@ export function useGlobalAssets(projectId: string, enabled: boolean): UseGlobalA
   const [assets, setAssets] = useState<GlobalAsset[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const guardRef = useRef<RequestGuard | null>(null);
-  // StrictMode remount disposes the first guard; replace it on next render.
-  if (!guardRef.current || guardRef.current.isDisposed) {
-    guardRef.current = new RequestGuard(projectId);
+  // Two independent generations: list loading vs adopt/save/upload scope.
+  // Filter/search/view changes invalidate only the adopt scope; a project
+  // switch invalidates both.
+  const guardsRef = useRef<{ list: RequestGuard; adopt: RequestGuard } | null>(null);
+  // StrictMode remount disposes the first guards; replace them on next render.
+  if (
+    !guardsRef.current ||
+    guardsRef.current.list.isDisposed ||
+    guardsRef.current.adopt.isDisposed
+  ) {
+    guardsRef.current = { list: new RequestGuard(projectId), adopt: new RequestGuard(projectId) };
   }
-  const guard = guardRef.current;
+  const listGuard = guardsRef.current.list;
+  const adoptGuard = guardsRef.current.adopt;
   const loadedForRef = useRef<string | null>(null);
 
   // Project switch: drop the old project's list and invalidate callbacks.
   useEffect(() => {
-    guard.invalidate(projectId);
+    listGuard.invalidate(projectId);
+    adoptGuard.invalidate(projectId);
     loadedForRef.current = null;
     setAssets([]);
     setError(null);
     setStatus("idle");
     setPending(new Set());
-  }, [guard, projectId]);
+  }, [listGuard, adoptGuard, projectId]);
 
-  useEffect(() => () => guard.dispose(), [guard]);
+  useEffect(
+    () => () => {
+      listGuard.dispose();
+      adoptGuard.dispose();
+    },
+    [listGuard, adoptGuard],
+  );
 
   const reload = useCallback(() => {
-    const token = guard.begin();
+    // Supersede any earlier list fetch; adopt scope is untouched.
+    listGuard.invalidate();
+    const token = listGuard.begin();
     setStatus("loading");
     setError(null);
     fetchGlobalAssets()
       .then((list) => {
-        if (!guard.isCurrent(token)) return;
+        if (!listGuard.isCurrent(token)) return;
         loadedForRef.current = projectId;
         setAssets(list);
         setStatus("ready");
       })
       .catch((e: unknown) => {
-        if (!guard.isCurrent(token)) return;
+        if (!listGuard.isCurrent(token)) return;
         setError(e instanceof Error ? e.message : "加载全局资产失败，请重试");
         setStatus("error");
       });
-  }, [guard, projectId]);
+  }, [listGuard, projectId]);
 
+  // Auto-load only from idle. An error stays put until the user explicitly
+  // retries — never an automatic request loop.
   useEffect(() => {
-    if (enabled && loadedForRef.current !== projectId && status !== "loading") reload();
+    if (enabled && status === "idle" && loadedForRef.current !== projectId) reload();
   }, [enabled, projectId, status, reload]);
 
   const pendingRef = useRef<Set<string>>(new Set());
@@ -103,36 +126,38 @@ export function useGlobalAssets(projectId: string, enabled: boolean): UseGlobalA
   const save = useCallback(
     (path: string) =>
       lock(`save:${path}`, async () => {
-        const token = guard.begin();
+        const token = adoptGuard.begin();
         const asset = await saveAssetToGlobal(projectId, path);
-        if (guard.isCurrent(token)) mergeAssets([asset]);
+        if (!adoptGuard.isCurrent(token)) return null;
+        mergeAssets([asset]);
         return asset;
       }),
-    [guard, lock, mergeAssets, projectId],
+    [adoptGuard, lock, mergeAssets, projectId],
   );
 
   const upload = useCallback(
     (files: FileList | File[]) =>
       lock("upload", async () => {
-        const token = guard.begin();
+        const token = adoptGuard.begin();
         const list = await uploadGlobalAssets(files);
-        if (guard.isCurrent(token)) mergeAssets(list);
+        if (!adoptGuard.isCurrent(token)) return null;
+        mergeAssets(list);
         return list;
       }),
-    [guard, lock, mergeAssets],
+    [adoptGuard, lock, mergeAssets],
   );
 
   const adopt = useCallback(
     (assetId: string) =>
       lock(`adopt:${assetId}`, async () => {
-        const token = guard.begin();
+        const token = adoptGuard.begin();
         const result = await adoptGlobalAsset(projectId, assetId);
         // Boundary check: caller must only insert when still current.
-        return guard.isCurrent(token) ? result : null;
+        return adoptGuard.isCurrent(token) ? result : null;
       }),
-    [guard, lock, projectId],
+    [adoptGuard, lock, projectId],
   );
 
-  const invalidate = useCallback(() => guard.invalidate(), [guard]);
+  const invalidate = useCallback(() => adoptGuard.invalidate(), [adoptGuard]);
   return { status, assets, error, pending, reload, invalidate, save, upload, adopt };
 }
