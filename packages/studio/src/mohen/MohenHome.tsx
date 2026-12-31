@@ -15,6 +15,7 @@ import "./mohen.css";
 import { MohenWorkspaceNavigation, useMohenNavigationCollapsed } from "./MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "./MohenRecordingControls";
 import { MohenInspiration } from "./MohenInspiration";
+import { MohenAllProjects } from "./MohenAllProjects";
 import { buildNewChatHash, isNewChatHash, newChatTarget } from "./mohenNewChatRoute";
 import { startAutoRecordingOnOpen } from "./mohenRecording";
 import {
@@ -24,11 +25,12 @@ import {
   type MohenProject as Project,
 } from "./mohenHomeChatNavigation";
 
-type Section = "home" | "inspiration" | "tools" | "chat";
+type Section = "home" | "inspiration" | "tools" | "chat" | "projects";
 function homeSection(hash: string): Section {
   if (isNewChatHash(hash)) return "chat";
   if (hash === "#home/inspiration") return "inspiration";
   if (hash === "#home/tools") return "tools";
+  if (hash === "#home/projects") return "projects";
   return "home";
 }
 const recentKey = "mohen.recent-projects.v1",
@@ -196,6 +198,7 @@ function MohenHome() {
           setQuery(value);
         }}
         onSectionChange={showSection}
+        onOpenProjects={() => showSection("projects")}
         onCreateProject={() => requestCreate()}
         onNewChat={newChat}
         onProjectsChange={setProjects}
@@ -213,7 +216,9 @@ function MohenHome() {
                   ? "灵感"
                   : section === "chat"
                     ? "新建对话"
-                    : "自定义"}
+                    : section === "projects"
+                      ? "所有项目"
+                      : "自定义"}
             </strong>
           </div>
           <div className="mh-home-status">
@@ -389,6 +394,16 @@ function MohenHome() {
               </div>
             </div>
           </section>
+        ) : section === "projects" ? (
+          <MohenAllProjects
+            projects={projects}
+            favorites={favorites}
+            query={query}
+            onOpenProject={open}
+            onFavoriteProject={favorite}
+            onCreateProject={() => requestCreate()}
+            onProjectsChange={setProjects}
+          />
         ) : (
           <MohenInspiration
             mode={section === "chat" ? "chat" : "inspiration"}

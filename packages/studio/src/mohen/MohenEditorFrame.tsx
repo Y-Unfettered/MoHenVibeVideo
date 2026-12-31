@@ -167,6 +167,7 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
         query={search}
         onQueryChange={setSearch}
         onSectionChange={(value) => void navigate(value === "home" ? "#home" : "#home/" + value)}
+        onOpenProjects={() => void navigate("#home/projects")}
         onCreateProject={() => void navigate("#home/new")}
         onNewChat={(project) => void navigate(buildNewChatHash(project?.id))}
         onProjectsChange={setProjects}

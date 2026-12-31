@@ -252,6 +252,7 @@ describe("project management navigation", () => {
     vi.stubGlobal("fetch", fetcher);
     const initial = props();
     const onNewChat = vi.fn();
+    const onOpenProjects = vi.fn();
     function mount(projects = state.projects.map((p) => ({ ...p })), collapsed = false) {
       root.render(
         <MohenWorkspaceNavigation
@@ -259,11 +260,12 @@ describe("project management navigation", () => {
           projects={projects}
           collapsed={collapsed}
           onNewChat={onNewChat}
-          onProjectsChange={(next) => mount(next as typeof state.projects)}
+          onOpenProjects={onOpenProjects}
+          onProjectsChange={(next) => mount(next as typeof state.projects, collapsed)}
         />,
       );
     }
-    return { mount, actions, calls, state, initial, onNewChat };
+    return { mount, actions, calls, state, initial, onNewChat, onOpenProjects };
   }
   async function chooseMenu(label: string) {
     const item = [...document.querySelectorAll<HTMLButtonElement>(".mh-project-menu button")].find(
@@ -302,7 +304,8 @@ describe("project management navigation", () => {
     const f = fixture();
     await act(async () => f.mount(undefined, true));
     await click("项目列表");
-    expect(f.initial.onCollapsedChange).toHaveBeenCalledWith(false);
+    expect(f.onOpenProjects).toHaveBeenCalledOnce();
+    expect(f.initial.onCollapsedChange).not.toHaveBeenCalled();
     await click("新建对话");
     expect(f.onNewChat).toHaveBeenCalledWith();
     expect(f.initial.onCreateProject).not.toHaveBeenCalled();
@@ -313,6 +316,162 @@ describe("project management navigation", () => {
     await click("新对话：项目甲");
     expect(f.onNewChat).toHaveBeenCalledWith(expect.objectContaining({ id: "p" }));
     expect(f.initial.onChatIntent).not.toHaveBeenCalled();
+  });
+  it("opens only a delayed project hover flyout, transfers pointer, and opens an actual chat without expanding the rail", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture();
+      await act(async () => f.mount(undefined, true));
+      const trigger = button("项目列表");
+      const flyout = () => document.querySelector<HTMLElement>(".mh-project-flyout-root");
+      const move = async (
+        target: Element,
+        type: "mouseover" | "mouseout",
+        relatedTarget: Element | null = null,
+      ) =>
+        act(async () =>
+          target.dispatchEvent(new MouseEvent(type, { bubbles: true, relatedTarget })),
+        );
+      const advance = async (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+      await move(trigger, "mouseover");
+      await advance(150);
+      expect(flyout()).toBeNull();
+      await move(trigger, "mouseout");
+      await advance(400);
+      expect(flyout()).toBeNull();
+      await move(trigger, "mouseover");
+      await advance(280);
+      expect(flyout()).not.toBeNull();
+      expect(flyout()!.style.top).toBe("58px");
+      expect(flyout()!.style.bottom).toBe("8px");
+      expect(f.initial.onSectionChange).not.toHaveBeenCalled();
+      expect(f.onOpenProjects).not.toHaveBeenCalled();
+      expect(f.initial.onCollapsedChange).not.toHaveBeenCalled();
+      expect(f.calls.filter((path) => path.includes("/files/"))).toEqual([
+        "/api/projects/q/files/mohen-workspace.json?optional=1",
+      ]);
+      expect(flyout()?.textContent).toContain("第一段");
+      const panel = flyout()!;
+      await move(trigger, "mouseout", panel);
+      await advance(100);
+      await move(panel, "mouseover", trigger);
+      await advance(500);
+      expect(flyout()).not.toBeNull();
+      await act(async () =>
+        panel.querySelector<HTMLButtonElement>('button[aria-label="打开对话：第一段"]')!.click(),
+      );
+      expect(f.initial.onChatIntent).toHaveBeenCalledWith(expect.objectContaining({ id: "q" }), {
+        kind: "select",
+        chatId: "main",
+      });
+      expect(flyout()).toBeNull();
+      expect(f.initial.onCollapsedChange).not.toHaveBeenCalled();
+      expect(f.initial.onSectionChange).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("closes the flyout after leaving both surfaces and supports keyboard open/Escape", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture();
+      await act(async () => f.mount(undefined, true));
+      const trigger = button("项目列表");
+      const panel = () => document.querySelector<HTMLElement>(".mh-project-flyout-root");
+      await act(async () => trigger.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+      await act(async () => vi.advanceTimersByTimeAsync(280));
+      const preview = panel()!;
+      await act(async () =>
+        trigger.dispatchEvent(
+          new MouseEvent("mouseout", { bubbles: true, relatedTarget: preview }),
+        ),
+      );
+      await act(async () =>
+        preview.dispatchEvent(
+          new MouseEvent("mouseover", { bubbles: true, relatedTarget: trigger }),
+        ),
+      );
+      await act(async () => preview.dispatchEvent(new MouseEvent("mouseout", { bubbles: true })));
+      await act(async () => vi.advanceTimersByTimeAsync(150));
+      expect(panel()).not.toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(130));
+      expect(panel()).toBeNull();
+      await act(async () => {
+        trigger.focus();
+        trigger.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+        );
+      });
+      expect(panel()?.contains(document.activeElement)).toBe(true);
+      await act(async () =>
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+        ),
+      );
+      expect(panel()).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(f.initial.onSectionChange).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("keeps a hover-panel project menu usable and refreshes page sibling mutations", async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture();
+      await act(async () => f.mount(undefined, true));
+      const trigger = button("项目列表");
+      await act(async () => trigger.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+      await act(async () => vi.advanceTimersByTimeAsync(280));
+      const panel = document.querySelector<HTMLElement>(".mh-project-flyout-root")!;
+      const row = panel.querySelector('[data-mohen-v121="project-row"]')!;
+      await act(async () =>
+        trigger.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: panel })),
+      );
+      await act(async () =>
+        panel.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: trigger })),
+      );
+      await act(async () =>
+        row.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            clientX: 130,
+            clientY: 140,
+            cancelable: true,
+          }),
+        ),
+      );
+      const menu = document.querySelector<HTMLElement>(".mh-project-menu")!;
+      await act(async () =>
+        panel.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: menu })),
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(600));
+      expect(document.querySelector(".mh-project-flyout-root")).not.toBeNull();
+      expect(document.querySelector(".mh-project-menu")).not.toBeNull();
+      const changed = vi.fn();
+      window.addEventListener("mohen:project-navigation-changed", changed);
+      try {
+        await chooseMenu("置顶");
+        expect(f.actions.at(-1)).toEqual({ type: "pin", id: "q", pinned: true });
+        expect(changed).toHaveBeenCalledTimes(1);
+        const before = f.calls.filter((path) => path === "/api/mohen/navigation").length;
+        await act(async () =>
+          window.dispatchEvent(
+            new CustomEvent("mohen:project-navigation-changed", {
+              detail: { source: "projects-page" },
+            }),
+          ),
+        );
+        expect(f.calls.filter((path) => path === "/api/mohen/navigation")).toHaveLength(before + 1);
+      } finally {
+        window.removeEventListener("mohen:project-navigation-changed", changed);
+      }
+      await act(async () => vi.advanceTimersByTimeAsync(300));
+      expect(document.querySelector(".mh-project-flyout-root")).toBeNull();
+      expect(f.initial.onCollapsedChange).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("uses real mutations for rename, pin, group and recoverable trash", async () => {
     const f = fixture();

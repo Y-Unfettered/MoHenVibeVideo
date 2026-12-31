@@ -39,7 +39,7 @@ import {
 } from "./mohenProjectNavigationClient";
 import "./mohen-v12-1-navigation.css";
 
-export type MohenNavSection = "home" | "inspiration" | "tools" | "chat" | "workspace";
+export type MohenNavSection = "home" | "inspiration" | "tools" | "chat" | "projects" | "workspace";
 type CurrentChatList = {
   projectId: string;
   active: string | null;
@@ -71,6 +71,10 @@ export function useMohenNavigationCollapsed() {
 }
 
 type ListState = HomeChatList | "loading" | "error";
+const PROJECT_NAVIGATION_EVENT = "mohen:project-navigation-changed";
+const PROJECT_FLYOUT_OPEN_DELAY = 280;
+const PROJECT_FLYOUT_CLOSE_DELAY = 260;
+type FlyoutPosition = { left: number; top: number };
 
 function ChatCirclePlus({ size }: { size: number }) {
   return (
@@ -113,7 +117,8 @@ interface Props {
   onCollapsedChange: (collapsed: boolean) => void;
   query: string;
   onQueryChange: (query: string) => void;
-  onSectionChange: (section: Exclude<MohenNavSection, "workspace">) => void;
+  onSectionChange: (section: Exclude<MohenNavSection, "workspace" | "projects">) => void;
+  onOpenProjects?: () => void;
   onCreateProject: () => void;
   onNewChat?: (project?: MohenProject) => void;
   onProjectsChange?: (projects: MohenProject[]) => void;
@@ -170,6 +175,7 @@ export function MohenWorkspaceNavigation({
   query,
   onQueryChange,
   onSectionChange,
+  onOpenProjects,
   onCreateProject,
   onNewChat,
   onProjectsChange,
@@ -180,6 +186,17 @@ export function MohenWorkspaceNavigation({
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(current ? [current.projectId] : []),
   );
+  const [hoverExpanded, setHoverExpanded] = useState<Set<string>>(new Set());
+  const hoverSeeded = useRef(false);
+  const [flyout, setFlyout] = useState<FlyoutPosition | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const flyoutRef = useRef<HTMLDivElement>(null);
+  const openTimer = useRef<number | null>(null);
+  const closeTimer = useRef<number | null>(null);
+  const pointerOnTrigger = useRef(false);
+  const pointerOnFlyout = useRef(false);
+  const keyboardFlyout = useRef(false);
+  const focusFlyout = useRef(false);
   const [lists, setLists] = useState<Record<string, ListState>>({});
   const [naming, setNaming] = useState<Naming | null>(null);
   const [treeOpen, setTreeOpen] = useState(true);
@@ -194,6 +211,151 @@ export function MohenWorkspaceNavigation({
   const menuAnchor = useRef<HTMLElement | null>(null);
   const [dialog, setDialog] = useState<ManagerDialog | null>(null);
   const dragId = useRef<string | null>(null);
+  const overlayActive = useRef(false);
+  overlayActive.current = Boolean(menu || dialog);
+  const clearFlyoutTimers = useCallback(() => {
+    if (openTimer.current !== null) window.clearTimeout(openTimer.current);
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    openTimer.current = null;
+    closeTimer.current = null;
+  }, []);
+  const closeFlyout = useCallback(() => {
+    clearFlyoutTimers();
+    setFlyout(null);
+    pointerOnFlyout.current = false;
+    keyboardFlyout.current = false;
+    focusFlyout.current = false;
+  }, [clearFlyoutTimers]);
+  const flyoutPosition = useCallback((): FlyoutPosition | null => {
+    const trigger = triggerRef.current;
+    if (!trigger) return null;
+    const anchor = trigger.getBoundingClientRect();
+    const railElement = trigger.closest("aside");
+    const rail = railElement?.getBoundingClientRect();
+    const headerBottom = railElement
+      ?.closest("[data-mohen-v121-shell]")
+      ?.querySelector(".mohen-home-top")
+      ?.getBoundingClientRect().bottom;
+    return {
+      left: Math.max(0, Math.min((rail?.right ?? anchor.right) + 3, window.innerWidth - 126)),
+      // Match the main breadcrumb rather than the icon. The preview is a
+      // full-height side panel; even a short viewport retains room to scroll.
+      top: Math.max(6, Math.min(headerBottom || 58, window.innerHeight - 110)),
+    };
+  }, []);
+  const showFlyout = useCallback(
+    (keyboard = false) => {
+      clearFlyoutTimers();
+      if (!collapsed) return;
+      const position = flyoutPosition();
+      if (!position) return;
+      keyboardFlyout.current = keyboard;
+      focusFlyout.current = keyboard;
+      setFlyout(position);
+    },
+    [collapsed, clearFlyoutTimers, flyoutPosition],
+  );
+  const scheduleClose = useCallback(() => {
+    clearFlyoutTimers();
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      const active = document.activeElement;
+      const focusedInside = flyoutRef.current?.contains(active);
+      // A deliberate keyboard session and an active inline text edit stay
+      // usable when a pointer leaves. Ordinary mouse clicks do not hold open.
+      const holdFocus =
+        focusedInside &&
+        (keyboardFlyout.current ||
+          active instanceof HTMLInputElement ||
+          active instanceof HTMLTextAreaElement);
+      if (
+        !pointerOnTrigger.current &&
+        !pointerOnFlyout.current &&
+        !overlayActive.current &&
+        !holdFocus
+      ) {
+        closeFlyout();
+        setNaming(null);
+      }
+    }, PROJECT_FLYOUT_CLOSE_DELAY);
+  }, [clearFlyoutTimers, closeFlyout]);
+  function enterTrigger() {
+    pointerOnTrigger.current = true;
+    clearFlyoutTimers();
+    if (!flyout)
+      openTimer.current = window.setTimeout(() => {
+        openTimer.current = null;
+        if (pointerOnTrigger.current) showFlyout();
+      }, PROJECT_FLYOUT_OPEN_DELAY);
+  }
+  function leaveTrigger() {
+    pointerOnTrigger.current = false;
+    scheduleClose();
+  }
+  function navigateProjects() {
+    closeFlyout();
+    setMenu(null);
+    if (onOpenProjects) onOpenProjects();
+    else {
+      setTreeOpen(true);
+      onCollapsedChange(false);
+    }
+  }
+  useEffect(() => {
+    if (!collapsed) closeFlyout();
+  }, [collapsed, closeFlyout]);
+  useEffect(() => () => clearFlyoutTimers(), [clearFlyoutTimers]);
+  useEffect(() => {
+    if (!flyout) return;
+    if (focusFlyout.current) {
+      focusFlyout.current = false;
+      (
+        flyoutRef.current?.querySelector<HTMLButtonElement>('[data-mohen-v121="project-folder"]') ??
+        flyoutRef.current?.querySelector<HTMLButtonElement>("button")
+      )?.focus();
+    }
+  }, [flyout]);
+  useEffect(() => {
+    if (!flyout) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (
+        !flyoutRef.current?.contains(target) &&
+        !triggerRef.current?.contains(target) &&
+        !menuRef.current?.contains(target) &&
+        !dialog
+      ) {
+        closeFlyout();
+        setNaming(null);
+      }
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || overlayActive.current || event.defaultPrevented) return;
+      event.preventDefault();
+      const focused = flyoutRef.current?.contains(document.activeElement);
+      closeFlyout();
+      setNaming(null);
+      if (focused) triggerRef.current?.focus();
+    };
+    const resize = () => {
+      const position = flyoutPosition();
+      if (position) setFlyout(position);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    window.addEventListener("resize", resize);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+      window.removeEventListener("resize", resize);
+    };
+  }, [flyout, dialog, closeFlyout, flyoutPosition]);
+  useEffect(() => {
+    // A menu/dialog is part of the flyout session even though it is portalled.
+    // On dismissal give the pointer a grace period to return to the panel.
+    if (flyout && !menu && !dialog && !pointerOnTrigger.current && !pointerOnFlyout.current)
+      scheduleClose();
+  }, [flyout, menu, dialog, scheduleClose]);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -225,6 +387,19 @@ export function MohenWorkspaceNavigation({
     };
   }, [managementEnabled]);
   useEffect(() => readSnapshot(), [readSnapshot, projectKey, current?.projectId]);
+  useEffect(() => {
+    let cancelRead: (() => void) | undefined;
+    const changed = (event: Event) => {
+      if ((event as CustomEvent<{ source?: string }>).detail?.source === "navigation") return;
+      cancelRead?.();
+      cancelRead = readSnapshot();
+    };
+    window.addEventListener(PROJECT_NAVIGATION_EVENT, changed);
+    return () => {
+      cancelRead?.();
+      window.removeEventListener(PROJECT_NAVIGATION_EVENT, changed);
+    };
+  }, [readSnapshot]);
   useEffect(() => {
     if (!menu) return;
     const closeOutside = (event: PointerEvent) => {
@@ -258,6 +433,9 @@ export function MohenWorkspaceNavigation({
       if (mounted.current) {
         setSnapshot(value);
         onProjectsChange?.(value.projects);
+        window.dispatchEvent(
+          new CustomEvent(PROJECT_NAVIGATION_EVENT, { detail: { source: "navigation" } }),
+        );
       }
       return true;
     } catch (error) {
@@ -352,15 +530,17 @@ export function MohenWorkspaceNavigation({
           setLists((previous) => ({ ...previous, [id]: "error" }));
       });
   }, []);
+  const activeExpanded = flyout && collapsed ? hoverExpanded : expanded;
+  const setActiveExpanded = flyout && collapsed ? setHoverExpanded : setExpanded;
   useEffect(() => {
-    if (collapsed) return;
-    for (const id of expanded) {
+    if (collapsed && !flyout) return;
+    for (const id of activeExpanded) {
       if (id !== projectId && !lists[id]) load(id);
     }
-  }, [collapsed, expanded, projectId, lists, load]);
+  }, [collapsed, flyout, activeExpanded, projectId, lists, load]);
   function toggle(id: string) {
-    const opening = !expanded.has(id);
-    setExpanded((previous) => {
+    const opening = !activeExpanded.has(id);
+    setActiveExpanded((previous) => {
       const next = new Set(previous);
       if (opening) next.add(id);
       else next.delete(id);
@@ -397,15 +577,17 @@ export function MohenWorkspaceNavigation({
     return () => window.removeEventListener("keydown", listener);
   }, [section, openSearch]);
   function startNaming(project: MohenProject, chat?: { id: string; name: string }) {
-    if (!expanded.has(project.id)) {
-      setExpanded((previous) => new Set([...previous, project.id]));
+    if (!activeExpanded.has(project.id)) {
+      setActiveExpanded((previous) => new Set([...previous, project.id]));
       if (project.id !== current?.projectId) load(project.id);
     }
     setNaming({ projectId: project.id, value: chat?.name ?? "", chatId: chat?.id });
   }
   function startNewChat(project: MohenProject) {
-    if (onNewChat) onNewChat(project);
-    else startNaming(project);
+    if (onNewChat) {
+      closeFlyout();
+      onNewChat(project);
+    } else startNaming(project);
   }
   async function submitName(project: MohenProject) {
     if (!naming || naming.projectId !== project.id || !naming.value.trim()) return;
@@ -438,7 +620,10 @@ export function MohenWorkspaceNavigation({
           if (mounted.current) setBusy(false);
         }
       }
-    } else onChatIntent(project, { kind: "create", name });
+    } else {
+      closeFlyout();
+      onChatIntent(project, { kind: "create", name });
+    }
     if (mounted.current) setNaming(null);
   }
 
@@ -462,6 +647,16 @@ export function MohenWorkspaceNavigation({
   const ungrouped = shown.filter(
     (project) => !project.groupId || !knownGroups.has(project.groupId),
   );
+  const firstVisibleProject =
+    ungrouped[0] ?? shown.find((project) => project.groupId && !closedGroups.has(project.groupId));
+  const firstVisibleId = firstVisibleProject?.id;
+  useEffect(() => {
+    if (!flyout || !firstVisibleId || hoverSeeded.current) return;
+    hoverSeeded.current = true;
+    // The first real project is useful immediately. Other summaries are
+    // fetched only as the user expands their folders.
+    setHoverExpanded(new Set([firstVisibleId]));
+  }, [flyout, firstVisibleId]);
   function reorder(sourceId: string, targetId: string) {
     if (snapshot?.sort !== "manual" || sourceId === targetId || filter) return;
     const source = allOrdered.find((p) => p.id === sourceId);
@@ -485,7 +680,7 @@ export function MohenWorkspaceNavigation({
   }
   function renderProject(project: ManagedProject) {
     const label = managementName(project);
-    const open = expanded.has(project.id);
+    const open = activeExpanded.has(project.id);
     const isCurrent = current?.projectId === project.id;
     const list: ListState | undefined = isCurrent
       ? current.loading
@@ -582,12 +777,13 @@ export function MohenWorkspaceNavigation({
                       title={chat.name}
                       aria-label={"打开对话：" + chat.name}
                       aria-current={isCurrent && current.active === chat.id ? "true" : undefined}
-                      onClick={() =>
+                      onClick={() => {
+                        closeFlyout();
                         onChatIntent(available.find((p) => p.id === project.id) ?? project, {
                           kind: "select",
                           chatId: chat.id,
-                        })
-                      }
+                        });
+                      }}
                     >
                       <ChatCircleDots size={15} />
                       <span>{chat.name}</span>
@@ -723,6 +919,7 @@ export function MohenWorkspaceNavigation({
               role="menuitem"
               onClick={() => {
                 setMenu(null);
+                closeFlyout();
                 onCreateProject();
               }}
             >
@@ -889,6 +1086,169 @@ export function MohenWorkspaceNavigation({
       </div>,
       document.body,
     );
+  function renderProjectTree(isFlyout = false) {
+    return (
+      <>
+        <div data-mohen-v121="nav-heading">
+          {isFlyout ? (
+            <button
+              data-mohen-v121="nav-heading-toggle"
+              aria-label="查看所有项目"
+              onClick={navigateProjects}
+            >
+              所有项目
+              <CaretRight size={13} />
+            </button>
+          ) : (
+            <button
+              data-mohen-v121="nav-heading-toggle"
+              aria-label={treeOpen ? "收起项目列表" : "展开项目列表"}
+              aria-expanded={treeOpen}
+              onClick={() => setTreeOpen((value) => !value)}
+            >
+              项目{treeOpen ? <CaretDown size={11} /> : <CaretRight size={11} />}
+            </button>
+          )}
+          {managementEnabled && (
+            <div data-mohen-v121="nav-heading-actions">
+              <button
+                aria-label="项目排序"
+                title="项目排序"
+                disabled={busy}
+                onClick={(event) => openMenu(event, "sort")}
+              >
+                <ArrowsDownUp size={14} />
+              </button>
+              <button
+                aria-label="新建项目或分组"
+                title="新建项目或分组"
+                disabled={busy}
+                onClick={(event) => openMenu(event, "new")}
+              >
+                <Plus size={13} />
+                新建
+              </button>
+            </div>
+          )}
+        </div>
+        {managementError && (
+          <div data-mohen-v121="nav-error" role="alert">
+            {managementError}
+            <button aria-label="重新读取项目管理信息" onClick={() => readSnapshot()}>
+              重试
+            </button>
+          </div>
+        )}
+        {(treeOpen || isFlyout) && (
+          <div data-mohen-v121="nav-tree" aria-label="项目与对话">
+            {ungrouped.map(renderProject)}
+            {groups.map((group) => (
+              <div data-mohen-v121="project-group" key={group.id}>
+                <button
+                  data-mohen-v121="group-toggle"
+                  aria-label={
+                    (closedGroups.has(group.id) ? "展开分组：" : "收起分组：") + group.name
+                  }
+                  aria-expanded={!closedGroups.has(group.id)}
+                  onClick={() =>
+                    setClosedGroups((previous) => {
+                      const next = new Set(previous);
+                      if (next.has(group.id)) next.delete(group.id);
+                      else next.add(group.id);
+                      return next;
+                    })
+                  }
+                >
+                  {closedGroups.has(group.id) ? <CaretRight size={13} /> : <CaretDown size={13} />}
+                  <Tag size={14} />
+                  <span>{group.name}</span>
+                </button>
+                {!closedGroups.has(group.id) && (
+                  <div data-mohen-v121="group-projects">
+                    {shown.filter((project) => project.groupId === group.id).map(renderProject)}
+                  </div>
+                )}
+              </div>
+            ))}
+            {!shown.length && <small>{filter ? "没有匹配的项目" : "暂无项目"}</small>}
+            {managementEnabled && (
+              <div data-mohen-v121="nav-trash">
+                <button
+                  aria-label="回收站"
+                  aria-expanded={trashOpen}
+                  onClick={() => setTrashOpen((previous) => !previous)}
+                >
+                  <Trash size={15} />
+                  回收站
+                  {snapshot?.trashedProjects.length ? (
+                    <span>{snapshot.trashedProjects.length}</span>
+                  ) : null}
+                  {trashOpen ? <CaretDown size={12} /> : <CaretRight size={12} />}
+                </button>
+                {trashOpen &&
+                  (snapshot?.trashedProjects.length ? (
+                    snapshot.trashedProjects.map((project) => (
+                      <div data-mohen-v121="trash-row" key={project.id}>
+                        <span title={managementName(project)}>{managementName(project)}</span>
+                        <button
+                          aria-label={"恢复项目：" + managementName(project)}
+                          disabled={busy}
+                          onClick={() =>
+                            void perform({ type: "trash", id: project.id, trashed: false })
+                          }
+                        >
+                          恢复
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <small>回收站为空</small>
+                  ))}
+              </div>
+            )}
+          </div>
+        )}
+      </>
+    );
+  }
+  const projectFlyout =
+    collapsed &&
+    flyout &&
+    createPortal(
+      <div
+        className="mh-project-flyout-root"
+        data-mohen-v121-shell
+        ref={flyoutRef}
+        style={{
+          left: flyout.left,
+          top: flyout.top,
+          bottom: 8,
+        }}
+        onMouseEnter={() => {
+          pointerOnFlyout.current = true;
+          keyboardFlyout.current = false;
+          clearFlyoutTimers();
+        }}
+        onMouseLeave={() => {
+          pointerOnFlyout.current = false;
+          scheduleClose();
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) scheduleClose();
+        }}
+      >
+        <div
+          data-mohen-v121="nav"
+          data-mohen-project-flyout
+          id="mohen-project-flyout"
+          role="region"
+          aria-label="项目快捷列表"
+        >
+          {renderProjectTree(true)}
+        </div>
+      </div>,
+      document.body,
+    );
   return (
     <aside data-mohen-v121="nav" aria-label="全局导航">
       <button
@@ -954,11 +1314,20 @@ export function MohenWorkspaceNavigation({
       {collapsed && (
         <button
           data-mohen-v121="nav-projects"
-          title="项目列表"
+          ref={triggerRef}
+          title="所有项目"
           aria-label="项目列表"
-          onClick={() => {
-            setTreeOpen(true);
-            onCollapsedChange(false);
+          aria-current={section === "projects" ? "page" : undefined}
+          aria-expanded={Boolean(flyout)}
+          aria-controls={flyout ? "mohen-project-flyout" : undefined}
+          onMouseEnter={enterTrigger}
+          onMouseLeave={leaveTrigger}
+          onClick={navigateProjects}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+              event.preventDefault();
+              showFlyout(true);
+            } else if (event.key === "Escape") closeFlyout();
           }}
         >
           <FolderOpen size={19} />
@@ -973,122 +1342,8 @@ export function MohenWorkspaceNavigation({
         <ChatCirclePlus size={18} />
         {!collapsed && <span>{onNewChat ? "新建对话" : "新建项目"}</span>}
       </button>
-      {!collapsed && (
-        <>
-          <div data-mohen-v121="nav-heading">
-            <button
-              data-mohen-v121="nav-heading-toggle"
-              aria-label={treeOpen ? "收起项目列表" : "展开项目列表"}
-              aria-expanded={treeOpen}
-              onClick={() => setTreeOpen((value) => !value)}
-            >
-              项目{treeOpen ? <CaretDown size={11} /> : <CaretRight size={11} />}
-            </button>
-            {managementEnabled && (
-              <div data-mohen-v121="nav-heading-actions">
-                <button
-                  aria-label="项目排序"
-                  title="项目排序"
-                  disabled={busy}
-                  onClick={(event) => openMenu(event, "sort")}
-                >
-                  <ArrowsDownUp size={14} />
-                </button>
-                <button
-                  aria-label="新建项目或分组"
-                  title="新建项目或分组"
-                  disabled={busy}
-                  onClick={(event) => openMenu(event, "new")}
-                >
-                  <Plus size={13} />
-                  新建
-                </button>
-              </div>
-            )}
-          </div>
-          {managementError && (
-            <div data-mohen-v121="nav-error" role="alert">
-              {managementError}
-              <button aria-label="重新读取项目管理信息" onClick={() => readSnapshot()}>
-                重试
-              </button>
-            </div>
-          )}
-          {treeOpen && (
-            <div data-mohen-v121="nav-tree" aria-label="项目与对话">
-              {ungrouped.map(renderProject)}
-              {groups.map((group) => (
-                <div data-mohen-v121="project-group" key={group.id}>
-                  <button
-                    data-mohen-v121="group-toggle"
-                    aria-label={
-                      (closedGroups.has(group.id) ? "展开分组：" : "收起分组：") + group.name
-                    }
-                    aria-expanded={!closedGroups.has(group.id)}
-                    onClick={() =>
-                      setClosedGroups((previous) => {
-                        const next = new Set(previous);
-                        if (next.has(group.id)) next.delete(group.id);
-                        else next.add(group.id);
-                        return next;
-                      })
-                    }
-                  >
-                    {closedGroups.has(group.id) ? (
-                      <CaretRight size={13} />
-                    ) : (
-                      <CaretDown size={13} />
-                    )}
-                    <Tag size={14} />
-                    <span>{group.name}</span>
-                  </button>
-                  {!closedGroups.has(group.id) && (
-                    <div data-mohen-v121="group-projects">
-                      {shown.filter((project) => project.groupId === group.id).map(renderProject)}
-                    </div>
-                  )}
-                </div>
-              ))}
-              {!shown.length && <small>{filter ? "没有匹配的项目" : "暂无项目"}</small>}
-              {managementEnabled && (
-                <div data-mohen-v121="nav-trash">
-                  <button
-                    aria-label="回收站"
-                    aria-expanded={trashOpen}
-                    onClick={() => setTrashOpen((previous) => !previous)}
-                  >
-                    <Trash size={15} />
-                    回收站
-                    {snapshot?.trashedProjects.length ? (
-                      <span>{snapshot.trashedProjects.length}</span>
-                    ) : null}
-                    {trashOpen ? <CaretDown size={12} /> : <CaretRight size={12} />}
-                  </button>
-                  {trashOpen &&
-                    (snapshot?.trashedProjects.length ? (
-                      snapshot.trashedProjects.map((project) => (
-                        <div data-mohen-v121="trash-row" key={project.id}>
-                          <span title={managementName(project)}>{managementName(project)}</span>
-                          <button
-                            aria-label={"恢复项目：" + managementName(project)}
-                            disabled={busy}
-                            onClick={() =>
-                              void perform({ type: "trash", id: project.id, trashed: false })
-                            }
-                          >
-                            恢复
-                          </button>
-                        </div>
-                      ))
-                    ) : (
-                      <small>回收站为空</small>
-                    ))}
-                </div>
-              )}
-            </div>
-          )}
-        </>
-      )}
+      {!collapsed && renderProjectTree()}
+      {projectFlyout}
       {overlay}
       {dialogOverlay}
       <div data-mohen-v121="nav-foot">

@@ -578,3 +578,43 @@
 [data-mohen-v121-shell] [data-mohen-v121="chat-open"][aria-current="true"] {
   background: transparent;
 }
+
+/* Collapsed project rail: pointer preview is an overlay, not an expanded grid
+ * column. The same navigation tree is portalled to its own scope so the
+ * collapsed rail's 39px button rule cannot squeeze project rows. */
+[data-mohen-v121-shell] [data-mohen-v121="nav-projects"][aria-current="page"],
+[data-mohen-v121-shell] [data-mohen-v121="nav-projects"][aria-expanded="true"] {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-text);
+}
+.mh-project-flyout-root {
+  position: fixed;
+  display: flex;
+  width: 246px;
+  max-width: calc(100dvw - 62px);
+  min-width: 0;
+  z-index: 10010;
+  border-radius: 13px;
+  box-shadow: 0 10px 32px #0009;
+}
+.mh-project-flyout-root[data-mohen-v121-shell] [data-mohen-project-flyout] {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 9px;
+  gap: 6px;
+  border: 1px solid var(--nav-border);
+  border-radius: 13px;
+  background: var(--nav-background);
+}
+.mh-project-flyout-root[data-mohen-v121-shell] [data-mohen-v121="nav-heading"] {
+  border-top: 0;
+  padding-top: 0;
+  flex-shrink: 0;
+}
+.mh-project-flyout-root[data-mohen-v121-shell] [data-mohen-v121="nav-tree"] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
