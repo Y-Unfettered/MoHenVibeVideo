@@ -242,6 +242,7 @@ export async function startAgentRun(
   reasoningEffort?: AgentReasoningEffort,
   provider: AgentProvider = "codex",
   cloudConsent = false,
+  projectApproval = false,
 ): Promise<AgentRun> {
   const result = await request(endpoint(project, chat), {
     method: "POST",
@@ -254,6 +255,7 @@ export async function startAgentRun(
       reasoningEffort,
       provider,
       cloudConsent,
+      ...(provider === "sensenova" && projectApproval ? { projectApproval: true } : {}),
     }),
   });
   return result.run;
@@ -322,7 +324,9 @@ export function parseAgentApprovals(
     if (
       item.version !== 1 ||
       !boundedString(item.id, 128) ||
-      (item.provider !== "codex" && item.provider !== "workbuddy") ||
+      (item.provider !== "codex" &&
+        item.provider !== "workbuddy" &&
+        item.provider !== "sensenova") ||
       !boundedString(item.tool.title) ||
       !boundedString(item.tool.kind, 64) ||
       typeof item.outsideProject !== "boolean" ||
@@ -538,8 +542,10 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
     };
   }, [refresh, project, chat]);
   const runs = snapshot.key === key ? snapshot.runs : [];
-  const runId = runs.find((r) => r.state === "running" && r.provider === "workbuddy")?.id;
-  const pending = usePendingApprovals(project, chat, runId);
+  const approvalRun = runs.find(
+    (r) => r.state === "running" && (r.provider === "workbuddy" || r.provider === "sensenova"),
+  );
+  const pending = usePendingApprovals(project, chat, approvalRun?.id, approvalRun?.provider);
   return {
     ...pending,
     status,
@@ -553,8 +559,13 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
   };
 }
 
-function usePendingApprovals(project: string, chat: string, run?: string) {
-  const binding = JSON.stringify([project, chat, run]);
+function usePendingApprovals(
+  project: string,
+  chat: string,
+  run?: string,
+  provider?: AgentProvider,
+) {
+  const binding = JSON.stringify([project, chat, run, provider]);
   const guard = useRef({
     binding,
     version: 0,
@@ -577,12 +588,12 @@ function usePendingApprovals(project: string, chat: string, run?: string) {
       binding,
       items: items.filter(
         (item) =>
-          item.provider === "workbuddy" &&
+          item.provider === provider &&
           !lock.resolved.has(item.id) &&
           Date.parse(item.expiresAt) > Date.now(),
       ),
     });
-  }, [binding, project, chat, run]);
+  }, [binding, project, chat, run, provider]);
   useEffect(() => {
     if (!run) return;
     const lock = guard.current;

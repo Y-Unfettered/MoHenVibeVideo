@@ -257,6 +257,7 @@ function MohenPanel() {
         resolveSendEffort(provider, agent.catalog, preferences.model, preferences.effort),
         provider,
         cloudConsent,
+        provider === "sensenova" && approval === "project",
       );
       recordMohenAgentRequest(projectId, chatId, run.id, payload, run.provider);
       await agent.refresh();

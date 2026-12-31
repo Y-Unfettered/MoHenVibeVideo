@@ -241,7 +241,7 @@ export function AgentPermissionDialog({
       </h2>
       <p>
         {provider === "sensenova"
-          ? `本轮对话及 Agent 读取的相关项目内容将发送至商汤云端模型 ${model ?? "（请先选择）"}。模型目录不代表免费权限，请确认您的 Token Plan 套餐包含该模型；不会自动充值或切换模型。仅支持工程源码和字幕读取、素材名称查看与画面文案替换。无法执行终端、预览或导出。`
+          ? `本轮对话及 Agent 读取的相关项目内容将发送至商汤云端模型 ${model ?? "（请先选择）"}。模型目录不代表免费权限，请确认您的 Token Plan 套餐包含该模型；不会自动充值或切换模型。可在当前项目读取、创作源码、检查、截图并导出 MP4。请求批准模式首次修改或导出需确认；帮我批准模式直接执行项目内任务。禁止任意系统命令。截图支持结构化审查，暂未确认模型可直接看图。`
           : provider === "workbuddy"
             ? "本轮对话将交给 WorkBuddy 所选模型，可能消耗该账号额度。工程内文件操作需要逐项批准。"
             : "本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。"}
@@ -625,7 +625,7 @@ export function MohenAgentComposer(props: Props) {
                         />{" "}
                         商汤 SenseNova
                       </b>
-                      <small>云端 API · 可读工程、改画面文案 · 不支持终端和预览</small>
+                      <small>云端 API · 本机工程创作、检查、截图、导出</small>
                     </div>
                     <button
                       disabled={busy || senseBusy}
