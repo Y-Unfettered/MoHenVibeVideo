@@ -15,6 +15,7 @@ interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "
 export function SearchInput({ className = "", hint, ...props }: SearchInputProps) {
   return (
     <div
+      data-panel-search
       className={`flex items-center gap-1.5 rounded-md bg-panel-input px-2.5 py-[5px] ${className}`}
     >
       <svg

@@ -1,0 +1,46 @@
+/*
+ * The magnifier, input and optional keyboard hint are one search control.
+ * Show focus on the surrounding frame, not a second outline around the input.
+ * Scope this to MoHen's product shells: standalone inputs and native
+ * HyperFrames editor hosts keep their existing keyboard focus treatment.
+ */
+.mohen-edit-shell[data-mohen-v121-shell] [data-panel-search] {
+  border: 1px solid #343940;
+}
+
+:is(.mohen-home, .mohen-edit-shell)[data-mohen-v121-shell]
+  :is(
+    [data-mohen-v121="nav-search"],
+    [data-panel-search],
+    .mh-inspiration-search,
+    .mh-inspiration-project-search
+  ):focus-within:has(> input:focus) {
+  border-color: #edac7c;
+}
+
+:is(.mohen-home, .mohen-edit-shell)[data-mohen-v121-shell]
+  :is(
+    [data-mohen-v121="nav-search"],
+    [data-panel-search],
+    .mh-inspiration-search,
+    .mh-inspiration-project-search
+  )
+  > input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* A system outline on the same outer frame keeps keyboard focus identifiable
+ * even in forced-colors mode, where custom border colors can be normalized. */
+@media (forced-colors: active) {
+  :is(.mohen-home, .mohen-edit-shell)[data-mohen-v121-shell]
+    :is(
+      [data-mohen-v121="nav-search"],
+      [data-panel-search],
+      .mh-inspiration-search,
+      .mh-inspiration-project-search
+    ):focus-within {
+    outline: 1px solid Highlight;
+    outline-offset: 1px;
+  }
+}
