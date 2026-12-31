@@ -15,7 +15,10 @@ import {
 } from "./assetHelpers";
 import { AudioRow } from "./AudioRow";
 import { GlobalAssetsView } from "./GlobalAssetsView";
+import { useGlobalAssets } from "./useGlobalAssets";
+import { isGlobalWritablePath } from "./globalAssets";
 import { AssetCard, FontRow } from "./AssetCard";
+import { ImportButton, EmptyState } from "./AssetsTabParts";
 import { studioApiFetch } from "../../utils/studioApiFetch";
 
 interface AssetsTabProps {
@@ -25,6 +28,10 @@ interface AssetsTabProps {
   onDelete?: (path: string) => void;
   onRename?: (oldPath: string, newPath: string) => void;
   onAddAssetToTimeline?: (path: string) => void;
+  /** Refresh the host asset list after a global adopt lands a local file. */
+  onRefreshAssets?: () => void | Promise<void>;
+  /** Insert an adopted asset at the playhead. Absent = insertion disabled. */
+  onAddAdoptedAssetAtTime?: (path: string) => void;
 }
 
 export type UsageFilter = "all" | "used" | "unused";
@@ -100,99 +107,6 @@ export function deriveUsedPaths(elements: Array<{ src?: string }>): Set<string> 
   return paths;
 }
 
-/** Import trigger. An import is an await, so the button owns the pending state
- *  instead of leaving the author clicking a control that looks idle. */
-function ImportButton({ importing, onClick }: { importing: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={importing}
-      aria-busy={importing}
-      className="w-full flex items-center justify-center gap-1.5 rounded-md bg-panel-input px-3 py-[7px] text-[11px] font-medium text-panel-text-3 enabled:hover:text-panel-text-1 enabled:active:scale-[0.98] disabled:opacity-60 transition-colors mb-2.5"
-    >
-      {importing ? (
-        <svg className="animate-spin" width="11" height="11" viewBox="0 0 24 24" fill="none">
-          <circle
-            className="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-          />
-          <path
-            className="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-          />
-        </svg>
-      ) : (
-        <svg
-          width="11"
-          height="11"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        >
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      )}
-      {importing ? "导入中…" : "导入素材"}
-    </button>
-  );
-}
-
-/** Empty list body. A query that matched nothing says so and offers a way out;
- *  a genuinely empty project gets the drop hint. */
-function EmptyState({
-  searchQuery,
-  onClearSearch,
-}: {
-  searchQuery: string;
-  onClearSearch: () => void;
-}) {
-  if (searchQuery) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full px-4 gap-2">
-        <p className="text-[11px] text-neutral-500 text-center">
-          未找到与 &ldquo;{searchQuery}&rdquo; 匹配的素材
-        </p>
-        <button
-          type="button"
-          onClick={onClearSearch}
-          className="px-2.5 py-1 text-[11px] font-medium rounded-md bg-panel-input text-panel-text-3 hover:text-panel-text-1 active:scale-[0.98] transition-colors"
-        >
-          清除搜索
-        </button>
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col items-center justify-center h-full px-4 gap-2">
-      <svg
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="text-text-off"
-      >
-        <path
-          d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <polyline points="17 8 12 3 7 8" strokeLinecap="round" strokeLinejoin="round" />
-        <line x1="12" y1="3" x2="12" y2="15" strokeLinecap="round" />
-      </svg>
-      <p className="text-[10px] text-neutral-600 text-center">拖拽素材文件到这里</p>
-    </div>
-  );
-}
-
 export const AssetsTab = memo(function AssetsTab({
   projectId,
   assets,
@@ -200,6 +114,8 @@ export const AssetsTab = memo(function AssetsTab({
   onDelete,
   onRename,
   onAddAssetToTimeline,
+  onRefreshAssets,
+  onAddAdoptedAssetAtTime,
 }: AssetsTabProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -209,6 +125,11 @@ export const AssetsTab = memo(function AssetsTab({
   const [usageFilter, setUsageFilter] = useState<"all" | "used" | "unused">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"local" | "global">("local");
+  const [notice, setNotice] = useState<{ text: string; ok: boolean } | null>(null);
+  const showNotice = useCallback((text: string, ok: boolean) => {
+    setNotice({ text, ok });
+    setTimeout(() => setNotice(null), ok ? 2500 : 4500);
+  }, []);
   const [manifest, setManifest] = useState<
     Map<string, { description?: string; duration?: number; width?: number; height?: number }>
   >(new Map());
@@ -249,17 +170,59 @@ export const AssetsTab = memo(function AssetsTab({
     };
   }, [projectId, assetsKey]);
 
+  // Import/drop scope is strict: local view imports into this project,
+  // global view uploads to the global library — never cross-routed.
+  const globalAssets = useGlobalAssets(
+    projectId,
+    viewMode === "global" || (viewMode === "local" && searchQuery.trim().length > 0),
+  );
+  // Filter/view changes invalidate in-flight adopt callbacks.
+  const prevFilterRef = useRef("");
+  useEffect(() => {
+    const key = `${searchQuery}|${activeFilter}|${usageFilter}`;
+    if (prevFilterRef.current === key) return;
+    const first = prevFilterRef.current === "";
+    prevFilterRef.current = key;
+    if (first) return;
+    globalAssets.invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, activeFilter, usageFilter]);
   const handleImport = useCallback(
     async (files: FileList) => {
-      if (!onImport) return;
       setImporting(true);
       try {
-        await onImport(files);
+        if (viewMode === "global") {
+          const list = await globalAssets.upload(files);
+          if (list) showNotice(`已导入 ${list.length} 个素材到全局资产`, true);
+        } else if (onImport) {
+          await onImport(files);
+        }
+      } catch (e) {
+        showNotice(e instanceof Error ? e.message : "导入失败，请重试", false);
       } finally {
         setImporting(false);
       }
     },
-    [onImport],
+    [onImport, viewMode, globalAssets, showNotice],
+  );
+
+  const handleSaveToGlobal = useCallback(
+    async (path: string) => {
+      try {
+        const asset = await globalAssets.save(path);
+        if (asset) showNotice("已存入全局资产", true);
+      } catch (e) {
+        showNotice(e instanceof Error ? e.message : "存入全局资产失败，请重试", false);
+      }
+    },
+    [globalAssets, showNotice],
+  );
+  const savePropsFor = useCallback(
+    (path: string) =>
+      isGlobalWritablePath(path)
+        ? { onSaveToGlobal: handleSaveToGlobal }
+        : { saveToGlobalDisabledReason: "暂未支持" },
+    [handleSaveToGlobal],
   );
 
   const handleDrop = useCallback(
@@ -359,13 +322,21 @@ export const AssetsTab = memo(function AssetsTab({
           ))}
         </div>
         {/* Import */}
-        {onImport && (
+        {(onImport || viewMode === "global") && (
           <>
-            <ImportButton importing={importing} onClick={() => fileInputRef.current?.click()} />
+            <ImportButton
+              importing={importing}
+              label={viewMode === "global" ? "导入到全局资产" : "导入素材"}
+              onClick={() => fileInputRef.current?.click()}
+            />
             <input
               ref={fileInputRef}
               type="file"
-              accept="video/*,image/*,audio/*,font/*"
+              accept={
+                viewMode === "global"
+                  ? ".png,.svg,image/png,image/svg+xml"
+                  : "video/*,image/*,audio/*,font/*"
+              }
               multiple
               className="hidden"
               onChange={(e) => {
@@ -449,11 +420,52 @@ export const AssetsTab = memo(function AssetsTab({
         )}
       </div>
 
+      {notice && (
+        <div
+          role="status"
+          className={`mx-3 mb-1 px-2.5 py-1.5 rounded-md text-[11px] shrink-0 ${
+            notice.ok ? "bg-panel-accent/10 text-accent-ink" : "bg-red-500/10 text-danger-ink"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto mt-1">
         {viewMode === "global" ? (
-          <GlobalAssetsView searchQuery={searchQuery} />
+          <GlobalAssetsView
+            status={globalAssets.status}
+            assets={globalAssets.assets}
+            error={globalAssets.error}
+            searchQuery={searchQuery}
+            pending={globalAssets.pending}
+            canInsert={Boolean(onAddAdoptedAssetAtTime)}
+            onRetry={globalAssets.reload}
+            onAdopt={globalAssets.adopt}
+            onRefreshAssets={onRefreshAssets}
+            onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
+            onNotice={showNotice}
+          />
         ) : mediaAssets.length === 0 ? (
-          <EmptyState searchQuery={searchQuery} onClearSearch={() => setSearchQuery("")} />
+          <>
+            <EmptyState searchQuery={searchQuery} onClearSearch={() => setSearchQuery("")} />
+            {searchQuery.trim() && (
+              <GlobalAssetsView
+                status={globalAssets.status}
+                assets={globalAssets.assets}
+                error={globalAssets.error}
+                searchQuery={searchQuery}
+                pending={globalAssets.pending}
+                heading="全局资产匹配（点击只预览）"
+                showSource
+                canInsert={Boolean(onAddAdoptedAssetAtTime)}
+                onRetry={globalAssets.reload}
+                onAdopt={globalAssets.adopt}
+                onRefreshAssets={onRefreshAssets}
+                onAddAdoptedAssetAtTime={onAddAdoptedAssetAtTime}
+                onNotice={showNotice}
+              />
+            )}
+          </>
         ) : (
           visibleCategories.map((cat) => (
             <div key={cat} className="mb-1">
@@ -478,6 +490,7 @@ export const AssetsTab = memo(function AssetsTab({
                     onDelete={onDelete}
                     onRename={onRename}
                     onAddAssetToTimeline={onAddAssetToTimeline}
+                    {...savePropsFor(a)}
                   />
                 ))}
               {(cat === "images" || cat === "video") && (
@@ -494,6 +507,7 @@ export const AssetsTab = memo(function AssetsTab({
                       onDelete={onDelete}
                       onRename={onRename}
                       onAddAssetToTimeline={onAddAssetToTimeline}
+                      {...savePropsFor(a)}
                     />
                   ))}
                 </div>
@@ -509,6 +523,7 @@ export const AssetsTab = memo(function AssetsTab({
                     onDelete={onDelete}
                     onRename={onRename}
                     onAddAssetToTimeline={onAddAssetToTimeline}
+                    {...savePropsFor(a)}
                   />
                 ))}
             </div>
