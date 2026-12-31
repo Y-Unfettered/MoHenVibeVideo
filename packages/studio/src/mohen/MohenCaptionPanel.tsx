@@ -18,6 +18,7 @@ import {
   type MohenTextStyle,
 } from "./mohenCaptions";
 import { MohenCaptionStylePanel, type MohenTextPreset } from "./MohenCaptionStylePanel";
+import { MohenCaptionPanelLayout } from "./MohenCaptionPanelLayout";
 import "./mohen.css";
 
 type Props = {
@@ -289,45 +290,81 @@ function CaptionEditor({
     seek(cue);
   }
   return (
-    <div className="mohen-caption-panel">
-      <header className="mohen-caption-header">
-        <div>
-          <b>字幕精修</b>
-          <small>真实时间线字幕 · {path}</small>
-        </div>
-        <button onClick={() => void save()} disabled={!dirty || saving}>
-          {saving ? "保存中…" : dirty ? "保存" : "已同步"}
-        </button>
-      </header>
-      <div className="mohen-caption-tools">
-        <input
-          aria-label="搜索字幕"
-          placeholder="搜索字幕…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <button
-          title="划重点"
-          aria-pressed={mode === "highlight"}
-          onClick={() => setMode(mode === "highlight" ? "text" : "highlight")}
-        >
-          重点
-        </button>
-        <button
-          title="双语字幕"
-          aria-pressed={mode === "bilingual"}
-          onClick={() => setMode(mode === "bilingual" ? "text" : "bilingual")}
-        >
-          双语
-        </button>
-        <button
-          title="文本样式"
-          aria-pressed={mode === "style"}
-          onClick={() => setMode(mode === "style" ? "text" : "style")}
-        >
-          文本
-        </button>
-      </div>
+    <MohenCaptionPanelLayout
+      header={
+        <>
+          <header className="mohen-caption-header">
+            <div>
+              <b>字幕精修</b>
+              <small>真实时间线字幕 · {path}</small>
+            </div>
+            <button onClick={() => void save()} disabled={!dirty || saving}>
+              {saving ? "保存中…" : dirty ? "保存" : "已同步"}
+            </button>
+          </header>
+          <div className="mohen-caption-tools">
+            <input
+              aria-label="搜索字幕"
+              placeholder="搜索字幕…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <button
+              title="划重点"
+              aria-pressed={mode === "highlight"}
+              onClick={() => setMode(mode === "highlight" ? "text" : "highlight")}
+            >
+              重点
+            </button>
+            <button
+              title="双语字幕"
+              aria-pressed={mode === "bilingual"}
+              onClick={() => setMode(mode === "bilingual" ? "text" : "bilingual")}
+            >
+              双语
+            </button>
+            <button
+              title="文本样式"
+              aria-pressed={mode === "style"}
+              onClick={() => setMode(mode === "style" ? "text" : "style")}
+            >
+              文本
+            </button>
+          </div>
+        </>
+      }
+      footer={
+        !loading && cues !== null ? (
+          <footer className="mohen-caption-footer">
+            <small>Enter 断句 · 行首 Backspace 合并</small>
+            <button onClick={addCue}>＋ 字幕</button>
+            <button onClick={() => fileInput.current?.click()}>导入 SRT</button>
+            <input
+              type="file"
+              ref={fileInput}
+              hidden
+              accept=".srt"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                if (cues.length && !window.confirm("用此 SRT 替换当前字幕轨？")) return;
+                try {
+                  const rows = importSrt(await file.text());
+                  const duration = usePlayerStore.getState().duration;
+                  if (duration > 0 && rows.at(-1)!.end > duration + 0.01)
+                    throw new Error("字幕超出工程时长");
+                  adopt(rows);
+                  setSelected(rows[0]?.id ?? null);
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "导入失败");
+                }
+              }}
+            />
+          </footer>
+        ) : null
+      }
+    >
       {error && (
         <div className="mohen-caption-alert">
           {error}
@@ -504,35 +541,8 @@ function CaptionEditor({
               );
             })}
           </div>
-          <footer className="mohen-caption-footer">
-            <small>Enter 断句 · 行首 Backspace 合并</small>
-            <button onClick={addCue}>＋ 字幕</button>
-            <button onClick={() => fileInput.current?.click()}>导入 SRT</button>
-            <input
-              type="file"
-              ref={fileInput}
-              hidden
-              accept=".srt"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                if (cues.length && !window.confirm("用此 SRT 替换当前字幕轨？")) return;
-                try {
-                  const rows = importSrt(await file.text());
-                  const duration = usePlayerStore.getState().duration;
-                  if (duration > 0 && rows.at(-1)!.end > duration + 0.01)
-                    throw new Error("字幕超出工程时长");
-                  adopt(rows);
-                  setSelected(rows[0]?.id ?? null);
-                } catch (err) {
-                  setError(err instanceof Error ? err.message : "导入失败");
-                }
-              }}
-            />
-          </footer>
         </>
       )}
-    </div>
+    </MohenCaptionPanelLayout>
   );
 }
