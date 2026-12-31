@@ -10,6 +10,9 @@ export type AgentModel = {
   isDefault: boolean;
   reasoningEfforts: ReasoningEffort[];
   defaultReasoningEffort?: ReasoningEffort;
+  /** Provider discovery metadata. Absent for legacy Codex catalogs. */
+  selectable?: boolean;
+  note?: string;
 };
 export type AgentProvider = "codex" | "sensenova";
 export const validAgentProvider = (value: unknown): value is AgentProvider =>

@@ -3,9 +3,14 @@ import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { pipeline } from "node:stream/promises";
-import type { AgentModelCatalog } from "./mohenCodexModels.js";
+import { validModelId, type AgentModel, type AgentModelCatalog } from "./mohenCodexModels.js";
 
 export const SENSENOVA_MODEL = "sensenova-6.8-flash-lite";
+const documentedResponses: Record<string, string> = {
+  "sensenova-6.8-flash-lite": "SenseNova 6.8 Flash Lite",
+  "sensenova-6.9-flash": "SenseNova 6.9 Flash",
+  "deepseek-flash": "DeepSeek V4.1 Flash",
+};
 const ORIGIN = "https://token.sensenova.cn/v1";
 export const SENSENOVA_PROXY_TOKEN = "MOHEN_SENSENOVA_PROXY_TOKEN";
 const maxBody = 2_000_000;
@@ -30,9 +35,11 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
   let key: string | undefined;
   let generation = 0;
   let connection: SenseNovaConnection = absent;
+  let discovered: AgentModel[] = [];
   async function connect(value: unknown) {
     const attempt = ++generation;
     key = undefined;
+    discovered = [];
     if (!validKey(value)) {
       connection = unavailable("API Key 格式无效。");
       return connection;
@@ -57,25 +64,43 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
       }
       const result: unknown = await response.json();
       if (generation !== attempt) return connection;
-      if (
-        !validObject(result) ||
-        !Array.isArray(result.data) ||
-        !result.data.some(
-          (m) =>
-            validObject(m) &&
-            m.id === SENSENOVA_MODEL &&
-            (m.businesses === undefined ||
-              (Array.isArray(m.businesses) && m.businesses.includes("tokenplan"))),
-        )
-      ) {
-        connection = unavailable("当前账户目录未返回 SenseNova 6.8 Flash Lite，未启用发送。");
+      if (!validObject(result) || !Array.isArray(result.data)) {
+        connection = unavailable("商汤模型目录返回格式异常。");
         return connection;
       }
+      const unique = new Map<string, AgentModel>();
+      for (const raw of result.data) {
+        if (!validObject(raw) || !validModelId(raw.id) || unique.has(raw.id)) continue;
+        const id = raw.id;
+        const businesses = Array.isArray(raw.businesses)
+          ? raw.businesses.filter((v): v is string => typeof v === "string")
+          : [];
+        const tokenPlan = businesses.length === 0 || businesses.includes("tokenplan");
+        const supported = Object.hasOwn(documentedResponses, id);
+        const selectable = supported && tokenPlan;
+        unique.set(id, {
+          id,
+          label: documentedResponses[id] ?? id,
+          isDefault: selectable && id === SENSENOVA_MODEL,
+          reasoningEfforts: [],
+          selectable,
+          note: !supported
+            ? "真实目录 · 尚未验证 Responses Agent 兼容"
+            : !tokenPlan
+              ? "仅按量计费 · 不启用"
+              : id === SENSENOVA_MODEL
+                ? "免费档候选 · 以账户为准"
+                : "支持 Responses · 请核对套餐是否包含",
+        });
+      }
+      discovered = [...unique.values()];
       key = value;
-      connection = {
-        state: "ready",
-        message: "商汤模型目录已验证；将经本机 Codex 使用 6.8 Flash Lite，实际额度以账户为准。",
-      };
+      connection = discovered.some((m) => m.selectable)
+        ? {
+            state: "ready",
+            message: `商汤真实目录已验证：${discovered.length} 个模型，${discovered.filter((m) => m.selectable).length} 个支持 Responses 且可选。实际套餐额度以账户为准。`,
+          }
+        : unavailable("已读取商汤目录，但没有兼容 Responses 的订阅模型。");
       return connection;
     } catch {
       if (generation === attempt) connection = unavailable("商汤连接失败；请检查网络及密钥。");
@@ -84,39 +109,51 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
   }
   return {
     connect,
+    refresh() {
+      return key ? connect(key) : Promise.resolve(connection);
+    },
     disconnect() {
       generation++;
       key = undefined;
+      discovered = [];
       connection = absent;
       return connection;
     },
     status: () => connection,
     catalog(): AgentModelCatalog {
-      return key && connection.state === "ready"
+      return key
         ? {
             source: "sensenova",
-            models: [
-              {
-                id: SENSENOVA_MODEL,
-                label: "SenseNova 6.8 Flash Lite",
-                isDefault: true,
-                reasoningEfforts: [],
-              },
-            ],
-            message: "来自商汤已验证目录；仅启用官方免费档候选模型，账户额度未知。",
+            models: discovered.map((m) => ({ ...m, reasoningEfforts: [] })),
+            message:
+              "来自商汤实际模型目录，兼容 Responses 的订阅型号可选；目录不等于账户免费额度。",
           }
         : { source: "unavailable", models: [], message: connection.message };
     },
+    resolveModel(requested?: string): string | undefined {
+      const selected = requested || discovered.find((m) => m.isDefault)?.id;
+      return selected && discovered.some((m) => m.id === selected && m.selectable)
+        ? selected
+        : undefined;
+    },
     /** One ephemeral, loopback-only relay; the real cloud API key never enters Codex. */
-    async relay() {
-      if (!key || connection.state !== "ready") throw Error("商汤未连接。");
+    async relay(model = SENSENOVA_MODEL) {
+      if (
+        !key ||
+        connection.state !== "ready" ||
+        !discovered.some((m) => m.id === model && m.selectable)
+      )
+        throw Error("商汤模型未验证。");
       const cloudKey = key;
       const token = randomBytes(32).toString("hex");
       const controller = new AbortController();
       let calls = 0;
       let closed = false;
+      let accepted = 0;
+      let issue: string | undefined;
       const server = createServer(async (req, res) => {
         const send = (status: number, message: string) => {
+          issue = message;
           if (!res.headersSent) {
             res.writeHead(status, {
               "content-type": "application/json",
@@ -152,29 +189,81 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
             parts.push(part);
           }
           const body: unknown = JSON.parse(Buffer.concat(parts).toString("utf8"));
-          if (
-            !validObject(body) ||
-            body.model !== SENSENOVA_MODEL ||
-            body.previous_response_id ||
-            body.background === true ||
-            (body.tools !== undefined &&
-              (!Array.isArray(body.tools) ||
-                body.tools.some((tool) => !validObject(tool) || tool.type !== "function")))
-          ) {
-            send(400, "商汤仅支持已验证模型、无状态 Responses 和本机 function 工具。");
+          if (!validObject(body)) {
+            send(400, "商汤请求格式错误。");
             return;
+          }
+          if (body.model !== model) {
+            send(400, "商汤请求模型与本轮已选模型不一致。");
+            return;
+          }
+          if (body.previous_response_id || body.background === true) {
+            send(400, "商汤 Responses 不支持服务端历史续写或后台任务；请新建一轮。");
+            return;
+          }
+          // SenseNova supports only function tools. Codex may advertise additional
+          // built-in/custom tools that cannot be called by this provider. Remove
+          // only their declarations, never execute or translate their arguments.
+          let tools: Record<string, unknown>[] | undefined;
+          if (body.tools !== undefined) {
+            if (!Array.isArray(body.tools)) {
+              send(400, "商汤工具声明格式错误。");
+              return;
+            }
+            tools = body.tools.filter(
+              (tool): tool is Record<string, unknown> =>
+                validObject(tool) && tool.type === "function",
+            );
+            const choice = body.tool_choice;
+            if (
+              validObject(choice) &&
+              (choice.type !== "function" || !tools.some((t) => t.name === choice.name))
+            ) {
+              send(400, "当前任务强制选择了商汤不支持的工具。");
+              return;
+            }
+            if (choice === "required" && tools.length === 0) {
+              send(400, "当前任务没有商汤可调用的 function 工具。");
+              return;
+            }
+          }
+          const forwarded: Record<string, unknown> = {
+            ...body,
+            store: false,
+            ...(tools ? { tools } : {}),
+          };
+          // The service does not support encrypted reasoning-state storage;
+          // strip this request-only include field, never expose reasoning text.
+          delete forwarded.previous_response_id;
+          delete forwarded.background;
+          if (Array.isArray(forwarded.include)) {
+            const include = forwarded.include.filter((v) => v !== "reasoning.encrypted_content");
+            if (include.length) forwarded.include = include;
+            else delete forwarded.include;
           }
           const upstream = await fetcher(ORIGIN + "/responses", {
             method: "POST",
             redirect: "error",
             headers: { Authorization: "Bearer " + cloudKey, "content-type": "application/json" },
-            body: JSON.stringify({ ...body, store: false }),
+            body: JSON.stringify(forwarded),
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]),
           });
           if (!upstream.ok || !upstream.body) {
-            send(upstream.status || 503, "商汤请求未成功，请检查账户权限、免费额度或频率。");
+            const status = upstream.status || 503;
+            const explanation =
+              status === 401 || status === 403
+                ? "密钥/模型权限被拒绝"
+                : status === 429
+                  ? "额度或请求频率受限"
+                  : status === 400
+                    ? "模型或 Responses 参数不兼容"
+                    : status === 404
+                      ? "模型或接口不存在"
+                      : "服务暂不可用";
+            send(status, `商汤 HTTP ${status}：${explanation}。`);
             return;
           }
+          accepted++;
           res.writeHead(upstream.status, {
             "content-type": upstream.headers.get("content-type") || "application/json",
             "cache-control": "no-store",
@@ -198,6 +287,13 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch) {
       }
       return {
         token,
+        diagnostic: () =>
+          issue ??
+          (accepted
+            ? "商汤已返回响应，但本机 Codex 未正常完成协议处理。"
+            : calls
+              ? "商汤请求未完成，请检查网络。"
+              : "本机 Codex 尚未向商汤代理发起请求，请检查 CLI 启动/沙盒配置。"),
         baseUrl: "http://127.0.0.1:" + address.port + "/v1",
         close() {
           if (closed) return;

@@ -26,7 +26,6 @@ import {
 import {
   createSenseNovaProvider,
   senseNovaCodexConfig,
-  SENSENOVA_MODEL,
   SENSENOVA_PROXY_TOKEN,
 } from "./mohenSenseNova.js";
 
@@ -180,6 +179,7 @@ export interface MohenCodexAgent {
   models(provider?: AgentProvider): Promise<AgentModelCatalog>;
   providers(): Promise<Array<AgentStatus & { id: AgentProvider; label: string }>>;
   connectSenseNova(key: unknown): Promise<AgentStatus>;
+  refreshSenseNova(): Promise<AgentStatus>;
   disconnectSenseNova(): AgentStatus;
   list(project: ResolvedProject, chatId: string): AgentRun[];
   start(
@@ -391,9 +391,8 @@ export function createMohenCodexAgent({
   async function models(provider: AgentProvider = "codex"): Promise<AgentModelCatalog> {
     if (provider === "sensenova") {
       const result = await senseStatus();
-      return result.state === "ready"
-        ? senseNova.catalog()
-        : unavailableModelCatalog(result.message);
+      const catalog = senseNova.catalog();
+      return catalog.source === "sensenova" ? catalog : unavailableModelCatalog(result.message);
     }
     return codexModels();
   }
@@ -525,11 +524,9 @@ export function createMohenCodexAgent({
     if (!validAgentProvider(provider)) throw new AgentFailure(400, "Agent provider 无效。");
     if (
       provider === "sensenova" &&
-      (request.cloudConsent !== true ||
-        (request.model && request.model !== SENSENOVA_MODEL) ||
-        request.reasoningEffort !== undefined)
+      (request.cloudConsent !== true || request.reasoningEffort !== undefined)
     )
-      throw new AgentFailure(400, "商汤仅允许已验证免费档候选模型；每次发送须确认云端处理。");
+      throw new AgentFailure(400, "商汤每次发送须确认云端处理，思考程度暂使用模型默认。");
     if (!enabled) throw new AgentFailure(503, "请先启用本机 Codex Agent。");
     if (registeredCoreHosted) throw new AgentFailure(503, registeredCoreMessage);
     if (
@@ -586,6 +583,10 @@ export function createMohenCodexAgent({
     try {
       const ready = await status(provider);
       if (ready.state !== "ready") throw new AgentFailure(503, ready.message);
+      const senseModel =
+        provider === "sensenova" ? senseNova.resolveModel(request.model) : undefined;
+      if (provider === "sensenova" && !senseModel)
+        throw new AgentFailure(400, "请选择商汤真实目录中支持 Responses 的订阅模型。");
       const launch = locate();
       if (!launch || scopeFor(project).key !== scope.key)
         throw new AgentFailure(409, "项目或 Codex 已变化，请重试。");
@@ -625,8 +626,10 @@ export function createMohenCodexAgent({
       const session = provider === "sensenova" ? undefined : previous?.sessionId;
       let providerArgs: string[] = [];
       let env: NodeJS.ProcessEnv | undefined;
-      if (provider === "sensenova") {
-        const relay = await senseNova.relay();
+      let senseDiagnostic: (() => string) | undefined;
+      if (provider === "sensenova" && senseModel) {
+        const relay = await senseNova.relay(senseModel);
+        senseDiagnostic = relay.diagnostic;
         entry.closeRelay = relay.close;
         providerArgs = senseNovaCodexConfig(relay.baseUrl);
         env = senseEnv(relay.token);
@@ -640,7 +643,7 @@ export function createMohenCodexAgent({
           ...codexArgs(
             session,
             scope.dir,
-            provider === "sensenova" ? { model: SENSENOVA_MODEL } : request,
+            provider === "sensenova" && senseModel ? { model: senseModel } : request,
             providerArgs,
           ),
         ],
@@ -681,11 +684,11 @@ export function createMohenCodexAgent({
             : run.state === "cancelled"
               ? "已停止"
               : "执行失败";
-        if (run.state === "failed")
-          run.error ??=
-            provider === "sensenova"
-              ? "商汤执行失败，请检查账户额度、网络与本机 Codex 版本。"
-              : neutralError(stderr);
+        if (run.state === "failed") {
+          if (provider === "sensenova" && !fatalSandbox)
+            run.error = senseDiagnostic?.() ?? "商汤执行启动失败。";
+          else run.error ??= neutralError(stderr);
+        }
         run.finishedAt = new Date().toISOString();
         interruptOpenTrace(run);
         try {
@@ -755,7 +758,7 @@ export function createMohenCodexAgent({
             failed = true;
             run.error =
               provider === "sensenova"
-                ? "商汤请求失败，请检查账户额度、网络及模型。"
+                ? (senseDiagnostic?.() ?? "商汤执行启动失败。")
                 : neutralError(String(event.error?.message ?? event.message ?? ""));
           }
           if (
@@ -793,6 +796,9 @@ export function createMohenCodexAgent({
     models,
     providers,
     connectSenseNova,
+    refreshSenseNova() {
+      return senseNova.refresh();
+    },
     disconnectSenseNova() {
       const result = senseNova.disconnect();
       for (const item of active.values()) if (item.run.provider === "sensenova") kill(item);
