@@ -11,8 +11,11 @@ export type AgentModel = {
   reasoningEfforts: ReasoningEffort[];
   defaultReasoningEffort?: ReasoningEffort;
 };
+export type AgentProvider = "codex" | "sensenova";
+export const validAgentProvider = (value: unknown): value is AgentProvider =>
+  value === "codex" || value === "sensenova";
 export type AgentModelCatalog = {
-  source: "codex" | "unavailable";
+  source: AgentProvider | "unavailable";
   models: AgentModel[];
   message?: string;
 };
