@@ -10,6 +10,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buttonSizes, buttonVariants } from "./ui";
 import { isTypingTarget } from "@hyperframes/core/typing-target";
 import { shouldIgnorePlaybackShortcutTarget } from "../player/lib/playbackShortcuts";
+import { useDockLayoutStore } from "./dock/dockLayoutStore";
+import { PANEL_IDS, type PanelId } from "./dock/panelRegistry";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -20,6 +22,8 @@ const editHistory = {
   redoLabel: undefined as string | undefined,
 };
 const renderQueue = { isRendering: false, ffmpegMissing: false };
+const layout = { rightCollapsed: false, setRightCollapsed: vi.fn(), setRightPanelTab: vi.fn() };
+const waitForPendingDomEditSaves = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("../contexts/StudioContext", () => ({
   useStudioShellContext: () => ({
@@ -28,15 +32,12 @@ vi.mock("../contexts/StudioContext", () => ({
     handleUndo: vi.fn(),
     handleRedo: vi.fn(),
     renderQueue,
+    waitForPendingDomEditSaves,
   }),
 }));
 
 vi.mock("../contexts/PanelLayoutContext", () => ({
-  usePanelLayoutContext: () => ({
-    rightCollapsed: false,
-    setRightCollapsed: vi.fn(),
-    setRightPanelTab: vi.fn(),
-  }),
+  usePanelLayoutContext: () => layout,
 }));
 
 vi.mock("../utils/studioTelemetry", () => ({ trackStudioEvent: vi.fn() }));
@@ -54,10 +55,16 @@ beforeEach(() => {
   editHistory.undoLabel = undefined;
   editHistory.redoLabel = undefined;
   renderQueue.isRendering = false;
+  renderQueue.ffmpegMissing = false;
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
   delete document.documentElement.dataset.theme;
+  useDockLayoutStore.getState().detach();
+  useDockLayoutStore
+    .getState()
+    .sync({ openPanels: new Set(PANEL_IDS), visiblePanels: new Set(PANEL_IDS), activePanel: null });
   if (!mounted) return;
   const { root, host } = mounted;
   mounted = null;
@@ -66,9 +73,18 @@ afterEach(() => {
 });
 
 function mount(
-  props: { inspectorButtonActive?: boolean; themeToggle?: boolean } = {},
+  props: {
+    inspectorButtonActive?: boolean;
+    themeToggle?: boolean;
+    mohenHost?: boolean;
+    capturing?: boolean;
+    onExport?: () => void;
+    handleCaptureFrameClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+    refreshCaptureFrameTime?: () => void;
+  } = {},
 ): HTMLElement {
   const host = document.createElement("div");
+  if (props.mohenHost) host.className = "mohen-edit-shell";
   document.body.append(host);
   const root = createRoot(host);
   mounted = { root, host };
@@ -76,8 +92,10 @@ function mount(
     <StudioHeader
       captureFrameHref="blob:frame"
       captureFrameFilename="frame.png"
-      handleCaptureFrameClick={vi.fn()}
-      refreshCaptureFrameTime={vi.fn()}
+      handleCaptureFrameClick={props.handleCaptureFrameClick ?? vi.fn()}
+      refreshCaptureFrameTime={props.refreshCaptureFrameTime ?? vi.fn()}
+      capturing={props.capturing}
+      onExport={props.onExport}
       inspectorButtonActive={props.inspectorButtonActive ?? false}
       inspectorPanelActive={false}
     />
@@ -212,4 +230,152 @@ it("renders the MoHen Studio project button with a slash divider and workbench l
   expect(logo.querySelector("span")?.textContent).toBe("/");
   expect(logo.querySelector("small")?.textContent).toBe("工作台");
   expect(logo.textContent).toBe("demo/工作台");
+});
+
+function byButtonText(root: ParentNode, text: string) {
+  const button = [...root.querySelectorAll<HTMLButtonElement>("button")].find(
+    (candidate) => candidate.textContent?.trim() === text,
+  );
+  if (!button) throw new Error("button not rendered: " + text);
+  return button;
+}
+function attachDock(visible: PanelId[] = [...PANEL_IDS]) {
+  const controller = {
+    open: vi.fn(),
+    activate: vi.fn(),
+    setTitle: vi.fn(),
+    close: vi.fn(),
+    setGroupVisible: vi.fn(),
+    reset: vi.fn(),
+  };
+  useDockLayoutStore.getState().attach(controller);
+  useDockLayoutStore.getState().sync({
+    openPanels: new Set(PANEL_IDS),
+    visiblePanels: new Set(visible),
+    activePanel: "preview",
+  });
+  return controller;
+}
+async function openSettings(host: HTMLElement) {
+  await act(async () => query(host, 'button[aria-label="工作台设置"]').click());
+  return query(document.body, "[data-mohen-v121-header-settings]");
+}
+it("shows a single MoHen settings trigger instead of stand-alone duplicated native panel controls", () => {
+  const host = mount({ mohenHost: true, themeToggle: true });
+  expect(host.querySelector("[data-mohen-v121-header]")).not.toBeNull();
+  expect(host.querySelector('button[aria-label="工作台设置"]')).not.toBeNull();
+  expect(
+    host.querySelector(
+      '[aria-label="收起左栏"], [aria-label="展开左栏"], [aria-label="Inspector"]',
+    ),
+  ).toBeNull();
+  expect(host.querySelector("[data-mohen-dock-control]")).toBeNull();
+  expect(host.querySelector('[aria-label="Capture current frame"]')).toBeNull();
+  expect(host.querySelector('[aria-label^="Switch to"]')).toBeNull();
+  expect(host.querySelector(".mohen-record-controls input[type=checkbox]")).not.toBeNull();
+  expect(host.querySelector(".mohen-record-controls")?.textContent).toContain("录屏");
+  expect(host.querySelector('[data-testid="header-export"]')).not.toBeNull();
+});
+it("reuses the native 14-panel menu and layout reset from MoHen settings", async () => {
+  const controller = attachDock(PANEL_IDS.filter((id) => id !== "mohenChat" && id !== "design"));
+  const host = mount({ mohenHost: true });
+  const settings = await openSettings(host);
+  await act(async () => byButtonText(settings, "窗口布局").click());
+  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')];
+  expect(items).toHaveLength(14);
+  const chat = items.find((item) => item.textContent?.includes("AI 对话"))!;
+  const design = items.find((item) => item.textContent?.includes("属性"))!;
+  expect(chat.getAttribute("aria-checked")).toBe("false");
+  expect(design.getAttribute("aria-checked")).toBe("false");
+  await act(async () => chat.click());
+  expect(controller.activate).toHaveBeenCalledWith("mohenChat");
+  // Reopen the real Window menu if its normal activation closed that layer.
+  if (!document.querySelector('[role="menuitemcheckbox"]')) {
+    const panel =
+      document.querySelector<HTMLElement>("[data-mohen-v121-header-settings]") ??
+      (await openSettings(host));
+    await act(async () => byButtonText(panel, "窗口布局").click());
+  }
+  const reset = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
+    item.textContent?.includes("恢复默认布局"),
+  )!;
+  expect(reset).not.toBeNull();
+  await act(async () => reset.click());
+  expect(controller.reset).toHaveBeenCalledTimes(1);
+});
+it("preserves the actual PNG link, refresh and handler inside settings", async () => {
+  const capture = vi.fn((event: React.MouseEvent<HTMLAnchorElement>) => event.preventDefault());
+  const refresh = vi.fn();
+  const host = mount({
+    mohenHost: true,
+    handleCaptureFrameClick: capture,
+    refreshCaptureFrameTime: refresh,
+    themeToggle: true,
+  });
+  const settings = await openSettings(host);
+  const anchor = query(settings, '[aria-label="Capture current frame"]');
+  expect(anchor.tagName).toBe("A");
+  expect(anchor.getAttribute("download")).toBe("frame.png");
+  expect(anchor.getAttribute("href")).toBe("blob:frame");
+  expect(settings.querySelector('[aria-label^="Switch to"]')).not.toBeNull();
+  await act(async () => {
+    anchor.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    anchor.click();
+  });
+  expect(refresh).toHaveBeenCalled();
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect(settings.querySelector("[data-mohen-v121-history-status]")?.textContent).toContain(
+    "尚未接入",
+  );
+});
+it.each([
+  { rendering: false, missing: false, label: "导出视频" },
+  { rendering: true, missing: false, label: "渲染中…" },
+  { rendering: false, missing: true, label: "导出 · FFmpeg 缺失" },
+])(
+  "MoHen export remains a real panel entry (rendering=$rendering missing=$missing)",
+  ({ rendering, missing, label }) => {
+    renderQueue.isRendering = rendering;
+    renderQueue.ffmpegMissing = missing;
+    const onExport = vi.fn();
+    const host = mount({ mohenHost: true, onExport });
+    const button = query(host, '[data-testid="header-export"]') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toContain(label);
+    act(() => button.click());
+    expect(layout.setRightPanelTab).toHaveBeenCalledWith("renders");
+    expect(layout.setRightCollapsed).not.toHaveBeenCalled();
+    expect(onExport).not.toHaveBeenCalled();
+  },
+);
+it("keeps the native embedded export-start semantics and prevents duplicate in-progress rendering", () => {
+  const onExport = vi.fn();
+  const host = mount({ onExport });
+  act(() => query(host, '[data-testid="header-export"]').click());
+  expect(onExport).toHaveBeenCalledTimes(1);
+  expect(layout.setRightPanelTab).toHaveBeenCalledWith("renders");
+  expect(layout.setRightCollapsed).toHaveBeenCalledWith(false);
+  act(() => mounted?.root.unmount());
+  mounted?.host.remove();
+  mounted = null;
+  renderQueue.isRendering = true;
+  const busy = query(mount({ onExport }), '[data-testid="header-export"]') as HTMLButtonElement;
+  expect(busy.disabled).toBe(true);
+  act(() => busy.click());
+  expect(onExport).toHaveBeenCalledTimes(1);
+});
+it("retains the MoHen native asset Ctrl+K shortcut even while secondary controls are tucked away", async () => {
+  const controller = attachDock();
+  const host = mount({ mohenHost: true });
+  const search = document.createElement("input");
+  search.setAttribute("aria-label", "Search assets");
+  host.appendChild(search);
+  const event = new KeyboardEvent("keydown", { ctrlKey: true, key: "k", cancelable: true });
+  await act(async () => {
+    window.dispatchEvent(event);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+  expect(event.defaultPrevented).toBe(true);
+  expect(controller.activate).toHaveBeenCalledWith("assets");
+  expect(document.activeElement).toBe(search);
 });
