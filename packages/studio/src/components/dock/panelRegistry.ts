@@ -44,7 +44,7 @@ export const PANEL_DEFINITIONS = {
     keepMounted: true,
   },
   compositions: {
-    title: "项目",
+    title: "合成",
     zone: "left",
     reopen: { near: "preview", direction: "left" },
   },
