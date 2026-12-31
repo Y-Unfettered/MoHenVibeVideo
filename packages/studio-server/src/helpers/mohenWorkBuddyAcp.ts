@@ -433,10 +433,7 @@ function hasUserInfo(value: unknown): boolean {
   const meta = isObject(value._meta) ? value._meta : {};
   const candidates = [value, value.userinfo, meta["codebuddy.ai/userinfo"], meta.userinfo];
   return candidates.some(
-    (c) =>
-      isObject(c) &&
-      ((typeof c.userId === "string" && c.userId.trim().length > 0) ||
-        (typeof c.userName === "string" && c.userName.trim().length > 0)),
+    (c) => isObject(c) && typeof c.userId === "string" && c.userId.trim().length > 0,
   );
 }
 
@@ -447,7 +444,7 @@ function hasUserInfo(value: unknown): boolean {
  * NOT prove authentication: unauthenticated agents may do both. Ready
  * requires an explicit signal in the isolated profile:
  *  1. ACP `auth/status` when advertised via agentCapabilities.auth.status
- *     (read-only; state authenticated/not_required), or
+ *     (read-only; state authenticated), or
  *  2. CodeBuddy's public `_codebuddy.ai/getUserInfo` extension returning
  *     user info. The returned identity is checked for presence only and is
  *     never stored, logged or surfaced.
@@ -463,8 +460,7 @@ export async function verifyWorkBuddyAuth(
     try {
       const result = await client.request("auth/status", {}, timeoutMs);
       const state = isObject(result) && typeof result.state === "string" ? result.state : "";
-      if (state === "authenticated" || state === "not_required")
-        return { state: "authenticated", source: "auth/status" };
+      if (state === "authenticated") return { state: "authenticated", source: "auth/status" };
       if (state === "unauthenticated") return { state: "unauthenticated", source: "auth/status" };
       return { state: "unproven", source: "none" };
     } catch (error) {

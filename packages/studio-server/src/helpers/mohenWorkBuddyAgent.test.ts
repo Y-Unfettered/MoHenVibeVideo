@@ -54,13 +54,14 @@ rl.on("line",(line)=>{
  if(msg.method==="initialize"){
    if(mode==="hang")return;
    const caps={loadSession:true};
-   if(!["unauthenticated-models","userinfo"].includes(mode))caps.auth={status:{}};
+   if(!["unauthenticated-models","userinfo","display-name-only"].includes(mode))caps.auth={status:{}};
    send({jsonrpc:"2.0",id:msg.id,result:{protocolVersion:1,agentCapabilities:caps,authMethods:[{id:mode==="login"?"external":"browser",name:"Browser"}]}});return;
  }
  if(msg.method==="auth/status"){
-   send({jsonrpc:"2.0",id:msg.id,result:{state:mode==="auth"?"unauthenticated":"authenticated",accounts:[{label:"Fixture",active:true}]}});return;
+   send({jsonrpc:"2.0",id:msg.id,result:{state:mode==="auth"?"unauthenticated":mode==="optional-auth"?"not_required":"authenticated",accounts:[{label:"Fixture",active:true}]}});return;
  }
  if(msg.method==="_codebuddy.ai/getUserInfo"){
+   if(mode==="display-name-only"){send({jsonrpc:"2.0",id:msg.id,result:{userName:"Guest"}});return;}
    if(mode==="userinfo")send({jsonrpc:"2.0",id:msg.id,result:{_meta:{"codebuddy.ai/userinfo":{userId:"fixture-user",userName:"Fixture"}}}});
    else send({jsonrpc:"2.0",id:msg.id,result:{}});
    return;
@@ -258,6 +259,15 @@ describe("WorkBuddy ACP adapter", () => {
     expect(f.calls()).not.toContain("authenticate");
   });
 
+  it.each(["optional-auth", "display-name-only"])(
+    "does not infer an account from %s",
+    async (mode) => {
+      const f = fixture(mode);
+      const probe = await probeWorkBuddy(f);
+      expect(probe.status.state).toBe("signed-out");
+      expect(JSON.stringify(probe)).not.toContain("Guest");
+    },
+  );
   it("accepts getUserInfo user info as no-inference auth proof without surfacing identity", async () => {
     const f = fixture("userinfo");
     const probe = await probeWorkBuddy(f);
