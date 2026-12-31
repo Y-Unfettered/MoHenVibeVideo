@@ -2,7 +2,7 @@ import { Hono, type Context, type Next } from "hono";
 import { routePath } from "hono/route";
 import { markForAnotherSite } from "@hyperframes/core/compiler/html-document";
 import type { StudioApiAdapter, StudioRefusal, StudioRefusalWhy } from "./types.js";
-import { registerProjectRoutes } from "./routes/projects.js";
+import { registerProjectRoutes, registerProjectRevealRoute } from "./routes/projects.js";
 import { registerFileRoutes } from "./routes/files.js";
 import {
   PREVIEW_CAPTURE_PARAM,
@@ -255,6 +255,7 @@ export function createStudioApi(adapter: StudioApiAdapter, options: StudioApiOpt
   api.use("/projects/:id/lint", refuseForAnotherSite("lint"));
   api.use("/assets/global", refuseForAnotherSite("global assets"));
   api.use("/assets/global/*", refuseForAnotherSite("global assets"));
+  api.use("/mohen/navigation", refuseForAnotherSite("project navigation"));
   // This API is unauthenticated and simple cross-origin POSTs need no
   // preflight, so the guard rejects writes the shared predicate refuses.
   api.use(async function rejectCrossOriginWrites(c, next) {
@@ -296,6 +297,7 @@ export function createStudioApi(adapter: StudioApiAdapter, options: StudioApiOpt
     await next();
     if (isProjectRootMissing(c.error)) replaceWithProjectDirMissing(c, hostHeaders);
   });
+  registerProjectRevealRoute(api, adapter);
   api.use("/projects/:id/*", async function answerProjectDirMissingForVanishedFolder(c, next) {
     const hostHeaders = new Headers(c.res.headers);
     const dirBeforeRoute = await Promise.resolve()

@@ -34,6 +34,11 @@ import type { BundleOptions } from "@hyperframes/core/compiler";
 import { createRetryingModuleLoader, ensureProducerDist } from "./vite.producer";
 import { createStudioDevRenderBodyScripts } from "./vite.studioMotion";
 import { generateThumbnail, findSystemChrome } from "./vite.browser";
+import {
+  createProjectNavigationStore,
+  launchProjectFolder,
+  revealListedProject,
+} from "../studio-server/src/helpers/mohenProjectNavigation";
 
 function isPathWithin(parentDir: string, childPath: string): boolean {
   const childRelativePath = relative(resolve(parentDir), resolve(childPath));
@@ -118,10 +123,12 @@ export function createViteAdapter(
     historyRoot = DEFAULT_HISTORY_ROOT,
     openHistory = openProjectHistory,
     onResolveProject,
+    revealFolder = launchProjectFolder,
   }: {
     historyRoot?: string;
     openHistory?: typeof openProjectHistory;
     onResolveProject?: (project: ResolvedProject) => void;
+    revealFolder?: (dir: string) => Promise<void>;
   } = {},
 ) {
   const histories = historyCache((projectDir) =>
@@ -183,51 +190,56 @@ export function createViteAdapter(
     return _producerModuleLoader();
   };
 
+  // fallow-ignore-next-line complexity
+  function listLocalProjects() {
+    if (!existsSync(dataDir)) return [];
+    const sessionsDir = resolve(dataDir, "../sessions");
+    const sessionMap = new Map<string, { sessionId: string; title: string }>();
+    if (existsSync(sessionsDir)) {
+      for (const file of readdirSync(sessionsDir).filter((f) => f.endsWith(".json"))) {
+        try {
+          const raw = JSON.parse(readFileSync(join(sessionsDir, file), "utf-8"));
+          if (raw.projectId) {
+            sessionMap.set(raw.projectId, {
+              sessionId: file.replace(".json", ""),
+              title: raw.title || "Untitled",
+            });
+          }
+        } catch {
+          /* skip corrupt */
+        }
+      }
+    }
+    return readdirSync(dataDir, { withFileTypes: true })
+      .filter(
+        (d) =>
+          isServableProjectId(d.name) &&
+          (d.isDirectory() || d.isSymbolicLink()) &&
+          (existsSync(join(dataDir, d.name, "index.html")) ||
+            existsSync(join(dataDir, d.name, `${d.name}.html`))),
+      )
+      .map((d) => {
+        const session = sessionMap.get(d.name);
+        return {
+          id: d.name,
+          dir: join(dataDir, d.name),
+          title: session?.title ?? d.name,
+          sessionId: session?.sessionId,
+        } satisfies ResolvedProject;
+      })
+      .sort((a, b) => (a.title ?? "").localeCompare(b.title ?? ""));
+  }
+
   return {
     // The CLI resolves --proxy/--no-proxy against hyperframes.json before it
     // launches Vite. Direct `bun run dev` keeps the historical default-on
     // behavior when the child environment is absent.
     autoProxy: resolveViteAutoProxy(process.env.HYPERFRAMES_AUTO_PROXY),
 
-    // fallow-ignore-next-line complexity
-    listProjects() {
-      if (!existsSync(dataDir)) return [];
-      const sessionsDir = resolve(dataDir, "../sessions");
-      const sessionMap = new Map<string, { sessionId: string; title: string }>();
-      if (existsSync(sessionsDir)) {
-        for (const file of readdirSync(sessionsDir).filter((f) => f.endsWith(".json"))) {
-          try {
-            const raw = JSON.parse(readFileSync(join(sessionsDir, file), "utf-8"));
-            if (raw.projectId) {
-              sessionMap.set(raw.projectId, {
-                sessionId: file.replace(".json", ""),
-                title: raw.title || "Untitled",
-              });
-            }
-          } catch {
-            /* skip corrupt */
-          }
-        }
-      }
-      return readdirSync(dataDir, { withFileTypes: true })
-        .filter(
-          (d) =>
-            isServableProjectId(d.name) &&
-            (d.isDirectory() || d.isSymbolicLink()) &&
-            (existsSync(join(dataDir, d.name, "index.html")) ||
-              existsSync(join(dataDir, d.name, `${d.name}.html`))),
-        )
-        .map((d) => {
-          const session = sessionMap.get(d.name);
-          return {
-            id: d.name,
-            dir: join(dataDir, d.name),
-            title: session?.title ?? d.name,
-            sessionId: session?.sessionId,
-          } satisfies ResolvedProject;
-        })
-        .sort((a, b) => (a.title ?? "").localeCompare(b.title ?? ""));
-    },
+    listProjects: listLocalProjects,
+    projectNavigation: createProjectNavigationStore(dataDir, listLocalProjects),
+    revealProject: (id: string) =>
+      revealListedProject(dataDir, listLocalProjects(), id, revealFolder),
 
     createProject(name: string, format: "landscape" | "portrait") {
       // Defence in depth: even programmatic callers must use a safe single folder name.
