@@ -638,7 +638,7 @@ export function MohenAgentComposer(props: Props) {
                     <small>
                       {senseMessage ||
                         senseStatus?.message ||
-                        "尚未验证 API Key。请使用 Token Plan 免费套餐 API Key。密钥仅保存在本次工作台进程，不写入项目或浏览器存储。"}
+                        "尚未验证 API Key。请使用 Token Plan 免费套餐 API Key。支持系统加密时密钥仅保存在本机 Windows 用户目录，否则仅存于本次进程；不会写入项目或浏览器存储。"}
                     </small>
                   </div>
                   <form

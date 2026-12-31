@@ -10,6 +10,7 @@ import {
 import type { AgentTraceEntry, AgentTraceKind, AgentTraceState } from "@hyperframes/studio-server";
 import { runningAgentRun, type AgentRun } from "./mohenAgentClient";
 import "./mohen-agent-trace.css";
+import { MohenAgentMarkdown } from "./MohenAgentMarkdown";
 
 const stepLabel: Record<AgentTraceState, string> = {
   running: "执行中",
@@ -227,9 +228,11 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
             )}
             {chunks.map((chunk) =>
               chunk.kind === "message" ? (
-                <p className="mh-agent-trace-narrative" key={chunk.entry.id}>
-                  {chunk.entry.text}
-                </p>
+                <MohenAgentMarkdown
+                  className="mh-agent-trace-narrative"
+                  text={chunk.entry.text ?? ""}
+                  key={chunk.entry.id}
+                />
               ) : (
                 <TraceBatch steps={chunk.steps} key={chunk.steps[0].id} />
               ),
@@ -237,14 +240,14 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
           </div>
         </details>
       )}
-      {finalText && <p className="mh-agent-final-reply">{finalText}</p>}
+      {finalText && <MohenAgentMarkdown className="mh-agent-final-reply" text={finalText} />}
       {(!!run.traceOmitted ||
         entries.some(
           (entry) => entry.kind === "message" && entry.text?.endsWith("（本条显示已截断）"),
         )) && (
         <details className="mh-agent-trace-full-reply">
           <summary>公开回复（已保存）</summary>
-          <p>{run.output}</p>
+          <MohenAgentMarkdown text={run.output} />
         </details>
       )}
       {running && (

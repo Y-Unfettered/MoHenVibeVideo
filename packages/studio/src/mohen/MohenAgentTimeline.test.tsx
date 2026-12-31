@@ -140,6 +140,8 @@ describe("MoHen Agent activity timeline", () => {
   it("preserves legacy reply without invented execution history", () => {
     act(() => root.render(<MohenAgentTimeline run={{ ...run, trace: undefined }} />));
     expect(host.querySelector(".mh-agent-trace-root")).toBeNull();
-    expect(host.querySelector(".mh-agent-final-reply")?.textContent).toBe(run.output);
+    expect([...host.querySelectorAll(".mh-agent-final-reply p")].map((p) => p.textContent)).toEqual(
+      run.output.split("\n\n"),
+    );
   });
 });
