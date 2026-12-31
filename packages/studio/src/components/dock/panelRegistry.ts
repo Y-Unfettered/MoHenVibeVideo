@@ -111,3 +111,11 @@ export function panelsInZone(
 ): PanelId[] {
   return available.filter((id) => panelZone(id, available) === zone);
 }
+
+/** MoHen retains these tools, but does not promote them to daily panel menus. */
+export function isProfessionalPanel(id: PanelId) {
+  return id === "compositions" || id === "code" || id === "catalog";
+}
+export function isMohenHost(available: readonly PanelId[]) {
+  return !nativeHost(available);
+}

@@ -10,7 +10,8 @@ import { ownsDockPlainKeys } from "./dockAccessibility";
 import { shouldIgnorePlaybackShortcutTarget } from "../../player/lib/playbackShortcuts";
 import { parseDockLayout } from "./dockLayoutSchema";
 import { useDockLayoutStore } from "./dockLayoutStore";
-import { PANEL_IDS } from "./panelRegistry";
+import { PANEL_IDS, isProfessionalPanel } from "./panelRegistry";
+import { CompactHeaderContent } from "./compactHeader";
 import { readStudioUiPreferences } from "../../utils/studioUiPreferences";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -76,6 +77,11 @@ function mount(
         {(options.panels ?? PANEL_IDS).map((id) => (
           <Dock.Panel key={id} id={id} title={titles[id]}>
             <div data-testid={`content-${id}`}>{id}</div>
+            {(id === "preview" || id === "timeline") && (
+              <CompactHeaderContent id={id}>
+                <button data-testid={`toolbar-${id}`}>{id} tool</button>
+              </CompactHeaderContent>
+            )}
           </Dock.Panel>
         ))}
       </Dock.Root>,
@@ -110,7 +116,7 @@ afterEach(() => {
 // group and [design|layers|renders|variables] into another; dockview shows
 // only the active tab's content per group. `slideshow` is never part of the
 // default build — StudioRightPanels opens it itself when the file is one.
-const DEFAULT_OPEN = PANEL_IDS.filter((id) => id !== "slideshow");
+const DEFAULT_OPEN = PANEL_IDS.filter((id) => id !== "slideshow" && !isProfessionalPanel(id));
 const DEFAULT_VISIBLE = ["preview", "timeline", "mohenChat", "assets"];
 
 describe("Dock on React 19", () => {
@@ -128,6 +134,73 @@ describe("Dock on React 19", () => {
     expect(host.querySelector('[data-testid="content-mohenCaptions"]')).not.toBeNull();
     expect(useDockLayoutStore.getState().visiblePanels).toEqual(new Set(DEFAULT_VISIBLE));
     expect(useDockLayoutStore.getState().openPanels).toEqual(new Set(DEFAULT_OPEN));
+  });
+
+  it("portals each singleton's real toolbar into its own native group header, including inactive groups", async () => {
+    const host = mount("p1");
+    for (const id of ["preview", "timeline"]) {
+      expect(host.querySelectorAll(`[data-testid="toolbar-${id}"]`)).toHaveLength(1);
+      const toolbar = host.querySelector(`[data-testid="toolbar-${id}"]`)!;
+      expect(toolbar.closest(`[data-compact-header-slot="${id}"]`)).not.toBeNull();
+      expect(toolbar.closest(".dv-tabs-and-actions-container")).not.toBeNull();
+    }
+    await act(async () => {
+      const preview = dockApi!.getPanel("preview")!;
+      const timeline = dockApi!.getPanel("timeline")!;
+      timeline.api.moveTo({ group: preview.group, position: "center" });
+      preview.api.setActive();
+    });
+    expect(host.querySelector('[data-compact-header-slot="preview"]')).toBeNull();
+    expect(
+      host
+        .querySelector('[data-testid="toolbar-preview"]')
+        ?.closest('[data-mohen-panel="preview"]'),
+    ).not.toBeNull();
+  });
+
+  it("hides professional tools from default tabs and menus but can reveal them explicitly", async () => {
+    const host = mount("p1");
+    expect(host.querySelector('[data-tab-panel-id="code"]')).toBeNull();
+    const menu = [...host.querySelectorAll("button")].find((b) => b.textContent === "Window");
+    await act(async () => menu?.click());
+    const checkedItems = () => [...document.querySelectorAll('[role="menuitemcheckbox"]')];
+    expect(checkedItems().map((el) => el.textContent)).not.toContain("代码");
+    const reveal = [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+      el.textContent?.includes("显示专业工具"),
+    ) as HTMLElement;
+    await act(async () => reveal.click());
+    const code = checkedItems().find((el) => el.textContent === "代码") as HTMLElement;
+    expect(code?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => code.click());
+    expect(useDockLayoutStore.getState().visiblePanels.has("code")).toBe(true);
+    expect(host.querySelector('[data-testid="content-code"]')).not.toBeNull();
+  });
+
+  it("migrates only the old default professional pane group and remembers user reopening", async () => {
+    mount("p1");
+    for (const id of ["compositions", "code", "catalog"] as const)
+      await act(async () => useDockLayoutStore.getState().activatePanel(id));
+    await act(async () => useDockLayoutStore.getState().activatePanel("mohenChat"));
+    act(() => vi.advanceTimersByTime(1000));
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+    // Simulate a layout saved by V12.1, before the compact-default migration.
+    const key = "hf-studio-ui-preferences:p1";
+    const old = JSON.parse(localStorage.getItem(key)!);
+    delete old.compactPanelDefaults;
+    localStorage.setItem(key, JSON.stringify(old));
+    mount("p1");
+    for (const id of ["compositions", "code", "catalog"] as const)
+      expect(useDockLayoutStore.getState().openPanels.has(id)).toBe(false);
+    expect(readStudioUiPreferences(undefined, "p1").compactPanelDefaults).toBe(true);
+    await act(async () => useDockLayoutStore.getState().activatePanel("code"));
+    act(() => vi.advanceTimersByTime(1000));
+    act(() => root?.unmount());
+    root = null;
+    document.body.innerHTML = "";
+    mount("p1");
+    expect(useDockLayoutStore.getState().visiblePanels.has("code")).toBe(true);
   });
 
   it("persists a layout change per project and reads it back through the schema", () => {
@@ -171,6 +244,7 @@ describe("Dock on React 19", () => {
 
   it("reopens a closed panel as a tab of its zone's group, not a new group", () => {
     mount("p1");
+    act(() => useDockLayoutStore.getState().activatePanel("compositions"));
     act(() => useDockLayoutStore.getState().closePanel("compositions"));
     act(() => useDockLayoutStore.getState().togglePanel("compositions"));
     expect(persistedGroupOf("compositions")).toContain('"mohenChat"');

@@ -204,29 +204,136 @@
   }
 }
 
-/* Reclaim vertical track space in MoHen's single timeline group. Keep the
- * actual Dockview tab, drag target, focus and panel actions; a group with
- * any other tab retains the standard strip to preserve mixed docking. */
-.mohen-edit-shell .hf-dock
-  .dv-groupview:has([data-tab-panel-id="timeline"]):not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"]))) {
-  --dv-tabs-and-actions-container-height: 31px;
-}
-
-.mohen-edit-shell .hf-dock
-  .dv-groupview:has([data-tab-panel-id="timeline"]):not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"])))
-  .dv-tabs-and-actions-container {
-  height: 31px;
+/* MoHen solo panels retain the native draggable tab and group actions;
+ * their real toolbar is portalled into the same strip, not copied. */
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container {
   align-items: center;
+  padding: 0 4px;
 }
-
-.mohen-edit-shell .hf-dock
-  .dv-groupview:has([data-tab-panel-id="timeline"]):not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"])))
-  :is(.dv-scrollable, .dv-tab) {
-  height: 30px;
-}
-
-.mohen-edit-shell .hf-dock
-  .dv-groupview:has([data-tab-panel-id="timeline"]):not(:has([data-tab-panel-id]:not([data-tab-panel-id="timeline"])))
-  .dv-right-actions-container {
+.mohen-edit-shell .hf-dock .dv-right-actions-container {
   align-self: center;
+}
+.hf-dock-strip-row, .hf-dock-strip-actions {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  min-width: 0;
+}
+.hf-dock-strip-actions {
+  flex: 0 0 auto;
+  margin: 0;
+  gap: 1px;
+}
+.hf-dock-strip-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  width: 26px;
+}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container:has([data-compact-header-slot]) {
+  position: relative;
+  z-index: 5;
+  overflow: visible;
+  height: 36px;
+}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container:has([data-compact-header-slot]) .dv-scrollable {
+  flex: 0 0 auto;
+  height: 34px;
+}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container:has([data-compact-header-slot]) .dv-tab {
+  height: 34px;
+}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container:has([data-compact-header-slot]) .dv-void-container {
+  flex: 0 0 2px;
+}
+.mohen-edit-shell .hf-dock .dv-tabs-and-actions-container:has([data-compact-header-slot]) .dv-right-actions-container {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hf-dock-strip-row[data-compact-panel] {
+  flex: 1 1 auto;
+  width: 100%;
+}
+.hf-compact-header-slot {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hf-dock-strip-row[data-compact-panel] .hf-dock-strip-actions {
+  opacity: 1;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="preview"] .mh-preview-meta {
+  height: 34px;
+  padding: 0 4px;
+  background: transparent;
+  border-width: 0;
+  gap: 5px;
+  z-index: auto;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="preview"] .mh-preview-composition-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="preview"] .mh-preview-meta > b {
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="preview"] .mh-preview-fps {
+  white-space: nowrap;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="timeline"] {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="timeline"] [data-mohen-timeline-toolbar],
+.mohen-edit-shell .hf-dock [data-compact-header-slot="timeline"] [data-mohen-timeline-toolbar] > div {
+  height: 34px;
+  padding: 0;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="timeline"] [data-mohen-timeline-toolbar] > div {
+  min-width: max-content;
+  border-width: 0;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="timeline"] [data-mohen-timeline-toolbar] > div > div > div {
+  padding-inline: 3px;
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="timeline"] input[type="range"] {
+  width: clamp(28px, 5vw, 96px);
+}
+.mohen-edit-shell .hf-dock [data-compact-header-slot="preview"] .mh-preview-meta > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 250px) {
+  .mohen-edit-shell .hf-dock [data-compact-header-slot="preview"] .mh-preview-composition-name,
+  .mohen-edit-shell .hf-dock [data-compact-header-slot="preview"] .mh-preview-fps {
+    display: none;
+  }
+}
+.mohen-edit-shell [data-studio-timeline] [data-timeline-range-hint] {
+  display: none;
+}
+.mohen-edit-shell .mh-timeline-status {
+  flex: 0 0 22px;
+  min-width: 0;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-text-3);
+  font-size: 10px;
+  white-space: nowrap;
+  box-shadow: 0 -1px var(--color-border);
+}
+.mohen-edit-shell .mh-timeline-status > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mohen-edit-shell .mh-timeline-status-dot {
+  color: var(--color-accent-ink);
+  font-size: 7px;
 }
