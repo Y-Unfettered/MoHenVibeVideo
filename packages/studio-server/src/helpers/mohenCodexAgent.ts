@@ -10,6 +10,7 @@ import type { ResolvedProject } from "../types.js";
 import {
   recordAgentTrace,
   recordAcpMessage,
+  recordWorkBuddyToolTrace,
   interruptOpenTrace,
   validAgentTrace,
   type AgentTraceLog,
@@ -50,10 +51,7 @@ import { createSenseNovaProvider } from "./mohenSenseNova.js";
 import { defaultSenseNovaVault } from "./mohenSenseNovaVault.js";
 import { ProjectToolError } from "./mohenProjectTools.js";
 import { createWorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
-import {
-  startWorkBuddyStructuredRun,
-  WORKBUDDY_RUN_TIMEOUT_MS,
-} from "./mohenWorkBuddyStructured.js";
+import { startWorkBuddyStructuredRun } from "./mohenWorkBuddyStructured.js";
 
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
@@ -826,6 +824,7 @@ export function createMohenCodexAgent({
           }, 250);
           persistTimer.unref();
         };
+        let workBuddyTraceSequence = 0;
         const delegate = createWorkBuddyDelegate({
           projectDir: scope.dir,
           skillPath,
@@ -869,23 +868,15 @@ export function createMohenCodexAgent({
             return decision?.decision === "allow_once" && !controller.signal.aborted;
           },
           activity(label, phase, summary) {
-            const now = Date.now();
             run.activity = label;
-            const trace = run.trace;
-            const previous = trace?.at(-1);
-            if (phase !== "started" && previous?.label === label && previous.state === "running") {
-              previous.state = phase;
-              previous.endedAt = now;
-              if (summary) previous.text = summary;
-            } else
-              trace?.push({
-                id: "wb-delegate-" + trace.length,
-                kind: "tool",
-                state: phase === "started" ? "running" : phase,
-                label,
-                startedAt: now,
-                ...(phase === "started" ? {} : { endedAt: now }),
-              });
+            if (phase === "started") workBuddyTraceSequence++;
+            recordWorkBuddyToolTrace(
+              run,
+              "wb-delegate-" + workBuddyTraceSequence,
+              label,
+              phase,
+              summary,
+            );
             schedulePersist();
           },
         });
@@ -921,11 +912,6 @@ export function createMohenCodexAgent({
           controller.abort();
           handle.cancel();
         };
-        const deadline = setTimeout(() => {
-          run.error = "本轮 MoHen WorkBuddy 任务超过 40 分钟，已要求停止（非账号额度限制）。";
-          kill(entry);
-        }, WORKBUDDY_RUN_TIMEOUT_MS);
-        deadline.unref();
         void handle.done
           .then(async () => {
             run.state = entry.cancel ? "cancelled" : "completed";
@@ -950,7 +936,6 @@ export function createMohenCodexAgent({
           .finally(async () => {
             controller.abort();
             delegate.close();
-            clearTimeout(deadline);
             if (persistTimer) clearTimeout(persistTimer);
             run.finishedAt = new Date().toISOString();
             interruptOpenTrace(run);

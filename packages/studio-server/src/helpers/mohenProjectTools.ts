@@ -80,6 +80,8 @@ export type NativeProjectOptions = {
   outputDir: string;
   projectId: string;
   authorizeMutation?: () => Promise<boolean>;
+  /** Long WorkBuddy jobs may stage more than twelve shot files; bound by real draft memory size instead. */
+  largeDraft?: boolean;
 };
 const source = /\.(?:html|css|js|mjs|srt|vtt)$/i;
 const asset = /\.(?:mp4|webm|mov|png|jpg|jpeg|svg|webp|wav|mp3|m4a|woff2?)$/i;
@@ -320,8 +322,15 @@ export function createProjectTools(
   function stageSource(path: string, content: string, existingOnly = false) {
     checkedContent(content);
     if (native) safeSourceForNative(content);
-    if (pending.size >= 12 && !pending.has(path))
+    if (native?.largeDraft) {
+      let sourceBytes = Buffer.byteLength(content);
+      for (const [other, text] of pending)
+        if (other !== path) sourceBytes += Buffer.byteLength(text);
+      if (sourceBytes > 64_000_000)
+        throw new ProjectToolError("当前暂存源码超过 64 MB，请拆分大型工程文件。");
+    } else if (pending.size >= 12 && !pending.has(path)) {
       throw new ProjectToolError("本轮修改的文件达到上限，请分段创作。");
+    }
     if (!snapshots.has(path)) {
       if (existingOnly) throw failure();
       // A new file may be created only in a real existing folder, never via an arbitrary path.

@@ -61,6 +61,19 @@ describe("WorkBuddy delegated HyperFrames project tools", () => {
     expect(await f.call("list_project", {}, "late")).toMatchObject({ status: "error" });
   });
 
+  it("stages and commits more than twelve shot files in one long project", async () => {
+    const f = fixture();
+    for (let i = 0; i < 24; i++) {
+      const result = await f.call(
+        "write_source",
+        { path: "shot-" + i + ".html", content: "<div>shot " + i + "</div>" },
+        "shot-" + i,
+      );
+      expect(result.status).toBe("success");
+    }
+    f.bridge.commit();
+    expect(readFileSync(join(f.root, "shot-23.html"), "utf8")).toBe("<div>shot 23</div>");
+  });
   it("reports actual native validation failure in the visible trace", async () => {
     const f = fixture(true, 1);
     const result = await f.call("run_hyperframes", { command: "lint", times: "" });

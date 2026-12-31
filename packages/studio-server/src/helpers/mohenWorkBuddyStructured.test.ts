@@ -7,7 +7,6 @@ import {
   confirmWorkBuddyOption,
   parseWorkBuddyInstruction,
   startWorkBuddyStructuredRun,
-  WORKBUDDY_MAX_MODEL_ROUNDS,
 } from "./mohenWorkBuddyStructured.js";
 import { WorkBuddyFailure, supportsWorkBuddyStructuredMode } from "./mohenWorkBuddyRuntime.js";
 
@@ -49,7 +48,7 @@ if(${rogue}){send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,u
 const scripted=${JSON.stringify(sequence ?? null)};
 const response=scripted?(scripted[n-1]??{final:"已完成"}):n===1?{actions:[{tool:"read_project",args:{path:"index.html"}}]}:n===2?{actions:[{tool:"edit_source",args:{path:"index.html",before:"before",after:"after"}}]}:{final:"已完成"};
 if(!scripted&&n===2&&!m.params.prompt[0].text.includes("before"))process.exit(9);
-if(scripted&&n===${WORKBUDDY_MAX_MODEL_ROUNDS}&&!m.params.prompt[0].text.includes("仅允许返回 final"))process.exit(11);
+
 
 send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:JSON.stringify(response)}}}});
 reply(m,{stopReason:"end_turn"});
@@ -163,7 +162,7 @@ describe("WorkBuddy model-only structured instructions", () => {
     const activity: string[] = [];
     await expect(runScript(f, activity)).resolves.toMatchObject({ stopReason: "end_turn" });
     expect(readFileSync(f.file, "utf8")).toBe("<h1>third</h1>");
-    expect(activity.some((s) => s.includes("第 13/32 次往返") && s.includes("12 项已执行"))).toBe(
+    expect(activity.some((s) => s.includes("第 13 次往返") && s.includes("12 项已执行"))).toBe(
       true,
     );
   });
@@ -196,20 +195,51 @@ describe("WorkBuddy model-only structured instructions", () => {
     await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
     expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
   });
-  it("reserves a dedicated final-only prompt and never executes actions beyond the budget", async () => {
-    // Distinct valid edits allow the fixture to reach the actual model budget.
+  it("continues with over 100 model rounds and tool calls until real final, beyond the old 10, 32, 72 and 80 caps", async () => {
     const rounds = [
       read,
-      ...Array.from({ length: WORKBUDDY_MAX_MODEL_ROUNDS - 2 }, (_, i) =>
+      ...Array.from({ length: 105 }, (_, i) =>
         edit(i ? "value" + (i - 1) + "!" : "before", "value" + i + "!"),
       ),
     ];
     const good = fixture(false, [...rounds, { final: "完成" }]);
-    await expect(runScript(good)).resolves.toMatchObject({ stopReason: "end_turn" });
-    expect(readFileSync(good.file, "utf8")).toBe("<h1>value29!</h1>");
-    const bad = fixture(false, [...rounds, edit("value29!", "beyond")]);
-    await expect(runScript(bad)).rejects.toThrow("不是 WorkBuddy 账号额度限制");
-    expect(readFileSync(bad.file, "utf8")).toBe("<h1>before</h1>");
+    const activity: string[] = [];
+    await expect(runScript(good, activity)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(good.file, "utf8")).toBe("<h1>value104!</h1>");
+    expect(activity.some((s) => s.includes("第 107 次往返") && s.includes("106 项已执行"))).toBe(
+      true,
+    );
+  });
+  it("can stop a long productive run manually without committing staged source", async () => {
+    const f = fixture(false, [
+      read,
+      ...Array.from({ length: 110 }, (_, i) =>
+        edit(i ? "value" + (i - 1) + "!" : "before", "value" + i + "!"),
+      ),
+    ]);
+    const h = startWorkBuddyStructuredRun({
+      ...f,
+      verifiedFixture: true,
+      prompt: "long task",
+      settings: { model: "hy4.1-flash" },
+      callbacks: {
+        onSession() {},
+        onActivity: (s) => {
+          if (s.includes("第 101 次往返")) h.cancel();
+        },
+        onText() {},
+      },
+    });
+    await expect(h.done).rejects.toMatchObject({ kind: "cancelled" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it("stops consecutive failing batches even when arguments change", async () => {
+    const f = fixture(false, [
+      step("read_project", { path: "missing1.html" }),
+      step("read_project", { path: "missing2.html" }),
+      step("read_project", { path: "missing3.html" }),
+    ]);
+    await expect(runScript(f)).rejects.toThrow("连续三批工程工具全部失败");
   });
   it("confirms a model immediately when the new session initially has no catalogue", async () => {
     const requests: unknown[] = [];

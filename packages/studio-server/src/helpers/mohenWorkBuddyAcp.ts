@@ -351,6 +351,24 @@ export class AcpClient {
       return;
     }
     if (
+      this.access.structuredText &&
+      this.prompt &&
+      message.method === "session/update" &&
+      isObject(message.params) &&
+      message.params.sessionId === this.prompt.session &&
+      isObject(message.params.update) &&
+      ["agent_message_chunk", "agent_thought_chunk"].includes(
+        String(message.params.update.sessionUpdate),
+      ) &&
+      isObject(message.params.update.content) &&
+      typeof message.params.update.content.text === "string" &&
+      message.params.update.content.text.length
+    ) {
+      // This is an inactivity timer, not a task-duration limit. Thought
+      // notifications refresh transport liveness only and are never surfaced.
+      this.pending.get(this.prompt.id)?.timer?.refresh();
+    }
+    if (
       this.prompt ||
       ((this.access.discovery || this.access.structuredText) && message.method === "session/update")
     )
@@ -469,14 +487,25 @@ export class AcpClient {
     if (method === "authenticate" && !this.access.interactiveLogin)
       return Promise.reject(new WorkBuddyFailure("permission", "仅用户主动登录时允许认证。"));
     const id = this.nextId++;
-    if (method === "session/prompt" && isObject(params) && typeof params.sessionId === "string")
+    if (method === "session/prompt" && isObject(params) && typeof params.sessionId === "string") {
       this.prompt = { id, session: params.sessionId };
+      // Retain a per-response flood guard without imposing a cumulative
+      // byte/round budget on an otherwise productive structured task.
+      if (this.access.structuredText) this.totalBytes = 0;
+    }
     return new Promise((resolve, reject) => {
       const timer =
         timeoutMs > 0
           ? setTimeout(() => {
               this.pending.delete(id);
-              reject(new WorkBuddyFailure("timeout", "WorkBuddy ACP 请求超时。"));
+              reject(
+                new WorkBuddyFailure(
+                  "timeout",
+                  this.access.structuredText && method === "session/prompt"
+                    ? "WorkBuddy 单次请求长时间无响应，已停止。不是任务总时长或账号额度限制。"
+                    : "WorkBuddy ACP 请求超时。",
+                ),
+              );
               this.kill();
             }, timeoutMs)
           : undefined;

@@ -397,3 +397,24 @@ export function recordAcpMessage(log: AgentTraceLog, text: string, now = Date.no
     text: cleaned.length > 12_000 ? cleaned.slice(0, 12_000) + "\n（本条显示已截断）" : cleaned,
   });
 }
+
+/** Bounded, redacted record of MoHen-owned WorkBuddy tools. Log retention
+ * limits cannot stop an otherwise productive long-running project. */
+export function recordWorkBuddyToolTrace(
+  log: AgentTraceLog,
+  id: string,
+  label: string,
+  phase: "started" | "finished" | "failed",
+  summary?: string,
+  now = Date.now(),
+): boolean {
+  return appendTrace(log, {
+    id,
+    kind: "tool",
+    label: safeDetail(label, 160) || "WorkBuddy 工具",
+    state: phase === "started" ? "running" : phase,
+    startedAt: now,
+    ...(phase !== "started" ? { endedAt: now } : {}),
+    ...(summary ? { text: safeDetail(summary, 180) } : {}),
+  });
+}

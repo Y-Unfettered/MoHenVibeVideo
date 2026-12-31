@@ -30,7 +30,7 @@ export function createWorkBuddyDelegate({
   authorize: (name: string, args: Record<string, unknown>) => Promise<boolean>;
   activity?: (label: string, state: "started" | "finished" | "failed", summary?: string) => void;
 }) {
-  const tools = createProjectTools(projectDir, skillPath, verify, native);
+  const tools = createProjectTools(projectDir, skillPath, verify, { ...native, largeDraft: true });
   const definitions = tools.toolSpecs.map((tool) => ({
     id: "mohen_" + tool.name,
     name: "mohen_" + tool.name,
@@ -67,7 +67,6 @@ export function createWorkBuddyDelegate({
         !raw.toolCallId ||
         raw.toolCallId.length > 256 ||
         seen.has(raw.toolCallId) ||
-        seen.size >= 80 ||
         typeof raw.toolId !== "string" ||
         !isObject(raw.input)
       )
