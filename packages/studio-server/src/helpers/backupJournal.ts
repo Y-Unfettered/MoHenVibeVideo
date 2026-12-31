@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { join, relative } from "node:path";
@@ -38,12 +38,21 @@ export function snapshotBeforeWrite(
 ): BackupJournalResult {
   if (!isSafePath(projectDir, absPath)) return { backupPath: null };
 
+  let readingSource = true;
   try {
     const content = readFileSync(absPath);
+    readingSource = false;
 
     const relativePath = relative(projectDir, absPath);
     const backupDir = join(projectDir, ".hyperframes", "backup");
     if (!isLinkFreeWithinProject(projectDir, backupDir)) return { backupPath: null };
+    // Windows may report ENOENT below a regular file. Do not confuse a
+    // malformed journal directory with a missing source (a new file).
+    for (const dir of [join(projectDir, ".hyperframes"), backupDir]) {
+      const entry = lstatSync(dir, { throwIfNoEntry: false });
+      if (entry && !entry.isDirectory())
+        throw Object.assign(new Error("ENOTDIR: invalid backup directory"), { code: "ENOTDIR" });
+    }
     mkdirWithinProject(projectDir, backupDir);
 
     const pathKey = Buffer.from(relativePath, "utf-8").toString("base64url");
@@ -60,6 +69,7 @@ export function snapshotBeforeWrite(
   } catch (error) {
     if (isProjectRootMissing(error)) throw error;
     if (
+      readingSource &&
       error &&
       typeof error === "object" &&
       "code" in error &&

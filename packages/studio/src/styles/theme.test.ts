@@ -12,7 +12,7 @@ import { Gear, IconContext } from "@phosphor-icons/react";
 import { compile } from "tailwindcss";
 import { afterEach, describe, expect, it } from "vitest";
 import { readIconTokens } from "./iconTokens";
-import { loadStylesheet, STYLES_DIR, TAILWIND_DIR } from "./styleSources";
+import { listSourceFiles, loadStylesheet, STYLES_DIR, TAILWIND_DIR } from "./styleSources";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -148,6 +148,21 @@ describe("studio theme", () => {
       expect(upstream.has(name), `${name} is not a Tailwind default`).toBe(true);
       expect(`${name}: ${value.trim()}`).toBe(`${name}: ${upstream.get(name)}`);
     }
+  });
+
+  it("defines every retained MoHen swatch exactly once and resolves every production reference", () => {
+    const definitions = [...themeSource.matchAll(/(--mohen-palette-[a-z0-9-]+):\s*([^;]+);/g)];
+    const names = new Set(definitions.map(([, name]) => name!));
+    expect(definitions.length).toBeGreaterThan(0);
+    expect(names.size).toBe(definitions.length);
+    const refs = new Set<string>();
+    for (const [, content] of listSourceFiles(
+      (file) => /\.(css|tsx?)$/.test(file) && !/\.test\./.test(file),
+    )) {
+      for (const [, name] of content.matchAll(/var\((--mohen-palette-[a-z0-9-]+)/g))
+        refs.add(name!);
+    }
+    expect([...refs].filter((name) => !names.has(name))).toEqual([]);
   });
 
   it("maps every neutral step onto a Graphite role, so the stock scale follows the theme", () => {

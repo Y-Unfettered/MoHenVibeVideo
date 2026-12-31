@@ -13,7 +13,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  color: #aab2bc;
+  color: var(--mohen-palette-neutral-203);
   border: 0;
   background: transparent;
   height: 28px;
@@ -26,8 +26,8 @@
 }
 .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > button:hover,
 .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > button[aria-expanded="true"] {
-  color: #f0f1f3;
-  background: #343941;
+  color: var(--mohen-palette-neutral-226);
+  background: var(--mohen-palette-neutral-068);
 }
 .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar .mh-agent-upload {
   width: 28px;
@@ -47,10 +47,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-  color: #e4e8ec;
+  color: var(--mohen-palette-blue-107);
 }
 .mh-agent-model-trigger > small {
-  color: #a6aeb8;
+  color: var(--mohen-palette-neutral-196);
   white-space: nowrap;
   font-size: 10px;
 }
@@ -63,28 +63,28 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #797f87;
+  background: var(--mohen-palette-neutral-139);
   vertical-align: middle;
 }
 .mh-agent-dot[data-ready="true"] {
-  background: #80c8aa;
-  box-shadow: 0 0 0 2px #80c8aa20;
+  background: var(--mohen-palette-green-018);
+  box-shadow: 0 0 0 2px var(--mohen-palette-overlay-007);
 }
 .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > .mh-agent-send {
   width: 30px;
   height: 30px;
-  background: #edac7c;
-  color: #30231a;
+  background: var(--mohen-palette-accent);
+  color: var(--mohen-palette-warm-009);
   padding: 0;
   flex: none;
 }
 .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > .mh-agent-send:hover {
-  background: #f8bc91;
-  color: #30231a;
+  background: var(--mohen-palette-accent-hover);
+  color: var(--mohen-palette-warm-009);
 }
 .mohen-edit-shell .mohen-native-chat .mh-agent-toolbar > .mh-agent-send:disabled {
-  background: #676b70;
-  color: #1d2023;
+  background: var(--mohen-palette-neutral-128);
+  color: var(--mohen-palette-neutral-011);
   opacity: 0.7;
 }
 .mh-agent-spin {
@@ -97,14 +97,14 @@
 }
 .mh-agent-popover,
 .mh-agent-dialog {
-  color: #e5e7eb;
+  color: var(--mohen-palette-blue-106);
   font:
     13px/1.5 system-ui,
     sans-serif;
-  background: #1a1d21;
-  border: 1px solid #42474e;
+  background: var(--mohen-palette-neutral-008);
+  border: 1px solid var(--mohen-palette-neutral-101);
   border-radius: 13px;
-  box-shadow: 0 12px 35px #0009;
+  box-shadow: 0 12px 35px var(--mohen-palette-overlay-027);
   box-sizing: border-box;
 }
 .mh-agent-popover {
@@ -122,7 +122,7 @@
   gap: 6px;
   border: 0;
   background: transparent;
-  color: #c1c7cf;
+  color: var(--mohen-palette-blue-086);
   font: inherit;
   cursor: pointer;
   border-radius: 7px;
@@ -132,13 +132,13 @@
 .mh-agent-dialog button:hover,
 .mh-agent-popover button[data-active="true"],
 .mh-agent-dialog button[data-active="true"] {
-  background: #30353b;
-  color: #f5f6f8;
+  background: var(--mohen-palette-neutral-055);
+  color: var(--mohen-palette-blue-118);
 }
 .mh-agent-popover button:focus-visible,
 .mh-agent-dialog button:focus-visible,
 .mh-agent-dialog input:focus-visible {
-  outline: 2px solid #e8a879;
+  outline: 2px solid var(--mohen-palette-warm-069);
   outline-offset: 1px;
 }
 .mh-agent-popover button:disabled,
@@ -175,27 +175,27 @@
 }
 .mh-agent-option strong {
   font-weight: 600;
-  color: #e9ecf0;
+  color: var(--mohen-palette-blue-112);
   overflow-wrap: anywhere;
 }
 .mh-agent-option small,
 .mh-agent-setting-row small {
   display: block;
-  color: #929ba7;
+  color: var(--mohen-palette-neutral-177);
   font-size: 11px;
   line-height: 1.5;
   margin-top: 3px;
 }
 .mh-agent-option > svg {
   flex: none;
-  color: #e8a879;
+  color: var(--mohen-palette-warm-069);
 }
 .mh-agent-pop-note {
-  border-top: 1px solid #30343b;
+  border-top: 1px solid var(--mohen-palette-neutral-056);
   margin: 6px 0 0;
   padding: 8px 5px 1px;
   font-size: 10px;
-  color: #8d97a2;
+  color: var(--mohen-palette-neutral-172);
 }
 .mh-agent-effort-label,
 .mh-agent-effort-range,
@@ -207,11 +207,11 @@
 }
 .mh-agent-effort-label {
   font-size: 12px;
-  color: #adb5be;
+  color: var(--mohen-palette-neutral-206);
   margin: 9px 2px;
 }
 .mh-agent-effort-label strong {
-  color: #eee;
+  color: var(--mohen-palette-neutral-224);
 }
 .mh-agent-efforts {
   display: grid;
@@ -219,7 +219,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: 999px;
-  background: #2b3036;
+  background: var(--mohen-palette-neutral-043);
 }
 .mh-agent-efforts button {
   font-size: 11px;
@@ -227,17 +227,17 @@
   padding: 7px 0;
 }
 .mh-agent-efforts button[data-active="true"] {
-  color: #211914;
-  background: #edac7c;
+  color: var(--mohen-palette-warm-001);
+  background: var(--mohen-palette-accent);
   font-weight: 700;
 }
 .mh-agent-effort-range {
   font-size: 10px;
-  color: #7f8995;
+  color: var(--mohen-palette-neutral-146);
   padding: 5px 3px 8px;
 }
 .mh-agent-pop-footer {
-  border-top: 1px solid #30343b;
+  border-top: 1px solid var(--mohen-palette-neutral-056);
   margin-top: 2px;
   padding-top: 5px;
 }
@@ -250,7 +250,7 @@
   gap: 8px;
 }
 .mh-agent-picker-grid aside {
-  border-right: 1px solid #343940;
+  border-right: 1px solid var(--mohen-palette-neutral-067);
   padding-right: 5px;
   display: flex;
   flex-direction: column;
@@ -263,7 +263,7 @@
 }
 .mh-agent-picker-grid aside small {
   font-size: 9px;
-  color: #87919b;
+  color: var(--mohen-palette-neutral-154);
 }
 .mh-agent-dialog {
   position: fixed;
@@ -275,7 +275,7 @@
   overflow: auto;
 }
 .mh-agent-dialog::backdrop {
-  background: #07080ab3;
+  background: var(--mohen-palette-overlay-029);
   backdrop-filter: blur(2px);
 }
 .mh-agent-dialog-content {
@@ -293,7 +293,7 @@
   gap: 24px;
 }
 .mh-agent-settings-layout nav {
-  border-right: 1px solid #31363b;
+  border-right: 1px solid var(--mohen-palette-neutral-059);
   padding: 0 14px 0 0;
 }
 .mh-agent-settings-layout nav button {
@@ -303,7 +303,7 @@
   white-space: nowrap;
 }
 .mh-agent-settings-layout nav small {
-  color: #828b96;
+  color: var(--mohen-palette-neutral-148);
   font-size: 11px;
   display: block;
   margin: 27px 8px 7px;
@@ -315,17 +315,17 @@
 }
 .mh-agent-dialog p {
   font-size: 12px;
-  color: #a0a9b3;
+  color: var(--mohen-palette-neutral-191);
   margin: 0 0 16px;
 }
 .mh-agent-dialog h3 {
   font-size: 12px;
   margin: 20px 0 8px;
-  color: #bfc5cc;
+  color: var(--mohen-palette-neutral-210);
 }
 .mh-agent-settings-card {
-  border: 1px solid #363b42;
-  background: #202429;
+  border: 1px solid var(--mohen-palette-neutral-071);
+  background: var(--mohen-palette-surface);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -338,7 +338,7 @@
 }
 .mh-agent-setting-row + .mh-agent-setting-row,
 .mh-agent-settings-card .mh-agent-option + .mh-agent-option {
-  border-top: 1px solid #363b42;
+  border-top: 1px solid var(--mohen-palette-neutral-071);
 }
 .mh-agent-setting-row > div {
   min-width: 0;
@@ -347,18 +347,18 @@
 .mh-agent-setting-row button {
   flex: none;
   font-size: 11px;
-  color: #aeb7c1;
+  color: var(--mohen-palette-blue-082);
   white-space: nowrap;
 }
 .mh-agent-setting-row button,
 .mh-agent-model-form button {
-  border: 1px solid #464b53;
-  background: #2c3137;
+  border: 1px solid var(--mohen-palette-neutral-113);
+  background: var(--mohen-palette-neutral-046);
 }
 .mh-agent-setting-row code {
   font-size: 11px;
   overflow-wrap: anywhere;
-  color: #e6ad87;
+  color: var(--mohen-palette-warm-077);
 }
 .mh-agent-model-form {
   display: flex;
@@ -369,9 +369,9 @@
   flex: 1;
   min-width: 0;
   padding: 7px;
-  background: #171a1e;
-  border: 1px solid #454b53;
-  color: #e5e7eb;
+  background: var(--mohen-palette-blue-011);
+  border: 1px solid var(--mohen-palette-neutral-112);
+  color: var(--mohen-palette-blue-106);
   border-radius: 7px;
   font: inherit;
   font-size: 12px;
@@ -385,8 +385,8 @@
   gap: 8px;
 }
 .mh-agent-dialog .mh-agent-accent {
-  background: #edac7c;
-  color: #2b211c;
+  background: var(--mohen-palette-accent);
+  color: var(--mohen-palette-on-accent);
   font-weight: 700;
 }
 @media (max-width: 540px) {
@@ -396,7 +396,7 @@
   }
   .mh-agent-settings-layout nav {
     border-right: 0;
-    border-bottom: 1px solid #31363b;
+    border-bottom: 1px solid var(--mohen-palette-neutral-059);
     padding-bottom: 6px;
     display: flex;
     flex-wrap: wrap;
@@ -414,7 +414,7 @@
 }
 .mh-agent-catalog-note {
   font-size: 10px;
-  color: #89939e;
+  color: var(--mohen-palette-neutral-164);
   line-height: 1.5;
   padding: 5px 6px;
 }
@@ -453,15 +453,15 @@
 
 .mh-agent-approval-option > svg:first-child {
   flex-shrink: 0;
-  opacity: .85;
+  opacity: 0.85;
 }
 .mh-agent-approval-option > div {
   flex: 1;
 }
 .mh-agent-full-access:disabled {
   cursor: not-allowed;
-  opacity: .63;
+  opacity: 0.63;
 }
 .mh-agent-full-access strong {
-  color: #dc8b7b;
+  color: var(--mohen-palette-red-009);
 }

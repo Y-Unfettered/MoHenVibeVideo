@@ -10,6 +10,7 @@ import {
 } from "./policy.mjs";
 import { startOwnedServer } from "./server-process.mjs";
 import { createWorkbenchRecording, RECORDING_CHANNELS } from "./workbench-recording.mjs";
+import { textContextMenuTemplate } from "./text-context-menu.mjs";
 import { createRecordingDownloads } from "./recording-downloads.mjs";
 
 const bun = process.env.MOHEN_DESKTOP_BUN;
@@ -180,6 +181,12 @@ async function launch() {
     },
   });
   secureWebContents(mainWindow.webContents);
+  mainWindow.webContents.on("context-menu", (_event, params) => {
+    const window = mainWindow;
+    if (!window || window.isDestroyed()) return;
+    const template = textContextMenuTemplate(window.webContents, params);
+    if (template) Menu.buildFromTemplate(template).popup({ window, frame: params.frame });
+  });
   workbenchRecording.attach(mainWindow.webContents);
   mainWindow.once("ready-to-show", () => {
     if (!quitting && mainWindow && !mainWindow.isDestroyed()) mainWindow.show();

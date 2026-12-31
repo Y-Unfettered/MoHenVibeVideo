@@ -8,7 +8,7 @@ import { compressToWoff2, fontToDataUri } from "./fontCompression.js";
 
 const GEIST_TTF = fileURLToPath(
   new URL(
-    "../../../../docs/public/catalog/items/frost-sequence-camera-orbit/assets/fonts/Geist-Regular.ttf",
+    "../../../../registry/blocks/frost-sequence-camera-orbit/assets/fonts/Geist-Regular.ttf",
     import.meta.url,
   ),
 );

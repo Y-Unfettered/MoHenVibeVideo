@@ -11,6 +11,7 @@ import {
 test("native title bar overlay retains OS window controls and uses a sandboxed renderer", () => {
   const options = windowOptions("win32");
   assert.equal(options.titleBarStyle, "hidden");
+  assert.equal(options.backgroundColor, "#111316");
   assert.deepEqual(options.titleBarOverlay, {
     height: 40,
     color: "#1b2024",

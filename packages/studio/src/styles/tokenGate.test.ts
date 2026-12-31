@@ -3,12 +3,11 @@
 // class the source claims and reports any candidate producing no selector as `file: class`.
 // Tailwind is the only judge, so there is no allowlist; a failing class is fixed, never excused.
 
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { compile } from "tailwindcss";
 import { describe, expect, it } from "vitest";
 import { extractClassCandidates } from "./classCandidates";
-import { listSourceFiles, loadStylesheet, STYLES_DIR } from "./styleSources";
+import { listSourceFiles, loadStylesheet, STYLES_DIR, toPosixPath } from "./styleSources";
 
 // A class selector in the emitted CSS, escapes removed: `.hover\:bg-surface\/50` reads back as its candidate.
 const CLASS_SELECTOR = /\.((?:\\.|[^\s.,{}()>+~:[\]#'"*/\\])+)/g;
@@ -21,9 +20,28 @@ const MARKERS = new Set(["group", "peer"]);
 // wrong judge of them.
 const HOOK_PREFIX = /^hf-/;
 
-/** Compile Studio's stylesheet and return every class it can produce. */
+/** Include CSS imported by real production modules, including independent native
+ * dock/player styles and MoHen component styles. Merely existing on disk does not
+ * make a stylesheet reachable. The compiler still resolves nested CSS imports. */
+function importedStylesheets(sources: ReadonlyMap<string, string>): string[] {
+  const entry = path.join(STYLES_DIR, "studio.css");
+  const imports = new Set<string>([entry]);
+  const srcDir = path.dirname(STYLES_DIR);
+  for (const [file, text] of sources) {
+    for (const [, specifier] of text.matchAll(/^\s*import\s+["'](\.[^"'\n]+\.css)["'];?\s*$/gm)) {
+      const target = path.resolve(srcDir, path.dirname(file), specifier!);
+      imports.add(target);
+    }
+  }
+  return [...imports].map((file) => "./" + toPosixPath(path.relative(STYLES_DIR, file)));
+}
+
+/** Compile the styles Studio actually imports and return every class it can produce. */
 async function resolvable(candidates: string[]): Promise<Set<string>> {
-  const compiled = await compile(readFileSync(path.join(STYLES_DIR, "studio.css"), "utf8"), {
+  const stylesheet = importedStylesheets(studioSources())
+    .map((file) => `@import "${file}";`)
+    .join("\n");
+  const compiled = await compile(stylesheet, {
     base: STYLES_DIR,
     loadStylesheet,
   });
@@ -91,6 +109,11 @@ describe("token gate", () => {
     const source = `<div className="hover:bg-surface/50 text-center border-dashed timeline-clip" />`;
 
     expect(await unresolved(new Map([["a.tsx", source]]))).toEqual([]);
+  });
+
+  it("resolves imported MoHen component CSS without exempting its prefix", async () => {
+    const source = '<div className="mh-all-projects-menu mh-all-projcts-menu" />';
+    expect(await unresolved(new Map([["a.tsx", source]]))).toEqual(["a.tsx: mh-all-projcts-menu"]);
   });
 
   it("leaves Studio's own hook prefix and Tailwind's variant markers alone", async () => {

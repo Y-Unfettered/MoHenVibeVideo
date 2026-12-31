@@ -7,7 +7,7 @@
   padding-inline: 4px;
 }
 .mh-agent-timeline .mh-agent-turn-state {
-  color: #9cadab;
+  color: var(--mohen-palette-neutral-187);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -28,7 +28,7 @@
   align-items: center;
   gap: 5px;
   line-height: 1.45;
-  color: var(--color-text-3, #9da5ae);
+  color: var(--color-text-3, var(--mohen-palette-neutral-188));
   border-radius: 6px;
   padding: 5px 4px;
   font-size: 11px;
@@ -43,13 +43,13 @@
 .mh-agent-trace-batch > summary:hover,
 .mh-agent-trace-step > summary:hover,
 .mh-agent-trace-full-reply > summary:hover {
-  background: #ffffff08;
-  color: #d0d5dc;
+  background: var(--mohen-palette-overlay-003);
+  color: var(--mohen-palette-blue-094);
 }
 .mh-agent-trace-root summary:focus-visible,
 .mh-agent-trace-batch summary:focus-visible,
 .mh-agent-trace-step summary:focus-visible {
-  outline: 1px solid #edac7c;
+  outline: 1px solid var(--mohen-palette-accent);
   outline-offset: -1px;
 }
 .mh-agent-trace-caret {
@@ -64,13 +64,13 @@
 .mh-agent-trace-count {
   margin-left: auto;
   white-space: nowrap;
-  color: var(--color-text-4, #87919a);
+  color: var(--color-text-4, var(--mohen-palette-neutral-152));
   font-variant-numeric: tabular-nums;
 }
 .mh-agent-trace-content {
   margin: 3px 0 5px 9px;
   padding: 0 0 0 10px;
-  border-left: 1px solid #3d4249;
+  border-left: 1px solid var(--mohen-palette-neutral-089);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -78,13 +78,13 @@
 }
 .mohen-edit-shell .mohen-history article.mh-agent-timeline p.mh-agent-trace-narrative {
   margin: 3px 0 5px;
-  color: #d7dce0;
+  color: var(--mohen-palette-cyan-023);
   font-size: 12px;
   line-height: 1.7;
 }
 .mohen-edit-shell .mohen-history article.mh-agent-timeline p.mh-agent-final-reply {
   margin: 8px 0 3px;
-  color: #ebedf1;
+  color: var(--mohen-palette-blue-114);
   font-size: 13px;
   line-height: 1.7;
 }
@@ -98,7 +98,7 @@
   overflow-wrap: anywhere;
 }
 .mh-agent-batch-running {
-  color: #8bb3a0;
+  color: var(--mohen-palette-green-017);
   font-size: 10px;
   white-space: nowrap;
   flex: none;
@@ -110,13 +110,13 @@
   height: 6px;
   width: 6px;
   border-radius: 50%;
-  background: #83b99a;
+  background: var(--mohen-palette-green-016);
   display: inline-block;
   animation: mohen-agent-pulse 1.2s infinite alternate;
 }
 .mh-agent-trace-batch-list {
   margin: 2px 0 4px 11px;
-  border-left: 1px solid #3d4249;
+  border-left: 1px solid var(--mohen-palette-neutral-089);
   padding-left: 5px;
 }
 .mh-agent-trace-step > summary {
@@ -130,20 +130,20 @@
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
-  color: #b4bcc5;
+  color: var(--mohen-palette-blue-084);
 }
 .mh-agent-trace-status {
   font-size: 10px;
-  color: #929da7;
+  color: var(--mohen-palette-neutral-176);
   white-space: nowrap;
   flex: none;
 }
 .mh-agent-trace-status[data-state="running"] {
-  color: #8bb3a0;
+  color: var(--mohen-palette-green-017);
 }
 .mh-agent-trace-status[data-state="failed"],
 .mh-agent-trace-status[data-state="declined"] {
-  color: #e4a69a;
+  color: var(--mohen-palette-red-014);
 }
 .mh-agent-trace-detail {
   padding: 4px 5px 8px 20px;
@@ -154,7 +154,7 @@
   flex-wrap: wrap;
   gap: 6px;
   font-size: 10px;
-  color: #939da7;
+  color: var(--mohen-palette-neutral-178);
   margin: 2px 0 5px;
 }
 .mh-agent-trace-command {
@@ -162,10 +162,10 @@
   box-sizing: border-box;
   margin: 4px 0;
   padding: 7px 8px;
-  border: 1px solid #3a4048;
+  border: 1px solid var(--mohen-palette-neutral-081);
   border-radius: 6px;
-  background: #15191d;
-  color: #d5dae0;
+  background: var(--mohen-palette-blue-007);
+  color: var(--mohen-palette-blue-096);
   font-size: 11px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -179,7 +179,7 @@
   display: grid;
   gap: 5px;
   font-size: 11px;
-  color: #c3cbd3;
+  color: var(--mohen-palette-blue-090);
 }
 .mh-agent-trace-file-list li {
   display: flex;
@@ -189,14 +189,14 @@
 }
 .mh-agent-trace-file-list li > span:first-child {
   font-size: 10px;
-  color: #aab4be;
+  color: var(--mohen-palette-blue-080);
   flex: none;
 }
 .mh-agent-trace-file-list li > span[data-action="add"] {
-  color: #83b99a;
+  color: var(--mohen-palette-green-016);
 }
 .mh-agent-trace-file-list li > span[data-action="delete"] {
-  color: #e4a69a;
+  color: var(--mohen-palette-red-014);
 }
 .mh-agent-trace-file-list code,
 .mh-agent-trace-file-list li > span:last-child {
@@ -205,7 +205,7 @@
 }
 .mh-agent-trace-detail > small,
 .mh-agent-trace-truncated {
-  color: #919aa3;
+  color: var(--mohen-palette-neutral-173);
   font-size: 10px;
   line-height: 1.5;
   display: block;

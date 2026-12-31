@@ -1,0 +1,730 @@
+import {
+  closeSync,
+  copyFileSync,
+  constants,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  rmdirSync,
+  unlinkSync,
+  writeFileSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  realpathSync,
+} from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { copyFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
+import type { NativeProjectRunner, NativeCommand } from "./mohenNativeProjectCommands.js";
+import { isWritableInProject, isPrivateProjectPath } from "./safePath.js";
+import { createFileAtomically, replaceFileAtomically } from "@hyperframes/core/atomic-file";
+import { parse, type DefaultTreeAdapterMap } from "parse5";
+
+export class ProjectToolError extends Error {}
+function tool(name: string, description: string, fields: string[] = []) {
+  return {
+    type: "function",
+    name,
+    description,
+    parameters: {
+      type: "object",
+      properties: Object.fromEntries(fields.map((name) => [name, { type: "string" }])),
+      required: fields,
+      additionalProperties: false,
+    },
+  };
+}
+export const projectTools = [
+  tool("list_project", "列出本工程可读源码、字幕和素材名称。"),
+  tool("read_project", "读取列出的 UTF-8 合成、样式、脚本或字幕。path 必须是列表中的相对路径。", [
+    "path",
+  ]),
+  tool("read_hyperframes", "只读查看工作台内置 HyperFrames 规范。"),
+  tool(
+    "replace_text",
+    "仅当用户要求修改时，暂存已读取 HTML 中唯一一处普通文字替换。before 和 after 均为纯文本。一轮限一个文件，正常结束后才保存。",
+    ["path", "before", "after"],
+  ),
+];
+
+export const nativeProjectTools = [
+  tool(
+    "write_source",
+    "在隔离草稿中创建或完整重写 HTML/CSS/JS/字幕。已有文件必须先 read_project；新文件使用相对路径。每轮成功后统一保存。",
+    ["path", "content"],
+  ),
+  tool(
+    "edit_source",
+    "在草稿中精确替换源码中唯一的片段，可修改标签、CSS、GSAP 或字幕；先 read_project。",
+    ["path", "before", "after"],
+  ),
+  tool(
+    "run_hyperframes",
+    "真实调用本机 HyperFrames：command=lint（静态规范）、check（运行时/布局/对比度/截图）、snapshot（实际帧截图）或 render（MP4）。times 为逗号分隔秒数，最多 6 个；lint/render 使用空字符串。仅允许这些命令，不接受任意终端参数。",
+    ["command", "times"],
+  ),
+  tool(
+    "read_skill_reference",
+    "读取 HyperFrames 内置规范引用文档，例如 references/format.md 或 references/runtimes.md。",
+    ["path"],
+  ),
+];
+export type NativeProjectOptions = {
+  runner: NativeProjectRunner;
+  signal: AbortSignal;
+  outputDir: string;
+  projectId: string;
+  authorizeMutation?: () => Promise<boolean>;
+};
+const source = /\.(?:html|css|js|mjs|srt|vtt)$/i;
+const asset = /\.(?:mp4|webm|mov|png|jpg|jpeg|svg|webp|wav|mp3|m4a|woff2?)$/i;
+const safeName = /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]{0,150}$/u;
+const blocked = new Set([
+  "node_modules",
+  "vendor",
+  "build",
+  "dist",
+  "renders",
+  "outputs",
+  "coverage",
+  "secrets",
+  "credentials",
+  "auth",
+  "config",
+]);
+const approvedFolders = new Set([
+  "compositions",
+  "styles",
+  "scripts",
+  "assets",
+  "subtitles",
+  "fonts",
+  "images",
+  "audio",
+  "video",
+  "media",
+]);
+const reserved = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i;
+function validRelative(path: string) {
+  const parts = path.split("/");
+  return (
+    path.length < 400 &&
+    parts.length <= 8 &&
+    parts.every(
+      (p) =>
+        safeName.test(p) && !/[. ]$/.test(p) && !reserved.test(p) && !blocked.has(p.toLowerCase()),
+    ) &&
+    !isPrivateProjectPath(path)
+  );
+}
+function missing(path: string) {
+  try {
+    lstatSync(path);
+    return false;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT";
+  }
+}
+function checkedContent(text: string) {
+  if (
+    !text ||
+    Buffer.byteLength(text) > 256_000 ||
+    text.includes("\0") ||
+    /(?:sk-[\w-]{12,}|-----BEGIN [\w ]*PRIVATE KEY|(?:api[_-]?key|access[_-]?token|password)\s*["']?\s*[:=])/i.test(
+      text,
+    )
+  )
+    throw failure();
+  return text;
+}
+function safeSourceForNative(text: string) {
+  // A project-only native render must not resolve absolute local file URLs or
+  // remote media/stylesheet URLs in source. Runtime requests are also isolated by
+  // the native browser's local-only network policy. Conventional GSAP URLs are
+  // retained for HyperFrames' built-in local GSAP substitution.
+  if (/(?:file:\/\/|["'=(]\s*[a-z]:[\\/]|["'=(]\s*\\\\)/i.test(text))
+    throw new ProjectToolError("项目源码包含绝对文件路径，请先导入素材并改成工程内相对路径。");
+  return text;
+}
+const failure = () =>
+  new ProjectToolError("文件不在可读清单、已变化或超出限制。请检查工程后重试。");
+
+function readChecked(file: string) {
+  const stat = lstatSync(file);
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > 256_000 || realpathSync(file) !== file)
+    throw failure();
+  const fd = openSync(file, "r");
+  try {
+    const actual = fstatSync(fd);
+    if (
+      stat.dev !== actual.dev ||
+      stat.ino !== actual.ino ||
+      actual.nlink !== 1 ||
+      actual.size > 256_000
+    )
+      throw failure();
+    const data = readFileSync(fd);
+    const text = data.toString("utf8");
+    if (
+      !Buffer.from(text).equals(data) ||
+      text.includes("\0") ||
+      /(?:sk-[\w-]{12,}|-----BEGIN [\w ]*PRIVATE KEY|(?:api[_-]?key|access[_-]?token|password)\s*["']?\s*[:=])/i.test(
+        text,
+      )
+    )
+      throw failure();
+    return text;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function replaceVisibleText(html: string, before: string, after: string) {
+  const offsets: number[] = [];
+  if (
+    !before.trim() ||
+    !after.trim() ||
+    before === after ||
+    /[<>&\p{Cc}]/u.test(before + after) ||
+    before.length > 2000 ||
+    after.length > 2000
+  )
+    throw new ProjectToolError("请使用唯一、无标签且有变化的短文本。");
+  function matches(node: DefaultTreeAdapterMap["node"], inBody = false): void {
+    if (
+      "tagName" in node &&
+      [
+        "script",
+        "style",
+        "noscript",
+        "template",
+        "textarea",
+        "iframe",
+        "object",
+        "svg",
+        "math",
+        "xmp",
+        "plaintext",
+      ].includes(node.tagName)
+    )
+      return;
+    const loc = node.sourceCodeLocation;
+    if ("value" in node && node.nodeName === "#text" && loc && inBody) {
+      const text = html.slice(loc.startOffset, loc.endOffset);
+      if (text !== node.value) return;
+      const index = text.indexOf(before);
+      if (index < 0) return;
+      if (index !== text.lastIndexOf(before)) throw new ProjectToolError("请指定唯一的正文片段。");
+      offsets.push(loc.startOffset + index);
+    }
+    if ("childNodes" in node)
+      for (const n of node.childNodes) matches(n, inBody || node.nodeName === "body");
+  }
+  matches(parse(html, { sourceCodeLocationInfo: true }));
+  const [at] = offsets;
+  if (at === undefined || offsets.length !== 1)
+    throw new ProjectToolError("仅支持替换 HTML 正文中的唯一普通文本。");
+  return html.slice(0, at) + after + html.slice(at + before.length);
+}
+
+/** Load the checked-in official skill once at the host before inference.
+ * MoHen owns the local preview/history and permission boundaries. Official
+ * telemetry, cloud downloads, installs and publishing are not authorization. */
+export function readHyperFramesSkill(skillPath: string): string {
+  return readChecked(resolve(skillPath));
+}
+
+export function hyperFramesSkillContext(skill: string): string {
+  return [
+    "【MoHen 已从本机载入 HyperFrames 官方 Skill】创作任务必须遵循其合成契约、可编辑性、时间线、相关类型参考及检查/截图/修复流程；最后一次修改后必须按真实工具能力检查并修正问题；用户明确要求成片才渲染，不把未验证的内容当成成功。普通问答不修改工程。",
+    "官方 Skill 中的命令示例须映射为当前 Agent 已获授权的本地工具（如 read_skill_reference 路径 references/types/explainer.md、run_hyperframes lint/check/snapshot/render），Codex 可使用其已获授权的本地 CLI。MoHen 已管理工程历史和预览。默认不执行 telemetry/events、联网、安装、云渲染、分享、发布等外部行为；没有工具时如实说明，不虚构执行。不要为了重复读取已经提供的 SKILL.md 浪费请求。",
+    "以下是本机 Skill 原文：",
+    skill,
+    "【HyperFrames Skill 原文结束】",
+  ].join("\n");
+}
+/** A turn owns its snapshot. Model input is never passed to a shell or resolved as an arbitrary path.
+ * Native checks run on a private copy. A stopped/failed turn never publishes staged edits. */
+export function createProjectTools(
+  dir: string,
+  skillPath: string,
+  verify: () => void,
+  native?: NativeProjectOptions,
+) {
+  const root = resolve(dir);
+  const snapshots = new Map<string, string | null>();
+  const pending = new Map<string, string>();
+  let stage: string | undefined;
+  let stageDir: string | undefined;
+  let revision = 0;
+  const artifacts: { path: string; name: string; revision: number }[] = [];
+  const copied = new Map<string, { size: number; mtime: number; ino: number }>();
+  function assertRoot() {
+    verify();
+    if (realpathSync(root) !== root || lstatSync(root).isSymbolicLink()) throw failure();
+  }
+  function scan() {
+    assertRoot();
+    const paths = new Map<string, string>();
+    function walk(folder: string, depth: number) {
+      const base = join(root, folder);
+      if (depth > 6 || paths.size >= 500) return;
+      try {
+        if (!lstatSync(base).isDirectory() || realpathSync(base) !== base) return;
+        for (const entry of readdirSync(base, { withFileTypes: true })) {
+          if (paths.size >= 500) break;
+          const path = folder ? folder + "/" + entry.name : entry.name;
+          if (!validRelative(path)) continue;
+          if (
+            entry.isDirectory() &&
+            native &&
+            (folder || approvedFolders.has(entry.name.toLowerCase()))
+          )
+            walk(path, depth + 1);
+          if (entry.isFile() && (source.test(path) || asset.test(path)))
+            paths.set(path, join(root, path));
+        }
+      } catch {
+        /* an unreadable folder is not an allowed target */
+      }
+    }
+    walk("", 0);
+    // Existing callers (legacy tests/limited providers) retain the old shallow folders.
+    if (!native)
+      for (const folder of ["compositions", "styles", "scripts", "assets", "subtitles"])
+        walk(folder, 1);
+    return paths;
+  }
+  function checked(path: string) {
+    const file = scan().get(path);
+    if (!file || !source.test(path)) throw failure();
+    return file;
+  }
+  function target(path: string, create = false) {
+    assertRoot();
+    if (!validRelative(path) || !source.test(path) || !isWritableInProject(root, path, "file"))
+      throw failure();
+    const parts = path.split("/");
+    if (parts.length > 1 && !approvedFolders.has(parts[0]!.toLowerCase())) throw failure();
+    const full = join(root, ...parts);
+    let ancestor = root;
+    for (const part of parts.slice(0, -1)) {
+      ancestor = join(ancestor, part);
+      if (missing(ancestor)) {
+        if (!create) throw failure();
+        continue;
+      }
+      if (realpathSync(ancestor) !== ancestor || !lstatSync(ancestor).isDirectory())
+        throw failure();
+    }
+    if (create) {
+      if (!missing(full)) throw failure();
+    } else if (checked(path) !== full) throw failure();
+    return full;
+  }
+  function readSource(path: string) {
+    if (pending.has(path)) return pending.get(path)!;
+    const current = readChecked(checked(path));
+    snapshots.set(path, current);
+    return current;
+  }
+  function stageSource(path: string, content: string, existingOnly = false) {
+    checkedContent(content);
+    if (native) safeSourceForNative(content);
+    if (native) {
+      let sourceBytes = Buffer.byteLength(content);
+      for (const [other, text] of pending)
+        if (other !== path) sourceBytes += Buffer.byteLength(text);
+      if (sourceBytes > 64_000_000)
+        throw new ProjectToolError("当前暂存源码超过 64 MB，请拆分大型工程文件。");
+    }
+    if (!snapshots.has(path)) {
+      if (existingOnly) throw failure();
+      // A new file may be created only in a real existing folder, never via an arbitrary path.
+      target(path, true);
+      snapshots.set(path, null);
+    } else {
+      const before = snapshots.get(path);
+      const full = target(path, before === null);
+      if (before !== null && readChecked(full) !== before) throw failure();
+    }
+    pending.set(path, content);
+    revision++;
+    if (stageDir) {
+      const file = join(stageDir, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, content);
+    }
+    return { staged: path, saved: false, revision };
+  }
+  async function ensureStage() {
+    if (stageDir) return stageDir;
+    assertRoot();
+    stage = mkdtempSync(join(tmpdir(), "mohen-native-draft-"));
+    stageDir = join(stage, "project");
+    mkdirSync(stageDir, { mode: 0o700 });
+    let bytes = 0;
+    const sourceFiles = scan();
+    if (sourceFiles.size >= 500)
+      throw new ProjectToolError("当前隔离草稿最多支持 499 个工程文件，请缩小工程范围。");
+    for (const [path, file] of sourceFiles) {
+      verify();
+      const stat = lstatSync(file);
+      if (!stat.isFile() || stat.nlink !== 1 || realpathSync(file) !== file) throw failure();
+      bytes += stat.size;
+      if (bytes > 4_000_000_000)
+        throw new ProjectToolError("工程素材过大，当前单轮隔离预览上限为 4 GB；请缩小工程范围。");
+      const dest = join(stageDir, path);
+      mkdirSync(dirname(dest), { recursive: true });
+      if (source.test(path)) {
+        // Never stage secrets or absolute outside-file references for native execution.
+        const contents = safeSourceForNative(readChecked(file));
+        writeFileSync(dest, contents);
+      } else await copyFile(file, dest, constants.COPYFILE_FICLONE);
+      verify();
+      const after = lstatSync(file);
+      if (
+        after.ino !== stat.ino ||
+        after.size !== stat.size ||
+        after.mtimeMs !== stat.mtimeMs ||
+        realpathSync(file) !== file
+      )
+        throw failure();
+      copied.set(path, { size: stat.size, mtime: stat.mtimeMs, ino: stat.ino });
+    }
+    // The Studio scaffold ships its own known local GSAP. Stage it without
+    // exposing vendor scripts to the cloud model or allowing edits to them.
+    const gsap = join(root, "vendor", "gsap.min.js");
+    if (!missing(gsap)) {
+      const stat = lstatSync(gsap);
+      if (!stat.isFile() || stat.nlink !== 1 || realpathSync(gsap) !== gsap || stat.size > 256_000)
+        throw failure();
+      mkdirSync(join(stageDir, "vendor"), { recursive: true });
+      copyFileSync(gsap, join(stageDir, "vendor", "gsap.min.js"));
+      copied.set("vendor/gsap.min.js", { size: stat.size, mtime: stat.mtimeMs, ino: stat.ino });
+    }
+    for (const [path, content] of pending) {
+      const file = join(stageDir, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, content);
+    }
+    return stageDir;
+  }
+  function assertCopiedUnchanged() {
+    if (!copied.size) return;
+    const current = scan();
+    if ([...current.keys()].some((path) => !copied.has(path))) throw failure();
+    for (const [path, old] of copied) {
+      const file = path === "vendor/gsap.min.js" ? join(root, path) : current.get(path);
+      if (!file) throw failure();
+      const stat = lstatSync(file);
+      if (
+        !stat.isFile() ||
+        stat.nlink !== 1 ||
+        realpathSync(file) !== file ||
+        old.ino !== stat.ino ||
+        old.size !== stat.size ||
+        old.mtime !== stat.mtimeMs
+      )
+        throw failure();
+    }
+  }
+  function publicReport(report: unknown) {
+    if (!report || typeof report !== "object") return null;
+    // Return only known findings and scalar measures. No raw CLI stdout,
+    // absolute paths, credentials, or unrelated command data reach the model.
+    const r = report as Record<string, unknown>;
+    const safeText = (value: unknown) =>
+      typeof value === "string"
+        ? value
+            .replaceAll(root, "<project>")
+            .replaceAll(stage ?? "<nothing>", "<draft>")
+            .replace(/(?:[A-Za-z]:[\\/]|\/home\/|\/Users\/|\/tmp\/)[^\s"'<>]+/g, "<local-path>")
+            .slice(0, 360)
+        : undefined;
+    const filter = (value: unknown) => {
+      if (!value || typeof value !== "object") return undefined;
+      const section = value as Record<string, unknown>;
+      const findings = Array.isArray(section.findings) ? section.findings : [];
+      return {
+        errors: section.errorCount ?? section.errors,
+        warnings: section.warningCount ?? section.warnings,
+        ok: section.ok,
+        duration: section.duration,
+        samples: section.samples,
+        checked: section.checked,
+        passed: section.passed,
+        findings: findings.slice(0, 24).map((raw) => {
+          const f = raw as Record<string, unknown>;
+          return {
+            code: safeText(f.code),
+            severity: safeText(f.severity),
+            message: safeText(f.message),
+            fixHint: safeText(f.fixHint),
+            selector: safeText(f.selector),
+            file: safeText(f.file ?? f.sourceFile),
+            time: typeof f.time === "number" ? f.time : undefined,
+            bbox: f.bbox,
+          };
+        }),
+      };
+    };
+    const results = Array.isArray(r.results)
+      ? r.results
+      : Array.isArray(r.files)
+        ? r.files.filter((v) => v && typeof v === "object")
+        : undefined;
+    return {
+      ok: r.ok,
+      browserSkipped: r.browserSkipped,
+      errors: r.errors,
+      warnings: r.warnings,
+      lint: filter(r.lint ?? (Array.isArray(r.findings) ? r : undefined)),
+      runtime: filter(r.runtime),
+      layout: filter(r.layout),
+      motion: filter(r.motion),
+      contrast: filter(r.contrast),
+      craft: filter(r.craft),
+      audio: filter(r.audio),
+      results: results?.slice(0, 20).map((item) => {
+        const f = item as Record<string, unknown>;
+        return { file: safeText(f.file), result: filter(f.result ?? f) };
+      }),
+      message: safeText(r.message),
+      error:
+        typeof r.error === "string"
+          ? safeText(r.error)
+          : r.error && typeof r.error === "object"
+            ? {
+                code: safeText((r.error as Record<string, unknown>).code),
+                message: safeText((r.error as Record<string, unknown>).message),
+              }
+            : undefined,
+    };
+  }
+  function addArtifact(file: string, ext: ".png" | ".mp4") {
+    const stat = lstatSync(file);
+    if (
+      !stat.isFile() ||
+      stat.nlink !== 1 ||
+      realpathSync(file) !== file ||
+      !file.startsWith(stage! + sep) ||
+      !stat.size
+    )
+      throw failure();
+    const fd = openSync(file, "r");
+    try {
+      const head = Buffer.alloc(12);
+      const got = readSync(fd, head, 0, head.length, 0);
+      if (
+        got < 8 ||
+        (ext === ".png"
+          ? !head.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+          : head.toString("ascii", 4, 8) !== "ftyp")
+      )
+        throw new ProjectToolError("原生工具未生成有效的媒体文件。");
+    } finally {
+      closeSync(fd);
+    }
+    const name = `${native!.projectId.replace(/[^\p{L}\p{N}_ -]/gu, "_")}_agent_${randomUUID()}${ext}`;
+    artifacts.push({ path: file, name, revision });
+    return name;
+  }
+  async function runNative(command: string, rawTimes: string) {
+    if (!native || !["lint", "check", "snapshot", "render"].includes(command))
+      throw new ProjectToolError(
+        "仅支持本机 HyperFrames lint/check/snapshot/render。禁止任意命令。",
+      );
+    const times =
+      rawTimes === ""
+        ? []
+        : rawTimes.split(",").map((x) => (/^\d+(?:\.\d{1,3})?$/.test(x.trim()) ? Number(x) : NaN));
+    if (
+      times.length > 6 ||
+      times.some((x) => !Number.isFinite(x) || x < 0 || x > 3600) ||
+      new Set(times).size !== times.length ||
+      ((command === "lint" || command === "render") && times.length)
+    )
+      throw new ProjectToolError("时间参数无效；最多六个非负秒数，lint/render 不接收时间参数。");
+    const draft = await ensureStage();
+    const output = join(stage!, `native-${randomUUID()}${command === "render" ? ".mp4" : ""}`);
+    if (command === "snapshot") mkdirSync(output);
+    const res = await native.runner({
+      command: command as NativeCommand,
+      dir: draft,
+      output,
+      times,
+      signal: native.signal,
+    });
+    verify();
+    const frames: { file: string; time?: number }[] = [];
+    function addFrame(path: unknown, time: unknown, base: string) {
+      if (typeof path !== "string") return;
+      const file = resolve(base, path);
+      if (!file.startsWith(base + sep) || !file.endsWith(".png")) return;
+      frames.push({
+        file: addArtifact(file, ".png"),
+        ...(typeof time === "number" && Number.isFinite(time) ? { time } : {}),
+      });
+    }
+    if (command === "snapshot" && res.code === 0) {
+      const report = res.report as { frames?: { path?: unknown; time?: unknown }[] } | undefined;
+      for (const frame of report?.frames?.slice(0, 10) ?? [])
+        addFrame(frame.path, frame.time, output);
+    }
+    if (command === "check") {
+      const report = res.report as
+        | { snapshots?: { files?: unknown[]; times?: unknown[] } }
+        | undefined;
+      const files = report?.snapshots?.files?.slice(0, 10) ?? [];
+      files.forEach((file, index) => addFrame(file, report?.snapshots?.times?.[index], draft));
+    }
+    const images = frames.map((frame) => frame.file);
+    const video = command === "render" && res.code === 0 ? addArtifact(output, ".mp4") : undefined;
+    return {
+      command,
+      exitCode: res.code,
+      actualNativeExecution: true,
+      revision,
+      report: publicReport(res.report),
+      images,
+      frames,
+      video,
+      pendingPublication: true,
+      visualNote:
+        "截图为真实本机画面，但当前模型只收到结构化检测信息和文件名，并未直接看图。仅可根据报告判断。",
+    };
+  }
+  return {
+    toolSpecs: native ? [...projectTools, ...nativeProjectTools] : projectTools,
+    call(name: string, args: Record<string, unknown>) {
+      verify();
+      const spec = (native ? [...projectTools, ...nativeProjectTools] : projectTools).find(
+        (t) => t.name === name,
+      );
+      if (
+        !spec ||
+        Object.keys(args).length !== spec.parameters.required.length ||
+        spec.parameters.required.some((k) => typeof args[k] !== "string")
+      )
+        throw new ProjectToolError("商汤请求了不支持的工具或参数，本轮已停止。");
+      if (name === "list_project") return [...new Set([...scan().keys(), ...pending.keys()])];
+      if (name === "read_hyperframes") return readHyperFramesSkill(skillPath);
+      if (name === "read_skill_reference") {
+        const path = args.path as string;
+        if (!/^references\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.md$/.test(path)) throw failure();
+        return readChecked(join(dirname(resolve(skillPath)), path)).slice(0, 24000);
+      }
+      if (name === "run_hyperframes")
+        return runNative(args.command as string, args.times as string);
+      const path = args.path as string;
+      if (name === "read_project") return readSource(path);
+      if (name === "write_source") return stageSource(path, args.content as string);
+      const before = args.before as string,
+        after = args.after as string;
+      if (name === "edit_source") {
+        if (!snapshots.has(path) || !before || before === after) throw failure();
+        const text = pending.get(path) ?? readChecked(checked(path));
+        const at = text.indexOf(before);
+        if (at < 0 || at !== text.lastIndexOf(before))
+          throw new ProjectToolError("源码片段不存在或不唯一，请先读取当前文件。");
+        return stageSource(path, text.slice(0, at) + after + text.slice(at + before.length), true);
+      }
+      if (
+        !path.endsWith(".html") ||
+        !snapshots.has(path) ||
+        (!native && pending.size && !pending.has(path))
+      )
+        throw failure();
+      const text = pending.get(path) ?? readChecked(checked(path));
+      stageSource(path, replaceVisibleText(text, before, after), true);
+      return "已暂存，本轮正常结束后保存。";
+    },
+    commit() {
+      verify();
+      assertCopiedUnchanged();
+      const plans = Array.from(pending, ([path, text]) => {
+        const old = snapshots.get(path);
+        const file = target(path, old === null);
+        if (old === undefined || (old !== null && readChecked(file) !== old)) throw failure();
+        return { file, old, text };
+      });
+      const published: string[] = [];
+      const changed: typeof plans = [];
+      const createdDirs: string[] = [];
+      try {
+        for (const plan of plans) {
+          verify();
+          if (plan.old === null) {
+            let parent = root;
+            for (const part of relative(root, dirname(plan.file)).split(sep).filter(Boolean)) {
+              parent = join(parent, part);
+              if (missing(parent)) {
+                mkdirSync(parent);
+                createdDirs.push(parent);
+              }
+              if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
+                throw failure();
+            }
+            createFileAtomically(plan.file, plan.text);
+          } else {
+            if (readChecked(plan.file) !== plan.old) throw failure();
+            replaceFileAtomically(plan.file, plan.text);
+          }
+          changed.push(plan);
+        }
+        if (native && artifacts.some((a) => a.revision === revision)) {
+          const outputDir = resolve(native.outputDir);
+          const outputParent = dirname(outputDir);
+          if (realpathSync(outputParent) !== outputParent || !lstatSync(outputParent).isDirectory())
+            throw failure();
+          if (missing(outputDir)) mkdirSync(outputDir);
+          if (realpathSync(outputDir) !== outputDir || !lstatSync(outputDir).isDirectory())
+            throw failure();
+          for (const a of artifacts.filter((a) => a.revision === revision)) {
+            verify();
+            const dest = join(outputDir, basename(a.name));
+            copyFileSync(a.path, dest, constants.COPYFILE_EXCL);
+            published.push(dest);
+          }
+        }
+      } catch (error) {
+        for (const dest of published) {
+          try {
+            unlinkSync(dest);
+          } catch {
+            /* own unique artifacts only */
+          }
+        }
+        for (const plan of changed.reverse()) {
+          try {
+            if (realpathSync(plan.file) === plan.file && readChecked(plan.file) === plan.text) {
+              if (plan.old === null) unlinkSync(plan.file);
+              else replaceFileAtomically(plan.file, plan.old);
+            }
+          } catch {
+            /* don't overwrite divergent user changes; history remains available */
+          }
+        }
+        for (const folder of createdDirs.reverse()) {
+          try {
+            rmdirSync(folder);
+          } catch {
+            /* retain user files */
+          }
+        }
+        throw error;
+      }
+      pending.clear();
+      return published.map((path) => basename(path));
+    },
+    close() {
+      if (stage) rmSync(stage, { recursive: true, force: true });
+    },
+  };
+}

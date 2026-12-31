@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   recordAgentTrace,
+  recordHostToolTrace,
   interruptOpenTrace,
   validAgentTrace,
   type AgentTraceLog,
@@ -256,4 +257,23 @@ describe("MoHen public agent activity trace", () => {
     expect(log.trace?.[1]).toMatchObject({ kind: "search", text: "HyperFrames animation" });
     expect(JSON.stringify(log)).not.toContain("PRIVATE_RESULT");
   });
+});
+
+it("retains a bounded valid trace after hundreds of successful WorkBuddy tool calls", () => {
+  const log: AgentTraceLog = {};
+  for (let i = 0; i < 350; i++) {
+    recordHostToolTrace(log, "wb-" + i, "WorkBuddy · edit_source", "started", undefined, i * 10);
+    recordHostToolTrace(
+      log,
+      "wb-" + i,
+      "WorkBuddy · edit_source",
+      "finished",
+      undefined,
+      i * 10 + 1,
+    );
+  }
+  expect(log.trace?.length).toBeLessThanOrEqual(200);
+  expect(log.traceOmitted).toBeGreaterThan(0);
+  expect(log.trace?.at(-1)).toMatchObject({ id: "wb-349", state: "finished" });
+  expect(validAgentTrace(log)).toBe(true);
 });

@@ -405,7 +405,7 @@
 }
 [data-mohen-v121-shell] [data-mohen-v121="nav-error"] {
   font-size: 11px;
-  color: #e5a98d;
+  color: var(--mohen-palette-warm-079);
   overflow-wrap: anywhere;
   padding: 4px;
 }
@@ -426,12 +426,7 @@
   max-height: calc(100dvh - 12px);
   overflow-y: auto;
   z-index: 10020;
-  border: 1px solid #42464b;
-  border-radius: 12px;
-  box-shadow: 0 12px 30px #0008;
-  background: #24272b;
-  color: #e9e9e9;
-  padding: 5px;
+  color: var(--mohen-palette-neutral-219);
   font:
     13px/1.4 Inter,
     "PingFang SC",
@@ -455,24 +450,24 @@
 }
 .mh-project-menu button:hover,
 .mh-project-menu button:focus-visible {
-  background: #373b40;
+  background: var(--mohen-palette-neutral-070);
 }
 .mh-project-menu button > svg:last-child:not(:first-child) {
   margin-left: auto;
 }
 .mh-project-menu-divider {
   height: 1px;
-  background: #40444a;
+  background: var(--mohen-palette-neutral-094);
   margin: 4px 1px;
 }
 .mh-project-menu button.mh-project-danger {
-  color: #f08b83;
+  color: var(--mohen-palette-red-012);
 }
 .mh-project-dialog-shade {
   position: fixed;
   inset: 0;
   z-index: 10021;
-  background: #0009;
+  background: var(--mohen-palette-overlay-027);
   display: grid;
   place-items: center;
 }
@@ -480,15 +475,15 @@
   width: min(365px, calc(100vw - 32px));
   padding: 19px;
   border-radius: 13px;
-  border: 1px solid #45494e;
-  background: #212428;
-  color: #efefef;
+  border: 1px solid var(--mohen-palette-neutral-106);
+  background: var(--mohen-palette-neutral-019);
+  color: var(--mohen-palette-neutral-225);
   font:
     13px/1.5 Inter,
     "PingFang SC",
     "Microsoft YaHei",
     sans-serif;
-  box-shadow: 0 12px 35px #0008;
+  box-shadow: 0 12px 35px var(--mohen-palette-overlay-025);
 }
 .mh-project-dialog h3 {
   font-size: 17px;
@@ -498,27 +493,27 @@
   display: grid;
   gap: 5px;
   font-size: 12px;
-  color: #bbc0c7;
+  color: var(--mohen-palette-neutral-209);
 }
 .mh-project-dialog input {
   min-width: 0;
   width: 100%;
   padding: 9px;
-  background: #191b1e;
-  border: 1px solid #44484e;
-  color: #eee;
+  background: var(--mohen-palette-neutral-007);
+  border: 1px solid var(--mohen-palette-neutral-104);
+  color: var(--mohen-palette-neutral-224);
   border-radius: 7px;
 }
 .mh-project-dialog input:focus {
   outline: none;
-  border-color: #edac7c;
+  border-color: var(--mohen-palette-accent);
 }
 .mh-project-dialog p {
-  color: #c8cbd0;
+  color: var(--mohen-palette-neutral-211);
   margin: 0 0 12px;
 }
 .mh-project-dialog small {
-  color: #edac7c;
+  color: var(--mohen-palette-accent);
   display: block;
 }
 .mh-project-dialog > div {
@@ -528,17 +523,17 @@
   margin-top: 16px;
 }
 .mh-project-dialog button {
-  border: 1px solid #464b51;
-  background: #32363a;
-  color: #eee;
+  border: 1px solid var(--mohen-palette-neutral-110);
+  background: var(--mohen-palette-neutral-057);
+  color: var(--mohen-palette-neutral-224);
   border-radius: 7px;
   padding: 8px 13px;
   cursor: pointer;
 }
 .mh-project-dialog button[type="submit"] {
-  background: #edac7c;
-  color: #222;
-  border-color: #edac7c;
+  background: var(--mohen-palette-accent);
+  color: var(--mohen-palette-neutral-015);
+  border-color: var(--mohen-palette-accent);
 }
 .mh-project-dialog button:disabled {
   cursor: default;
@@ -569,7 +564,7 @@
   min-width: 0;
   z-index: 10010;
   border-radius: 13px;
-  box-shadow: 0 10px 32px #0009;
+  box-shadow: 0 10px 32px var(--mohen-palette-overlay-027);
 }
 .mh-project-flyout-root[data-mohen-v121-shell] [data-mohen-project-flyout] {
   width: 100%;
@@ -603,18 +598,18 @@
   gap: 12px;
   max-width: min(440px, calc(100vw - 48px));
   padding: 12px 14px;
-  background: #24272b;
-  border: 1px solid #42464b;
+  background: var(--mohen-palette-neutral-028);
+  border: 1px solid var(--mohen-palette-neutral-098);
   border-radius: 10px;
-  color: #e9e9e9;
-  box-shadow: 0 8px 25px #0007;
+  color: var(--mohen-palette-neutral-219);
+  box-shadow: 0 8px 25px var(--mohen-palette-overlay-023);
   font:
     13px/1.5 system-ui,
     sans-serif;
 }
 .mh-project-operation-notice[role="alert"] {
-  border-color: #9a5a50;
-  color: #f0b090;
+  border-color: var(--mohen-palette-red-006);
+  color: var(--mohen-palette-warm-092);
 }
 .mh-project-operation-notice button {
   display: grid;

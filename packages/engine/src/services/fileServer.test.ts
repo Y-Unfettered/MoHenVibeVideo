@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { get as httpGet } from "node:http";
 import { createFileServer } from "./fileServer.js";
+
+vi.mock("node:os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:os")>();
+  return { ...actual, networkInterfaces: vi.fn(actual.networkInterfaces) };
+});
 
 describe("file server media responses", () => {
   it.each([
@@ -33,13 +38,26 @@ describe("file server media responses", () => {
 });
 
 function firstExternalIpv4(): string | undefined {
-  return Object.values(networkInterfaces())
-    .flat()
-    .find((address) => address?.family === "IPv4" && !address.internal)?.address;
+  try {
+    return Object.values(networkInterfaces())
+      .flat()
+      .find((address) => address?.family === "IPv4" && !address.internal)?.address;
+  } catch (error) {
+    const { code, errno } = error as NodeJS.ErrnoException;
+    if (
+      code === "EPERM" ||
+      code === "ENOSYS" ||
+      code === "ENOTSUP" ||
+      (code === "ERR_SYSTEM_ERROR" && errno === 1)
+    ) {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 describe("file server listener", () => {
-  it("answers on loopback and not on another interface", async () => {
+  it("answers on loopback and not on another interface", async (ctx) => {
     const projectDir = mkdtempSync(join(tmpdir(), "hf-engine-bind-"));
     try {
       writeFileSync(join(projectDir, "index.html"), "<html></html>");
@@ -48,12 +66,14 @@ describe("file server listener", () => {
         expect((await fetch(`${server.url}/index.html`)).status).toBe(200);
         expect((await fetch(`http://127.0.0.1:${server.port}/index.html`)).status).toBe(200);
         const external = firstExternalIpv4();
-        if (external) {
-          const remote = fetch(`http://${external}:${server.port}/index.html`, {
-            signal: AbortSignal.timeout(1_000),
-          });
-          await expect(remote).rejects.toThrow();
+        if (!external) {
+          ctx.skip("No accessible non-loopback IPv4 interface on this host");
+          return;
         }
+        const remote = fetch(`http://${external}:${server.port}/index.html`, {
+          signal: AbortSignal.timeout(1_000),
+        });
+        await expect(remote).rejects.toThrow();
       } finally {
         server.close();
       }
@@ -98,6 +118,42 @@ async function withProject(
 }
 
 describe("file server request Host", () => {
+  it("serves an actual loopback request even when interfaces are unavailable", async () => {
+    await withProject({ hostname: "0.0.0.0" }, async (server) => {
+      const localUrl = `http://127.0.0.1:${server.port}/asset.txt`;
+      const local = await getWithHost(localUrl, `localhost:${server.port}`);
+      expect(local).toEqual({ status: 200, body: "project-file" });
+
+      // The only address this fixture reports belongs to this machine.
+      // The transport still connects exclusively to the real loopback socket.
+      vi.mocked(networkInterfaces).mockReturnValueOnce({
+        fixture: [
+          {
+            address: "192.0.2.42",
+            netmask: "255.255.255.0",
+            family: "IPv4",
+            mac: "00:00:00:00:00:00",
+            internal: false,
+            cidr: "192.0.2.42/24",
+          },
+        ],
+      });
+      expect(await getWithHost(localUrl, `192.0.2.42:${server.port}`)).toEqual({
+        status: 200,
+        body: "project-file",
+      });
+
+      // An inability to enumerate interfaces must deny, not guess or disclose,
+      // an address that is not the loopback or explicitly bound hostname.
+      vi.mocked(networkInterfaces).mockImplementationOnce(() => {
+        throw Object.assign(new Error("interface enumeration denied"), { code: "EPERM" });
+      });
+      const refused = await getWithHost(localUrl, `rebound.example:${server.port}`);
+      expect(refused.status).toBe(403);
+      expect(refused.body).not.toContain("project-file");
+    });
+  });
+
   it.each(["/", "/index.html", "/asset.txt"])(
     "refuses %s to a page name that is not loopback",
     async (path) => {
@@ -121,9 +177,12 @@ describe("file server request Host", () => {
     },
   );
 
-  it("answers the hostname it was bound to and still refuses other names", async () => {
+  it("answers the hostname it was bound to and still refuses other names", async (ctx) => {
     const external = firstExternalIpv4();
-    if (!external) return;
+    if (!external) {
+      ctx.skip("No accessible non-loopback IPv4 interface on this host");
+      return;
+    }
     await withProject({ hostname: external }, async (server) => {
       const own = await fetch(`http://${external}:${server.port}/asset.txt`);
       expect(await own.text()).toBe("project-file");
@@ -135,9 +194,12 @@ describe("file server request Host", () => {
     });
   });
 
-  it("answers this machine's own address on a wildcard bind and refuses other names", async () => {
+  it("answers this machine's own address on a wildcard bind and refuses other names", async (ctx) => {
     const external = firstExternalIpv4();
-    if (!external) return;
+    if (!external) {
+      ctx.skip("No accessible non-loopback IPv4 interface on this host");
+      return;
+    }
     await withProject({ hostname: "0.0.0.0" }, async (server) => {
       const own = await fetch(`http://${external}:${server.port}/asset.txt`);
       expect(await own.text()).toBe("project-file");

@@ -236,15 +236,13 @@ export const StudioHeader = memo(function StudioHeader({
               </div>
               {captureAction}
             </div>
-            {showThemeToggle && (
-              <div data-mohen-v121-settings-row>
-                <div>
-                  <strong>主题</strong>
-                  <small>原生显示设置 · 工作台保持深色</small>
-                </div>
-                <ThemeToggle />
+            <div data-mohen-v121-settings-row>
+              <div>
+                <strong>主题</strong>
+                <small>{showThemeToggle ? "原生显示设置" : "工作台统一深色主题"}</small>
               </div>
-            )}
+              {showThemeToggle ? <ThemeToggle /> : <span className="text-text-muted">深色</span>}
+            </div>
             <div data-mohen-v121-settings-extras>
               {!desktopWindow && <OpenInDesktopButton />}
               <QuickShare beforeShare={beforeShare} />

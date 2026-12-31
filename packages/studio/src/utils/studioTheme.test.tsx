@@ -5,7 +5,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { cleanupMounted, mountHost } from "../components/ui/mountHost.testHelpers";
-import { savedStudioTheme, shownStudioTheme } from "./studioTheme";
+import { savedStudioTheme } from "./studioTheme";
 
 const KEY = "hf-studio-ui-preferences";
 const page = new DOMParser().parseFromString(
@@ -13,15 +13,9 @@ const page = new DOMParser().parseFromString(
   "text/html",
 );
 const scripts = [...page.querySelectorAll("script")];
-const boot = scripts.find((script) => !script.type)?.textContent ?? "";
 
 function store(theme: unknown) {
   localStorage.setItem(KEY, JSON.stringify({ theme }));
-}
-
-function boots(): "light" | "dark" {
-  new Function(boot)();
-  return shownStudioTheme();
 }
 
 afterEach(() => {
@@ -32,28 +26,48 @@ afterEach(() => {
 
 describe("Studio's theme", () => {
   it.each([["light"], ["dark"], [undefined], ["neon"]])(
-    "boots to the theme the owner picks (saved %s)",
+    "keeps the independent native theme preference (saved %s)",
     (saved) => {
       store(saved);
-      expect(boots()).toBe(savedStudioTheme());
+      expect(savedStudioTheme()).toBe(saved === "dark" ? "dark" : "light");
     },
   );
 
-  it.each([["null"], ["{not json"], ['"dark"']])("boots to the owner's pick from %s", (raw) => {
-    localStorage.setItem(KEY, raw);
-    expect(boots()).toBe(savedStudioTheme());
-  });
+  it.each([["null"], ["{not json"], ['"dark"']])(
+    "keeps the native fallback for invalid preferences %s",
+    (raw) => {
+      localStorage.setItem(KEY, raw);
+      expect(savedStudioTheme()).toBe("light");
+    },
+  );
 
-  it("opens light the first time", () => {
-    expect(boots()).toBe("light");
+  it("defaults the independent native preference to light", () => {
     expect(savedStudioTheme()).toBe("light");
   });
 
-  it("runs the boot script before the app's module", () => {
-    expect(boot).toContain(`"${KEY}"`);
-    expect(scripts.findIndex((script) => !script.type)).toBeLessThan(
-      scripts.findIndex((script) => script.type === "module"),
+  it("declares MoHen's dark paint before any JavaScript, independent of saved native preferences", () => {
+    expect(page.documentElement.dataset.mohenTheme).toBe("dark");
+    expect(page.documentElement.dataset.theme).toBeUndefined();
+    expect(page.querySelector('meta[name="color-scheme"]')?.getAttribute("content")).toBe("dark");
+    const style = page.querySelector("head style")!;
+    expect(style.textContent).toContain("background: #111316");
+    expect(style.textContent).toContain("color-scheme: dark");
+    expect(style.compareDocumentPosition(scripts.find((script) => script.type === "module")!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it("keeps the app's CSS palette and the boot background in agreement without a route dependency", () => {
+    const css = readFileSync(path.join(__dirname, "../mohen/mohen-v10-theme.css"), "utf8");
+    const base = readFileSync(path.join(__dirname, "../mohen/mohen-v10-base.css"), "utf8");
+    const editor = readFileSync(path.join(__dirname, "../mohen/mohen-v10.css"), "utf8");
+    expect(css).toContain(':root[data-mohen-theme="dark"]');
+    expect(css).toContain("--color-bg-0: var(--mohen-palette-shell)");
+    const palette = readFileSync(path.join(__dirname, "../styles/theme.css"), "utf8");
+    expect(palette).toContain("--mohen-palette-shell: #111316");
+    expect(css).toContain("color-scheme: dark");
+    expect(css).not.toContain(".mohen-edit-shell");
+    expect(base + editor).not.toContain(":root:has(.mohen-edit-shell)");
   });
 
   it("flips the document between light and dark and keeps the choice", async () => {

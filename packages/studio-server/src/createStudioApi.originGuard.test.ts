@@ -4,13 +4,18 @@
 // Origin and Sec-Fetch-Site when a Request is constructed. A test that
 // simulates cross-origin browser traffic has to set exactly those headers,
 // so it needs Node's fetch classes, which keep them.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStudioApi } from "./createStudioApi";
 import { previewAllowedHostsFromEnv, wildcardBindHostAllowed } from "./helpers/requestIdentity";
 import { stubAdapter } from "./routes/stubAdapter.test-helpers";
+
+vi.mock("node:os", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:os")>();
+  return { ...actual, networkInterfaces: vi.fn(actual.networkInterfaces) };
+});
 
 const tempDirs: string[] = [];
 
@@ -363,13 +368,31 @@ describe("previewAllowedHostsFromEnv", () => {
 });
 
 describe("wildcardBindHostAllowed", () => {
-  it("allows loopback names and this machine's interface addresses", () => {
+  it("allows loopback names and a reported non-loopback interface address", () => {
     expect(wildcardBindHostAllowed("localhost:3003")).toBe(true);
     expect(wildcardBindHostAllowed("127.0.0.1")).toBe(true);
-    const address = Object.values(networkInterfaces())
-      .flatMap((entries) => entries ?? [])
-      .find((entry) => entry.family === "IPv4")?.address;
-    if (address) expect(wildcardBindHostAllowed(`${address}:3003`)).toBe(true);
+    const address = "192.0.2.10";
+    vi.mocked(networkInterfaces).mockReturnValueOnce({
+      fixture: [
+        {
+          address,
+          netmask: "255.255.255.0",
+          family: "IPv4",
+          mac: "00:00:00:00:00:00",
+          internal: false,
+          cidr: `${address}/24`,
+        },
+      ],
+    });
+    expect(wildcardBindHostAllowed(`${address}:3003`)).toBe(true);
+  });
+
+  it("fails closed for a non-loopback address if interface enumeration is denied", () => {
+    vi.mocked(networkInterfaces).mockImplementationOnce(() => {
+      throw Object.assign(new Error("interface enumeration denied"), { code: "EPERM" });
+    });
+    expect(wildcardBindHostAllowed("192.0.2.10:3003")).toBe(false);
+    expect(wildcardBindHostAllowed("127.0.0.1:3003")).toBe(true);
   });
 
   it("refuses other names unless they are listed", () => {

@@ -146,29 +146,29 @@ describe("variable timeline row geometry", () => {
   });
 });
 
-describe("collapsed timeline row geometry characterization", () => {
+describe("collapsed MoHen timeline row geometry characterization", () => {
   it.each([
     [0, 32],
-    [1, 80],
-    [4, 224],
+    [1, 70],
+    [4, 184],
   ])("keeps row %i at content y=%i", (row, expectedTop) => {
     expect(getTimelineRowTop(row)).toBe(expectedTop);
   });
 
   it.each([
     [32, 0],
-    [44, 0.25],
-    [104, 1.5],
-    [248, 4.5],
+    [41.5, 0.25],
+    [89, 1.5],
+    [203, 4.5],
   ])("maps content y=%i to fractional row %f", (contentY, expectedRow) => {
     expect(getTimelineRowFromY(contentY)).toBe(expectedRow);
   });
 
   it.each([
-    [0, 80],
-    [1, 128],
-    [3, 224],
-    [5, 320],
+    [0, 70],
+    [1, 108],
+    [3, 184],
+    [5, 260],
   ])("keeps the %i-track canvas height at %i", (trackCount, expectedHeight) => {
     expect(getTimelineCanvasHeight(baseRows(trackCount))).toBe(expectedHeight);
   });

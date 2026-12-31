@@ -1,6 +1,5 @@
-// Studio's own app opens on the toggle's saved choice, else light. Light is `data-theme="paper"`
-// on the document element, the hook theme.css keys on; dark is no attribute. index.html applies
-// `savedStudioTheme` before the first paint; studioTheme.test.tsx holds the two together.
+// Native HyperFrames theme preference helpers. A host such as MoHen owns its
+// document palette and may hide the native toggle without changing preferences.
 import { useSyncExternalStore } from "react";
 import {
   readStudioUiPreferences,

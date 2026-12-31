@@ -10,6 +10,8 @@ import {
 import type { AgentTraceEntry, AgentTraceKind, AgentTraceState } from "@hyperframes/studio-server";
 import { runningAgentRun, type AgentRun } from "./mohenAgentClient";
 import "./mohen-agent-trace.css";
+import { MohenMessageActions } from "./MohenChatInteraction";
+import { MohenAgentMarkdown } from "./MohenAgentMarkdown";
 
 const stepLabel: Record<AgentTraceState, string> = {
   running: "执行中",
@@ -22,7 +24,7 @@ const fileAction = { add: "新增", update: "修改", delete: "删除", change: 
 function duration(ms: number) {
   if (!Number.isFinite(ms)) return "";
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  if (seconds < 1) return "<1 秒";
+  if (seconds < 1) return ms < 1 ? "<1 毫秒" : Math.floor(ms) + " 毫秒";
   if (seconds < 60) return seconds + " 秒";
   const minutes = Math.floor(seconds / 60);
   return minutes + " 分" + (seconds % 60 ? " " + (seconds % 60) + " 秒" : "");
@@ -93,11 +95,11 @@ function TraceStep({ step }: { step: AgentTraceEntry }) {
             ))}
           </ul>
         )}
-        {step.kind === "search" && step.text && <p>{step.text}</p>}
+        {(step.kind === "search" || step.kind === "tool") && step.text && <p>{step.text}</p>}
         {!step.command &&
           !step.files?.length &&
           !step.tasks?.length &&
-          !(step.kind === "search" && step.text) && (
+          !((step.kind === "search" || step.kind === "tool") && step.text) && (
             <small>仅保留实际工具名称和执行状态，不保存工具输入输出原文。</small>
           )}
       </div>
@@ -183,6 +185,11 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
       : last?.kind === "message"
         ? last
         : undefined;
+  // Direct Responses providers persist final public text in run.output, not
+  // necessarily a message trace item. Tool traces must never hide that reply.
+  const finalText =
+    finalMessage?.text ||
+    (!running && run.state === "completed" ? run.output : entries.length === 0 ? run.output : "");
   const processEntries = finalMessage ? entries.filter((entry) => entry !== finalMessage) : entries;
   const chunks = groupAgentTrace(processEntries);
   const count = entries.filter((e) => e.kind !== "message").length;
@@ -193,7 +200,12 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
   return (
     <article className="mohen-agent-response mh-agent-timeline">
       <small className="mh-agent-turn-state" role="status">
-        {run.provider === "sensenova" ? "SenseNova" : "Codex"} · {run.activity}
+        {run.provider === "sensenova"
+          ? "SenseNova"
+          : run.provider === "workbuddy"
+            ? "WorkBuddy"
+            : "Codex"}{" "}
+        · {run.activity}
         {elapsed && chunks.length === 0 && !run.traceOmitted ? " · " + elapsed : ""}
       </small>
       {(chunks.length > 0 || !!run.traceOmitted) && (
@@ -217,9 +229,11 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
             )}
             {chunks.map((chunk) =>
               chunk.kind === "message" ? (
-                <p className="mh-agent-trace-narrative" key={chunk.entry.id}>
-                  {chunk.entry.text}
-                </p>
+                <MohenAgentMarkdown
+                  className="mh-agent-trace-narrative"
+                  text={chunk.entry.text ?? ""}
+                  key={chunk.entry.id}
+                />
               ) : (
                 <TraceBatch steps={chunk.steps} key={chunk.steps[0].id} />
               ),
@@ -227,16 +241,14 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
           </div>
         </details>
       )}
-      {finalMessage && <p className="mh-agent-final-reply">{finalMessage.text}</p>}
-      {/* Older runs have no trace. Don't invent command rows or reconstruct them from prose. */}
-      {entries.length === 0 && run.output && <p className="mh-agent-final-reply">{run.output}</p>}
+      {finalText && <MohenAgentMarkdown className="mh-agent-final-reply" text={finalText} />}
       {(!!run.traceOmitted ||
         entries.some(
           (entry) => entry.kind === "message" && entry.text?.endsWith("（本条显示已截断）"),
         )) && (
         <details className="mh-agent-trace-full-reply">
           <summary>公开回复（已保存）</summary>
-          <p>{run.output}</p>
+          <MohenAgentMarkdown text={run.output} />
         </details>
       )}
       {running && (
@@ -250,6 +262,7 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
           {run.error}
         </p>
       )}
+      {!running && finalText && <MohenMessageActions text={finalText} />}
     </article>
   );
 }

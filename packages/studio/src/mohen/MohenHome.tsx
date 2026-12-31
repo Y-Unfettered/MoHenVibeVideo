@@ -275,28 +275,34 @@ function MohenHome() {
                     <svg className="mh-hero-dog" viewBox="0 0 32 32" aria-hidden="true">
                       <g shapeRendering="crispEdges">
                         <path
-                          fill="#63452f"
+                          fill="var(--mohen-palette-mascot-outline)"
                           d="M9 5h6v2h8v3h4v6h-2v7h-3v5h-5v-3h-5v3H7v-5H4v-7H2v-5h4V7h3Z"
                         />
                         <path
-                          fill="#d78b4a"
+                          fill="var(--mohen-palette-mascot-fur)"
                           d="M9 7h6v2h8v3h2v5h-2v5h-5v-2h-5v2H6v-7H4v-3h4V9h1Z"
                         />
                         <path
-                          fill="#f5d5aa"
+                          fill="var(--mohen-palette-mascot-light)"
                           d="M14 9h4v3h4v4h-1v4h-5v-1h-3v-4h1ZM8 24h3v3H8ZM18 24h3v3h-3Z"
                         />
-                        <path fill="#a55a36" d="M6 7h3v7H5v-2H3v-3h3ZM21 10h5v7h-4v-3h-1Z" />
                         <path
-                          fill="#30312c"
+                          fill="var(--mohen-palette-mascot-shadow)"
+                          d="M6 7h3v7H5v-2H3v-3h3ZM21 10h5v7h-4v-3h-1Z"
+                        />
+                        <path
+                          fill="var(--mohen-palette-mascot-dark)"
                           d="M10 14h2v3h-2ZM20 14h2v3h-2ZM15 17h3v2h-3ZM15 20h3v1h-3Z"
                         />
-                        <path fill="#fff3d7" d="M10 14h1v1h-1ZM20 14h1v1h-1Z" />
-                        <path fill="#578d7d" d="M9 21h14v3h-7v4H9Z" />
-                        <path fill="#efc16d" d="M17 21h4v3h-4Z" />
-                        <path fill="#8b6c39" d="M18 22h1v1h1v1h-2Z" />
-                        <path fill="#d78b4a" d="M25 19h3v-3h2v5h-2v3h-3Z" />
-                        <path fill="#f5d5aa" d="M28 16h2v3h-2Z" />
+                        <path
+                          fill="var(--mohen-palette-mascot-eye)"
+                          d="M10 14h1v1h-1ZM20 14h1v1h-1Z"
+                        />
+                        <path fill="var(--mohen-palette-mascot-shirt)" d="M9 21h14v3h-7v4H9Z" />
+                        <path fill="var(--mohen-palette-mascot-badge)" d="M17 21h4v3h-4Z" />
+                        <path fill="var(--mohen-palette-mascot-badge-ink)" d="M18 22h1v1h1v1h-2Z" />
+                        <path fill="var(--mohen-palette-mascot-fur)" d="M25 19h3v-3h2v5h-2v3h-3Z" />
+                        <path fill="var(--mohen-palette-mascot-light)" d="M28 16h2v3h-2Z" />
                       </g>
                     </svg>
                   </div>

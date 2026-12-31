@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { useTimelineDisplayLayout } from "./useTimelineTrackLayout";
-import { createTimelineRowGeometry } from "./timelineLayout";
+import { createTimelineRowGeometry, RULER_H, TRACK_H } from "./timelineLayout";
 import type { DraggedClipState } from "./timelineClipDragTypes";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -50,8 +50,8 @@ it("opens one full lane at the insertion index without changing committed tracks
   expect(seen.pinned).toBe(-1);
   expect(seen.order.filter((key: number) => order.includes(key))).toEqual(order);
   expect(order.includes(seen.order[1])).toBe(false);
-  expect(seen.heights).toEqual([48, 48, 104, 48]);
-  expect(seen.below).toBe(120);
+  expect(seen.heights).toEqual([48, TRACK_H, 104, 48]);
+  expect(seen.below).toBe(RULER_H + 48 + TRACK_H);
   expect(order).toEqual([7, 3, 9]);
   act(() => root.render(<Probe active={null} />));
   expect(JSON.parse(host.textContent!).order).toEqual(order);

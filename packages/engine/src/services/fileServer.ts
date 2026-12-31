@@ -128,11 +128,17 @@ function isLoopbackName(name: string): boolean {
 }
 
 function thisMachinesNames(): Set<string> {
-  const names = new Set([machineName().toLowerCase()]);
-  for (const entries of Object.values(networkInterfaces())) {
-    for (const entry of entries ?? []) names.add(entry.address.toLowerCase());
+  try {
+    const names = new Set([machineName().toLowerCase()]);
+    for (const entries of Object.values(networkInterfaces())) {
+      for (const entry of entries ?? []) names.add(entry.address.toLowerCase());
+    }
+    return names;
+  } catch {
+    // Restricted hosts can forbid interface enumeration. Do not trust any
+    // guessed machine address; loopback and an explicit bind remain allowed.
+    return new Set();
   }
-  return names;
 }
 
 /** Loopback, the bound name, or on a wildcard bind this machine's own addresses: never a name a page can point here. */

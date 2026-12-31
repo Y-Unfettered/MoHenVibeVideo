@@ -11,7 +11,7 @@
   justify-content: space-between;
   gap: 16px;
   padding-bottom: 15px;
-  border-bottom: 1px solid #30363d;
+  border-bottom: 1px solid var(--mohen-palette-neutral-060);
 }
 .mh-all-projects-heading {
   display: flex;
@@ -29,7 +29,7 @@
   white-space: nowrap;
 }
 .mohen-home .mh-all-projects-heading button {
-  color: #9ca6b1;
+  color: var(--mohen-palette-neutral-189);
   padding: 6px;
   display: grid;
   place-items: center;
@@ -47,16 +47,16 @@
   padding: 9px;
   display: grid;
   place-items: center;
-  color: #9ca6b1;
+  color: var(--mohen-palette-neutral-189);
 }
 .mohen-home .mh-all-projects-new {
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 9px 15px;
-  background: #edac7c;
+  background: var(--mohen-palette-accent);
   border-radius: 9px;
-  color: #30231c;
+  color: var(--mohen-palette-warm-010);
   font-size: 13px;
   font-weight: 680;
 }
@@ -66,35 +66,30 @@
   right: 0;
   width: 170px;
   z-index: 20;
-  background: #25282c;
-  border: 1px solid #3b4046;
-  border-radius: 12px;
-  padding: 5px;
-  box-shadow: 0 12px 30px #0007;
 }
 .mohen-home .mh-all-projects-menu button {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #e9e9e9;
+  color: var(--mohen-palette-neutral-219);
   padding: 8px 10px;
   text-align: left;
 }
 .mh-all-projects-menu button > svg:last-child:not(:first-child) {
   margin-left: auto;
-  color: #edac7c;
+  color: var(--mohen-palette-accent);
 }
 .mh-all-projects-meta {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #a0aab5;
+  color: var(--mohen-palette-blue-074);
   font-size: 12px;
   margin: 18px 0 12px;
 }
 .mh-all-projects-meta span {
-  color: #7d8996;
+  color: var(--mohen-palette-neutral-145);
 }
 .mh-all-projects-grid {
   display: grid;
@@ -110,16 +105,16 @@
   display: grid;
   place-items: center;
   position: relative;
-  border: 1px solid #292e35;
+  border: 1px solid var(--mohen-palette-blue-031);
   border-radius: 14px;
-  background: #1b1f24;
-  color: #85909d;
+  background: var(--mohen-palette-blue-017);
+  color: var(--mohen-palette-neutral-155);
   overflow: hidden;
   padding: 0;
 }
 .mohen-home .mh-all-projects-thumb:hover {
-  border-color: #ad825e;
-  background: #252a2e;
+  border-color: var(--mohen-palette-warm-043);
+  background: var(--mohen-palette-neutral-030);
 }
 .mh-all-projects-thumb img {
   position: absolute;
@@ -132,14 +127,14 @@
   position: absolute;
   top: 9px;
   right: 9px;
-  color: #edac7c;
-  background: #111316bb;
+  color: var(--mohen-palette-accent);
+  background: var(--mohen-palette-overlay-032);
   border-radius: 4px;
   padding: 2px;
 }
 .mohen-home .mh-all-projects-group {
-  background: #202429;
-  color: #aa9b8c;
+  background: var(--mohen-palette-surface);
+  color: var(--mohen-palette-warm-051);
 }
 .mh-all-projects-caption {
   display: flex;
@@ -162,22 +157,22 @@
 .mh-all-projects-caption b {
   font-size: 13px;
   font-weight: 650;
-  color: #edece7;
+  color: var(--mohen-palette-warm-115);
 }
 .mh-all-projects-caption small {
   font-size: 11px;
-  color: #87929e;
+  color: var(--mohen-palette-neutral-160);
   margin-top: 3px;
 }
 .mohen-home .mh-all-projects-caption button {
   padding: 5px;
-  color: #d7ae92;
+  color: var(--mohen-palette-warm-073);
   flex: none;
   display: grid;
   place-items: center;
 }
 .mh-all-projects-error {
-  color: #edab90;
+  color: var(--mohen-palette-warm-087);
   font-size: 12px;
 }
 .mh-all-projects-error button {
@@ -190,9 +185,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1px dashed #343941;
+  border: 1px dashed var(--mohen-palette-neutral-068);
   border-radius: 12px;
-  color: #99a4ad;
+  color: var(--mohen-palette-neutral-185);
   margin-top: 10px;
 }
 .mohen-home .mh-all-projects-empty button {
@@ -200,9 +195,9 @@
   gap: 7px;
   align-items: center;
   padding: 7px 12px;
-  color: #edac7c;
-  background: #302a25;
-  border: 1px solid #5e4b3f;
+  color: var(--mohen-palette-accent);
+  background: var(--mohen-palette-warm-013);
+  border: 1px solid var(--mohen-palette-warm-029);
 }
 @media (max-width: 1350px) {
   .mh-all-projects-grid {

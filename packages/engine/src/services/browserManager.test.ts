@@ -1685,7 +1685,12 @@ describe("resolveHeadlessShellPath", () => {
       writeFileSync(olderBinary, "shell");
 
       // os.homedir() reads HOME on POSIX and USERPROFILE on Windows.
-      const env = { ...process.env, HOME: home, USERPROFILE: home };
+      const env = {
+        ...process.env,
+        HOME: home,
+        USERPROFILE: home,
+        HYPERFRAMES_CACHE_DIR: join(home, ".cache", "hyperframes"),
+      };
       delete env.PRODUCER_HEADLESS_SHELL_PATH;
       delete env.PUPPETEER_EXECUTABLE_PATH;
       delete env.HYPERFRAMES_BROWSER_PATH;
@@ -1719,7 +1724,12 @@ describe("resolveHeadlessShellPath", () => {
         mkdirSync(join(shell(version), ".."), { recursive: true });
         writeFileSync(shell(version), content);
       }
-      const env = { ...process.env, HOME: home, USERPROFILE: home };
+      const env = {
+        ...process.env,
+        HOME: home,
+        USERPROFILE: home,
+        HYPERFRAMES_CACHE_DIR: join(home, ".cache", "hyperframes"),
+      };
       delete env.PRODUCER_HEADLESS_SHELL_PATH;
       delete env.PUPPETEER_EXECUTABLE_PATH;
       delete env.HYPERFRAMES_BROWSER_PATH;
@@ -1754,7 +1764,12 @@ describe("resolveHeadlessShellPath", () => {
           writeFileSync(shell(version), "shell");
         }
         chmodSync(lockedDir, 0o000);
-        const env = { ...process.env, HOME: home, USERPROFILE: home };
+        const env = {
+          ...process.env,
+          HOME: home,
+          USERPROFILE: home,
+          HYPERFRAMES_CACHE_DIR: join(home, ".cache", "hyperframes"),
+        };
         delete env.PRODUCER_HEADLESS_SHELL_PATH;
         delete env.PUPPETEER_EXECUTABLE_PATH;
         delete env.HYPERFRAMES_BROWSER_PATH;
@@ -1786,7 +1801,12 @@ describe("resolveHeadlessShellPath", () => {
         mkdirSync(join(shell(version), ".."), { recursive: true });
         writeFileSync(shell(version), "shell");
       }
-      const env = { ...process.env, HOME: home, USERPROFILE: home };
+      const env = {
+        ...process.env,
+        HOME: home,
+        USERPROFILE: home,
+        HYPERFRAMES_CACHE_DIR: join(home, ".cache", "hyperframes"),
+      };
       delete env.PRODUCER_HEADLESS_SHELL_PATH;
       delete env.PUPPETEER_EXECUTABLE_PATH;
       delete env.HYPERFRAMES_BROWSER_PATH;

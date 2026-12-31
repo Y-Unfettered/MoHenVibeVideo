@@ -191,7 +191,7 @@ export function MohenCaptionStylePanel({
                   style={{
                     fontFamily: p.style.font,
                     color: p.style.color,
-                    background: "#3a3d41",
+                    background: "var(--mohen-palette-preset-swatch)",
                     fontWeight: p.style.bold ? 700 : 400,
                   }}
                 >

@@ -17,7 +17,7 @@
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #30363d;
+  border-bottom: 1px solid var(--mohen-palette-neutral-060);
 }
 .mh-inspiration-heading h1 {
   font-size: 26px;
@@ -30,9 +30,9 @@
   gap: 6px;
   align-items: center;
   padding: 7px 12px;
-  border: 1px solid #3a4147;
-  color: #edac7c;
-  background: #202429;
+  border: 1px solid var(--mohen-palette-neutral-079);
+  color: var(--mohen-palette-accent);
+  background: var(--mohen-palette-surface);
 }
 .mh-inspiration-filters {
   display: flex;
@@ -53,37 +53,37 @@
   align-items: center;
   gap: 5px;
   padding: 7px 13px;
-  border: 1px solid #373d44;
+  border: 1px solid var(--mohen-palette-neutral-074);
   border-radius: 22px;
   font-size: 12px;
-  color: #babfc6;
+  color: var(--mohen-palette-neutral-208);
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .mohen-home .mh-inspiration-categories button.is-active {
-  background: #edac7c;
-  border-color: #edac7c;
-  color: #30231c;
+  background: var(--mohen-palette-accent);
+  border-color: var(--mohen-palette-accent);
+  color: var(--mohen-palette-warm-010);
   font-weight: 680;
 }
 .mh-inspiration-search {
   display: flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid #373d44;
+  border: 1px solid var(--mohen-palette-neutral-074);
   border-radius: 22px;
   padding: 7px 12px;
-  background: #1b1f24;
+  background: var(--mohen-palette-blue-017);
   flex: 0 0 176px;
-  color: #929da9;
+  color: var(--mohen-palette-neutral-179);
 }
 .mh-inspiration-search input {
   background: none;
   outline: none;
   border: 0;
-  color: #edece7;
+  color: var(--mohen-palette-warm-115);
   font: inherit;
   font-size: 12px;
   min-width: 0;
@@ -104,11 +104,11 @@
 }
 .mh-inspiration-cover {
   position: relative;
-  border: 1px solid #343941;
+  border: 1px solid var(--mohen-palette-neutral-068);
   border-radius: 12px;
   overflow: hidden;
   aspect-ratio: 16 / 9;
-  background: #22282e;
+  background: var(--mohen-palette-blue-024);
 }
 .mohen-home .mh-inspiration-preview {
   display: grid;
@@ -119,7 +119,7 @@
   padding: 0;
   border-radius: 0;
   overflow: hidden;
-  color: #aab4b9;
+  color: var(--mohen-palette-neutral-199);
 }
 .mh-inspiration-preview img,
 .mh-inspiration-preview video {
@@ -140,21 +140,21 @@
   top: 8px;
   width: 32px;
   height: 32px;
-  background: #14181cbd;
-  color: #e6d4c4;
-  border: 1px solid #ffffff26;
+  background: var(--mohen-palette-overlay-033);
+  color: var(--mohen-palette-warm-108);
+  border: 1px solid var(--mohen-palette-overlay-009);
   border-radius: 8px;
 }
 .mohen-home .mh-inspiration-star[aria-pressed="true"] {
-  color: #edac7c;
+  color: var(--mohen-palette-accent);
 }
 .mh-inspiration-duration,
 .mh-inspiration-state {
   position: absolute;
   bottom: 8px;
   right: 8px;
-  background: #111316cf;
-  color: #e4e4e4;
+  background: var(--mohen-palette-overlay-035);
+  color: var(--mohen-palette-neutral-216);
   padding: 3px 6px;
   border-radius: 5px;
   font-size: 10px;
@@ -188,7 +188,7 @@
   font-weight: 690;
 }
 .mh-inspiration-card-caption small {
-  color: #929da9;
+  color: var(--mohen-palette-neutral-179);
   font-size: 11px;
   margin-top: 2px;
 }
@@ -198,14 +198,14 @@
   align-items: center;
   gap: 3px;
   font-size: 11px;
-  color: #c9b39f;
+  color: var(--mohen-palette-warm-072);
   padding: 5px 7px;
-  border: 1px solid #343941;
+  border: 1px solid var(--mohen-palette-neutral-068);
 }
 .mohen-home .mh-inspiration-ref.selected {
-  background: #302a25;
-  border-color: #b98866;
-  color: #edac7c;
+  background: var(--mohen-palette-warm-013);
+  border-color: var(--mohen-palette-warm-047);
+  color: var(--mohen-palette-accent);
 }
 .mh-inspiration-empty {
   min-height: 230px;
@@ -214,14 +214,14 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 1px dashed #343941;
+  border: 1px dashed var(--mohen-palette-neutral-068);
   border-radius: 12px;
-  color: #9ba6b1;
+  color: var(--mohen-palette-blue-069);
   padding: 20px;
   text-align: center;
 }
 .mh-inspiration-empty b {
-  color: #edece7;
+  color: var(--mohen-palette-warm-115);
   font-size: 16px;
 }
 .mh-inspiration-empty p {
@@ -231,14 +231,14 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #302a25;
-  color: #edac7c;
-  border: 1px solid #6b4b33;
+  background: var(--mohen-palette-warm-013);
+  color: var(--mohen-palette-accent);
+  border: 1px solid var(--mohen-palette-warm-030);
   padding: 8px 13px;
 }
 .mh-inspiration-message {
   padding: 14px;
-  color: #aab4b9;
+  color: var(--mohen-palette-neutral-199);
 }
 .mh-inspiration-message button {
   text-decoration: underline;
@@ -259,18 +259,18 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  border: 1px solid #48443f;
+  border: 1px solid var(--mohen-palette-neutral-090);
   border-radius: 28px;
-  background: #202429f7;
-  color: #d1d5da;
-  box-shadow: 0 10px 35px #0008;
+  background: var(--mohen-palette-overlay-037);
+  color: var(--mohen-palette-neutral-213);
+  box-shadow: 0 10px 35px var(--mohen-palette-overlay-025);
   padding: 12px 20px;
 }
 .mh-inspiration-launch svg {
-  color: #edac7c;
+  color: var(--mohen-palette-accent);
 }
 .mh-inspiration-launch span {
-  color: #edac7c;
+  color: var(--mohen-palette-accent);
 }
 /* The destination is a separate recessed surface behind the main input card.
    Keep the picker outside the input scroll region so the upward popover is never clipped. */
@@ -289,11 +289,11 @@
   min-height: 37px;
   margin-inline: 30px;
   padding: 3px 11px 3px 18px;
-  border: 1px solid #373b40;
+  border: 1px solid var(--mohen-palette-neutral-070);
   border-bottom: 0;
   border-radius: 13px 13px 0 0;
-  background: #191c20;
-  color: #9da7b3;
+  background: var(--mohen-palette-panel);
+  color: var(--mohen-palette-blue-072);
   font-size: 12px;
   z-index: 2;
 }
@@ -320,7 +320,7 @@
 .mh-inspiration-project-chip:hover,
 .mh-inspiration-project-chip:focus-within,
 .mh-inspiration-project-chip:has([aria-expanded="true"]) {
-  background: #30343a;
+  background: var(--mohen-palette-neutral-052);
 }
 .mohen-home .mh-inspiration-project-toggle,
 .mohen-home .mh-inspiration-project-clear {
@@ -329,7 +329,7 @@
   gap: 6px;
   min-width: 0;
   padding: 3px 4px;
-  color: #9da7b3;
+  color: var(--mohen-palette-blue-072);
   white-space: nowrap;
   background: none;
   border-radius: 14px;
@@ -340,7 +340,7 @@
   max-width: 270px;
 }
 .mh-inspiration-project-chip.has-project .mh-inspiration-project-toggle {
-  color: #e7e8eb;
+  color: var(--mohen-palette-neutral-220);
 }
 .mohen-home .mh-inspiration-project-clear {
   width: 22px;
@@ -365,7 +365,7 @@
 .mohen-home .mh-inspiration-fold {
   display: grid;
   place-items: center;
-  color: #89949e;
+  color: var(--mohen-palette-neutral-163);
   width: 25px;
   height: 25px;
 }
@@ -380,31 +380,31 @@
   flex-direction: column;
   gap: 5px;
   padding: 8px;
-  background: #25282c;
-  border: 1px solid #3b4046;
+  background: var(--mohen-palette-neutral-029);
+  border: 1px solid var(--mohen-palette-neutral-080);
   border-radius: 14px;
-  box-shadow: 0 12px 30px #0008;
+  box-shadow: 0 12px 30px var(--mohen-palette-overlay-025);
 }
 .mh-inspiration-project-search {
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 7px 10px;
-  border: 1px solid #444a51;
+  border: 1px solid var(--mohen-palette-neutral-107);
   border-radius: 8px;
-  color: #929da9;
-  background: #202326;
+  color: var(--mohen-palette-neutral-179);
+  background: var(--mohen-palette-neutral-017);
   flex-shrink: 0;
 }
 .mh-inspiration-project-search:focus-within {
-  border-color: #edac7c;
+  border-color: var(--mohen-palette-accent);
 }
 .mh-inspiration-project-search input {
   width: 100%;
   min-width: 0;
   background: none;
   border: 0;
-  color: #edece7;
+  color: var(--mohen-palette-warm-115);
   font: inherit;
   outline: none;
 }
@@ -416,10 +416,10 @@
 .mh-inspiration-project-options small {
   display: block;
   padding: 9px;
-  color: #929da9;
+  color: var(--mohen-palette-neutral-179);
 }
 .mh-inspiration-project-actions {
-  border-top: 1px solid #3b4046;
+  border-top: 1px solid var(--mohen-palette-neutral-080);
   padding-top: 4px;
   flex-shrink: 0;
 }
@@ -430,13 +430,13 @@
   width: 100%;
   text-align: left;
   padding: 8px 9px;
-  color: #e4e6e9;
+  color: var(--mohen-palette-neutral-218);
   border-radius: 7px;
   font-size: 12px;
 }
 .mohen-home .mh-inspiration-project-menu button:hover,
 .mohen-home .mh-inspiration-project-menu button:focus-visible {
-  background: #34383e;
+  background: var(--mohen-palette-neutral-065);
 }
 .mh-inspiration-project-menu button span {
   flex: 1;
@@ -446,7 +446,7 @@
   white-space: nowrap;
 }
 .mh-inspiration-project-menu button > svg:last-child:not(:first-child) {
-  color: #edac7c;
+  color: var(--mohen-palette-accent);
 }
 .mh-inspiration-compose-body {
   position: relative;
@@ -456,10 +456,10 @@
   gap: 8px;
   padding: 14px 16px 12px;
   margin-top: -1px;
-  border: 1px solid #41464c;
+  border: 1px solid var(--mohen-palette-neutral-097);
   border-radius: 15px;
-  background: #23272b;
-  box-shadow: 0 15px 40px #0009;
+  background: var(--mohen-palette-neutral-025);
+  box-shadow: 0 15px 40px var(--mohen-palette-overlay-027);
   overflow: auto;
   min-height: 0;
 }
@@ -470,20 +470,20 @@
   padding: 3px 1px;
   min-height: 65px;
   width: 100%;
-  color: #edece7;
+  color: var(--mohen-palette-warm-115);
   font: inherit;
   resize: vertical;
   flex-shrink: 0;
 }
 .mh-inspiration-composer textarea::placeholder {
-  color: #989fa7;
+  color: var(--mohen-palette-neutral-182);
 }
 .mh-inspiration-compose-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: #9ba6b1;
+  color: var(--mohen-palette-blue-069);
   font-size: 11px;
 }
 .mh-inspiration-chips {
@@ -496,9 +496,9 @@
   max-width: 310px;
   align-items: center;
   gap: 5px;
-  background: #302a25;
-  border: 1px solid #594a3f;
-  color: #edac7c;
+  background: var(--mohen-palette-warm-013);
+  border: 1px solid var(--mohen-palette-warm-027);
+  color: var(--mohen-palette-accent);
   font-size: 11px;
   padding: 4px 8px;
   white-space: nowrap;
@@ -506,7 +506,7 @@
   text-overflow: ellipsis;
 }
 .mh-inspiration-compose-error {
-  color: #f0b090;
+  color: var(--mohen-palette-warm-092);
   font-size: 12px;
 }
 .mohen-home .mh-inspiration-compose-bottom button,
@@ -515,8 +515,8 @@
   align-items: center;
   gap: 5px;
   padding: 8px 12px;
-  background: #edac7c;
-  color: #30231c;
+  background: var(--mohen-palette-accent);
+  color: var(--mohen-palette-warm-010);
   font-weight: 650;
   flex-shrink: 0;
 }
@@ -526,7 +526,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #000b;
+  background: var(--mohen-palette-overlay-030);
   z-index: 50;
   padding: 20px;
 }
@@ -536,9 +536,9 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: #202429;
+  background: var(--mohen-palette-surface);
   padding: 15px;
-  border: 1px solid #343941;
+  border: 1px solid var(--mohen-palette-neutral-068);
   border-radius: 14px;
 }
 .mh-inspiration-preview-dialog header,
@@ -557,16 +557,16 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: #929da9;
+  color: var(--mohen-palette-neutral-179);
 }
 .mh-inspiration-preview-media {
   display: grid;
   place-items: center;
   min-height: 160px;
-  background: #111316;
+  background: var(--mohen-palette-shell);
   border-radius: 8px;
   overflow: hidden;
-  color: #929da9;
+  color: var(--mohen-palette-neutral-179);
 }
 .mh-inspiration-preview-media img,
 .mh-inspiration-preview-media video {
@@ -588,21 +588,21 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #a8b2be;
+  color: var(--mohen-palette-blue-078);
   font-size: 12px;
 }
 .mh-inspiration-tag-editor input {
   flex: 1;
   min-width: 0;
-  background: #171b1f;
-  border: 1px solid #373d44;
+  background: var(--mohen-palette-blue-012);
+  border: 1px solid var(--mohen-palette-neutral-074);
   border-radius: 6px;
   padding: 7px 9px;
-  color: #edece7;
+  color: var(--mohen-palette-warm-115);
   font: inherit;
 }
 .mohen-home .mh-inspiration-tag-editor button {
-  border: 1px solid #3a4147;
+  border: 1px solid var(--mohen-palette-neutral-079);
   padding: 7px 10px;
   font-size: 12px;
   flex-shrink: 0;
@@ -658,14 +658,14 @@
   padding-bottom: 25px;
 }
 .mh-new-chat-welcome h1 {
-  color: #edece7;
+  color: var(--mohen-palette-warm-115);
   font-size: 23px;
   letter-spacing: -0.5px;
   font-weight: 710;
   margin: 0;
 }
 .mh-new-chat-welcome p {
-  color: #a8b2be;
+  color: var(--mohen-palette-blue-078);
   margin: 0 0 5px;
 }
 .mohen-home .mh-new-chat-action {
@@ -674,18 +674,18 @@
   gap: 13px;
   width: 100%;
   text-align: left;
-  border: 1px solid #343941;
+  border: 1px solid var(--mohen-palette-neutral-068);
   border-radius: 10px;
-  background: #1a1e22;
+  background: var(--mohen-palette-blue-016);
   padding: 13px 15px;
-  color: #e9e9ec;
+  color: var(--mohen-palette-neutral-222);
 }
 .mohen-home .mh-new-chat-action:hover {
-  border-color: #b98866;
-  background: #22262b;
+  border-color: var(--mohen-palette-warm-047);
+  background: var(--mohen-palette-neutral-024);
 }
 .mh-new-chat-action > svg {
-  color: #edac7c;
+  color: var(--mohen-palette-accent);
   flex-shrink: 0;
 }
 .mh-new-chat-action div {
@@ -696,7 +696,7 @@
 }
 .mh-new-chat-action small,
 .mh-new-chat-welcome > small {
-  color: #929da9;
+  color: var(--mohen-palette-neutral-179);
   font-size: 12px;
 }
 .mh-inspiration-compose-tools {
@@ -708,7 +708,7 @@
 .mohen-home .mh-inspiration-compose-bottom .mh-inspiration-attach {
   display: grid;
   place-items: center;
-  color: #d5d9de;
+  color: var(--mohen-palette-neutral-214);
   background: transparent;
   padding: 4px;
   border-radius: 7px;
@@ -716,6 +716,6 @@
   flex-shrink: 0;
 }
 .mohen-home .mh-inspiration-compose-bottom .mh-inspiration-attach:hover {
-  background: #343941;
-  color: #edac7c;
+  background: var(--mohen-palette-neutral-068);
+  color: var(--mohen-palette-accent);
 }

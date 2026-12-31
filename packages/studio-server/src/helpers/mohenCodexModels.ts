@@ -3,20 +3,27 @@ import { createInterface } from "node:readline";
 
 export const reasoningEfforts = ["none", "minimal", "low", "medium", "high", "xhigh"] as const;
 export type ReasoningEffort = (typeof reasoningEfforts)[number];
-export type AgentModelSettings = { model?: string; reasoningEffort?: ReasoningEffort };
+/**
+ * A reasoning tier as announced by the provider. Codex tiers are the enum
+ * above; other providers (WorkBuddy ACP) may announce tiers such as
+ * "auto" or "max" that must be preserved verbatim instead of being
+ * hard-fitted to the Codex enum.
+ */
+export type AgentReasoningEffort = string;
+export type AgentModelSettings = { model?: string; reasoningEffort?: AgentReasoningEffort };
 export type AgentModel = {
   id: string;
   label: string;
   isDefault: boolean;
-  reasoningEfforts: ReasoningEffort[];
-  defaultReasoningEffort?: ReasoningEffort;
+  reasoningEfforts: AgentReasoningEffort[];
+  defaultReasoningEffort?: AgentReasoningEffort;
   /** Provider discovery metadata. Absent for legacy Codex catalogs. */
   selectable?: boolean;
   note?: string;
 };
-export type AgentProvider = "codex" | "sensenova";
+export type AgentProvider = "codex" | "sensenova" | "workbuddy";
 export const validAgentProvider = (value: unknown): value is AgentProvider =>
-  value === "codex" || value === "sensenova";
+  value === "codex" || value === "sensenova" || value === "workbuddy";
 export type AgentModelCatalog = {
   source: AgentProvider | "unavailable";
   models: AgentModel[];
@@ -27,12 +34,25 @@ export type AgentModelCatalog = {
 // Unknown but syntactically valid IDs may be explicitly selected; CLI verifies
 // actual availability. The app-server catalog is not an entitlement check.
 export const validModelId = (value: unknown): value is string =>
-  typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}(?![\s\S])/.test(value);
+  typeof value === "string" &&
+  /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(value) &&
+  !value.includes("://") &&
+  !value.includes("..") &&
+  !value.endsWith("/");
 export const validReasoningEffort = (value: unknown): value is ReasoningEffort =>
   reasoningEfforts.includes(value as ReasoningEffort);
-export const validModelSettings = (value: { model?: unknown; reasoningEffort?: unknown }) =>
+/** Syntactically safe provider-announced tier (e.g. "max", "auto"). */
+export const validAgentReasoningEffort = (value: unknown): value is AgentReasoningEffort =>
+  typeof value === "string" && /^[a-z][a-z0-9_-]{0,31}$/.test(value);
+export const validModelSettings = (
+  value: { model?: unknown; reasoningEffort?: unknown },
+  provider: AgentProvider = "codex",
+) =>
   (value.model === undefined || validModelId(value.model)) &&
-  (value.reasoningEffort === undefined || validReasoningEffort(value.reasoningEffort));
+  (value.reasoningEffort === undefined ||
+    (provider === "workbuddy"
+      ? validAgentReasoningEffort(value.reasoningEffort)
+      : validReasoningEffort(value.reasoningEffort)));
 
 export const unavailableModelCatalog = (message: string): AgentModelCatalog => ({
   source: "unavailable",
@@ -58,7 +78,7 @@ function parseModel(value: unknown): AgentModel | undefined {
   const label =
     typeof entry.displayName === "string"
       ? entry.displayName
-          .replace(/[\u0000-\u001f\u007f]/g, "")
+          .replace(/\p{Cc}/gu, "")
           .slice(0, 128)
           .trim()
       : "";

@@ -2180,9 +2180,20 @@ export async function injectDeterministicFontFaces(
 ): Promise<string> {
   const diag = new FontDiagCollector();
   const failClosedFontFetch = options.failClosedFontFetch === true;
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const projectOnly = process.env.MOHEN_PROJECT_ONLY_RENDER === "1";
+  // The MoHen native worker may inspect private project text. Never send a
+  // font-subset request containing that text to a third-party font service.
+  const fetchImpl: typeof fetch = projectOnly
+    ? async () => {
+        throw new Error("MoHen project-only rendering requires locally available fonts.");
+      }
+    : (options.fetchImpl ?? fetch);
   const allowSystemFontCapture = options.allowSystemFontCapture !== false;
-  const retryPolicy = resolveFontFetchRetryPolicy(options.fontFetchRetryPolicy);
+  const retryPolicy = resolveFontFetchRetryPolicy(
+    projectOnly
+      ? { maxAttempts: 1, maxElapsedMs: 1000, attemptTimeoutMs: 500 }
+      : options.fontFetchRetryPolicy,
+  );
   const fetchOptions: InternalFontFetchOptions = {
     log: options.logger ?? STDERR_LOGGER,
     failClosedFontFetch,

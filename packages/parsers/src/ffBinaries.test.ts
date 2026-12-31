@@ -30,6 +30,7 @@ describe("findFfBinary", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     vi.resetModules();
     vi.doUnmock("node:child_process");
     vi.doUnmock("node:fs");
@@ -156,6 +157,9 @@ describe("findFfBinary", () => {
       delete process.env.HYPERFRAMES_FFMPEG_PATH;
       const project = realpathSync(mkdtempSync(join(tmpdir(), "hf-ff-project-")));
       const tools = realpathSync(mkdtempSync(join(tmpdir(), "hf-ff-tools-")));
+      // Keep the fixture independent of project markers in the host temp directory.
+      vi.stubEnv("HOME", dirname(project));
+      vi.stubEnv("USERPROFILE", dirname(project));
       onTestFinished(() => {
         rmSync(project, { recursive: true, force: true });
         rmSync(tools, { recursive: true, force: true });

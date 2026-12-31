@@ -1,3 +1,5 @@
+import { toHexColor } from "../components/editor/colorValue";
+
 // MoHen's editable subtitles are an explicitly owned region in the native HTML.
 // Unmanaged/third-party caption compositions are not rewritten.
 export const CAPTION_START = "<!-- mohen:captions:start -->";
@@ -19,19 +21,23 @@ export interface MohenTextStyle {
   shadow: boolean;
   background: boolean;
 }
+// These are project-content defaults, not workbench chrome; serialize stable
+// sRGB values into the project so changing the app theme cannot recolour video.
+const projectColor = (red: number, green: number, blue: number) => toHexColor({ red, green, blue });
+const captionShade = projectColor(0, 0, 0) + "99"; // 60% alpha (the original 4-digit hex expanded).
 export const DEFAULT_MOHEN_STYLE: MohenTextStyle = {
   font: "Arial, sans-serif",
   size: 48,
   bold: true,
   italic: false,
   underline: false,
-  color: "#ffffff",
-  emphasis: "#ffd180",
+  color: projectColor(255, 255, 255),
+  emphasis: projectColor(255, 209, 128),
   letter: 0,
   line: 1.35,
   align: "center",
   stroke: 0,
-  strokeColor: "#282924",
+  strokeColor: projectColor(40, 41, 36),
   shadow: true,
   background: false,
 };
@@ -207,8 +213,8 @@ export function renderMohenCaptions(cues: MohenCue[], track = 5): string {
       "line-height:" + s.line,
       "text-align:" + s.align,
       s.stroke ? "-webkit-text-stroke:" + s.stroke + "px " + s.strokeColor : "",
-      s.shadow ? "text-shadow:0 2px 5px #0009" : "",
-      s.background ? "background:#0009;border-radius:12px;padding:10px 22px" : "",
+      s.shadow ? "text-shadow:0 2px 5px " + captionShade : "",
+      s.background ? "background:" + captionShade + ";border-radius:12px;padding:10px 22px" : "",
     ]
       .filter(Boolean)
       .join(";");
