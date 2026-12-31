@@ -27,7 +27,14 @@ import {
 import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
 import { matchesMohenChatTarget, projectDisplayName } from "./mohenHomeChatNavigation";
 import { MohenProjectTitleContext } from "./MohenWorkspaceNavigation";
-import { useMohenAgent, startAgentRun, stopAgentRun, runningAgentRun } from "./mohenAgentClient";
+import {
+  useMohenAgent,
+  startAgentRun,
+  stopAgentRun,
+  runningAgentRun,
+  connectSenseNova,
+  disconnectSenseNova,
+} from "./mohenAgentClient";
 import { MohenAgentTimeline } from "./MohenAgentTimeline";
 import "./mohen-agent.css";
 import {
@@ -127,15 +134,17 @@ function MohenPanel() {
   const syncStatus = useMohenWorkspaceStatus(projectId);
   const chat = activeMohenChat(workspace);
   const draft = chat.draft ?? "";
-  const agent = useMohenAgent(projectId, chat.id);
   const [sending, setSending] = useState(false);
   const [connectSignal, setConnectSignal] = useState(0);
   const [preferences, setPreferences] = useAgentPreferences();
+  const provider = preferences.provider ?? "codex";
+  const agent = useMohenAgent(projectId, chat.id, provider);
+  const confirmKey = chat.id + "\0" + provider;
   const [confirmChat, setConfirmChat] = useState<string | null>(null);
   useEffect(() => {
     setConfirmChat(null);
     setConnectSignal(0);
-  }, [chat.id]);
+  }, [chat.id, provider]);
   const activeRun = agent.runs.find((r) => runningAgentRun(r));
   const ready = agent.status?.state === "ready";
   const sentIds = new Set(agent.runs.map((r) => r.id));
@@ -150,11 +159,12 @@ function MohenPanel() {
       return;
     }
     if (!hasDraft || sending || activeRun) return;
-    if (preferences.approval === "confirm") setConfirmChat(chat.id);
+    if (preferences.approval === "confirm" || provider === "sensenova") setConfirmChat(confirmKey);
     else void sendAgent();
   }
-  async function sendAgent() {
-    if (sending || activeRun || !ready || !hasDraft) return;
+  async function sendAgent(cloudConsent = false) {
+    if (sending || activeRun || !ready || !hasDraft || (provider === "sensenova" && !cloudConsent))
+      return;
     if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
       return showToast("请先解决工程保存问题，再发送给 Codex。", "error");
     const chatId = chat.id;
@@ -176,14 +186,17 @@ function MohenPanel() {
         payload.instruction,
         payload,
         preferences.model || undefined,
-        preferences.effort === "default" ||
+        provider === "sensenova" ||
+          preferences.effort === "default" ||
           agent.catalog?.models
             .find((m) => (preferences.model ? m.id === preferences.model : m.isDefault))
             ?.reasoningEfforts.some((e) => e === preferences.effort) === false
           ? undefined
           : preferences.effort,
+        provider,
+        cloudConsent,
       );
-      recordMohenAgentRequest(projectId, chatId, run.id, payload);
+      recordMohenAgentRequest(projectId, chatId, run.id, payload, run.provider);
       await agent.refresh();
     } catch (error) {
       showToast(error instanceof Error ? error.message : "发送失败，草稿仍保留。", "error");
@@ -391,7 +404,13 @@ function MohenPanel() {
               className={message.role === "assistant" ? "mohen-agent-response" : undefined}
               key={message.id}
             >
-              <small>{message.role === "assistant" ? "Codex" : "你 · 已记录"}</small>
+              <small>
+                {message.role === "assistant"
+                  ? message.provider === "sensenova"
+                    ? "SenseNova"
+                    : "Codex"
+                  : "你 · 已记录"}
+              </small>
               {message.references.map((ref) => (
                 <RefCard key={ref.id} reference={ref} />
               ))}
@@ -463,6 +482,17 @@ function MohenPanel() {
         <MohenAgentComposer
           key={chat.id}
           status={agent.status}
+          providers={agent.providers}
+          onConnectSenseNova={async (key) => {
+            const result = await connectSenseNova(key);
+            await agent.detect();
+            return result;
+          }}
+          onDisconnectSenseNova={async () => {
+            const result = await disconnectSenseNova();
+            await agent.detect();
+            return result;
+          }}
           catalog={agent.catalog}
           preferences={preferences}
           onPreferences={setPreferences}
@@ -485,12 +515,13 @@ function MohenPanel() {
           handoffDisabled={syncStatus === "loading"}
           connectSignal={connectSignal}
         />
-        {confirmChat === chat.id && (
+        {confirmChat === confirmKey && (
           <AgentPermissionDialog
+            provider={provider}
             onClose={() => setConfirmChat(null)}
             onConfirm={() => {
               setConfirmChat(null);
-              void sendAgent();
+              void sendAgent(provider === "sensenova");
             }}
           />
         )}

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentTraceLog } from "@hyperframes/studio-server";
 import { studioApiFetch } from "../utils/studioApiFetch";
 
+export type AgentProvider = "codex" | "sensenova";
+export type AgentProviderStatus = AgentStatus & { id: AgentProvider; label: string };
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
@@ -15,13 +17,14 @@ export type AgentModel = {
   defaultReasoningEffort?: AgentReasoningEffort;
 };
 export type AgentModelCatalog = {
-  source: "codex" | "unavailable";
+  source: AgentProvider | "unavailable";
   models: AgentModel[];
   message?: string;
 };
 export type AgentRun = AgentTraceLog & {
   id: string;
   chatId: string;
+  provider?: AgentProvider;
   instruction: string;
   createdAt: string;
   state: "running" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted";
@@ -50,11 +53,21 @@ export async function startAgentRun(
   context: Record<string, unknown>,
   model?: string,
   reasoningEffort?: AgentReasoningEffort,
+  provider: AgentProvider = "codex",
+  cloudConsent = false,
 ): Promise<AgentRun> {
   const result = await request(endpoint(project, chat), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id, instruction, context, model, reasoningEffort }),
+    body: JSON.stringify({
+      id,
+      instruction,
+      context,
+      model,
+      reasoningEffort,
+      provider,
+      cloudConsent,
+    }),
   });
   return result.run;
 }
@@ -65,19 +78,52 @@ export async function stopAgentRun(project: string, chat: string, run: string): 
     })
   ).run;
 }
-export function useMohenAgent(project: string, chat: string) {
+export async function connectSenseNova(key: string): Promise<AgentStatus> {
+  return request("/api/mohen/agent/sensenova/connect", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ key }),
+  });
+}
+export async function disconnectSenseNova(): Promise<AgentStatus> {
+  return request("/api/mohen/agent/sensenova/disconnect", { method: "POST" });
+}
+export function useMohenAgent(project: string, chat: string, provider: AgentProvider = "codex") {
   const key = project + "\0" + chat;
-  const [status, setStatus] = useState<AgentStatus | null>(null);
-  const [catalog, setCatalog] = useState<AgentModelCatalog | null>(null);
+  const [providerStatus, setStatus] = useState<{
+    provider: AgentProvider;
+    status: AgentStatus;
+  } | null>(null);
+  const [providerCatalog, setCatalog] = useState<{
+    provider: AgentProvider;
+    catalog: AgentModelCatalog;
+  } | null>(null);
+  const [providers, setProviders] = useState<AgentProviderStatus[]>([]);
+  const providerRef = useRef(provider);
+  const providerGeneration = useRef(0);
+  if (providerRef.current !== provider) {
+    providerRef.current = provider;
+    providerGeneration.current++;
+  }
+  const status = providerStatus?.provider === provider ? providerStatus.status : null;
+  const catalog =
+    providerCatalog?.provider === provider && providerCatalog.catalog.source === provider
+      ? providerCatalog.catalog
+      : null;
   const fetchCatalog = useCallback(async () => {
+    const generation = providerGeneration.current;
+    const current = () => mounted.current && providerGeneration.current === generation;
     try {
-      const result = await request("/api/mohen/agent/models");
-      if (mounted.current) setCatalog(result);
+      const result = await request(`/api/mohen/agent/models?provider=${provider}`);
+      if (current())
+        setCatalog({
+          provider,
+          catalog: result?.source === provider ? result : { source: "unavailable", models: [] },
+        });
     } catch {
-      if (mounted.current)
-        setCatalog({ source: "unavailable", models: [], message: "本机 CLI 无法提供模型目录。" });
+      if (current()) setCatalog({ provider, catalog: { source: "unavailable", models: [] } });
     }
-  }, []);
+  }, [provider]);
   const [snapshot, setSnapshot] = useState<{ key: string; runs: AgentRun[]; error?: string }>({
     key: "",
     runs: [],
@@ -93,14 +139,34 @@ export function useMohenAgent(project: string, chat: string) {
     };
   }, []);
   const detect = useCallback(async () => {
+    const generation = providerGeneration.current;
+    const current = () => mounted.current && providerGeneration.current === generation;
     try {
-      const result = await request("/api/mohen/agent/status");
-      if (mounted.current) setStatus(result);
-    } catch (e) {
-      if (mounted.current)
-        setStatus({ state: "unavailable", message: e instanceof Error ? e.message : "检测失败。" });
+      const [result, list] = await Promise.all([
+        request(`/api/mohen/agent/status?provider=${provider}`),
+        request("/api/mohen/agent/providers").catch(() => null),
+      ]);
+      if (!current()) return;
+      const entries = Array.isArray(list?.providers)
+        ? (list.providers.filter(
+            (p: AgentProviderStatus) =>
+              ["codex", "sensenova"].includes(p?.id) && typeof p.message === "string",
+          ) as AgentProviderStatus[])
+        : [];
+      setProviders(entries);
+      const entry = entries.find((p) => p.id === provider);
+      setStatus({
+        provider,
+        status:
+          provider === "sensenova"
+            ? (entry ?? { state: "unavailable", message: "当前版本未提供商汤 Agent，禁止发送。" })
+            : result,
+      });
+    } catch {
+      if (current())
+        setStatus({ provider, status: { state: "unavailable", message: "Agent 检测失败。" } });
     }
-  }, []);
+  }, [provider]);
   useEffect(() => {
     void detect();
     const timer = setInterval(() => void detect(), 30000);
@@ -138,6 +204,7 @@ export function useMohenAgent(project: string, chat: string) {
   return {
     status,
     catalog,
+    providers,
     refreshCatalog: fetchCatalog,
     runs,
     error: snapshot.key === key ? snapshot.error : undefined,
