@@ -108,3 +108,37 @@ describe("MoHen references", () => {
     expect(readMohenWorkspace("demo").chats[0].pending).toHaveLength(1);
   });
 });
+
+describe("MoHen Codex transcript", () => {
+  beforeEach(() => localStorage.clear());
+  it("records only the target chat, retains newer draft and saves replies idempotently", async () => {
+    const { recordMohenAgentRequest, recordMohenAgentReplies } = await import("./mohenReferences");
+    setMohenChatDraft("demo", "main", "原始任务");
+    const payload = buildMohenRequest(
+      "demo",
+      "index.html",
+      1,
+      activeMohenChat(readMohenWorkspace("demo")),
+    )!;
+    setMohenChatDraft("demo", "main", "新的草稿");
+    newMohenChat("demo", "第二段");
+    const second = activeMohenChat(readMohenWorkspace("demo"));
+    setMohenChatDraft("demo", second.id, "第二段草稿");
+    recordMohenAgentRequest("demo", "main", "run1", payload);
+    const run = {
+      id: "run1",
+      instruction: "原始任务",
+      state: "completed",
+      output: "已经修改",
+      createdAt: "2026-12-31T00:00:00Z",
+    };
+    recordMohenAgentReplies("demo", "main", [run]);
+    recordMohenAgentReplies("demo", "main", [run]);
+    const ws = readMohenWorkspace("demo");
+    expect(ws.chats[0].messages.map((m) => m.text)).toEqual(["原始任务", "已经修改"]);
+    expect(ws.chats[0].draft).toBe("新的草稿");
+    expect(ws.chats[1].draft).toBe("第二段草稿");
+    expect(ws.chats[1].messages).toHaveLength(0);
+    expect(parseMohenWorkspace(serializeMohenWorkspace(ws))).toEqual(ws);
+  });
+});

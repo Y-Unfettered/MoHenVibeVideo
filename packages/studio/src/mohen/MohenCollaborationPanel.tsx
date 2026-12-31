@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { CaretDown, CaretUp, ChatCircleDots, Plus } from "@phosphor-icons/react";
+import { CaretDown, ChatCircleDots, DotsThree, Plus } from "@phosphor-icons/react";
 import {
   useFileManagerContext,
   useFileManagerContextOptional,
@@ -18,6 +18,8 @@ import {
   MOHEN_EVENT,
   readMohenWorkspace,
   recordMohenMessage,
+  recordMohenAgentRequest,
+  recordMohenAgentReplies,
   writeMohenWorkspace,
   type MohenAnchorRole,
   type MohenReference,
@@ -25,6 +27,8 @@ import {
 import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
 import { matchesMohenChatTarget, projectDisplayName } from "./mohenHomeChatNavigation";
 import { MohenProjectTitleContext } from "./MohenWorkspaceNavigation";
+import { useMohenAgent, startAgentRun, stopAgentRun, runningAgentRun } from "./mohenAgentClient";
+import "./mohen-agent.css";
 import "./mohen-v12-1-chat.css";
 import "./mohen.css";
 
@@ -118,6 +122,57 @@ function MohenPanel() {
   const handoffRef = useRef<HTMLDetailsElement>(null);
   const chat = activeMohenChat(workspace);
   const draft = chat.draft ?? "";
+  const agent = useMohenAgent(projectId, chat.id);
+  const [sending, setSending] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const activeRun = agent.runs.find((r) => runningAgentRun(r));
+  const ready = agent.status?.state === "ready";
+  const sentIds = new Set(agent.runs.map((r) => r.id));
+  const hasDraft = Boolean(draft.trim() || chat.pending.length || chat.pendingAssets?.length);
+  useEffect(() => {
+    if (syncStatus !== "loading" && syncStatus !== "conflict" && syncStatus !== "local")
+      recordMohenAgentReplies(projectId, chat.id, agent.runs);
+  }, [projectId, chat.id, agent.runs, syncStatus]);
+  async function sendAgent() {
+    if (sending || activeRun || !ready || !hasDraft) return;
+    if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
+      return showToast("请先解决工程保存问题，再发送给 Codex。", "error");
+    const chatId = chat.id;
+    const payload = buildMohenRequest(
+      projectId,
+      activeCompPath ?? "index.html",
+      usePlayerStore.getState().currentTime,
+      chat,
+    );
+    if (!payload) return;
+    setSending(true);
+    try {
+      await waitForPendingDomEditSaves();
+      if (!matchesMohenChatTarget(projectId, chatId, projectIdRef.current)) return;
+      const run = await startAgentRun(
+        projectId,
+        chatId,
+        crypto.randomUUID(),
+        payload.instruction,
+        payload,
+      );
+      recordMohenAgentRequest(projectId, chatId, run.id, payload);
+      await agent.refresh();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "发送失败，草稿仍保留。", "error");
+    } finally {
+      setSending(false);
+    }
+  }
+  async function stopAgent() {
+    if (!activeRun) return;
+    try {
+      await stopAgentRun(projectId, chat.id, activeRun.id);
+      await agent.refresh();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "停止失败。", "error");
+    }
+  }
   const setDraft = (value: string) => setMohenChatDraft(projectId, chat.id, value);
   const syncLabels = {
     loading: "读取工程…",
@@ -296,7 +351,7 @@ function MohenPanel() {
         </div>
       </details>
       <main className="mohen-history">
-        {!chat.messages.length && (
+        {!chat.messages.length && !agent.runs.length && (
           <div className="mohen-welcome" data-mohen-v121="chat-empty">
             <ChatCircleDots size={24} />
             <b>开始本轮创作</b>
@@ -304,18 +359,56 @@ function MohenPanel() {
             <small>每段对话独立保存，不携带其他对话历史。</small>
           </div>
         )}
-        {chat.messages.map((message) => (
-          <article key={message.id}>
-            <small>你 · 已记录</small>
-            {message.references.map((ref) => (
-              <RefCard key={ref.id} reference={ref} />
-            ))}
-            {message.assets?.map((path) => (
-              <small key={path}>素材 · {path}</small>
-            ))}
-            <p>{message.text}</p>
-          </article>
+        {chat.messages
+          .filter((message) => !message.agentRunId || !sentIds.has(message.agentRunId))
+          .map((message) => (
+            <article
+              className={message.role === "assistant" ? "mohen-agent-response" : undefined}
+              key={message.id}
+            >
+              <small>{message.role === "assistant" ? "Codex" : "你 · 已记录"}</small>
+              {message.references.map((ref) => (
+                <RefCard key={ref.id} reference={ref} />
+              ))}
+              {message.assets?.map((path) => (
+                <small key={path}>素材 · {path}</small>
+              ))}
+              <p>{message.text}</p>
+            </article>
+          ))}
+        {agent.runs.map((run) => (
+          <div className="mohen-agent-turn" key={run.id}>
+            <article>
+              <small>你 · 已发送</small>
+              {chat.messages
+                .find((m) => m.agentRunId === run.id && !m.role)
+                ?.references.map((ref) => (
+                  <RefCard key={ref.id} reference={ref} />
+                ))}
+              <p>{run.instruction}</p>
+            </article>
+            <article className="mohen-agent-response" aria-live="polite">
+              <small>Codex · {run.activity}</small>
+              {run.output && <p>{run.output}</p>}
+              {runningAgentRun(run) && (
+                <div className="mohen-agent-running">
+                  <i />
+                  正在本机执行
+                </div>
+              )}
+              {run.error && (
+                <p role="alert" className="mohen-agent-error">
+                  {run.error}
+                </p>
+              )}
+            </article>
+          </div>
         ))}
+        {agent.error && agent.status?.state === "ready" && (
+          <small role="status" className="mohen-agent-error">
+            {agent.error}
+          </small>
+        )}
       </main>
       <footer className="mohen-compose">
         <div className="mohen-pending">
@@ -334,13 +427,14 @@ function MohenPanel() {
         <textarea
           aria-label="AI 修改指令"
           placeholder="给 AI 描述本段要调整的内容…"
-          disabled={syncStatus === "loading"}
+          disabled={syncStatus === "loading" || sending}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (handoffRef.current) handoffRef.current.open = true;
+              if (ready) void sendAgent();
+              else setConnectOpen(true);
             }
           }}
         />
@@ -366,13 +460,20 @@ function MohenPanel() {
               }
             }}
           />
-          <span title="没有连接真实 AI 模型，当前只能手动交接">Codex · 未连接</span>
+          <button
+            className="mohen-agent-connection"
+            onClick={() => setConnectOpen((v) => !v)}
+            title={agent.status?.message ?? "正在检测 Codex"}
+          >
+            <i data-ready={ready} />
+            <span>{ready ? "Codex · 已登录" : "Codex · 未连接"}</span>
+          </button>
           <details ref={handoffRef} data-mohen-v121="handoff">
-            <summary className="mohen-primary" aria-label="手动交接" title="手动交接（Ctrl/⌘ + Enter）">
-              手动交接 <CaretUp size={13} />
+            <summary className="mohen-agent-more" aria-label="手动交接" title="手动交接和备份">
+              <DotsThree size={18} weight="bold" />
             </summary>
             <div data-mohen-v121="handoff-menu">
-              <small>AI 未连接，不执行自动发送。</small>
+              <small>手动交接和备份</small>
               <button
                 type="button"
                 disabled={syncStatus === "loading"}
@@ -393,7 +494,41 @@ function MohenPanel() {
               </button>
             </div>
           </details>
+          {activeRun ? (
+            <button
+              className="mohen-primary"
+              disabled={activeRun.state === "stopping"}
+              onClick={() => void stopAgent()}
+            >
+              停止
+            </button>
+          ) : (
+            <button
+              className="mohen-primary"
+              disabled={sending || (ready && !hasDraft)}
+              onClick={() => (ready ? void sendAgent() : setConnectOpen(true))}
+            >
+              {sending ? "正在发送…" : ready ? "发送" : "连接 Agent"}
+            </button>
+          )}
         </div>
+        {connectOpen && (
+          <div className="mohen-agent-setup" role="status">
+            <b>本机 Codex Agent</b>
+            <p>{agent.status?.message ?? "正在检测…"}</p>
+            {agent.status?.state === "disabled" && (
+              <>
+                <small>仅为可信的本地项目启用。PowerShell 中先停止工作台，再执行：</small>
+                <code>bun run studio:agent</code>
+              </>
+            )}
+            {agent.status?.state === "missing" && <code>npm install -g @openai/codex</code>}
+            {agent.status?.state === "signed-out" && <code>codex login</code>}
+            <small>使用已登录的 Codex 账号及其额度。项目内写入，不开放完整系统访问。</small>
+            <button onClick={() => void agent.detect()}>重新检测</button>
+            <button onClick={() => setConnectOpen(false)}>关闭</button>
+          </div>
+        )}
       </footer>
     </div>
   );

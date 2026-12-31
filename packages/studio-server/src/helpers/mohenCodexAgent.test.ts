@@ -1,0 +1,208 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import {
+  createMohenCodexAgent,
+  codexArgs,
+  isRegisteredCoreError,
+  type MohenCodexAgent,
+  type AgentRequest,
+} from "./mohenCodexAgent.js";
+import type { ProjectHistory } from "../history/projectHistory.js";
+
+const cleanups: Array<() => void> = [];
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+});
+async function until<T>(fn: () => T, ok: (v: T) => boolean, timeout = 5000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const result = fn();
+    if (ok(result)) return result;
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  throw Error("timed out");
+}
+function fixture(enabled = true, registeredCoreHosted = false) {
+  const root = mkdtempSync(join(tmpdir(), "mohen-agent-test-"));
+  cleanups.push(() => rmSync(root, { recursive: true, force: true }));
+  const projectsDir = join(root, "projects"),
+    stateDir = join(root, "state");
+  mkdirSync(projectsDir);
+  const project = (id: string) => {
+    const dir = join(projectsDir, id);
+    mkdirSync(dir);
+    writeFileSync(join(dir, "index.html"), "before");
+    return { id, dir };
+  };
+  const a = project("甲项目"),
+    b = project("B");
+  const skillPath = join(root, "SKILL.md");
+  writeFileSync(skillPath, "HyperFrames test skill");
+  const cli = join(root, "fake-cli.cjs");
+  // Real subprocess, not an AI model. Implements a documented subset of JSONL events.
+  writeFileSync(
+    cli,
+    `
+const fs=require("node:fs"); const crypto=require("node:crypto");
+const args=process.argv.slice(2);
+if(args[0]==="login"){console.log("Logged in using ChatGPT");process.exit(0);}
+if(!args.includes("workspace-write")||!args.includes("never")||args.includes("danger-full-access"))process.exit(12);
+const resume=args.indexOf("resume");const thread=resume>=0?args[resume+1]:crypto.randomUUID();
+let input="";process.stdin.setEncoding("utf8");process.stdin.on("data",s=>input+=s);process.stdin.on("end",()=>{
+const p=JSON.parse(input.split("\\n\\n").at(-1));const emit=(x)=>console.log(JSON.stringify(x));
+emit({type:"thread.started",thread_id:thread});emit({type:"turn.started"});
+emit({type:"item.started",item:{type:"command_execution"}});
+if(p.instruction==="hold"){setInterval(()=>{},1000);return;}
+if(p.instruction==="sandbox-refusal"){emit({type:"item.completed",item:{type:"command_execution",aggregated_output:"registered Core process has no package identity",exit_code:-1}});setInterval(()=>{},1000);return;}
+fs.writeFileSync("index.html",p.instruction);
+emit({type:"item.completed",item:{type:"agent_message",text:"reply:"+p.instruction+(resume>=0?" resumed":" new")}});
+setTimeout(()=>{emit({type:"turn.completed"});},80);
+});
+`,
+  );
+  const make = () =>
+    createMohenCodexAgent({
+      projectsDir,
+      stateDir,
+      skillPath,
+      enabled,
+      registeredCoreHosted,
+      locate: () => ({ command: process.execPath, prefix: [cli] }),
+    });
+  const agent = make();
+  cleanups.push(() => agent.close());
+  let windows = 0,
+    closes = 0;
+  const history = {
+    beginWindow: async () => {
+      windows++;
+      return {
+        close: async () => {
+          closes++;
+          return null;
+        },
+      };
+    },
+  } as unknown as ProjectHistory;
+  const req = (chatId: string, instruction: string): AgentRequest => ({
+    id: randomUUID(),
+    chatId,
+    instruction,
+    context: { messages: [{ text: "only current chat" }] },
+  });
+  const done = (agent: MohenCodexAgent, project: typeof a, chat: string) =>
+    until(
+      () => agent.list(project, chat),
+      (runs) => runs.length > 0 && !["running", "stopping"].includes(runs.at(-1)!.state),
+    );
+  return {
+    a,
+    b,
+    agent,
+    make,
+    req,
+    done,
+    history,
+    projectsDir,
+    get windows() {
+      return windows;
+    },
+    get closes() {
+      return closes;
+    },
+  };
+}
+describe("MoHen Codex local runner", () => {
+  it("uses workspace permissions, explicit resume and stdin", () => {
+    expect(codexArgs()).toContain("workspace-write");
+    expect(codexArgs("session").slice(-3)).toEqual(["resume", "session", "-"]);
+    expect(codexArgs()).not.toContain("danger-full-access");
+  });
+  it("executes in the real project, streams JSONL, captures replies, resumes only its own chat and persists on reload", async () => {
+    const f = fixture();
+    expect((await f.agent.status()).state).toBe("ready");
+    const request = f.req("main", "first");
+    const first = await f.agent.start(f.a, request, f.history);
+    expect(first.state).toBe("running");
+    const [run] = await f.done(f.agent, f.a, "main");
+    expect(run?.state).toBe("completed");
+    expect(run?.output).toBe("reply:first new");
+    expect(readFileSync(join(f.a.dir, "index.html"), "utf8")).toBe("first");
+    expect(readFileSync(join(f.b.dir, "index.html"), "utf8")).toBe("before");
+    expect(f.agent.list(f.a, "other")).toEqual([]);
+    expect(await f.agent.start(f.a, request, f.history)).toMatchObject({
+      id: first.id,
+      state: "completed",
+    });
+    const reopened = f.make();
+    cleanups.push(() => reopened.close());
+    await reopened.start(f.a, f.req("main", "second"), f.history);
+    const second = (await f.done(reopened, f.a, "main")).at(-1)!;
+    expect(second.output).toBe("reply:second resumed");
+    expect(second.sessionId).toBe(run?.sessionId);
+    await reopened.start(f.a, f.req("other", "other"), f.history);
+    const other = (await f.done(reopened, f.a, "other")).at(-1)!;
+    expect(other.output).toBe("reply:other new");
+    expect(other.sessionId).not.toBe(run?.sessionId);
+    expect(f.windows).toBe(3);
+    expect(f.closes).toBe(3);
+  });
+  it("blocks competing chats and stops only the requested task", async () => {
+    const f = fixture();
+    const run = await f.agent.start(f.a, f.req("main", "hold"), f.history);
+    expect(f.agent.busy(f.a.dir)).toBe(true);
+    await expect(f.agent.start(f.a, f.req("other", "dont"), f.history)).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(() => f.agent.stop(f.a, "other", run.id)).toThrow();
+    expect(f.agent.stop(f.a, "main", run.id).state).toBe("stopping");
+    expect((await f.done(f.agent, f.a, "main")).at(-1)?.state).toBe("cancelled");
+    expect(f.agent.busy(f.a.dir)).toBe(false);
+  });
+  it("fails closed when disabled or directory is not owned", async () => {
+    const f = fixture(false);
+    expect((await f.agent.status()).state).toBe("disabled");
+    await expect(f.agent.start(f.a, f.req("main", "no"), f.history)).rejects.toMatchObject({
+      status: 503,
+    });
+    const enabled = fixture();
+    const link = join(enabled.projectsDir, "linked");
+    symlinkSync(enabled.a.dir, link, "dir");
+    await expect(
+      enabled.agent.start({ id: "linked", dir: link }, enabled.req("main", "no"), enabled.history),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(() => enabled.agent.list({ id: enabled.a.id, dir: enabled.b.dir }, "main")).toThrow();
+  });
+  it("fails closed in registered Windows Core and recognizes the real sandbox refusal", async () => {
+    const f = fixture(true, true);
+    expect((await f.agent.status()).state).toBe("unavailable");
+    await expect(f.agent.start(f.a, f.req("main", "no"), f.history)).rejects.toMatchObject({
+      status: 503,
+    });
+    expect(
+      isRegisteredCoreError(
+        "Failed to create unified exec process: registered Core process has no package identity",
+      ),
+    ).toBe(true);
+    expect(readFileSync(join(f.a.dir, "index.html"), "utf8")).toBe("before");
+  });
+  it("stops and records a sandbox rejection instead of fake success", async () => {
+    const f = fixture();
+    await f.agent.start(f.a, f.req("main", "sandbox-refusal"), f.history);
+    const run = (await f.done(f.agent, f.a, "main")).at(-1)!;
+    expect(run.state).toBe("failed");
+    expect(run.error).toContain("Windows");
+    expect(readFileSync(join(f.a.dir, "index.html"), "utf8")).toBe("before");
+  });
+  it("never starts a writer without native project history", async () => {
+    const f = fixture();
+    await expect(f.agent.start(f.a, f.req("main", "no"), null)).rejects.toMatchObject({
+      status: 503,
+    });
+    expect(f.agent.busy(f.a.dir)).toBe(false);
+    expect(readFileSync(join(f.a.dir, "index.html"), "utf8")).toBe("before");
+  });
+});
