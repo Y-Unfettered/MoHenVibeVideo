@@ -12,6 +12,7 @@ import type { ExternalConflictSnapshot } from "../utils/externalConflictStorage"
 import { isSelfWriteEcho } from "./sdkSelfWriteRegistry";
 import { consumeStudioWriteToken } from "../utils/studioFileVersion";
 import { logReload } from "../utils/reloadDebug";
+import { MOHEN_WORKSPACE_FILE } from "../mohen/mohenWorkspaceFile";
 
 type ExternalChangeDrainResult =
   | { status: "clean" }
@@ -436,10 +437,18 @@ export function useExternalFileChangeCoordinator({
         logReload("suppressed", { path, why: "other project" });
         return;
       }
+      const token = readFileChangeWriteToken(payload);
+      if (path === MOHEN_WORKSPACE_FILE) {
+        // Chat persistence already owns this file and its ETag conflict checks.
+        // In particular, even a matching self-write token must not call native
+        // history's noteOutsideChange or invalidate an in-progress preview.
+        consumeStudioWriteToken(token);
+        logReload("suppressed", { path, why: "mohen workspace metadata" });
+        return;
+      }
       pendingTimelineEditPathRef.current.delete(path);
 
       const content = readFileChangeContent(payload);
-      const token = readFileChangeWriteToken(payload);
       logReload("file-change", { path, token: token ?? null, hasContent: content != null });
       const identity = eventIdentity(path, payload);
       if (identity != null && identity === lastEventIdentityRef.current) {
