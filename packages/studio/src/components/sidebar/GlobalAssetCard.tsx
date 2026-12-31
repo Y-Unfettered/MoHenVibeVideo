@@ -30,18 +30,16 @@ export function GlobalAssetCard({
   onAdoptOnly,
 }: GlobalAssetCardProps) {
   const [imgError, setImgError] = useState(false);
+  const sourceLabel =
+    asset.source === "managed"
+      ? "全局素材库"
+      : asset.source === "legacy"
+        ? "历史素材"
+        : asset.source;
   const missing = !asset.available || imgError;
   const unsupported = !asset.insertable;
   const insertDisabled = pending || missing || unsupported || !canInsert;
   const adoptDisabled = pending || missing || unsupported;
-  // Internal grouping words never reach the UI.
-  const sourceLabel =
-    asset.source === "managed"
-      ? "自存资产"
-      : asset.source === "legacy"
-        ? "原生缓存"
-        : (asset.source ??
-          (asset.managed === true ? "自存资产" : asset.managed === false ? "原生缓存" : undefined));
   const reason = missing
     ? "文件丢失，无法使用"
     : unsupported
@@ -91,7 +89,7 @@ export function GlobalAssetCard({
           {truncateMiddle(asset.label, 22)}
         </span>
       </div>
-      {sourceLabel && (
+      {asset.source && (
         <p className="text-[9px] text-center text-panel-text-5 truncate" title={sourceLabel}>
           来源：{sourceLabel}
         </p>

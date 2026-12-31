@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePlayerStore } from "../../player/store/playerStore";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   filterGlobalAssets,
   type AdoptResult,
   type GlobalAsset,
   type GlobalAssetRecord,
 } from "./globalAssets";
-import type { GlobalAssetsStatus } from "./useGlobalAssets";
+import { usePlayerStore } from "../../player/store/playerStore";
+import type { CompleteAdoption, GlobalAssetsStatus } from "./useGlobalAssets";
 import { GlobalAssetCard } from "./GlobalAssetCard";
 import "./globalAssets.css";
 
@@ -45,6 +45,7 @@ export function globalAssetRows(records: GlobalAssetRecord[], query = ""): Globa
 }
 
 export interface GlobalAssetsViewProps {
+  actionScope: string;
   status: GlobalAssetsStatus;
   assets: GlobalAsset[];
   error: string | null;
@@ -55,20 +56,14 @@ export interface GlobalAssetsViewProps {
   showSource?: boolean;
   canInsert: boolean;
   onRetry: () => void;
-  onAdopt: (assetId: string) => Promise<AdoptResult | null>;
+  onAdopt: (assetId: string, complete?: CompleteAdoption) => Promise<AdoptResult | null>;
   onRefreshAssets?: () => void | Promise<void>;
-  /** Insert at the playhead time captured when the action started. */
   onAddAdoptedAssetAtTime?: (path: string, time: number) => void | Promise<void>;
-  /**
-   * Boundary key (project / view / filters). Changing it — or the search
-   * query, or unmounting — while an adopt is in flight suppresses the
-   * late insert and any success notice.
-   */
-  scopeKey?: string;
   onNotice?: (message: string, ok: boolean) => void;
 }
 
 export function GlobalAssetsView({
+  actionScope,
   status,
   assets,
   error,
@@ -82,56 +77,56 @@ export function GlobalAssetsView({
   onRefreshAssets,
   onAddAdoptedAssetAtTime,
   onNotice,
-  scopeKey,
 }: GlobalAssetsViewProps) {
   const [preview, setPreview] = useState<GlobalAsset | null>(null);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-  const scopeRef = useRef("");
-  scopeRef.current = `${scopeKey ?? ""}|${searchQuery}`;
   const rows = useMemo(() => filterGlobalAssets(assets, searchQuery), [assets, searchQuery]);
+
+  const viewLifetime = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    const lifetime = {};
+    viewLifetime.current = lifetime;
+    return () => {
+      if (viewLifetime.current === lifetime) viewLifetime.current = null;
+    };
+  }, [actionScope, searchQuery]);
 
   const runAdopt = useCallback(
     async (asset: GlobalAsset, insert: boolean) => {
-      // Snapshot everything the late callbacks depend on BEFORE any await:
-      // playhead time, host callbacks, and the scope boundary. A playhead
-      // move during adopt must not retarget the insert, and a scope change
-      // (project / view / filter / search) or unmount must suppress it.
-      const capturedTime = usePlayerStore.getState().currentTime;
-      const capturedScope = scopeRef.current;
-      const adopt = onAdopt;
+      const lifetime = viewLifetime.current;
+      const isLive = () => lifetime !== null && viewLifetime.current === lifetime;
+      // Preserve the click-time playhead and the original host callbacks.
+      const time = usePlayerStore.getState().currentTime;
       const refresh = onRefreshAssets;
-      const insertAtTime = onAddAdoptedAssetAtTime;
-      const notice = onNotice;
-      const stale = () => !mountedRef.current || scopeRef.current !== capturedScope;
-      let adopted = false;
+      const add = onAddAdoptedAssetAtTime;
+      if (!isLive() || (insert && !add)) return;
+      let copied = false;
       try {
-        const result = await adopt(asset.id);
-        if (!result || stale()) return; // locked repeat click or stale boundary
-        adopted = true;
-        await refresh?.();
-        if (stale()) return;
-        if (insert) {
-          if (!insertAtTime) throw new Error("宿主未提供插入能力");
-          await insertAtTime(result.path, capturedTime);
-          if (stale()) return;
-          notice?.(result.reused ? "已复用本期素材并添加到播放头" : "已添加到播放头", true);
-        } else {
-          notice?.(result.reused ? "本期已有该素材" : "已加入本期素材", true);
-        }
+        await onAdopt(asset.id, async (result, isCurrent) => {
+          copied = true;
+          const live = () => isLive() && isCurrent();
+          if (!live()) return;
+          await refresh?.();
+          // View, filters, project or lifecycle may have changed during refresh.
+          if (!live()) return;
+          if (insert && add) {
+            await add(result.path, time);
+            if (live()) {
+              onNotice?.(result.reused ? "已复用本期素材并添加到播放头" : "已添加到播放头", true);
+            }
+          } else if (live()) {
+            onNotice?.(result.reused ? "本期已有该素材" : "已加入本期素材", true);
+          }
+        });
       } catch (e) {
-        if (stale()) return;
-        const message = e instanceof Error ? e.message : "操作失败，请重试";
-        // Adopt already landed a local copy: never report fake success, and
-        // say plainly that only the timeline insert did not happen.
-        if (adopted && insert) notice?.(`素材已加入本期，但未插入时间线：${message}`, false);
-        else if (adopted) notice?.(`素材已加入本期，但刷新失败：${message}`, false);
-        else notice?.(message, false);
+        if (isLive()) {
+          const message = e instanceof Error ? e.message : "操作失败，请重试";
+          onNotice?.(
+            copied
+              ? `素材已加入本期，但${insert ? "未能添加到播放头" : "素材列表刷新失败"}：${message}`
+              : message,
+            false,
+          );
+        }
       }
     },
     [onAdopt, onRefreshAssets, onAddAdoptedAssetAtTime, onNotice],
