@@ -74,16 +74,17 @@ export function globalMediaKind(type = "", mimeType = "", name = ""): GlobalMedi
   return "other";
 }
 
-/** Parse a comma/space separated tag editor value. Pure. */
-export function parseTagsInput(value: string): string[] {
+/** Preserve server-valid whitespace and punctuation in editor mode. Each
+ * line is one tag; the server enforces the 20-tag limit, never silently drop. */
+export function parseTagsInput(value: string, lineMode = false): string[] {
   return [
     ...new Set(
       value
-        .split(/[,，\s]+/)
+        .split(lineMode ? /\r?\n/ : /[,，\s]+/)
         .map((t) => t.trim())
         .filter(Boolean),
     ),
-  ].slice(0, 12);
+  ];
 }
 
 /** Whether a local asset path may be saved to the global library. */

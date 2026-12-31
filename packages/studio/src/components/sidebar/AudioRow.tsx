@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { classifyWebAudioMediaRoute } from "@hyperframes/core/runtime/web-audio-route";
 import { ContextMenu } from "./AssetContextMenu";
-import { basename, getAudioSubtype, type CopyFeedback } from "./assetHelpers";
+import { basename, ext, filename, getAudioSubtype, type CopyFeedback } from "./assetHelpers";
 import { TIMELINE_ASSET_MIME } from "../../utils/timelineAssetDrop";
 import { usePlayerStore } from "../../player/store/playerStore";
 import { useAssetPreviewStore } from "../../utils/assetPreviewStore";
@@ -50,6 +50,8 @@ export function AudioRow({
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const animRef = useRef<number>(0);
   const name = basename(asset);
+  const fullName = filename(asset);
+  const format = ext(asset);
   const subtype = getAudioSubtype(asset);
   const serveUrl = resolveMediaPreviewUrl(asset, projectId);
   const isCopied = copyFeedback?.path === asset && copyFeedback.ok;
@@ -279,9 +281,15 @@ export function AudioRow({
           <div className="flex items-center gap-1.5">
             <span
               className={`text-[12px] font-medium truncate ${used ? "text-panel-text-1" : "text-panel-text-3"}`}
+              title={fullName}
             >
               {name}
             </span>
+            {format && (
+              <span className="text-[10px] text-panel-text-5 shrink-0" title={fullName}>
+                {format}
+              </span>
+            )}
             {!playing && (
               <span className="text-[11px] text-panel-text-5 shrink-0">
                 {meta?.duration ? `${meta.duration}s · ` : ""}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   broadcastGlobalAsset,
   fetchGlobalAssets,
@@ -10,6 +10,12 @@ import {
 import { formatDuration } from "./assetHelpers";
 import "./globalFavoriteAssets.css";
 
+const merge = (list: GlobalAsset[], incoming: Iterable<GlobalAsset>) => {
+  const byId = new Map(list.map((asset) => [asset.id, asset]));
+  for (const asset of incoming) byId.set(asset.id, asset);
+  return [...byId.values()];
+};
+
 /**
  * Home 灵感 favorite-assets view. Favorites live on the server keyed by asset
  * id — this reads/writes the same records as the workspace panel, never a
@@ -20,47 +26,68 @@ export function GlobalFavoriteAssets({ query }: { query: string }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
 
+  const lifetime = useRef<{
+    generation: number;
+    mutations: Map<string, GlobalAsset>;
+    pending: Set<string>;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const session = {
+      generation: 0,
+      mutations: new Map<string, GlobalAsset>(),
+      pending: new Set<string>(),
+    };
+    lifetime.current = session;
+    return () => {
+      if (lifetime.current === session) lifetime.current = null;
+    };
+  }, []);
+
   const load = useCallback(async () => {
+    const session = lifetime.current;
+    if (!session) return;
+    const generation = ++session.generation;
+    session.mutations.clear();
+    const isLive = () => lifetime.current === session && session.generation === generation;
     setError("");
     try {
-      setAssets(await fetchGlobalAssets());
+      const list = await fetchGlobalAssets();
+      if (isLive()) setAssets(merge(list, session.mutations.values()));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "加载收藏资产失败，请重试");
+      if (isLive()) setError(e instanceof Error ? e.message : "加载收藏资产失败，请重试");
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-  useEffect(() => {
     const onMeta = (e: Event) => {
       const asset = (e as CustomEvent<GlobalAsset>).detail;
-      if (asset?.id) setAssets((prev) => prev?.map((a) => (a.id === asset.id ? asset : a)) ?? prev);
+      const session = lifetime.current;
+      if (!asset?.id || !session) return;
+      session.mutations.set(asset.id, asset);
+      setAssets((prev) => (prev ? merge(prev, [asset]) : prev));
     };
     window.addEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
+    void load();
     return () => window.removeEventListener(GLOBAL_ASSET_METADATA_EVENT, onMeta);
-  }, []);
+  }, [load]);
 
-  const unfavorite = useCallback(
-    async (asset: GlobalAsset) => {
-      if (pending.has(asset.id)) return;
-      setPending(new Set(pending).add(asset.id));
-      try {
-        const updated = await updateGlobalAssetMetadata(asset.id, { favorite: false });
-        setAssets((prev) => prev?.map((a) => (a.id === updated.id ? updated : a)) ?? prev);
-        broadcastGlobalAsset(updated);
-      } catch (e) {
+  const unfavorite = useCallback(async (asset: GlobalAsset) => {
+    const session = lifetime.current;
+    if (!session || session.pending.has(asset.id)) return;
+    session.pending.add(asset.id);
+    setPending(new Set(session.pending));
+    try {
+      const updated = await updateGlobalAssetMetadata(asset.id, { favorite: false });
+      // Confirmed server changes remain valid across surface/lifetime switches.
+      broadcastGlobalAsset(updated);
+    } catch (e) {
+      if (lifetime.current === session)
         setError(e instanceof Error ? e.message : "取消收藏失败，请重试");
-      } finally {
-        setPending((prev) => {
-          const n = new Set(prev);
-          n.delete(asset.id);
-          return n;
-        });
-      }
-    },
-    [pending],
-  );
+    } finally {
+      session.pending.delete(asset.id);
+      if (lifetime.current === session) setPending(new Set(session.pending));
+    }
+  }, []);
 
   const favorites = assets ? filterGlobalAssets(assets, query, { favoritesOnly: true }) : [];
   return (

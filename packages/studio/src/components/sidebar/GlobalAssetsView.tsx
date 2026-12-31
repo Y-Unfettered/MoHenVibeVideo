@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   filterGlobalAssets,
   globalAssetTags,
@@ -82,7 +82,10 @@ export function GlobalAssetsView({
   onNotice,
   onUpdateMetadata,
 }: GlobalAssetsViewProps) {
-  const [preview, setPreview] = useState<GlobalAsset | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const preview = assets.find((asset) => asset.id === previewId) ?? null;
+  const [previewError, setPreviewError] = useState(false);
+  useEffect(() => setPreviewError(false), [preview?.id, preview?.previewUrl, status]);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const allTags = useMemo(() => globalAssetTags(assets), [assets]);
@@ -93,9 +96,10 @@ export function GlobalAssetsView({
   const handleMetadata = useCallback(
     async (asset: GlobalAsset, patch: GlobalAssetMetadataPatch) => {
       try {
-        await onUpdateMetadata?.(asset.id, patch);
+        return await onUpdateMetadata?.(asset.id, patch);
       } catch (e) {
         onNotice?.(e instanceof Error ? e.message : "更新失败，请重试", false);
+        return null;
       }
     },
     [onUpdateMetadata, onNotice],
@@ -180,19 +184,6 @@ export function GlobalAssetsView({
       </p>
     );
   }
-  if (rows.length === 0) {
-    return (
-      <p className="px-4 py-3 text-[11px] text-panel-text-5">
-        {favoritesOnly ? (
-          "还没有收藏的全局资产"
-        ) : activeTag ? (
-          `没有标签为「${activeTag}」的素材`
-        ) : (
-          <>全局资产中没有与 &ldquo;{searchQuery}&rdquo; 匹配的素材</>
-        )}
-      </p>
-    );
-  }
   return (
     <div className="mh-global-assets">
       <div className="px-4 py-2 border-t border-panel-border text-[11px] text-panel-text-5">
@@ -230,6 +221,21 @@ export function GlobalAssetsView({
           </button>
         ))}
       </div>
+      {rows.length === 0 && (
+        <p className="px-4 py-3 text-[11px] text-panel-text-5">
+          {favoritesOnly ? (
+            assets.some((a) => a.favorite) ? (
+              "没有匹配的收藏资产"
+            ) : (
+              "还没有收藏的全局资产"
+            )
+          ) : activeTag ? (
+            `没有标签为「${activeTag}」的素材`
+          ) : (
+            <>全局资产中没有与 &ldquo;{searchQuery}&rdquo; 匹配的素材</>
+          )}
+        </p>
+      )}
       {preview && (
         <div className="mh-global-preview">
           {preview.verificationPending ? (
@@ -247,6 +253,10 @@ export function GlobalAssetsView({
             <p className="px-3 py-6 text-center text-[11px] text-panel-text-5">
               文件丢失，无法预览
             </p>
+          ) : previewError ? (
+            <p className="px-3 py-6 text-center text-[11px] text-panel-text-5">
+              预览失败，素材仍可尝试加入本期
+            </p>
           ) : preview.previewUrl && preview.kind === "video" ? (
             <video
               src={preview.previewUrl}
@@ -254,6 +264,7 @@ export function GlobalAssetsView({
               preload="metadata"
               playsInline
               aria-label={`${preview.label} 视频预览`}
+              onError={() => setPreviewError(true)}
             />
           ) : preview.previewUrl && preview.kind === "audio" ? (
             <div className="mh-global-audio-preview">
@@ -263,10 +274,15 @@ export function GlobalAssetsView({
                 controls
                 preload="metadata"
                 aria-label={`${preview.label} 音频试听`}
+                onError={() => setPreviewError(true)}
               />
             </div>
           ) : preview.previewUrl && preview.kind === "image" ? (
-            <img src={preview.previewUrl} alt={preview.label} />
+            <img
+              src={preview.previewUrl}
+              alt={preview.label}
+              onError={() => setPreviewError(true)}
+            />
           ) : (
             <p className="px-3 py-6 text-center text-[11px] text-panel-text-5">
               暂未支持预览此格式
@@ -276,7 +292,7 @@ export function GlobalAssetsView({
             <span className="text-[11px] text-panel-text-2 truncate">{preview.label}</span>
             <button
               type="button"
-              onClick={() => setPreview(null)}
+              onClick={() => setPreviewId(null)}
               className="text-[10px] text-panel-text-5 hover:text-panel-text-1 shrink-0 ml-2"
             >
               关闭预览
@@ -293,10 +309,11 @@ export function GlobalAssetsView({
             pending={pending.has(`adopt:${asset.id}`)}
             metadataPending={pending.has(`meta:${asset.id}`)}
             canInsert={canInsert}
-            onUpdateMetadata={
-              onUpdateMetadata ? (a, patch) => void handleMetadata(a, patch) : undefined
-            }
-            onPreview={setPreview}
+            onUpdateMetadata={onUpdateMetadata ? handleMetadata : undefined}
+            onPreview={(a) => {
+              setPreviewError(false);
+              setPreviewId(a.id);
+            }}
             onAddAtPlayhead={(a) => void runAdopt(a, true)}
             onAdoptOnly={(a) => void runAdopt(a, false)}
           />

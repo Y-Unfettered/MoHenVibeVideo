@@ -345,3 +345,51 @@ it("managed/legacy sources display as Chinese labels, never internal words", () 
   expect(host.textContent).not.toContain("managed");
   expect(host.textContent).not.toContain("legacy");
 });
+
+describe("media-library filter, preview and tag compatibility", () => {
+  it("keeps clear filter actions available after empty favorite results", () => {
+    const host = mount(<GlobalAssetsView {...props()} />);
+    act(() => button(host, "★ 收藏").click());
+    expect(host.textContent).toContain("还没有收藏");
+    act(() => button(host, "全部").click());
+    expect(host.textContent).toContain("logo.png");
+  });
+
+  it("dedicated preview follows verified server record by id and distinguishes a decode error from missing file", () => {
+    const p = props({ assets: [mp4] });
+    const host = mount(
+      <GlobalAssetsView
+        {...p}
+        assets={[{ ...mp4, available: false, previewUrl: undefined, verificationPending: true }]}
+      />,
+    );
+    act(() => (host.querySelector('[role="button"]') as HTMLElement).click());
+    expect(host.textContent).toContain("等待验证");
+    act(() => root?.render(<GlobalAssetsView {...p} />));
+    const preview = host.querySelector<HTMLVideoElement>(".mh-global-preview video");
+    expect(preview?.getAttribute("src")).toBe(mp4.previewUrl);
+    act(() => preview?.dispatchEvent(new Event("error")));
+    expect(host.textContent).toContain("预览失败");
+    expect(host.textContent).not.toContain("文件丢失");
+    expect(button(host, "仅加入本期").disabled).toBe(false);
+  });
+
+  it("unchanged server-valid labels roundtrip including multiword and over 12 tags; rejection preserves draft", async () => {
+    const tags = ["motion graphics", "a,b", ...Array.from({ length: 14 }, (_, i) => `tag${i}`)];
+    const asset = { ...png, tags };
+    const update = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("暂时离线"))
+      .mockResolvedValueOnce(asset);
+    const p = props({ assets: [asset], onUpdateMetadata: update });
+    const host = mount(<GlobalAssetsView {...p} />);
+    act(() => button(host, "编辑标签").click());
+    await act(async () => button(host, "保存").click());
+    expect(update).toHaveBeenCalledWith(asset.id, { tags });
+    expect(host.querySelector("textarea")?.value).toBe(tags.join("\n"));
+    expect(p.onNotice).toHaveBeenCalledWith("暂时离线", false);
+    await act(async () => button(host, "保存").click());
+    expect(update).toHaveBeenLastCalledWith(asset.id, { tags });
+    expect(host.querySelector("textarea")).toBeNull();
+  });
+});

@@ -7,6 +7,7 @@ import {
   adoptGlobalAsset,
   fetchGlobalAssets,
   normalizeGlobalAsset,
+  GLOBAL_ASSET_METADATA_EVENT,
   saveAssetToGlobal,
   updateGlobalAssetMetadata,
   broadcastGlobalAsset,
@@ -255,4 +256,28 @@ describe("metadata sync", () => {
     await act(async () => {});
     expect(state.assets[0].tags).toEqual(["开场"]);
   });
+});
+
+it("globally confirmed metadata broadcasts after originating editor unmount", async () => {
+  const updated = { ...asset, favorite: true };
+  const request = deferred<typeof updated>();
+  vi.mocked(fetchGlobalAssets).mockResolvedValue([asset]);
+  vi.mocked(updateGlobalAssetMetadata).mockReturnValue(request.promise);
+  const listener = vi.fn();
+  window.addEventListener(GLOBAL_ASSET_METADATA_EVENT, listener);
+  try {
+    render();
+    let action!: Promise<unknown>;
+    act(() => {
+      action = state.updateMetadata(asset.id, { favorite: true });
+    });
+    act(() => root?.unmount());
+    root = null;
+    await act(async () => request.resolve(updated));
+    await action;
+    expect(listener).toHaveBeenCalledOnce();
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual(updated);
+  } finally {
+    window.removeEventListener(GLOBAL_ASSET_METADATA_EVENT, listener);
+  }
 });

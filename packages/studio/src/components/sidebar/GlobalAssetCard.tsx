@@ -12,7 +12,10 @@ export interface GlobalAssetCardProps {
   onPreview: (asset: GlobalAsset) => void;
   onAddAtPlayhead: (asset: GlobalAsset) => void;
   onAdoptOnly: (asset: GlobalAsset) => void;
-  onUpdateMetadata?: (asset: GlobalAsset, patch: GlobalAssetMetadataPatch) => void;
+  onUpdateMetadata?: (
+    asset: GlobalAsset,
+    patch: GlobalAssetMetadataPatch,
+  ) => void | Promise<unknown>;
 }
 
 /** One global-library card: real media thumbnail, favorite star, tags with
@@ -31,6 +34,7 @@ export function GlobalAssetCard({
   const [mediaError, setMediaError] = useState(false);
   const [editingTags, setEditingTags] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
+  const [savingTags, setSavingTags] = useState(false);
   const sourceLabel =
     asset.source === "managed"
       ? "全局素材库"
@@ -38,7 +42,7 @@ export function GlobalAssetCard({
         ? "历史素材"
         : asset.source;
   const pendingVerify = asset.verificationPending;
-  const missing = !pendingVerify && (!asset.available || mediaError);
+  const missing = !pendingVerify && !asset.available;
   const unsupported = !asset.insertable;
   const reason = missing
     ? "文件丢失，无法使用"
@@ -113,7 +117,7 @@ export function GlobalAssetCard({
             title={asset.favorite ? "取消收藏（不影响项目副本）" : "收藏"}
             onClick={(e) => {
               e.stopPropagation();
-              onUpdateMetadata(asset, { favorite: !asset.favorite });
+              void onUpdateMetadata(asset, { favorite: !asset.favorite });
             }}
           >
             {asset.favorite ? "★" : "☆"}
@@ -140,7 +144,7 @@ export function GlobalAssetCard({
             className="mh-global-tag-edit"
             disabled={metadataPending}
             onClick={() => {
-              setTagDraft(asset.tags.join(" "));
+              setTagDraft(asset.tags.join("\n"));
               setEditingTags(true);
             }}
           >
@@ -149,11 +153,12 @@ export function GlobalAssetCard({
         )}
         {editingTags && (
           <span className="mh-global-tag-form">
-            <input
+            <textarea
+              rows={3}
               value={tagDraft}
               autoFocus
               aria-label={`编辑 ${asset.label} 标签`}
-              placeholder="空格分隔"
+              placeholder="每行一个标签，最多20个"
               onChange={(e) => setTagDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") setEditingTags(false);
@@ -161,15 +166,26 @@ export function GlobalAssetCard({
             />
             <button
               type="button"
-              disabled={metadataPending}
-              onClick={() => {
-                onUpdateMetadata?.(asset, { tags: parseTagsInput(tagDraft) });
-                setEditingTags(false);
+              disabled={metadataPending || savingTags}
+              onClick={async () => {
+                if (savingTags) return;
+                setSavingTags(true);
+                try {
+                  const result = await onUpdateMetadata?.(asset, {
+                    tags: parseTagsInput(tagDraft, true),
+                  });
+                  // A locked or rejected update keeps the user’s draft.
+                  if (result !== null && result !== false) setEditingTags(false);
+                } catch {
+                  // The parent surfaces the server error; preserve the draft.
+                } finally {
+                  setSavingTags(false);
+                }
               }}
             >
               保存
             </button>
-            <button type="button" onClick={() => setEditingTags(false)}>
+            <button type="button" disabled={savingTags} onClick={() => setEditingTags(false)}>
               取消
             </button>
           </span>
@@ -204,6 +220,9 @@ export function GlobalAssetCard({
           仅加入本期
         </button>
       </div>
+      {mediaError && !missing && !pendingVerify && (
+        <p className="text-[9px] text-center text-panel-text-5">预览失败，仍可加入本期</p>
+      )}
       {(pendingVerify || missing || unsupported) && (
         <p className="text-[9px] text-center text-panel-text-5">
           {pendingVerify ? "等待验证" : missing ? "文件丢失" : "暂未支持"}

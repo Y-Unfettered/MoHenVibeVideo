@@ -3,7 +3,12 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GlobalFavoriteAssets } from "./GlobalFavoriteAssets";
-import { fetchGlobalAssets, normalizeGlobalAsset, updateGlobalAssetMetadata } from "./globalAssets";
+import {
+  broadcastGlobalAsset,
+  fetchGlobalAssets,
+  normalizeGlobalAsset,
+  updateGlobalAssetMetadata,
+} from "./globalAssets";
 
 vi.mock("./globalAssets", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./globalAssets")>()),
@@ -61,4 +66,22 @@ describe("GlobalFavoriteAssets (home)", () => {
     await act(async () => retry.click());
     expect(host.textContent).toContain("clip.mp4");
   });
+});
+
+it("confirmed metadata during older Home GET is overlaid after response", async () => {
+  const before = { ...fav, favorite: false };
+  let complete!: (value: (typeof fav)[]) => void;
+  vi.mocked(fetchGlobalAssets).mockReturnValue(
+    new Promise((resolve) => {
+      complete = resolve;
+    }),
+  );
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root?.render(<GlobalFavoriteAssets query="" />));
+  act(() => broadcastGlobalAsset(fav));
+  await act(async () => complete([before]));
+  expect(host.textContent).toContain("clip.mp4");
+  expect(host.textContent).toContain("开场");
 });

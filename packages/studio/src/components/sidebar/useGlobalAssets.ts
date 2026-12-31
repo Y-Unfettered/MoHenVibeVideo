@@ -194,9 +194,10 @@ export function useGlobalAssets(
       lock(`meta:${assetId}`, async (session) => {
         // Only the server-confirmed record is merged/broadcast — no fake success.
         const asset = await updateGlobalAssetMetadata(assetId, patch);
-        if (!mergeAssets(session, [asset])) return null;
+        const live = mergeAssets(session, [asset]);
+        // A global PATCH remains authoritative even after this editor leaves.
         broadcastGlobalAsset(asset);
-        return asset;
+        return live ? asset : null;
       }),
     [lock, mergeAssets],
   );

@@ -92,3 +92,27 @@ it.each([true, false])(
     expect(host.textContent).not.toContain("全局资产匹配");
   },
 );
+
+it("full filename filters local same-stem audio formats independently", async () => {
+  vi.mocked(fetchGlobalAssets).mockResolvedValue([]);
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() =>
+    root?.render(<AssetsTab projectId="demo" assets={["assets/intro.wav", "assets/intro.mp3"]} />),
+  );
+  expect(host.querySelector('[title="intro.wav"]')).toBeTruthy();
+  expect(host.querySelector('[title="intro.mp3"]')).toBeTruthy();
+  expect(host.textContent).toContain("WAV");
+  expect(host.textContent).toContain("MP3");
+  const search = host.querySelector<HTMLInputElement>('input[aria-label="Search assets"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+      search,
+      "intro.wav",
+    );
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(host.querySelector('[title="intro.wav"]')).toBeTruthy();
+  expect(host.querySelector('[title="intro.mp3"]')).toBeNull();
+});
