@@ -4,7 +4,7 @@ const WRITE_TOKEN_TTL_MS = 5 * 60_000;
 const studioWriteTokens = new Map<string, number>();
 let fileRevision = 0;
 
-/** One step per write Studio claims: a copy of the project read at a lower revision is stale. */
+/** One step per composition-affecting write Studio claims: a copy read at a lower revision is stale. */
 export function studioFileRevision(): number {
   return fileRevision;
 }
@@ -16,10 +16,14 @@ function pruneStudioWriteTokens(now: number): void {
 }
 
 /** Marked by the Studio file writer introduced in external-change stack PR #2990. */
-export function markStudioWriteToken(token: string, now: number = Date.now()): void {
+export function markStudioWriteToken(
+  token: string,
+  now: number = Date.now(),
+  affectsComposition = true,
+): void {
   pruneStudioWriteTokens(now);
   studioWriteTokens.set(token, now);
-  fileRevision += 1;
+  if (affectsComposition) fileRevision += 1;
 }
 
 /** Consumed by the external-change coordinator introduced in stack PR #2991. */
@@ -78,8 +82,12 @@ export function createStudioWriteToken(): string {
  * match. An unmatched echo reads as an external change and costs a full preview
  * reload, which the user sees as a flash right after their own edit.
  */
-export function studioWriteHeaders(): Record<string, string> {
+export function studioWriteHeaders({
+  affectsComposition = true,
+}: { affectsComposition?: boolean } = {}): Record<string, string> {
   const token = createStudioWriteToken();
-  markStudioWriteToken(token);
+  // Conversation drafts/selection are real persisted writes, but cannot make
+  // a prepared native composition snapshot stale. Keep their echo token only.
+  markStudioWriteToken(token, Date.now(), affectsComposition);
   return { "X-Hyperframes-Write-Token": token };
 }
