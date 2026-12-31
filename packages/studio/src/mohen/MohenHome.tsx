@@ -2,17 +2,7 @@ import { useEffect, useState } from "react";
 import { StudioApp } from "../App";
 import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import {
-  House,
-  Plus,
-  ArrowUpRight,
-  FilmSlate,
-  Star,
-  X,
-  Waveform,
-  Microphone,
-  Stack,
-} from "@phosphor-icons/react";
+import { House, Plus, ArrowUpRight, FilmSlate, Star, X } from "@phosphor-icons/react";
 import "./mohen.css";
 import { MohenWorkspaceNavigation, useMohenNavigationCollapsed } from "./MohenWorkspaceNavigation";
 import { MohenRecordingControls } from "./MohenRecordingControls";
@@ -368,25 +358,8 @@ function MohenHome() {
               <div>
                 <span>TOOLS / 本地工具</span>
                 <h2>我的自定义能力</h2>
-                <p>统一接入自己常用的工具。连接器尚未配置，不会自动调用任何服务。</p>
+                <p>后续计划接入 ACE 音乐、IndexTTS、AE MCP Pro。</p>
               </div>
-            </div>
-            <div className="mohen-tools-grid">
-              {[
-                ["ACE 音乐", "本地音乐生成模型", Waveform],
-                ["Index TTS", "声音克隆与口播配音", Microphone],
-                ["AE MCP Pro", "After Effects 动效工具", Stack],
-              ].map(([name, desc, Icon]) => {
-                const ToolIcon = Icon as typeof Waveform;
-                return (
-                  <article key={name as string}>
-                    <ToolIcon size={28} />
-                    <b>{name as string}</b>
-                    <p>{desc as string}</p>
-                    <span>待接入</span>
-                  </article>
-                );
-              })}
             </div>
           </section>
         )}
@@ -396,30 +369,9 @@ function MohenHome() {
             <div className="mohen-home-section-title">
               <div>
                 <h2>我的创作工具</h2>
-                <p>本地模型与工具入口，连接器尚待接入。</p>
+                <p>本地工具接入计划可在自定义页面查看。</p>
               </div>
-              <button onClick={() => showSection("tools")}>管理工具 ›</button>
-            </div>
-            <div className="mh-tool-quick">
-              {[
-                ["ACE 音乐", "本地音乐生成", Waveform],
-                ["Index TTS", "声音克隆与配音", Microphone],
-                ["AE MCP Pro", "After Effects 动效", Stack],
-              ].map(([name, detail, Icon]) => {
-                const ToolIcon = Icon as typeof Waveform;
-                return (
-                  <button key={name as string} onClick={() => showSection("tools")}>
-                    <span className="mh-tool-icon">
-                      <ToolIcon size={20} />
-                    </span>
-                    <div>
-                      <b>{name as string}</b>
-                      <small>{detail as string}</small>
-                    </div>
-                    <em>待接入</em>
-                  </button>
-                );
-              })}
+              <button onClick={() => showSection("tools")}>查看自定义 ›</button>
             </div>
           </section>
         )}
