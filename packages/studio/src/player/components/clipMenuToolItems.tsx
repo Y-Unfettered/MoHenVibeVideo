@@ -21,6 +21,7 @@ export type ClipMenuToolGroup = "time" | "sound" | "picture";
 
 interface ClipMenuToolItemsProps {
   group: ClipMenuToolGroup;
+  mohen?: boolean;
   element: TimelineElement;
   currentTime: number;
   onClose: () => void;
@@ -85,12 +86,14 @@ function focusSibling(menu: HTMLElement | null, step: number): void {
 
 function ChoiceSubmenu({
   label,
+  mohen = false,
   sections,
   activeId,
   onPick,
   preview,
 }: {
   label: string;
+  mohen?: boolean;
   sections: readonly ChoiceSection[];
   activeId: string | null;
   onPick: (id: string | null) => void;
@@ -192,18 +195,23 @@ function ChoiceSubmenu({
           style={{ width: SUBMENU_WIDTH, ...anchor }}
           onKeyDown={onSubmenuKeyDown}
         >
-          {choiceRow(null, "None")}
+          {choiceRow(null, mohen ? "无" : "None")}
           {sections.map((section, index) => (
             <div key={section.heading ?? index}>
               {section.heading && (
                 <>
                   <div className={menuClasses.divider} />
                   <div className="px-3 py-1 text-[9px] uppercase tracking-wide text-neutral-500">
-                    {section.heading}
+                    {mohen && section.heading === "Character" ? "角色音色" : section.heading}
                   </div>
                 </>
               )}
-              {section.choices.map((choice) => choiceRow(choice.id, choice.label))}
+              {section.choices.map((choice) =>
+                choiceRow(
+                  choice.id,
+                  mohen ? (MOHEN_PRESET_LABELS[choice.id] ?? choice.label) : choice.label,
+                ),
+              )}
             </div>
           ))}
         </div>
@@ -211,6 +219,21 @@ function ChoiceSubmenu({
     </div>
   );
 }
+
+const MOHEN_PRESET_LABELS: Record<string, string> = {
+  "voice-clean": "清晰",
+  "voice-broadcast": "播音",
+  "voice-warm": "温暖",
+  telephone: "电话",
+  "radio-am": "AM 收音机",
+  megaphone: "扩音器",
+  "warm-daylight": "暖日光",
+  "clean-studio": "清透影棚",
+  "vintage-wash": "复古淡彩",
+  "mono-clean": "黑白",
+  "deep-contrast": "高对比",
+  "home-movie-8mm": "复古家庭影片",
+};
 
 const VOICE_SECTIONS: readonly ChoiceSection[] = [
   { choices: VOICE_CHOICES },
@@ -222,7 +245,12 @@ function isPictureClip(tag: string): boolean {
   return tag === "video" || tag === "img";
 }
 
-function FreezeFrameItem({ element, currentTime, onClose }: Omit<ClipMenuToolItemsProps, "group">) {
+function FreezeFrameItem({
+  element,
+  currentTime,
+  onClose,
+  mohen,
+}: Omit<ClipMenuToolItemsProps, "group">) {
   const { onFreezeFrame } = useTimelineEditContextOptional();
   if (!onFreezeFrame || element.tag.trim().toLowerCase() !== "video") return null;
   const inside = currentTime > element.start && currentTime < element.start + element.duration;
@@ -237,7 +265,15 @@ function FreezeFrameItem({ element, currentTime, onClose }: Omit<ClipMenuToolIte
         onClose();
       }}
     >
-      <span>{inside ? "Freeze frame" : "Freeze frame (move playhead inside clip)"}</span>
+      <span>
+        {mohen
+          ? inside
+            ? "定格画面"
+            : "定格画面（将播放头移至片段内）"
+          : inside
+            ? "Freeze frame"
+            : "Freeze frame (move playhead inside clip)"}
+      </span>
     </button>
   );
 }
@@ -248,7 +284,7 @@ export function ClipMenuToolItems(props: ClipMenuToolItemsProps) {
   return <ClipMenuAttributeItems {...props} />;
 }
 
-function ClipMenuAttributeItems({ group, element, onClose }: ClipMenuToolItemsProps) {
+function ClipMenuAttributeItems({ group, element, onClose, mohen }: ClipMenuToolItemsProps) {
   const { onSetElementAttributeQuiet, onSetElementAttributeLive, onRevertElementAttributeLive } =
     useTimelineEditContextOptional();
   const state = useClipToolState(element);
@@ -265,7 +301,8 @@ function ClipMenuAttributeItems({ group, element, onClose }: ClipMenuToolItemsPr
     return (
       <>
         <ChoiceSubmenu
-          label="Voice"
+          mohen={mohen}
+          label={mohen ? "声音预设" : "Voice"}
           sections={VOICE_SECTIONS}
           activeId={activeVoicePreset(state.fxChain)}
           onPick={(id) =>
@@ -288,7 +325,8 @@ function ClipMenuAttributeItems({ group, element, onClose }: ClipMenuToolItemsPr
   return (
     <>
       <ChoiceSubmenu
-        label="Look"
+        mohen={mohen}
+        label={mohen ? "画面风格" : "Look"}
         sections={LOOK_SECTIONS}
         activeId={activeLook(state.colorGrading)}
         onPick={(id) => write(HF_COLOR_GRADING_ATTR, lookAttrValue(id), "Look")}
@@ -303,7 +341,7 @@ function ClipMenuAttributeItems({ group, element, onClose }: ClipMenuToolItemsPr
           onClose();
         }}
       >
-        <span>Crop</span>
+        <span>{mohen ? "裁剪" : "Crop"}</span>
       </button>
     </>
   );

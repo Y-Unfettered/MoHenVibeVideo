@@ -39,6 +39,7 @@ function renderItems(
   element: TimelineElement,
   currentTime = 2,
   withLive = true,
+  mohen = false,
 ) {
   const setLive = vi.fn((_el: TimelineElement, _attr: string, _value: string | null) => undefined);
   const revertLive = vi.fn((_el: TimelineElement, _attr: string) => undefined);
@@ -63,6 +64,7 @@ function renderItems(
       >
         <ClipMenuToolItems
           group={group}
+          mohen={mohen}
           element={element}
           currentTime={currentTime}
           onClose={onClose}
@@ -284,5 +286,30 @@ describe("ClipMenuToolItems", () => {
       }).not.toThrow();
       expect(setQuiet).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("MoHen localized clip presets", () => {
+  it("writes the identical native voice preset ID from the Chinese row", () => {
+    const { setQuiet, onClose } = renderItems("sound", video, 2, true, true);
+    openSubmenu("声音预设");
+    pick("清晰");
+    const [el, attr, value, historyLabel] = setQuiet.mock.calls[0] ?? [];
+    expect(el).toBe(video);
+    expect(attr).toBe("data-fx-chain");
+    expect(value).toContain('"fromPreset":"voice-clean"');
+    expect(historyLabel).toBe("Voice preset");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+  it("keeps the look preset ID and history operation unchanged", () => {
+    const { setQuiet } = renderItems("picture", video, 2, true, true);
+    openSubmenu("画面风格");
+    pick("暖日光");
+    expect(setQuiet).toHaveBeenCalledWith(
+      video,
+      "data-color-grading",
+      '{"preset":"warm-daylight","intensity":1}',
+      "Look",
+    );
   });
 });

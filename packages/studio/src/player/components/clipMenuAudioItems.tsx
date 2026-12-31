@@ -62,10 +62,12 @@ function voiceGrouper(
 /** Audio Gain… (opens the G dialog) or Duck under voice (toggle), placed separately in the sound group. */
 export function ClipMenuAudioItems({
   part,
+  mohen = false,
   element,
   onClose,
 }: {
   part: "gain" | "duck";
+  mohen?: boolean;
   element: TimelineElement;
   onClose: () => void;
 }) {
@@ -117,7 +119,7 @@ export function ClipMenuAudioItems({
           openAudioGainDialog(element);
         }}
       >
-        <span>Audio Gain…</span>
+        <span>{mohen ? "音频增益…" : "Audio Gain…"}</span>
         <span className="text-neutral-500 text-[10px] ml-3">G</span>
       </button>
     );
@@ -131,7 +133,7 @@ export function ClipMenuAudioItems({
       className={ITEM_CLASS}
       onClick={() => void toggleDuck()}
     >
-      <span>Duck under voice</span>
+      <span>{mohen ? "人声时自动降低背景音量" : "Duck under voice"}</span>
       <span aria-hidden="true">{ducked ? "✓" : ""}</span>
     </button>
   );
