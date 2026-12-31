@@ -117,7 +117,12 @@ describe("pruneGoneProjectHistories", () => {
     const gone = await projectWithHistory(historyRoot);
     await gone.history.close();
     rmSync(gone.projectDir, { recursive: true, force: true });
-    const elsewhere = { tempDir: historyRoot };
+    // Retention is independent of the test runner's temporary disk capacity.
+    // The low-disk override is covered separately below.
+    const elsewhere = {
+      tempDir: historyRoot,
+      freeBytes: async () => LOW_DISK_FREE_BYTES + 1,
+    };
 
     expect(await prunedIds(historyRoot, elsewhere)).toEqual([]);
     expect(await prunedIds(historyRoot, { ...elsewhere, now: Date.now() + 13 * DAY_MS })).toEqual(
@@ -169,7 +174,12 @@ describe("pruneGoneProjectHistories", () => {
     await reopened.history.close();
     rmSync(gone.projectDir, { recursive: true, force: true });
 
-    expect(await prunedIds(historyRoot, { tempDir: historyRoot })).toEqual([]);
+    expect(
+      await prunedIds(historyRoot, {
+        tempDir: historyRoot,
+        freeBytes: async () => LOW_DISK_FREE_BYTES + 1,
+      }),
+    ).toEqual([]);
   });
 
   it("prunes when a history opens a day after the last full prune", async () => {
