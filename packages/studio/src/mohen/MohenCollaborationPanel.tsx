@@ -42,7 +42,9 @@ import {
   MohenAgentComposer,
   AgentPermissionDialog,
   useAgentPreferences,
+  selectedApproval,
 } from "./MohenAgentComposer";
+import { hasCloudGrant, grantCloudForProject, cloudConsentRevision } from "./mohenAgentConsent";
 import "./mohen-v12-1-chat.css";
 import "./mohen.css";
 
@@ -148,12 +150,16 @@ function MohenPanel() {
             (preferences.model ? m.id === preferences.model : m.isDefault),
         )
       : undefined;
-  const confirmKey = chat.id + "\0" + provider + "\0" + (selectedSense?.id ?? preferences.model);
+  const approval = selectedApproval(preferences);
+  const confirmKey =
+    chat.id + "\0" + provider + "\0" + (selectedSense?.id ?? preferences.model) + "\0" + approval;
+  const confirmKeyRef = useRef(confirmKey);
+  confirmKeyRef.current = confirmKey;
   const [confirmChat, setConfirmChat] = useState<string | null>(null);
   useEffect(() => {
     setConfirmChat(null);
     setConnectSignal(0);
-  }, [chat.id, provider, preferences.model]);
+  }, [confirmKey]);
   const activeRun = agent.runs.find((r) => runningAgentRun(r));
   const ready = agent.status?.state === "ready";
   const sentIds = new Set(agent.runs.map((r) => r.id));
@@ -172,8 +178,14 @@ function MohenPanel() {
       return;
     }
     if (!hasDraft || sending || activeRun) return;
-    if (preferences.approval === "confirm" || provider === "sensenova") setConfirmChat(confirmKey);
-    else void sendAgent();
+    const allowedCloud =
+      provider === "sensenova" &&
+      approval === "project" &&
+      !!selectedSense &&
+      hasCloudGrant(projectId, selectedSense.id);
+    if (approval === "confirm" || (provider === "sensenova" && !allowedCloud))
+      setConfirmChat(confirmKey);
+    else void sendAgent(allowedCloud);
   }
   async function sendAgent(cloudConsent = false) {
     if (
@@ -187,6 +199,7 @@ function MohenPanel() {
     if (syncStatus === "loading" || syncStatus === "conflict" || syncStatus === "local")
       return showToast("请先解决工程保存问题，再发送给 Codex。", "error");
     const chatId = chat.id;
+    const consentRevision = cloudConsentRevision();
     const payload = buildMohenRequest(
       projectId,
       activeCompPath ?? "index.html",
@@ -197,7 +210,12 @@ function MohenPanel() {
     setSending(true);
     try {
       await waitForPendingDomEditSaves();
-      if (!matchesMohenChatTarget(projectId, chatId, projectIdRef.current)) return;
+      if (
+        !matchesMohenChatTarget(projectId, chatId, projectIdRef.current) ||
+        confirmKeyRef.current !== confirmKey ||
+        (provider === "sensenova" && consentRevision !== cloudConsentRevision())
+      )
+        return;
       const run = await startAgentRun(
         projectId,
         chatId,
@@ -544,9 +562,13 @@ function MohenPanel() {
           <AgentPermissionDialog
             provider={provider}
             model={selectedSense?.label}
+            remember={provider === "sensenova" && approval === "project"}
+            projectName={projectTitle}
             onClose={() => setConfirmChat(null)}
             onConfirm={() => {
               setConfirmChat(null);
+              if (provider === "sensenova" && selectedSense && approval === "project")
+                grantCloudForProject(projectId, selectedSense.id);
               void sendAgent(provider === "sensenova");
             }}
           />

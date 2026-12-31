@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentTraceLog } from "@hyperframes/studio-server";
+import { revokeCloudGrants } from "./mohenAgentConsent";
 import { studioApiFetch } from "../utils/studioApiFetch";
 
 export type AgentProvider = "codex" | "sensenova";
@@ -81,17 +82,23 @@ export async function stopAgentRun(project: string, chat: string, run: string): 
   ).run;
 }
 export async function connectSenseNova(key: string): Promise<AgentStatus> {
-  return request("/api/mohen/agent/sensenova/connect", {
+  revokeCloudGrants();
+  const result = await request("/api/mohen/agent/sensenova/connect", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ key }),
   });
+  window.dispatchEvent(new Event("mohen-agent-connection"));
+  return result;
 }
 export async function refreshSenseNova(): Promise<AgentStatus> {
   return request("/api/mohen/agent/sensenova/refresh", { method: "POST" });
 }
 export async function disconnectSenseNova(): Promise<AgentStatus> {
-  return request("/api/mohen/agent/sensenova/disconnect", { method: "POST" });
+  revokeCloudGrants();
+  const result = await request("/api/mohen/agent/sensenova/disconnect", { method: "POST" });
+  window.dispatchEvent(new Event("mohen-agent-connection"));
+  return result;
 }
 export function useMohenAgent(project: string, chat: string, provider: AgentProvider = "codex") {
   const key = project + "\0" + chat;
@@ -174,15 +181,24 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
   }, [provider]);
   useEffect(() => {
     void detect();
+    const changed = () => {
+      void detect();
+      void fetchCatalog();
+    };
+    window.addEventListener("mohen-agent-connection", changed);
     const timer = setInterval(() => void detect(), 30000);
-    return () => clearInterval(timer);
-  }, [detect]);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("mohen-agent-connection", changed);
+    };
+  }, [detect, fetchCatalog]);
   useEffect(() => {
     if (status?.state === "ready" || (provider === "sensenova" && status?.state === "unavailable"))
       void fetchCatalog();
     else setCatalog(null);
   }, [status?.state, fetchCatalog, provider]);
   const refresh = useCallback(async () => {
+    if (!project || !chat) return;
     const version = generation.current;
     try {
       const data = await request(endpoint(project, chat));
@@ -198,6 +214,7 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
     }
   }, [project, chat, key]);
   useEffect(() => {
+    if (!project || !chat) return;
     generation.current++;
     void refresh();
     const timer = setInterval(() => void refresh(), 1200);
@@ -205,7 +222,7 @@ export function useMohenAgent(project: string, chat: string, provider: AgentProv
       clearInterval(timer);
       generation.current++;
     };
-  }, [refresh]);
+  }, [refresh, project, chat]);
   const runs = snapshot.key === key ? snapshot.runs : [];
   return {
     status,
