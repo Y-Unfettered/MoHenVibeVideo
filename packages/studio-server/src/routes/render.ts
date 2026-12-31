@@ -9,7 +9,7 @@ import {
   readdirSync,
   statSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import type { StudioApiAdapter, RenderJobState } from "../types.js";
 import { VALID_CANVAS_RESOLUTIONS, type CanvasResolution } from "@hyperframes/parsers";
@@ -327,7 +327,7 @@ export function registerRenderRoutes(api: Hono, adapter: StudioApiAdapter): void
     if (!job?.outputPath || !isPlainFile(job.outputPath)) {
       return c.json({ error: "not found" }, 404);
     }
-    const filename = job.outputPath.split("/").pop() ?? `render.mp4`;
+    const filename = basename(job.outputPath) || "render.mp4";
     return renderFileResponse(job.outputPath, "inline", filename, c.req.method);
   });
 
@@ -337,7 +337,7 @@ export function registerRenderRoutes(api: Hono, adapter: StudioApiAdapter): void
     if (!job?.outputPath || !isPlainFile(job.outputPath)) {
       return c.json({ error: "not found" }, 404);
     }
-    const filename = job.outputPath.split("/").pop() ?? `render.mp4`;
+    const filename = basename(job.outputPath) || "render.mp4";
     return renderFileResponse(job.outputPath, "attachment", filename, c.req.method);
   });
 

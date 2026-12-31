@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { link, lstat, mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { uptime } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -113,6 +113,10 @@ async function holdsLock(file: string, pid: number): Promise<boolean> {
 async function ownerOf(file: string): Promise<number | null> {
   try {
     const text = await readPlainFile(file);
+    // An invalid directory at owner.pid must never be treated as a stale
+    // file that the opener can remove. Directory handles can open on Windows.
+    if (text === null && (await lstat(file)).isDirectory())
+      throw Object.assign(new Error("EISDIR: history lock is a directory"), { code: "EISDIR" });
     return text !== null && /^\d+$/.test(text) ? Number(text) : Number.NaN;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code ?? "";
