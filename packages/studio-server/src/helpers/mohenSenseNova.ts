@@ -1,13 +1,15 @@
-import { createHash } from "node:crypto";
 import {
   createProjectTools,
-  readHyperFramesSkill,
-  hyperFramesSkillContext,
   ProjectToolError,
   type NativeProjectOptions,
 } from "./mohenProjectTools.js";
 import { validModelId, type AgentModel, type AgentModelCatalog } from "./mohenCodexModels.js";
 
+import {
+  createAgentTaskContext,
+  isProjectMutation,
+  type AgentTaskContext,
+} from "./mohenAgentExecutionPolicy.js";
 import type { SenseNovaVault } from "./mohenSenseNovaVault.js";
 
 export const SENSENOVA_MODEL = "sensenova-6.8-flash-lite";
@@ -23,6 +25,7 @@ export type SenseTask = {
   projectDir: string;
   skillPath: string;
   signal: AbortSignal;
+  execution?: AgentTaskContext;
   verify: () => void;
   activity: (label: string, phase?: "started" | "finished" | "failed", summary?: string) => void;
   native?: NativeProjectOptions;
@@ -271,13 +274,23 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
         if (current !== generation) throw new ProjectToolError("商汤连接已改变，本轮已停止。");
         task.verify();
       }
-      const functions = createProjectTools(task.projectDir, task.skillPath, verify, task.native);
-      const skill = readHyperFramesSkill(task.skillPath);
-      task.activity("载入 HyperFrames 官方 Skill", "started");
-      task.activity(
-        "载入 HyperFrames 官方 Skill",
-        "finished",
-        "已载入完整 SKILL.md：" + skill.length + " 字符",
+      const execution =
+        task.execution ??
+        createAgentTaskContext({
+          skillPath: task.skillPath,
+          verifyProject: verify,
+          signal,
+          activity: task.activity,
+        });
+      const progress = execution.progress;
+      const functions = createProjectTools(
+        task.projectDir,
+        task.skillPath,
+        () => {
+          execution.verify();
+          verify();
+        },
+        task.native,
       );
       const baseInput: unknown[] = [
         {
@@ -288,22 +301,15 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
         },
         {
           role: "system",
-          content:
-            hyperFramesSkillContext(skill) +
-            "\n任务无固定总往返次数或工具总数限制；真正完成才结束。只无进展的重复、服务错误或手动停止才终止。",
+          content: execution.prompt,
         },
         { role: "user", content: task.prompt },
       ];
-      const seen = new Set<string>(),
-        ids = new Set<string>(),
-        evictedReads = new Set<string>(),
-        revisitedReads = new Set<string>();
+      const ids = new Set<string>();
       const exchanges: SenseExchange[] = [];
       let omitted = 0;
-      let editRevision = 0;
       let mutationApproved = false;
       const nativeEvidence: string[] = [];
-      const failedNative = new Set<string>();
       const changedPaths = new Set<string>();
       let renderAttempted = false,
         evidenceOmitted = 0;
@@ -316,11 +322,11 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
                   "以下是 MoHen 根据已执行工具生成的进度记录；不是用户新要求。保留最初任务及 Skill。更早的 " +
                   omitted +
                   " 批工具对话已移出模型上下文；工具状态与草稿仍然保留。当前暂存修改版本 " +
-                  editRevision +
+                  progress.revision +
                   "，已修改文件（最近最多40个）：" +
                   JSON.stringify([...changedPaths].slice(-40)) +
                   "。未通过的检查：" +
-                  JSON.stringify([...failedNative]) +
+                  JSON.stringify(progress.failedNativeChecks) +
                   "。如需较早源码或规范细节，请重新读取相关文件，而不是盲目覆盖。",
               },
             ]
@@ -336,6 +342,7 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
       try {
         for (let round = 0; ; round++) {
           verify();
+          execution.verify();
           if (Date.now() < retryAt)
             throw new ProjectToolError(
               "商汤 HTTP 429，仍在冷却中，请 " +
@@ -348,7 +355,7 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
           // it fits the actual HTTP safety boundary.
           while (Buffer.byteLength(body) > compactTargetBytes && exchanges.length > 1) {
             const old = exchanges.shift()!;
-            for (const signature of old.readSignatures) evictedReads.add(signature);
+            progress.contextEvicted(old.readSignatures);
             omitted++;
             body = requestBody();
           }
@@ -413,10 +420,7 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
             ).trim();
             if (!answer) throw new ProjectToolError("商汤没有返回有效正文，未保存本轮修改。");
             verify();
-            if (editRevision && failedNative.size)
-              throw new ProjectToolError(
-                "HyperFrames " + [...failedNative].join("、") + " 尚未通过，未提交工程草稿。",
-              );
+            if (progress.revision || renderAttempted) progress.assertValidated();
             const published = functions.commit();
             task.completedArtifacts?.(published);
             const evidence = nativeEvidence.length
@@ -434,6 +438,7 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
           const replies: unknown[] = [],
             items: unknown[] = [],
             readSignatures: string[] = [];
+          let progressed = false;
           for (const call of calls) {
             const { name, call_id: id, arguments: raw } = call;
             if (
@@ -449,38 +454,9 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
             ids.add(id);
             const args: unknown = JSON.parse(raw);
             if (!validObject(args)) throw new ProjectToolError("工具参数无效。");
-            const signature = createHash("sha256")
-              .update(
-                JSON.stringify([
-                  name,
-                  Object.entries(args).sort(),
-                  name === "run_hyperframes" || name === "read_project" || name === "list_project"
-                    ? editRevision
-                    : 0,
-                ]),
-              )
-              .digest("hex");
-            const rereadable = [
-              "list_project",
-              "read_project",
-              "read_hyperframes",
-              "read_skill_reference",
-            ].includes(name);
-            if (seen.has(signature)) {
-              // A previously evicted read may legitimately be needed again;
-              // permit that once, not a repeating cycle with no progress.
-              if (!rereadable || !evictedReads.has(signature) || revisitedReads.has(signature))
-                throw new ProjectToolError(
-                  "商汤重复请求相同操作且无进展，已停止（非账号额度限制）。",
-                );
-              revisitedReads.add(signature);
-              evictedReads.delete(signature);
-            }
-            seen.add(signature);
-            if (rereadable) readSignatures.push(signature);
-            const mutating =
-              ["write_source", "edit_source", "replace_text"].includes(name) ||
-              (name === "run_hyperframes" && args.command === "render");
+            const attempt = progress.begin(name, args);
+            if (attempt.read) readSignatures.push(attempt.key);
+            const mutating = isProjectMutation(name, args);
             if (mutating && task.native?.authorizeMutation && !mutationApproved) {
               if (!(await task.native.authorizeMutation()))
                 throw new ProjectToolError("用户未批准本轮工程修改或导出，已停止并保留原工程。");
@@ -496,26 +472,28 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
               value = await functions.call(name, args);
               verify();
             } catch (error) {
+              progress.result(attempt, false);
               task.activity(actionLabel, "failed", "工具调用未完成，未返回有效结果。");
               throw error;
             }
             if (name === "run_hyperframes" && validObject(value) && "exitCode" in value) {
               const command = String(args.command);
               if (command === "render") renderAttempted = true;
-              if (value.exitCode === 0) failedNative.delete(command);
-              else failedNative.add(command);
               nativeEvidence.push(
-                `${command} · 草稿版本 ${editRevision} · ${value.exitCode === 0 ? "成功" : "有问题/失败，退出码 " + String(value.exitCode)}`,
+                `${command} · 草稿版本 ${progress.revision} · ${value.exitCode === 0 ? "成功" : "有问题/失败，退出码 " + String(value.exitCode)}`,
               );
               if (nativeEvidence.length > 40) {
                 nativeEvidence.shift();
                 evidenceOmitted++;
               }
             }
-            if (["write_source", "edit_source", "replace_text"].includes(name)) {
-              editRevision++;
-              if (typeof args.path === "string") changedPaths.add(args.path);
-            }
+            const succeeded =
+              name !== "run_hyperframes" ||
+              (validObject(value) && "exitCode" in value && value.exitCode === 0);
+            progress.result(attempt, succeeded);
+            progressed ||= succeeded;
+            if (attempt.mutation && succeeded && typeof args.path === "string")
+              changedPaths.add(args.path);
             task.activity(
               actionLabel,
               name === "run_hyperframes" &&
@@ -533,10 +511,12 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
               output: JSON.stringify(value),
             });
           }
+          progress.endBatch(progressed);
           exchanges.push({ items: [...items, ...replies], readSignatures });
         }
       } finally {
         functions.close();
+        if (!task.execution) execution.close();
       }
     },
   };

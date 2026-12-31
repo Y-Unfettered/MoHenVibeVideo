@@ -180,10 +180,13 @@ describe("SenseNova direct Responses connection", () => {
   );
   it("stops duplicate calls instead of looping", async () => {
     const requests: string[] = [];
-    const p = providerFor([call("list_project"), call("list_project"), done()], requests);
+    const p = providerFor(
+      [call("list_project"), call("list_project"), call("list_project"), done()],
+      requests,
+    );
     await p.connect(fixtureKey);
     await expect(p.run(task())).rejects.toThrow("重复");
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(3);
   });
   it("does not retry 429, honors Retry-After and hides private response bodies", async () => {
     const requests: string[] = [];

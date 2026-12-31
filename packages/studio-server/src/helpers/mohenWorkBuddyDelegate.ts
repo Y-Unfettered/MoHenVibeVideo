@@ -1,9 +1,9 @@
 import {
   createProjectTools,
-  readHyperFramesSkill,
   ProjectToolError,
   type NativeProjectOptions,
 } from "./mohenProjectTools.js";
+import { createAgentTaskContext, isProjectMutation } from "./mohenAgentExecutionPolicy.js";
 import { isObject } from "./mohenWorkBuddyRuntime.js";
 
 type DelegateResult =
@@ -53,17 +53,13 @@ export function createWorkBuddyDelegate({
   };
   return {
     definitions,
-    loadSkill() {
-      verify();
-      const skill = readHyperFramesSkill(skillPath);
-      // Actual host file read, not a synthetic model tool invocation.
-      activity?.("载入 HyperFrames 官方 Skill", "started");
-      activity?.(
-        "载入 HyperFrames 官方 Skill",
-        "finished",
-        "已载入完整 SKILL.md：" + skill.length + " 字符",
-      );
-      return skill;
+    prepareTask() {
+      return createAgentTaskContext({
+        skillPath,
+        verifyProject: verify,
+        activity,
+        signal: native.signal,
+      });
     },
     bind(id: string) {
       if (!id || sessionId) throw new ProjectToolError("WorkBuddy 会话绑定异常。");
@@ -96,9 +92,7 @@ export function createWorkBuddyDelegate({
         verify();
         // Reads within the approved project are safe; all writes and
         // native rendering require an explicit MoHen-side decision.
-        const mutating =
-          ["replace_text", "write_source", "edit_source"].includes(name) ||
-          (name === "run_hyperframes" && args.command === "render");
+        const mutating = isProjectMutation(name, args);
         if (mutating && !(await authorize(name, args)))
           return denied("本轮工程修改或导出未获授权。");
         if (!active || native.signal.aborted) return denied("任务已停止。");
