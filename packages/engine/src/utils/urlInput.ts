@@ -67,6 +67,8 @@ export function urlInputArgs(
   }: { tool?: "ffmpeg" | "ffprobe"; caBundles?: readonly string[] } = {},
 ): string[] {
   assertLiteralMediaInput(input);
+  if (process.env.MOHEN_PROJECT_ONLY_RENDER === "1" && schemeRoute(input) !== "local")
+    throw new Error("MoHen project-only rendering requires local media imported into the project.");
   const mediaFormats = () =>
     mediaInputArgs(tool === "ffprobe" ? getFfprobeBinary() : getFfmpegBinary(), input, {
       playlists: true,

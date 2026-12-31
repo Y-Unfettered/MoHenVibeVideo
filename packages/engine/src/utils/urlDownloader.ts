@@ -674,6 +674,7 @@ function assertProxiedHostResolvesPublic(url: string, signal?: AbortSignal | nul
 }
 
 const fetchPublic: DownloadFetch = async (url, init) => {
+  if (process.env.MOHEN_PROJECT_ONLY_RENDER === "1") throw notPermittedError(false);
   if (resolveRestrictPageNetwork()) {
     const upstream = captureUpstreamProxy();
     if (upstream) return (await egressProxyTransport(upstream))(url, init);
