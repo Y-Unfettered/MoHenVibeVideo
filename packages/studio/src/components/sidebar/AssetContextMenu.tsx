@@ -19,6 +19,8 @@ export function ContextMenu({
   onDelete,
   onRename,
   onAddAtPlayhead,
+  onSaveToGlobal,
+  saveToGlobalDisabledReason,
 }: {
   x: number;
   y: number;
@@ -29,6 +31,9 @@ export function ContextMenu({
   onDelete?: (path: string) => void;
   onRename?: (oldPath: string, newPath: string) => void;
   onAddAtPlayhead?: (path: string) => void;
+  onSaveToGlobal?: (path: string) => void;
+  /** When set, 存入全局资产 shows disabled with this reason (e.g. 非 PNG/SVG). */
+  saveToGlobalDisabledReason?: string;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
@@ -133,6 +138,24 @@ export function ContextMenu({
                 className={itemCls}
               >
                 Add at playhead
+              </button>
+            )}
+            {(onSaveToGlobal || saveToGlobalDisabledReason) && (
+              <button
+                role="menuitem"
+                disabled={Boolean(saveToGlobalDisabledReason)}
+                title={saveToGlobalDisabledReason}
+                onClick={() => {
+                  onSaveToGlobal?.(asset);
+                  onClose();
+                }}
+                className={
+                  saveToGlobalDisabledReason
+                    ? `${menuClasses.row} ${menuClasses.rowDisabled}`
+                    : itemCls
+                }
+              >
+                存入全局资产{saveToGlobalDisabledReason ? `（${saveToGlobalDisabledReason}）` : ""}
               </button>
             )}
             <button

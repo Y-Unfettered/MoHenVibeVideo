@@ -22,6 +22,8 @@ export function AudioRow({
   onDelete,
   onRename,
   onAddAssetToTimeline,
+  onSaveToGlobal,
+  saveToGlobalDisabledReason,
 }: {
   projectId: string;
   asset: string;
@@ -32,6 +34,8 @@ export function AudioRow({
   onDelete?: (path: string) => void;
   onRename?: (oldPath: string, newPath: string) => void;
   onAddAssetToTimeline?: (path: string) => void;
+  onSaveToGlobal?: (path: string) => void;
+  saveToGlobalDisabledReason?: string;
 }) {
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -331,6 +335,8 @@ export function AudioRow({
           onDelete={onDelete}
           onRename={onRename}
           onAddAtPlayhead={onAddAssetToTimeline}
+          onSaveToGlobal={onSaveToGlobal}
+          saveToGlobalDisabledReason={saveToGlobalDisabledReason}
         />
       )}
     </>

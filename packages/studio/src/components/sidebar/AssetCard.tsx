@@ -111,6 +111,8 @@ export interface AssetCardProps {
   onDelete?: (path: string) => void;
   onRename?: (oldPath: string, newPath: string) => void;
   onAddAssetToTimeline?: (path: string) => void;
+  onSaveToGlobal?: (path: string) => void;
+  saveToGlobalDisabledReason?: string;
 }
 
 /**
@@ -133,6 +135,8 @@ export function AssetCard({
   onDelete,
   onRename,
   onAddAssetToTimeline,
+  onSaveToGlobal,
+  saveToGlobalDisabledReason,
 }: AssetCardProps) {
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -303,6 +307,8 @@ export function AssetCard({
           onDelete={onDelete}
           onRename={onRename}
           onAddAtPlayhead={onAddAssetToTimeline}
+          onSaveToGlobal={onSaveToGlobal}
+          saveToGlobalDisabledReason={saveToGlobalDisabledReason}
         />
       )}
     </>
@@ -317,6 +323,8 @@ export interface FontRowProps {
   onDelete?: (path: string) => void;
   onRename?: (oldPath: string, newPath: string) => void;
   onAddAssetToTimeline?: (path: string) => void;
+  onSaveToGlobal?: (path: string) => void;
+  saveToGlobalDisabledReason?: string;
 }
 
 /**
@@ -330,6 +338,8 @@ export function FontRow({
   onDelete,
   onRename,
   onAddAssetToTimeline,
+  onSaveToGlobal,
+  saveToGlobalDisabledReason,
 }: FontRowProps) {
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -395,6 +405,8 @@ export function FontRow({
           onDelete={onDelete}
           onRename={onRename}
           onAddAtPlayhead={onAddAssetToTimeline}
+          onSaveToGlobal={onSaveToGlobal}
+          saveToGlobalDisabledReason={saveToGlobalDisabledReason}
         />
       )}
     </>
