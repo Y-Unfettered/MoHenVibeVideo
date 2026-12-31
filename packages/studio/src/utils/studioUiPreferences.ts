@@ -47,6 +47,8 @@ export interface StudioUiPreferences {
   theme?: StudioTheme;
   /** The dock's serialized panel tree; parsed by `parseDockLayout` on read. */
   dockLayout?: SerializedDockview;
+  /** One-time migration of the old default MoHen professional tabs. */
+  compactPanelDefaults?: boolean;
   linkedSelectionEnabled?: boolean;
   syncIndicatorsVisible?: boolean;
 }
@@ -159,6 +161,8 @@ function readStorage(storage: Storage | null, key: string): StudioUiPreferences 
     if (typeof parsed.syncIndicatorsVisible === "boolean") {
       preferences.syncIndicatorsVisible = parsed.syncIndicatorsVisible;
     }
+    if (typeof parsed.compactPanelDefaults === "boolean")
+      preferences.compactPanelDefaults = parsed.compactPanelDefaults;
     const dockLayout = parseDockLayout(parsed.dockLayout);
     if (dockLayout) preferences.dockLayout = dockLayout;
     return preferences;
