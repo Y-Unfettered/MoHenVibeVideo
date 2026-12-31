@@ -14,7 +14,7 @@ import {
   existsSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { createStudioApi } from "../createStudioApi";
 import {
   createProjectNavigationStore,
@@ -30,22 +30,32 @@ const old = new Date("2025-01-01T00:00:00Z");
 const recent = new Date("2026-01-01T00:00:00Z");
 const newest = new Date("2026-07-01T00:00:00Z");
 
-function fixture() {
+function fixture(options: { unsupported?: boolean; busy?: boolean } = {}) {
   const root = mkdtempSync(join(tmpdir(), "mohen-nav-"));
   dirs.push(root);
   const data = join(root, "projects");
   mkdirSync(data);
+  const bin = join(root, "synthetic-os-bin");
+  mkdirSync(bin);
+  // Only the fixture simulates the native operation: a move to its private
+  // temporary bin. Production code never moves/deletes files itself.
+  const recycle = vi.fn(async (dir: string) => {
+    renameSync(dir, join(bin, basename(dir)));
+  });
   const file = join(data, ".mohen-project-navigation.json");
   const list = () =>
     readdirSync(data, { withFileTypes: true })
       .filter((e) => e.isDirectory() || e.isSymbolicLink())
       .map((e) => ({ id: e.name, title: e.name, dir: join(data, e.name) }));
   const history = vi.fn(async () => null);
-  const launch = vi.fn(async (_dir: string) => {});
+  const launch = vi.fn(async (_dir: string): Promise<void | { foreground: boolean }> => {});
   const cacheInvalidation = vi.fn();
   const makeAdapter = (): StudioApiAdapter => ({
     listProjects: list,
-    projectNavigation: createProjectNavigationStore(data, list),
+    projectNavigation: createProjectNavigationStore(data, list, {
+      ...(options.unsupported ? {} : { recycleFolder: recycle }),
+      beforeRecycle: () => !options.busy,
+    }),
     revealProject: (id) => revealListedProject(data, list(), id, launch),
     resolveProject: (id) => list().find((p) => p.id === id) ?? null,
     bundle: async () => null,
@@ -93,6 +103,8 @@ function fixture() {
   return {
     root,
     data,
+    bin,
+    recycle,
     file,
     list,
     history,
@@ -114,6 +126,7 @@ describe("MoHen navigation durable local project management", () => {
     expect(await f.snapshot()).toEqual({
       projects: [],
       trashedProjects: [],
+      recycleMode: "system",
       groups: [],
       sort: "recent",
       chatPins: {},
@@ -125,7 +138,7 @@ describe("MoHen navigation durable local project management", () => {
     expect(await f.snapshot()).toEqual(next);
   });
 
-  it("persists aliases, grouping, pins, manual order and reversible trash without moving or rewriting a project", async () => {
+  it("preserves metadata while the native recycler moves the physical folder, and recovers it after system restore", async () => {
     const f = fixture();
     const alpha = f.project("alpha", old);
     f.project("beta", recent);
@@ -144,20 +157,38 @@ describe("MoHen navigation durable local project management", () => {
     await f.change({ type: "pinChat", id: "alpha", chatId: "c1", pinned: true });
     await f.change({ type: "sort", sort: "manual" });
     await f.change({ type: "reorder", ids: ["navigation", "beta", "alpha"] });
+    const metadataBeforeRecycle = readFileSync(f.file, "utf8");
+    // Legacy internal tombstone should not hide an existing project or invoke the recycler.
+    const oldManifest = JSON.parse(metadataBeforeRecycle);
+    oldManifest.projects.find((p: { id: string }) => p.id === "alpha").trashed = true;
+    writeFileSync(f.file, JSON.stringify(oldManifest));
+    f.restart();
+    expect((await f.snapshot()).projects[0]).toMatchObject({
+      id: "alpha",
+      title: "中文项目",
+      pinned: true,
+      groupId: group.id,
+    });
+    expect((await f.snapshot()).trashedProjects).toEqual([]);
+    expect(f.recycle).not.toHaveBeenCalled();
+    const legacyBytes = readFileSync(f.file, "utf8");
     const removed = await f.change({ type: "trash", id: "alpha", trashed: true });
     expect(removed.projects.map((p) => p.id)).toEqual(["navigation", "beta"]);
-    expect(removed.trashedProjects).toEqual([
-      expect.objectContaining({ id: "alpha", title: "中文项目", pinned: true, groupId: group.id }),
-    ]);
-    expect(removed.chatPins).toEqual({ alpha: ["c1"] });
+    expect(removed.trashedProjects).toEqual([]);
+    expect(removed.chatPins).toEqual({});
+    expect(f.recycle).toHaveBeenCalledExactlyOnceWith(alpha);
+    expect(existsSync(alpha)).toBe(false);
+    expect(readFileSync(join(f.bin, "alpha", "index.html"), "utf8")).toBe(original);
+    expect(readFileSync(f.file, "utf8")).toBe(legacyBytes);
     expect(
       (await (await f.get("/projects")).json()).projects.map((p: { id: string }) => p.id),
     ).toEqual(["navigation", "beta"]);
-    expect(readFileSync(join(alpha, "index.html"), "utf8")).toBe(original);
-    expect(existsSync(join(f.data, "中文项目"))).toBe(false);
     f.restart();
     expect(await f.snapshot()).toEqual(removed);
-    const restored = await f.change({ type: "trash", id: "alpha", trashed: false });
+    expect((await f.patch({ type: "trash", id: "alpha", trashed: false })).status).toBe(404);
+    // User restores via the OS. No HTTP restore or app-level trash bucket.
+    renameSync(join(f.bin, "alpha"), alpha);
+    const restored = await f.snapshot();
     expect(restored.projects.map((p) => p.id)).toEqual(["alpha", "navigation", "beta"]);
     expect(restored.projects[0]).toMatchObject({
       id: "alpha",
@@ -220,12 +251,15 @@ describe("MoHen navigation durable local project management", () => {
 
   it("does not hide a new folder replacing the trashed project's old path", async () => {
     const f = fixture();
-    const before = f.project("replace");
+    f.project("replace");
+    await f.change({ type: "rename", id: "replace", title: "old alias" });
+    await f.change({ type: "pin", id: "replace", pinned: true });
     await f.change({ type: "trash", id: "replace", trashed: true });
-    renameSync(before, join(f.root, "old-project"));
     f.project("replace", newest);
     f.restart();
-    expect((await f.snapshot()).projects.map((p) => p.id)).toEqual(["replace"]);
+    expect((await f.snapshot()).projects).toEqual([
+      expect.objectContaining({ id: "replace", title: "replace", pinned: false }),
+    ]);
     expect((await f.snapshot()).trashedProjects).toHaveLength(0);
   });
 
@@ -259,7 +293,11 @@ describe("MoHen navigation durable local project management", () => {
         )
       ).status,
     ).toBe(403);
+    for (const headers of [{ Host: "remote.test" }, { "X-Forwarded-Host": "remote.test" }]) {
+      expect((await f.patch({ type: "trash", id: "a", trashed: true }, headers)).status).toBe(403);
+    }
     expect((await f.snapshot()).projects).toHaveLength(2);
+    expect(f.recycle).not.toHaveBeenCalled();
   });
 
   it("leaves invalid navigation metadata untouched and keeps the canonical project folder usable", async () => {
@@ -292,6 +330,78 @@ describe("MoHen navigation durable local project management", () => {
   );
 });
 
+describe("Native recycle safety", () => {
+  it("fails closed if the system cannot recycle, the project is busy or the native operation does not move the source", async () => {
+    const f = fixture();
+    const dir = f.project("intact");
+    const bytes = readFileSync(join(dir, "index.html"), "utf8");
+    f.recycle.mockRejectedValueOnce(new Error("native recycle refused"));
+    expect((await f.patch({ type: "trash", id: "intact", trashed: true })).status).toBe(503);
+    f.recycle.mockResolvedValueOnce(undefined);
+    expect((await f.patch({ type: "trash", id: "intact", trashed: true })).status).toBe(409);
+    expect((await f.snapshot()).projects.map((p) => p.id)).toEqual(["intact"]);
+    expect(readFileSync(join(dir, "index.html"), "utf8")).toBe(bytes);
+    expect(existsSync(f.file)).toBe(false);
+    const busy = fixture({ busy: true });
+    busy.project("active");
+    expect((await busy.patch({ type: "trash", id: "active", trashed: true })).status).toBe(409);
+    expect(busy.recycle).not.toHaveBeenCalled();
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "reports unsupported on a host without a verified native recycle operation",
+    async () => {
+      const f = fixture({ unsupported: true });
+      const dir = f.project("safe");
+      expect((await f.snapshot()).recycleMode).toBe("unsupported");
+      expect((await f.patch({ type: "trash", id: "safe", trashed: true })).status).toBe(501);
+      expect((await f.snapshot()).projects.map((p) => p.id)).toEqual(["safe"]);
+      expect(existsSync(join(dir, "index.html"))).toBe(true);
+      expect(existsSync(f.file)).toBe(false);
+    },
+  );
+
+  it("refuses directories without project content, and a replacement that appeared while the project was being prepared", async () => {
+    const f = fixture();
+    mkdirSync(join(f.data, "not-project"));
+    expect((await f.patch({ type: "trash", id: "not-project", trashed: true })).status).toBe(403);
+    expect(f.recycle).not.toHaveBeenCalled();
+    const p = f.project("replace");
+    const store = createProjectNavigationStore(f.data, f.list, {
+      recycleFolder: f.recycle,
+      beforeRecycle: () => {
+        renameSync(p, join(f.root, "old"));
+        f.project("replace");
+        return true;
+      },
+    });
+    const result = await store.mutate({ type: "trash", id: "replace", trashed: true });
+    expect(result).toMatchObject({ ok: false });
+    expect(f.recycle).not.toHaveBeenCalled();
+    expect(existsSync(join(p, "index.html"))).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "never sends a project symlink or a missing/linked entrypoint to the native recycler",
+    async () => {
+      const f = fixture();
+      const external = join(f.root, "outside");
+      mkdirSync(external);
+      writeFileSync(join(external, "index.html"), "outside");
+      symlinkSync(external, join(f.data, "linked"));
+      expect((await f.patch({ type: "trash", id: "linked", trashed: true })).status).toBe(403);
+      const d = join(f.data, "linked-entry");
+      mkdirSync(d);
+      symlinkSync(join(external, "index.html"), join(d, "index.html"));
+      expect((await f.patch({ type: "trash", id: "linked-entry", trashed: true })).status).toBe(
+        403,
+      );
+      expect(f.recycle).not.toHaveBeenCalled();
+      expect(readFileSync(join(external, "index.html"), "utf8")).toBe("outside");
+    },
+  );
+});
+
 describe("Reveal project folder", () => {
   it("passes only the actual listed directory to the local opener and not through project edit history", async () => {
     const f = fixture();
@@ -317,6 +427,10 @@ describe("Reveal project folder", () => {
     expect(f.launch).toHaveBeenCalledTimes(1);
     f.launch.mockRejectedValueOnce(new Error("not installed"));
     expect((await f.reveal("中文 项目 #1")).status).toBe(501);
+    f.launch.mockResolvedValueOnce({ foreground: false });
+    expect(await (await f.reveal("中文 项目 #1")).json()).toEqual({ ok: true, foreground: false });
+    f.launch.mockResolvedValueOnce({ foreground: true });
+    expect(await (await f.reveal("中文 项目 #1")).json()).toEqual({ ok: true, foreground: true });
   });
 
   it.skipIf(process.platform === "win32")(

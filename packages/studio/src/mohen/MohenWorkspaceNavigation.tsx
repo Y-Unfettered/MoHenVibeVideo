@@ -201,9 +201,9 @@ export function MohenWorkspaceNavigation({
   const [naming, setNaming] = useState<Naming | null>(null);
   const [treeOpen, setTreeOpen] = useState(true);
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
-  const [trashOpen, setTrashOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<NavigationSnapshot | null>(null);
   const [managementError, setManagementError] = useState("");
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -422,8 +422,27 @@ export function MohenWorkspaceNavigation({
   useEffect(() => {
     if (collapsed) setMenu(null);
   }, [collapsed]);
+  useEffect(() => {
+    if (!notice || notice.error) return;
+    const timer = window.setTimeout(() => setNotice(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  function recycleBlocker(id: string): string | null {
+    if (current?.projectId === id)
+      return "当前工程正在打开，请先保存并返回首页，再移到电脑回收站。";
+    if (snapshot?.recycleMode !== "system")
+      return "当前工作台服务不支持系统回收站，请更新并重启工作台后重试。不会删除项目。";
+    return null;
+  }
   async function perform(operation: NavigationMutation): Promise<boolean> {
     if (!managementEnabled || busyRef.current) return false;
+    if (operation.type === "trash") {
+      const message = recycleBlocker(operation.id);
+      if (!operation.trashed || message) {
+        setManagementError(message ?? "请在电脑的回收站中还原项目。");
+        return false;
+      }
+    }
     busyRef.current = true;
     ++navigationEpoch.current;
     setBusy(true);
@@ -451,10 +470,23 @@ export function MohenWorkspaceNavigation({
     setMenu(null);
     setManagementError("");
     try {
-      await revealProject(project.id);
-    } catch (error) {
+      const result = await revealProject(project.id);
       if (mounted.current)
-        setManagementError(error instanceof Error ? error.message : "打开文件夹失败。");
+        setNotice({
+          text:
+            result.foreground === false
+              ? "项目文件夹已打开或显示，Windows 未允许切到前台，请在任务栏选择资源管理器。"
+              : result.foreground === true
+                ? "已打开项目文件夹。"
+                : "已向系统请求打开项目文件夹。",
+          error: false,
+        });
+    } catch (error) {
+      if (mounted.current) {
+        const message = error instanceof Error ? error.message : "打开文件夹失败。";
+        setManagementError(message);
+        setNotice({ text: message, error: true });
+      }
     }
   }
   function openMenu(event: MouseEvent, kind: Menu["kind"], project?: MohenProject) {
@@ -628,11 +660,9 @@ export function MohenWorkspaceNavigation({
   }
 
   const filter = query.trim().toLowerCase();
-  const trashed = new Set(snapshot?.trashedProjects.map((p) => p.id));
-  // Parent projects remain authoritative for live creation; enrich them with
-  // persisted metadata and omit tombstones even when the editor inserts its
-  // current project as a fallback into the parent list.
-  const available = projects.filter((p) => !trashed.has(p.id));
+  // The server's active list is authoritative: projects removed by the OS
+  // disappear from it. No application-side recycle group or tombstone.
+  const available = projects;
   const enriched = available.map((p) => managed(p, snapshot));
   const ranking = (a: ManagedProject, b: ManagedProject) =>
     Number(b.pinned) - Number(a.pinned) ||
@@ -875,6 +905,13 @@ export function MohenWorkspaceNavigation({
   function startDialog(kind: ManagerDialog["kind"], project?: MohenProject) {
     setMenu(null);
     setManagementError("");
+    if (kind === "trash" && project) {
+      const message = recycleBlocker(project.id);
+      if (message) {
+        setNotice({ text: message, error: true });
+        return;
+      }
+    }
     setDialog({
       kind,
       project,
@@ -992,7 +1029,7 @@ export function MohenWorkspaceNavigation({
               className="mh-project-danger"
               onClick={() => startDialog("trash", menuProject)}
             >
-              移到回收站
+              <Trash size={15} /> 移到电脑回收站
             </button>
           </>
         )}
@@ -1037,7 +1074,7 @@ export function MohenWorkspaceNavigation({
           aria-modal="true"
           aria-label={
             dialog.kind === "trash"
-              ? "移到回收站"
+              ? "移到电脑回收站"
               : dialog.kind === "rename"
                 ? "重命名项目"
                 : "新建分组"
@@ -1050,14 +1087,15 @@ export function MohenWorkspaceNavigation({
         >
           <h3>
             {dialog.kind === "trash"
-              ? "移到回收站"
+              ? "移到电脑回收站"
               : dialog.kind === "rename"
                 ? "重命名项目"
                 : "新建分组"}
           </h3>
           {dialog.kind === "trash" ? (
             <p>
-              将「{managementName(dialog.project!)}」移到回收站？项目文件不会删除，可以随时恢复。
+              将「{managementName(dialog.project!)}
+              」的整个项目文件夹移到电脑的系统回收站？这会将它从工作台移除，不会永久删除。可到电脑回收站还原后刷新工作台。
             </p>
           ) : (
             <label>
@@ -1079,7 +1117,7 @@ export function MohenWorkspaceNavigation({
               type="submit"
               disabled={busy || (dialog.kind !== "trash" && !dialog.value.trim())}
             >
-              {dialog.kind === "trash" ? "移动" : "确认"}
+              {dialog.kind === "trash" ? "移到电脑回收站" : "确认"}
             </button>
           </div>
         </form>
@@ -1171,41 +1209,6 @@ export function MohenWorkspaceNavigation({
               </div>
             ))}
             {!shown.length && <small>{filter ? "没有匹配的项目" : "暂无项目"}</small>}
-            {managementEnabled && (
-              <div data-mohen-v121="nav-trash">
-                <button
-                  aria-label="回收站"
-                  aria-expanded={trashOpen}
-                  onClick={() => setTrashOpen((previous) => !previous)}
-                >
-                  <Trash size={15} />
-                  回收站
-                  {snapshot?.trashedProjects.length ? (
-                    <span>{snapshot.trashedProjects.length}</span>
-                  ) : null}
-                  {trashOpen ? <CaretDown size={12} /> : <CaretRight size={12} />}
-                </button>
-                {trashOpen &&
-                  (snapshot?.trashedProjects.length ? (
-                    snapshot.trashedProjects.map((project) => (
-                      <div data-mohen-v121="trash-row" key={project.id}>
-                        <span title={managementName(project)}>{managementName(project)}</span>
-                        <button
-                          aria-label={"恢复项目：" + managementName(project)}
-                          disabled={busy}
-                          onClick={() =>
-                            void perform({ type: "trash", id: project.id, trashed: false })
-                          }
-                        >
-                          恢复
-                        </button>
-                      </div>
-                    ))
-                  ) : (
-                    <small>回收站为空</small>
-                  ))}
-              </div>
-            )}
           </div>
         )}
       </>
@@ -1343,6 +1346,16 @@ export function MohenWorkspaceNavigation({
         {!collapsed && <span>{onNewChat ? "新建对话" : "新建项目"}</span>}
       </button>
       {!collapsed && renderProjectTree()}
+      {notice &&
+        createPortal(
+          <div className="mh-project-operation-notice" role={notice.error ? "alert" : "status"}>
+            <span>{notice.text}</span>
+            <button type="button" aria-label="关闭项目提示" onClick={() => setNotice(null)}>
+              <X size={15} />
+            </button>
+          </div>,
+          document.body,
+        )}
       {projectFlyout}
       {overlay}
       {dialogOverlay}

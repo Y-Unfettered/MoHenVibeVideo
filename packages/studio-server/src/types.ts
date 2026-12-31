@@ -22,7 +22,9 @@ export interface NavigationProject extends ResolvedProject {
 
 export interface ProjectNavigationSnapshot {
   projects: NavigationProject[];
+  /** Compatibility field only; the application no longer creates an internal trash. */
   trashedProjects: NavigationProject[];
+  recycleMode: "system" | "unsupported";
   groups: Array<{ id: string; name: string }>;
   sort: "recent" | "manual";
   chatPins: Record<string, string[]>;
@@ -162,7 +164,9 @@ export interface StudioApiAdapter {
   /** Optional local-only navigation manifest; native embedded adapters retain their original API. */
   projectNavigation?: ProjectNavigationStore;
   /** Reveal an actual listed local project folder, never a caller-supplied path. */
-  revealProject?: (id: string) => Promise<{ ok: true } | ProjectNavigationFailure>;
+  revealProject?: (
+    id: string,
+  ) => Promise<{ ok: true; foreground?: boolean } | ProjectNavigationFailure>;
   /** Optional local workspace project creation (never replaces existing folders). */
   createProject?: (
     name: string,

@@ -22,6 +22,8 @@ export type ProjectGroup = { id: string; name: string };
 export type NavigationSnapshot = {
   projects: ManagedProject[];
   trashedProjects: ManagedProject[];
+  /** Absent on older servers which only supported app-level soft trash. */
+  recycleMode?: "system" | "unsupported";
   groups: ProjectGroup[];
   sort: "recent" | "manual";
   chatPins: Record<string, string[]>;
@@ -48,6 +50,8 @@ function snapshotOf(value: unknown): NavigationSnapshot {
     !Array.isArray(snapshot.projects) ||
     !Array.isArray(snapshot.trashedProjects) ||
     !Array.isArray(snapshot.groups) ||
+    (snapshot.recycleMode !== undefined &&
+      !["system", "unsupported"].includes(snapshot.recycleMode)) ||
     !["recent", "manual"].includes(snapshot.sort) ||
     !snapshot.chatPins ||
     typeof snapshot.chatPins !== "object"
@@ -74,11 +78,12 @@ export async function mutateProjectNavigation(
     ),
   );
 }
-export async function revealProject(id: string) {
-  await checkResponse(
+export async function revealProject(id: string): Promise<{ foreground?: boolean }> {
+  const result = await checkResponse(
     await studioApiFetch(`/api/projects/${encodeURIComponent(id)}/reveal`, { method: "POST" }),
     "无法打开项目文件夹。",
   );
+  return { foreground: typeof result?.foreground === "boolean" ? result.foreground : undefined };
 }
 
 /** Remote rename writes the real sidecar only against the observed version.

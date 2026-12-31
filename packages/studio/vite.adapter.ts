@@ -128,9 +128,10 @@ export function createViteAdapter(
     historyRoot?: string;
     openHistory?: typeof openProjectHistory;
     onResolveProject?: (project: ResolvedProject) => void;
-    revealFolder?: (dir: string) => Promise<void>;
+    revealFolder?: typeof launchProjectFolder;
   } = {},
 ) {
+  const renderingProjects = new Map<string, number>();
   const histories = historyCache((projectDir) =>
     openHistory({ projectDir, historyRoot }).catch((error: unknown) => {
       console.warn(`[studio] Project history is off for ${basename(projectDir)}: ${String(error)}`);
@@ -237,7 +238,17 @@ export function createViteAdapter(
     autoProxy: resolveViteAutoProxy(process.env.HYPERFRAMES_AUTO_PROXY),
 
     listProjects: listLocalProjects,
-    projectNavigation: createProjectNavigationStore(dataDir, listLocalProjects),
+    projectNavigation: createProjectNavigationStore(dataDir, listLocalProjects, {
+      beforeRecycle: async (dir) => {
+        if (renderingProjects.has(dir)) return false;
+        const opened = histories.peek(dir);
+        if (opened) {
+          await (await opened)?.close();
+          histories.forget(dir);
+        }
+        return !renderingProjects.has(dir);
+      },
+    }),
     revealProject: (id: string) =>
       revealListedProject(dataDir, listLocalProjects(), id, revealFolder),
 
@@ -381,6 +392,8 @@ export function createViteAdapter(
         cancel: () => abortController.abort(),
       };
 
+      const renderDir = opts.project.dir;
+      renderingProjects.set(renderDir, (renderingProjects.get(renderDir) ?? 0) + 1);
       const startTime = Date.now();
       const removeCancelledOutput = () => {
         // User-initiated cancel: not a failure. Remove any output so the
@@ -467,6 +480,10 @@ export function createViteAdapter(
           } catch {
             /* ignore */
           }
+        } finally {
+          const count = renderingProjects.get(renderDir) ?? 1;
+          if (count > 1) renderingProjects.set(renderDir, count - 1);
+          else renderingProjects.delete(renderDir);
         }
       })();
 
