@@ -167,6 +167,9 @@ const ZH_STAGE_EXACT: Record<string, string> = {
   "Measuring capture speed": "正在测量捕获速度",
   "Starting frame capture": "正在开始帧捕获",
   "Assembling final video": "正在组装最终视频",
+  "Encoding video": "正在编码视频",
+  "Encoding GIF": "正在编码 GIF",
+  "Writing PNG sequence": "正在写入 PNG 序列",
   "Render complete": "渲染完成",
   "Render cancelled": "渲染已取消",
 };
@@ -178,8 +181,8 @@ const ZH_STAGE_EXACT: Record<string, string> = {
  */
 export function localizeRenderStage(stage: string, locale: RenderLocale = "en"): string {
   if (locale !== "zh") return stage;
-  const exact = ZH_STAGE_EXACT[stage];
-  if (exact) return exact;
+  // Only own, known native stage keys are translated; unknowns remain verbatim.
+  if (Object.prototype.hasOwnProperty.call(ZH_STAGE_EXACT, stage)) return ZH_STAGE_EXACT[stage];
   const browsers = stage.match(/^Starting browsers \((\d+)\/(\d+) ready\)$/);
   if (browsers) return `正在启动浏览器（${browsers[1]}/${browsers[2]} 就绪）`;
   const capturing = stage.match(/^Capturing frame (\d+)\/(\d+)(?: \((\d+) workers\))?$/);
