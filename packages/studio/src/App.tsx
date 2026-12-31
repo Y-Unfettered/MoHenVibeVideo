@@ -60,7 +60,10 @@ import { StudioSplash } from "./components/StudioSplash";
 import { useServerConnection } from "./hooks/useServerConnection";
 import { useStudioSessionStart } from "./hooks/useStudioSessionStart";
 import { useTimelineAddAtPlayhead } from "./hooks/useTimelineAddAtPlayhead";
-import { useAdoptedAssetBridge } from "./hooks/useAdoptedAssetBridge";
+import {
+  resolveAdoptedCompositionScope,
+  useAdoptedAssetBridge,
+} from "./hooks/useAdoptedAssetBridge";
 import { readStudioUrlStateFromWindow, resolveMasterCompositionPath } from "./utils/studioUrlState";
 import { useActiveComposition } from "./hooks/useActiveComposition";
 import { requestPreviewReload } from "./player/previewReloading";
@@ -88,6 +91,9 @@ export function StudioApp({ readOnlyPreview = false, readOnlyPreviewReason }: St
   const captionEditMode = useCaptionStore((s) => s.isEditMode);
   const captionHasSelection = useCaptionStore((s) => s.selectedSegmentIds.size > 0);
   const timelineElements = usePlayerStore((s) => s.elements);
+  const adoptedAssetPreviewReady = usePlayerStore(
+    (s) => s.previewBooted && s.timelineProjectId === projectId,
+  );
   const setSelectedTimelineElementId = usePlayerStore((s) => s.setSelectedElementId);
   const setTimelineSelectionSet = usePlayerStore((s) => s.setSelectedElementIds);
   const timelineDuration = usePlayerStore((s) => s.duration);
@@ -199,12 +205,16 @@ export function StudioApp({ readOnlyPreview = false, readOnlyPreviewReason }: St
   );
   const adoptedAssetBridge = useAdoptedAssetBridge({
     projectId,
-    compositionPath: activeCompPath,
-    compositionReady:
-      activeCompPathHydrated &&
-      fileManager.fileTreeLoaded &&
-      activeCompPath !== null &&
-      fileManager.compositions.includes(activeCompPath),
+    ...resolveAdoptedCompositionScope(
+      activeCompPath,
+      activeCompPathHydrated,
+      fileManager.fileTreeLoaded,
+      fileManager.compositions,
+      {
+        fileTree: fileManager.fileTree,
+        previewLoadedForProject: adoptedAssetPreviewReady && !compositionLoading,
+      },
+    ),
     refreshFileTree: fileManager.refreshFileTree,
     dropAdoptedAsset: timelineEditing.handleTimelineAdoptedAssetDrop,
   });
