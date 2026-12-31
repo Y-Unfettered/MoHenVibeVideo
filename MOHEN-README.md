@@ -20,7 +20,19 @@ bun run studio
 
 macOS/Linux: `bash setup-mohen.sh`，然后 `bun run studio`。
 浏览器打开终端显示的地址，进入 MoHen Studio。默认通过本机回环地址提供服务。
-脚本在本目录操作，不覆盖已有项目中的示例文件。
+默认安装不会自动创建示例项目：全新安装时项目列表为空，可以直接点击“新建项目”，制作自己的第一条视频。已有项目保持原样，安装、更新和启动都不会自动删除、迁移或覆盖任何已有工程。
+
+如果确实需要原始示例做开发或验收，可以显式选择安装示例：
+
+```powershell
+.\setup-mohen.ps1 -WithDemos
+```
+
+macOS/Linux: `bash setup-mohen.sh --with-demos`。仅复制不存在的示例目录，任何已有同名工程都原样保留。
+
+之前版本已安装的两个示例可能仍出现在项目列表中（“原生编辑验证”、“工作流该瘦身了 · V10”）。它们是 `packages/studio/data/projects/mohen-demo` 和 `packages/studio/data/projects/mohen-v10-visual-reference`，并不由 Git 跟踪。若确认不要这些工程，请先将这两个**完整目录**备份/移出 `packages/studio/data/projects/` 之外，再刷新工作台。备份保留其本地素材、对话文件以及编辑数据；不要删除其他项目或全局素材。新版正常安装不会再次复制这两个目录。
+
+安装器回归测试：`node --test scripts/mohen-setup.test.mjs`（在临时目录运行，不接触实际项目）。
 
 ## 对话与项目上下文（V11）
 
@@ -36,7 +48,7 @@ macOS/Linux: `bash setup-mohen.sh`，然后 `bun run studio`。
 - `packages/studio/src/components/`、`packages/studio/src/player/`：原生编辑工作台、播放与时间线。
 - `packages/studio-server/`：本地项目 API。
 - `packages/core/`、`packages/engine/`、`packages/producer/`：原生 HyperFrames 核心与渲染。
-- `mohen-demos/`：两个原始示例工程；安装时复制到运行目录。
+- `mohen-demos/`：两个原始示例工程与测试素材；默认不复制到运行目录，可通过显式选项导入。
 - `MOHEN-UPSTREAM-DIFF.patch`：仅供查看修改差异，不能再次应用。
 - `README.md`：保留上游说明；`LICENSE`：上游 Apache-2.0 许可。
 
