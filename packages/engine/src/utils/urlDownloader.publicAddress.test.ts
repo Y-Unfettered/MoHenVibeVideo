@@ -70,6 +70,25 @@ describe("downloads refuse hosts that resolve to private addresses", () => {
     return viaProxy;
   }
 
+  it("refuses project-only remote reads even when a public host and proxy are available", async () => {
+    answers.list = [{ address: "93.184.216.34", family: 4 }];
+    const viaProxy = useEnvProxy();
+    vi.stubEnv("MOHEN_PROJECT_ONLY_RENDER", "1");
+    const dir = mkdtempSync(join(tmpdir(), "hf-mohen-project-only-"));
+    dirs.push(dir);
+    const url = "https://assets.example.test/a.png";
+    await expect(downloadToTemp(url, dir)).rejects.toMatchObject({
+      kind: "http_rejected",
+      retryable: false,
+      message: "Download URL is not permitted",
+    });
+    await expect(fetchPublicHttpsText(url, { maxBytes: 1024 })).rejects.toMatchObject({
+      kind: "http_rejected",
+      retryable: false,
+    });
+    expect(viaProxy).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["a NO_PROXY host", { NO_PROXY: "corp.example.test" }],
     ["a proxied host", {}],

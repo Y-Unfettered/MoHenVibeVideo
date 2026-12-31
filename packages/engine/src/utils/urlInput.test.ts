@@ -33,6 +33,24 @@ describe("urlInputArgs", () => {
     expect(formatsOf(urlInputArgs("/job/clip 100% done.mp4"))).toContain("mov");
   });
 
+  it("keeps project-only FFmpeg and ffprobe inputs local", () => {
+    _setDemuxerListingForTests(LISTING);
+    vi.stubEnv("MOHEN_PROJECT_ONLY_RENDER", "1");
+    try {
+      for (const tool of ["ffmpeg", "ffprobe"] as const) {
+        expect(() => urlInputArgs("https://assets.example.test/clip.mp4", { tool })).toThrow(
+          /project-only rendering requires local media/,
+        );
+        expect(() => urlInputArgs("http://127.0.0.1/clip.mp4", { tool })).toThrow(
+          /project-only rendering requires local media/,
+        );
+        expect(formatsOf(urlInputArgs("/project/clip.mp4", { tool }))).toContain("mov");
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   const caBundles = ["/nonexistent.crt", import.meta.filename];
   const verifyAndReconnect = [
     "-tls_verify",
