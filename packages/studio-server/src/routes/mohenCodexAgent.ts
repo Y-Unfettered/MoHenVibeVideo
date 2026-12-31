@@ -69,6 +69,9 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
       return c.json({ error: "商汤连接失败。" }, 503);
     }
   });
+  api.post("/mohen/agent/sensenova/refresh", async (c) =>
+    c.json(await adapter.mohenAgent!.refreshSenseNova()),
+  );
   api.post("/mohen/agent/sensenova/disconnect", (c) =>
     c.json(adapter.mohenAgent!.disconnectSenseNova()),
   );
