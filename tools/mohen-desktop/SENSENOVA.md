@@ -1,6 +1,6 @@
 # 商汤 SenseNova 工程助手
 
-在本机运行 `bun run studio:desktop:agent`。从全局设置或 AI 对话的 Agent 设置打开「商汤 SenseNova」，输入 Token Plan 的 API Key，点击添加并验证。连接时只向官方模型目录发出查询。断开或关闭服务会清除内存中的密钥，项目里不会保存它。
+在本机运行 `bun run studio:desktop:agent`。从全局设置或 AI 对话的 Agent 设置打开「商汤 SenseNova」，输入 Token Plan 的 API Key，点击添加并验证。连接时只向官方模型目录发出查询。Windows 下成功验证的 API Key 使用 DPAPI CurrentUser 加密保存在本机用户目录（%LOCALAPPDATA%\MoHenStudio\credentials），不写入仓库、项目、浏览器或明文文件；下次打开自动重新验证目录，而不会自动发送任务。系统加密不可用时仅保存在进程内。主动断开会删除本机加密记录；正常退出仅清理内存，保留加密记录。
 
 本机服务直接调用 [商汤官方 Responses API](https://platform.sensenova.cn/docs)。模型目录来自账号实际响应，兼容范围与订阅可用性进一步限制可选项。目录中的型号不证明尚有免费额度。发送前请核对账号套餐与模型。工作台不会充值或自动切换模型，思考程度由模型决定。
 
