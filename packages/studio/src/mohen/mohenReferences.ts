@@ -37,6 +37,7 @@ export interface MohenMessage {
   text: string;
   role?: "assistant";
   agentRunId?: string;
+  provider?: "codex" | "sensenova";
   references: MohenReference[];
   assets?: string[];
   scope?: { composition: string; time: number };
@@ -354,6 +355,7 @@ export function recordMohenAgentRequest(
   chatId: string,
   runId: string,
   payload: NonNullable<ReturnType<typeof buildMohenRequest>>,
+  provider?: "codex" | "sensenova",
 ) {
   const workspace = readMohenWorkspace(project);
   const chat = workspace.chats.find((c) => c.id === chatId);
@@ -361,6 +363,7 @@ export function recordMohenAgentRequest(
   chat.messages.push({
     id: runId,
     agentRunId: runId,
+    ...(provider ? { provider } : {}),
     text: payload.instruction,
     references: payload.references,
     assets: payload.assets,
@@ -385,6 +388,7 @@ export function recordMohenAgentReplies(
   chatId: string,
   runs: Array<{
     id: string;
+    provider?: "codex" | "sensenova";
     instruction: string;
     state: string;
     output: string;
@@ -403,6 +407,7 @@ export function recordMohenAgentReplies(
       chat.messages.push({
         id: run.id,
         agentRunId: run.id,
+        ...(run.provider ? { provider: run.provider } : {}),
         text: run.instruction,
         references: [],
         createdAt: run.createdAt,
@@ -425,7 +430,12 @@ export function recordMohenAgentReplies(
         id: run.id + "-reply",
         agentRunId: run.id,
         role: "assistant",
-        text: text || "Codex 已完成执行，无文字回复。",
+        ...(run.provider ? { provider: run.provider } : {}),
+        text:
+          text ||
+          (run.provider === "sensenova"
+            ? "SenseNova 已完成执行，无文字回复。"
+            : "Codex 已完成执行，无文字回复。"),
         references: [],
         createdAt: run.finishedAt ?? run.createdAt,
       });

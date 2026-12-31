@@ -19,7 +19,15 @@ import {
   validModelSettings,
   type AgentModelCatalog,
   type AgentModelSettings,
+  type AgentProvider,
+  validAgentProvider,
 } from "./mohenCodexModels.js";
+
+import {
+  createSenseNovaProvider,
+  senseNovaCodexConfig,
+  SENSENOVA_PROXY_TOKEN,
+} from "./mohenSenseNova.js";
 
 export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
@@ -29,6 +37,7 @@ export type AgentRun = AgentTraceLog &
   AgentModelSettings & {
     id: string;
     chatId: string;
+    provider?: AgentProvider;
     instruction: string;
     createdAt: string;
     state: "running" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted";
@@ -43,6 +52,8 @@ export type AgentRequest = AgentModelSettings & {
   chatId: string;
   instruction: string;
   context: Record<string, unknown>;
+  provider?: AgentProvider;
+  cloudConsent?: boolean;
 };
 type Launch = { command: string; prefix: string[] };
 type Scope = { dir: string; key: string; file: string };
@@ -115,6 +126,7 @@ export function codexArgs(
   sessionId?: string,
   projectDir?: string,
   settings: AgentModelSettings = {},
+  providerArgs: string[] = [],
 ): string[] {
   if (!validModelSettings(settings)) throw new AgentFailure(400, "模型 ID 或思考强度无效。");
   // Explicit policy overrides even a permissive user default. No full-access option.
@@ -127,6 +139,7 @@ export function codexArgs(
     "sandbox_workspace_write.network_access=false",
     "-c",
     "sandbox_workspace_write.writable_roots=[]",
+    ...providerArgs,
     "exec",
     "--json",
     "--skip-git-repo-check",
@@ -151,7 +164,7 @@ function promptFor(request: AgentRequest, skill: string, resume: boolean): strin
   // Context is the user's current conversation only. Assets and source anchors are
   // project-relative references, not executable parameters.
   return [
-    "你是 MoHen Studio 当前项目的 Codex 视频制作 Agent。使用中文回答。",
+    `你是 MoHen Studio 当前项目的 ${request.provider === "sensenova" ? "SenseNova" : "Codex"} 视频制作 Agent。使用中文回答。`,
     "任务模式：内容创作，而非软件开发。即便修改 HyperFrames 的 HTML/CSS/JS、GSAP 动画等代码，也是在创作当前视频，不是开发 MoHen Studio 本身。不要调用 dev-workflow 或套用开发六步法，不创建开发任务文档、看板、文件占用登记、开发 Git 分支或开发归档。",
     "仅当用户明确要求在当前视频项目内做可逆创作修改时，直接执行、预览检查、必要时迭代，再简洁汇报；无需为每个小步骤重复确认。普通问答只回答，关键创作意图不明确时再询问。若用户要求开发工作台或系统、跨项目修改、删除项目、安装软件或对外发布，停止并说明需要在独立开发会话或获得对应授权后处理；本模式不扩大权限。",
     "工作目录是本视频项目。仅修改本项目需要修改的创作文件；不要更改 mohen-workspace.json、.hyperframes、配置/凭证、其他项目或外部文件。不要自行安装程序、发布文件、删除项目或请求扩大权限。",
@@ -162,8 +175,12 @@ function promptFor(request: AgentRequest, skill: string, resume: boolean): strin
 }
 
 export interface MohenCodexAgent {
-  status(): Promise<AgentStatus>;
-  models(): Promise<AgentModelCatalog>;
+  status(provider?: AgentProvider): Promise<AgentStatus>;
+  models(provider?: AgentProvider): Promise<AgentModelCatalog>;
+  providers(): Promise<Array<AgentStatus & { id: AgentProvider; label: string }>>;
+  connectSenseNova(key: unknown): Promise<AgentStatus>;
+  refreshSenseNova(): Promise<AgentStatus>;
+  disconnectSenseNova(): AgentStatus;
   list(project: ResolvedProject, chatId: string): AgentRun[];
   start(
     project: ResolvedProject,
@@ -181,6 +198,7 @@ export function createMohenCodexAgent({
   enabled,
   locate = findCodex,
   spawnProcess = spawn,
+  senseNovaFetch = fetch,
   registeredCoreHosted = process.platform === "win32" &&
     process.env.CODEX_WINDOWS_REGISTERED_CORE === "1",
 }: {
@@ -190,12 +208,20 @@ export function createMohenCodexAgent({
   enabled: boolean;
   locate?: () => Launch | null;
   spawnProcess?: typeof spawn;
+  senseNovaFetch?: typeof fetch;
   registeredCoreHosted?: boolean;
 }): MohenCodexAgent {
   const active = new Map<
     string,
-    { run: AgentRun; child?: ChildProcessWithoutNullStreams; cancel: boolean; scope: Scope }
+    {
+      run: AgentRun;
+      child?: ChildProcessWithoutNullStreams;
+      cancel: boolean;
+      scope: Scope;
+      closeRelay?: () => void;
+    }
   >();
+  const senseNova = createSenseNovaProvider(senseNovaFetch);
   let modelCache: { until: number; promise: Promise<AgentModelCatalog> } | undefined;
   let statusCache: { until: number; promise: Promise<AgentStatus> } | undefined;
 
@@ -253,6 +279,7 @@ export function createMohenCodexAgent({
             !runStates.has(r.state) ||
             (r.error !== undefined && typeof r.error !== "string") ||
             (r.sessionId !== undefined && !uuid.test(r.sessionId)) ||
+            (r.provider !== undefined && !validAgentProvider(r.provider)) ||
             !validModelSettings(r) ||
             !validAgentTrace(r),
         )
@@ -292,7 +319,7 @@ export function createMohenCodexAgent({
     else data.runs[index] = run;
     save(scope, data);
   }
-  async function status(): Promise<AgentStatus> {
+  async function codexStatus(): Promise<AgentStatus> {
     if (!enabled)
       return {
         state: "disabled",
@@ -342,8 +369,8 @@ export function createMohenCodexAgent({
     statusCache = { until: Date.now() + 5000, promise };
     return promise;
   }
-  async function models(): Promise<AgentModelCatalog> {
-    const ready = await status();
+  async function codexModels(): Promise<AgentModelCatalog> {
+    const ready = await codexStatus();
     if (ready.state !== "ready") return unavailableModelCatalog(ready.message);
     const launch = locate();
     if (!launch) return unavailableModelCatalog("未检测到 Codex CLI。");
@@ -352,8 +379,117 @@ export function createMohenCodexAgent({
     modelCache = { until: Date.now() + 30_000, promise };
     return promise;
   }
-  function kill(entry: { child?: ChildProcessWithoutNullStreams; cancel: boolean }) {
+  async function senseStatus(): Promise<AgentStatus> {
+    if (!enabled) return { state: "disabled", message: "请从桌面工作台启用本机 Agent。" };
+    if (registeredCoreHosted) return { state: "unavailable", message: registeredCoreMessage };
+    if (!locate()) return { state: "missing", message: "商汤需要本机 Codex CLI 运行器。" };
+    return senseNova.status();
+  }
+  async function status(provider: AgentProvider = "codex"): Promise<AgentStatus> {
+    return provider === "sensenova" ? senseStatus() : codexStatus();
+  }
+  async function models(provider: AgentProvider = "codex"): Promise<AgentModelCatalog> {
+    if (provider === "sensenova") {
+      const result = await senseStatus();
+      const catalog = senseNova.catalog();
+      return catalog.source === "sensenova" ? catalog : unavailableModelCatalog(result.message);
+    }
+    return codexModels();
+  }
+  async function connectSenseNova(key: unknown): Promise<AgentStatus> {
+    const current = await senseStatus();
+    if (current.state === "disabled" || current.state === "missing" || registeredCoreHosted)
+      return current;
+    const launch = locate();
+    if (!launch) return { state: "missing", message: "未检测到 Codex CLI。" };
+    const supported = await new Promise<boolean>((done) => {
+      let result = "";
+      let proc: ReturnType<typeof spawn>;
+      try {
+        proc = spawnProcess(launch.command, [...launch.prefix, "--version"], {
+          cwd: dirname(skillPath),
+          windowsHide: true,
+          shell: false,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+      } catch {
+        done(false);
+        return;
+      }
+      const timer = setTimeout(() => {
+        proc.kill();
+        done(false);
+      }, 8000);
+      proc.stdout?.on("data", (chunk) => {
+        result = bounded(result + String(chunk), 1000);
+      });
+      proc.stderr?.resume();
+      proc.once("error", () => {
+        clearTimeout(timer);
+        done(false);
+      });
+      proc.once("close", (code) => {
+        clearTimeout(timer);
+        const match = /codex-cli (\d+)\.(\d+)\.(\d+)/.exec(result);
+        const major = Number(match?.[1] ?? 0),
+          minor = Number(match?.[2] ?? 0),
+          patch = Number(match?.[3] ?? 0);
+        done(code === 0 && (major > 0 || minor > 156 || (minor === 156 && patch >= 1)));
+      });
+    });
+    if (!supported)
+      return {
+        state: "unavailable",
+        message: "需要 Codex CLI 0.156.1 或更新版本；未进行 API 调用。",
+      };
+    return senseNova.connect(key);
+  }
+  async function providers() {
+    const [codex, sensenova] = await Promise.all([codexStatus(), senseStatus()]);
+    return [
+      { id: "codex" as const, label: "Codex", ...codex },
+      { id: "sensenova" as const, label: "商汤 SenseNova", ...sensenova },
+    ];
+  }
+  function senseEnv(token: string) {
+    mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+    if (lstatSync(stateDir).isSymbolicLink() || realpathSync(stateDir) !== resolve(stateDir))
+      throw new AgentFailure(503, "商汤运行目录异常。");
+    const home = join(stateDir, "sensenova-codex-home");
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    if (lstatSync(home).isSymbolicLink() || realpathSync(home) !== resolve(home))
+      throw new AgentFailure(503, "商汤独立运行目录异常。");
+    const env: NodeJS.ProcessEnv = {};
+    for (const name of [
+      "PATH",
+      "Path",
+      "PATHEXT",
+      "SystemRoot",
+      "windir",
+      "SystemDrive",
+      "ComSpec",
+      "TEMP",
+      "TMP",
+      "LANG",
+      "TZ",
+    ]) {
+      if (process.env[name] !== undefined) env[name] = process.env[name];
+    }
+    return {
+      ...env,
+      CODEX_HOME: home,
+      HOME: home,
+      USERPROFILE: home,
+      [SENSENOVA_PROXY_TOKEN]: token,
+    };
+  }
+  function kill(entry: {
+    child?: ChildProcessWithoutNullStreams;
+    cancel: boolean;
+    closeRelay?: () => void;
+  }) {
     entry.cancel = true;
+    entry.closeRelay?.();
     const child = entry.child;
     if (!child?.pid) return;
     if (process.platform === "win32") {
@@ -384,6 +520,13 @@ export function createMohenCodexAgent({
     request: AgentRequest,
     history?: ProjectHistory | null,
   ): Promise<AgentRun> {
+    const provider = request.provider ?? "codex";
+    if (!validAgentProvider(provider)) throw new AgentFailure(400, "Agent provider 无效。");
+    if (
+      provider === "sensenova" &&
+      (request.cloudConsent !== true || request.reasoningEffort !== undefined)
+    )
+      throw new AgentFailure(400, "商汤每次发送须确认云端处理，思考程度暂使用模型默认。");
     if (!enabled) throw new AgentFailure(503, "请先启用本机 Codex Agent。");
     if (registeredCoreHosted) throw new AgentFailure(503, registeredCoreMessage);
     if (
@@ -402,6 +545,7 @@ export function createMohenCodexAgent({
       if (
         existing.chatId !== request.chatId ||
         existing.instruction !== request.instruction ||
+        (existing.provider ?? "codex") !== provider ||
         existing.model !== request.model ||
         existing.reasoningEffort !== request.reasoningEffort
       )
@@ -415,11 +559,12 @@ export function createMohenCodexAgent({
     const run: AgentRun = {
       id: request.id,
       chatId: request.chatId,
+      provider,
       instruction: request.instruction,
       createdAt: new Date().toISOString(),
       state: "running",
       output: "",
-      activity: "正在启动 Codex…",
+      activity: provider === "sensenova" ? "正在启动商汤 Agent…" : "正在启动 Codex…",
       trace: [],
       ...(request.model !== undefined ? { model: request.model } : {}),
       ...(request.reasoningEffort !== undefined
@@ -431,18 +576,29 @@ export function createMohenCodexAgent({
       child?: ChildProcessWithoutNullStreams;
       cancel: boolean;
       scope: Scope;
+      closeRelay?: () => void;
     };
     active.set(scope.dir, entry);
     let window: HistoryWindow | undefined;
     try {
-      const ready = await status();
+      const ready = await status(provider);
       if (ready.state !== "ready") throw new AgentFailure(503, ready.message);
+      const senseModel =
+        provider === "sensenova" ? senseNova.resolveModel(request.model) : undefined;
+      if (provider === "sensenova" && !senseModel)
+        throw new AgentFailure(400, "请选择商汤真实目录中支持 Responses 的订阅模型。");
       const launch = locate();
       if (!launch || scopeFor(project).key !== scope.key)
         throw new AgentFailure(409, "项目或 Codex 已变化，请重试。");
       // If the picker already discovered this explicit model, enforce its
       // advertised options. An unlisted custom ID is still verified by Codex.
-      if (request.model && request.reasoningEffort && modelCache && modelCache.until > Date.now()) {
+      if (
+        provider === "codex" &&
+        request.model &&
+        request.reasoningEffort &&
+        modelCache &&
+        modelCache.until > Date.now()
+      ) {
         const catalog = await modelCache.promise;
         const model = catalog.models.find((item) => item.id === request.model);
         if (model && !model.reasoningEfforts.includes(request.reasoningEffort))
@@ -450,22 +606,50 @@ export function createMohenCodexAgent({
       }
       if (!history) throw new AgentFailure(503, "项目历史不可用，不能安全启动 Agent。");
       window = await history.beginWindow(
-        { kind: "agent", name: "Codex" },
-        "Codex · " + request.instruction.slice(0, 60),
+        { kind: "agent", name: provider === "sensenova" ? "SenseNova" : "Codex" },
+        (provider === "sensenova" ? "SenseNova" : "Codex") +
+          " · " +
+          request.instruction.slice(0, 60),
         { idleMs: 600000 },
       );
       if (entry.cancel) throw new AgentFailure(409, "任务已取消。");
       const previous = data.runs
         .slice()
         .reverse()
-        .find((r) => r.chatId === request.chatId && r.state === "completed" && r.sessionId);
-      const session = previous?.sessionId;
+        .find(
+          (r) =>
+            r.chatId === request.chatId &&
+            (r.provider ?? "codex") === provider &&
+            r.state === "completed" &&
+            r.sessionId,
+        );
+      const session = provider === "sensenova" ? undefined : previous?.sessionId;
+      let providerArgs: string[] = [];
+      let env: NodeJS.ProcessEnv | undefined;
+      let senseDiagnostic: (() => string) | undefined;
+      if (provider === "sensenova" && senseModel) {
+        const relay = await senseNova.relay(senseModel);
+        senseDiagnostic = relay.diagnostic;
+        entry.closeRelay = relay.close;
+        providerArgs = senseNovaCodexConfig(relay.baseUrl);
+        env = senseEnv(relay.token);
+      }
+      if (entry.cancel) throw new AgentFailure(409, "任务已取消。");
       persist(scope, run);
       const child = spawnProcess(
         launch.command,
-        [...launch.prefix, ...codexArgs(session, scope.dir, request)],
+        [
+          ...launch.prefix,
+          ...codexArgs(
+            session,
+            scope.dir,
+            provider === "sensenova" && senseModel ? { model: senseModel } : request,
+            providerArgs,
+          ),
+        ],
         {
           cwd: scope.dir,
+          ...(env ? { env } : {}),
           windowsHide: true,
           shell: false,
           detached: process.platform !== "win32",
@@ -482,6 +666,7 @@ export function createMohenCodexAgent({
         if (closed) return;
         closed = true;
         clearTimeout(deadline);
+        entry.closeRelay?.();
         if (isRegisteredCoreError(stderr)) {
           fatalSandbox = true;
           run.error = registeredCoreMessage;
@@ -499,7 +684,11 @@ export function createMohenCodexAgent({
             : run.state === "cancelled"
               ? "已停止"
               : "执行失败";
-        if (run.state === "failed") run.error ??= neutralError(stderr);
+        if (run.state === "failed") {
+          if (provider === "sensenova" && !fatalSandbox)
+            run.error = senseDiagnostic?.() ?? "商汤执行启动失败。";
+          else run.error ??= neutralError(stderr);
+        }
         run.finishedAt = new Date().toISOString();
         interruptOpenTrace(run);
         try {
@@ -567,7 +756,10 @@ export function createMohenCodexAgent({
           if (event.type === "turn.completed") completed = true;
           if (event.type === "turn.failed" || event.type === "error") {
             failed = true;
-            run.error = neutralError(String(event.error?.message ?? event.message ?? ""));
+            run.error =
+              provider === "sensenova"
+                ? (senseDiagnostic?.() ?? "商汤执行启动失败。")
+                : neutralError(String(event.error?.message ?? event.message ?? ""));
           }
           if (
             traceChanged ||
@@ -592,6 +784,7 @@ export function createMohenCodexAgent({
       child.stdin.end(promptFor(request, skillPath, !!session), "utf8");
       return run;
     } catch (e) {
+      entry.closeRelay?.();
       if (entry.child) kill(entry);
       await window?.close().catch(() => {});
       if (active.get(scope.dir) === entry) active.delete(scope.dir);
@@ -601,6 +794,16 @@ export function createMohenCodexAgent({
   return {
     status,
     models,
+    providers,
+    connectSenseNova,
+    refreshSenseNova() {
+      return senseNova.refresh();
+    },
+    disconnectSenseNova() {
+      const result = senseNova.disconnect();
+      for (const item of active.values()) if (item.run.provider === "sensenova") kill(item);
+      return result;
+    },
     list(project, chatId) {
       if (!validChat(chatId)) throw new AgentFailure(400, "对话 ID 无效。");
       const scope = scopeFor(project);
@@ -623,6 +826,7 @@ export function createMohenCodexAgent({
       return active.has(dir);
     },
     close() {
+      senseNova.disconnect();
       for (const entry of active.values()) kill(entry);
     },
   };

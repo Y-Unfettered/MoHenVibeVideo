@@ -14,17 +14,25 @@ import {
   TerminalWindow,
   X,
 } from "@phosphor-icons/react";
-import type { AgentStatus, AgentModelCatalog, AgentReasoningEffort } from "./mohenAgentClient";
+import type {
+  AgentStatus,
+  AgentModelCatalog,
+  AgentReasoningEffort,
+  AgentProvider,
+  AgentProviderStatus,
+} from "./mohenAgentClient";
 import "./mohen-agent-composer.css";
 
 export type AgentEffort = "default" | AgentReasoningEffort;
 export type AgentComposerPreferences = {
+  provider?: AgentProvider;
   approval: "project" | "confirm";
   model: string;
   effort: AgentEffort;
 };
 const storageKey = "mohen-agent-composer-v1";
 export const defaultAgentPreferences: AgentComposerPreferences = {
+  provider: "codex",
   approval: "project",
   model: "",
   effort: "default",
@@ -43,6 +51,7 @@ export function readAgentPreferences(): AgentComposerPreferences {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     if (value && typeof value === "object")
       return {
+        provider: value.provider === "sensenova" ? "sensenova" : "codex",
         approval: value.approval === "confirm" ? "confirm" : "project",
         model:
           typeof value.model === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(value.model)
@@ -155,14 +164,22 @@ function FloatingCard({
 export function AgentPermissionDialog({
   onClose,
   onConfirm,
+  provider = "codex",
+  model,
 }: {
   onClose: () => void;
   onConfirm: () => void;
+  provider?: AgentProvider;
+  model?: string;
 }) {
   return (
     <AgentDialog label="确认发送" close={onClose} compact>
-      <h2>发送给本机 Codex？</h2>
-      <p>本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。</p>
+      <h2>{provider === "sensenova" ? "发送给商汤 SenseNova？" : "发送给本机 Codex？"}</h2>
+      <p>
+        {provider === "sensenova"
+          ? `本轮对话及 Agent 读取的相关项目内容将发送至商汤云端模型 ${model ?? "（请先选择）"}。模型目录不代表免费权限，请确认您的 Token Plan 套餐包含该模型；不会自动充值或切换模型。执行仍在本机项目沙盒内。`
+          : "本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。"}
+      </p>
       <div className="mh-agent-dialog-actions">
         <button onClick={onClose}>取消</button>
         <button className="mh-agent-accent" onClick={onConfirm}>
@@ -217,6 +234,10 @@ function AgentDialog({
 
 type Props = {
   status: AgentStatus | null;
+  providers?: AgentProviderStatus[];
+  onConnectSenseNova?: (key: string) => Promise<AgentStatus>;
+  onDisconnectSenseNova?: () => Promise<AgentStatus>;
+  onRefreshSenseNova?: () => Promise<AgentStatus>;
   catalog: AgentModelCatalog | null;
   preferences: AgentComposerPreferences;
   onPreferences: (next: AgentComposerPreferences) => void;
@@ -237,13 +258,30 @@ type Props = {
   connectSignal: number;
 };
 export function MohenAgentComposer(props: Props) {
-  const { status, catalog, preferences: prefs, onPreferences: update } = props;
+  const { status, preferences: prefs, onPreferences: update } = props;
+  const provider = prefs.provider ?? "codex";
+  const catalog = props.catalog?.source === provider ? props.catalog : null;
+  const [apiKey, setApiKey] = useState("");
+  const [senseMessage, setSenseMessage] = useState("");
+  const [senseBusy, setSenseBusy] = useState(false);
+
+  const senseStatus = props.providers?.find((p) => p.id === "sensenova");
+  function chooseProvider(id: AgentProvider) {
+    if (id === provider || props.sending || props.running) return;
+    update({ ...prefs, provider: id, model: "", effort: "default" });
+    setCustomModel("");
+  }
   const [menu, setMenu] = useState<Menu>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  useEffect(() => {
+    if (settings !== "agents") setApiKey("");
+  }, [settings]);
   const [customModel, setCustomModel] = useState(prefs.model);
   const approvalRef = useRef<HTMLButtonElement>(null);
   const modelRef = useRef<HTMLButtonElement>(null);
-  const approved = approvals.find((a) => a.id === prefs.approval) ?? approvals[0];
+  const approved =
+    approvals.find((a) => a.id === (provider === "sensenova" ? "confirm" : prefs.approval)) ??
+    approvals[0];
   const ready = status?.state === "ready";
   const busy = props.running || props.sending;
   const [detecting, setDetecting] = useState(false);
@@ -274,34 +312,40 @@ export function MohenAgentComposer(props: Props) {
   const selectedEntry = catalog?.models.find((m) =>
     prefs.model ? m.id === prefs.model : m.isDefault,
   );
-  const selectedModel = prefs.model ? selectedEntry?.label || prefs.model : "Codex 默认";
+  const selectedModel = prefs.model
+    ? selectedEntry?.label || prefs.model
+    : provider === "sensenova"
+      ? (selectedEntry?.label ?? "选择商汤模型")
+      : "Codex 默认";
   const supportedEfforts: AgentEffort[] = [
     "default",
     ...(selectedEntry?.reasoningEfforts ??
-      (["low", "medium", "high", "xhigh"] as AgentReasoningEffort[])),
+      (provider === "codex" ? (["low", "medium", "high", "xhigh"] as AgentReasoningEffort[]) : [])),
   ];
   const effectiveEffort = supportedEfforts.includes(prefs.effort) ? prefs.effort : "default";
   useEffect(() => {
     if (prefs.effort !== effectiveEffort) update({ ...prefs, effort: effectiveEffort });
   }, [effectiveEffort, prefs.effort]);
   function approvalOptions() {
-    return approvals.map((a) => (
-      <button
-        key={a.id}
-        className="mh-agent-option"
-        onClick={() => {
-          update({ ...prefs, approval: a.id });
-          setMenu(null);
-        }}
-        aria-pressed={prefs.approval === a.id}
-      >
-        <div>
-          <strong>{a.label}</strong>
-          <small>{a.description}</small>
-        </div>
-        {prefs.approval === a.id && <Check size={16} />}
-      </button>
-    ));
+    return approvals
+      .filter((a) => provider === "codex" || a.id === "confirm")
+      .map((a) => (
+        <button
+          key={a.id}
+          className="mh-agent-option"
+          onClick={() => {
+            update({ ...prefs, approval: a.id });
+            setMenu(null);
+          }}
+          aria-pressed={prefs.approval === a.id}
+        >
+          <div>
+            <strong>{a.label}</strong>
+            <small>{a.description}</small>
+          </div>
+          {prefs.approval === a.id && <Check size={16} />}
+        </button>
+      ));
   }
   function settingsPanel() {
     return (
@@ -359,67 +403,160 @@ export function MohenAgentComposer(props: Props) {
             {settings === "agents" && (
               <>
                 <h2>Agent</h2>
-                <p>连接已安装的本机 Agent，使用各自的账户和额度。</p>
+                <p>连接本机 Agent 或云端 API，使用独立的账户和额度。</p>
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
                       <b>
-                        <i className="mh-agent-dot" data-ready={ready} /> Codex
+                        <i className="mh-agent-dot" data-ready={provider === "codex" && ready} />{" "}
+                        Codex
                       </b>
-                      <small>{status?.message ?? "正在检测…"}</small>
+                      <small>
+                        {props.providers?.find((p) => p.id === "codex")?.message ??
+                          (provider === "codex" ? status?.message : "切换后检测") ??
+                          "正在检测…"}
+                      </small>
                     </div>
-                    <button onClick={() => void detect()} disabled={detecting}>
-                      {detecting ? "检测中…" : "重新检测"}
+                    <button
+                      onClick={() =>
+                        provider === "codex" ? void detect() : chooseProvider("codex")
+                      }
+                      disabled={detecting || busy}
+                    >
+                      {provider === "codex" ? (detecting ? "检测中…" : "重新检测") : "切换"}
                     </button>
                   </div>
-                  {status?.state === "disabled" && (
+                  {provider === "codex" && status?.state === "disabled" && (
                     <div className="mh-agent-setting-row">
                       <small>可信的本地项目：停止工作台后运行</small>
                       <code>bun run studio:agent</code>
                     </div>
                   )}
-                  {status?.state === "missing" && (
+                  {provider === "codex" && status?.state === "missing" && (
                     <div className="mh-agent-setting-row">
                       <code>npm install -g @openai/codex</code>
                     </div>
                   )}
-                  {status?.state === "signed-out" && (
+                  {provider === "codex" && status?.state === "signed-out" && (
                     <div className="mh-agent-setting-row">
                       <code>codex login</code>
                     </div>
                   )}
                 </div>
-                <h3>Codex 模型</h3>
+                {provider === "codex" && <h3>Codex 模型</h3>}
+                {provider === "codex" && (
+                  <div className="mh-agent-settings-card">
+                    <div className="mh-agent-setting-row">
+                      <div>
+                        <b>模型 ID</b>
+                        <small>
+                          留空使用本机默认；填写账号实际可用的模型 ID，不会自动切换到其他提供商。
+                        </small>
+                      </div>
+                    </div>
+                    <form
+                      className="mh-agent-model-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const model = customModel.trim();
+                        if (!model || /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(model))
+                          update({ ...prefs, model, effort: "default" });
+                      }}
+                    >
+                      <input
+                        aria-label="Codex 模型 ID"
+                        placeholder="本机默认模型"
+                        maxLength={128}
+                        pattern="[a-zA-Z0-9][a-zA-Z0-9._:\-]*"
+                        value={customModel}
+                        onChange={(e) => setCustomModel(e.target.value)}
+                      />
+                      <button type="submit">应用</button>
+                    </form>
+                  </div>
+                )}
+                <h3>添加更多 Agent</h3>
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
-                      <b>模型 ID</b>
-                      <small>
-                        留空使用本机默认；填写账号实际可用的模型 ID，不会自动切换到其他提供商。
-                      </small>
+                      <b>
+                        <i
+                          className="mh-agent-dot"
+                          data-ready={
+                            senseStatus?.state === "ready" || (provider === "sensenova" && ready)
+                          }
+                        />{" "}
+                        商汤 SenseNova
+                      </b>
+                      <small>云端 API · 本机 Codex 运行器 · 真实模型目录</small>
                     </div>
+                    <button
+                      disabled={busy || senseBusy}
+                      onClick={() => chooseProvider("sensenova")}
+                    >
+                      {provider === "sensenova" ? "当前" : "选择"}
+                    </button>
+                  </div>
+                  <div className="mh-agent-setting-row">
+                    <small>
+                      {senseMessage ||
+                        senseStatus?.message ||
+                        "尚未验证 API Key。请使用 Token Plan 免费套餐 API Key。密钥仅保存在本次工作台进程，不写入项目或浏览器存储。"}
+                    </small>
                   </div>
                   <form
                     className="mh-agent-model-form"
-                    onSubmit={(e) => {
+                    onSubmit={async (e) => {
                       e.preventDefault();
-                      const model = customModel.trim();
-                      if (!model || /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(model))
-                        update({ ...prefs, model, effort: "default" });
+                      if (!props.onConnectSenseNova || !apiKey || busy || senseBusy) return;
+                      setSenseBusy(true);
+                      try {
+                        const result = await props.onConnectSenseNova(apiKey);
+                        setSenseMessage(result.message);
+                        if (result.state === "ready") chooseProvider("sensenova");
+                      } catch {
+                        setSenseMessage("商汤连接失败，请检查工作台版本和网络。");
+                      } finally {
+                        setApiKey("");
+                        setSenseBusy(false);
+                      }
                     }}
                   >
                     <input
-                      aria-label="Codex 模型 ID"
-                      placeholder="本机默认模型"
-                      maxLength={128}
-                      pattern="[a-zA-Z0-9][a-zA-Z0-9._:\-]*"
-                      value={customModel}
-                      onChange={(e) => setCustomModel(e.target.value)}
+                      type="password"
+                      aria-label="商汤 API Key"
+                      placeholder="sk-…"
+                      value={apiKey}
+                      maxLength={520}
+                      autoComplete="off"
+                      onChange={(e) => setApiKey(e.target.value)}
                     />
-                    <button type="submit">应用</button>
+                    <button
+                      type="submit"
+                      disabled={!apiKey || senseBusy || busy || !props.onConnectSenseNova}
+                    >
+                      {senseBusy ? "验证中…" : "添加并验证"}
+                    </button>
                   </form>
+                  <div className="mh-agent-setting-row">
+                    <small>
+                      验证仅查询模型目录，不消耗推理额度；不送出项目内容。实际创作每次确认。
+                    </small>
+                    <button
+                      disabled={busy || senseBusy || !props.onDisconnectSenseNova}
+                      onClick={async () => {
+                        try {
+                          const result = await props.onDisconnectSenseNova?.();
+                          setSenseMessage(result?.message ?? "已断开");
+                        } catch {
+                          setSenseMessage("断开失败。");
+                        }
+                      }}
+                    >
+                      断开
+                    </button>
+                  </div>
                 </div>
-                <h3>添加更多 Agent</h3>
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
@@ -611,12 +748,14 @@ export function MohenAgentComposer(props: Props) {
               </div>
               {!selectedEntry && (
                 <div className="mh-agent-catalog-note">
-                  CLI 默认或自定义模型可用档位由本机验证。
+                  {provider === "sensenova"
+                    ? "以商汤真实模型默认档位为准。"
+                    : "CLI 默认或自定义模型可用档位由本机验证。"}
                 </div>
               )}
               <div className="mh-agent-pop-footer">
                 <button onClick={() => openSettings("agents")}>
-                  <Gear size={14} /> Agent 设置
+                  <Gear size={14} /> 更多 Agent
                 </button>
                 <button onClick={() => openSettings("handoff")}>手动交接</button>
               </div>
@@ -634,55 +773,107 @@ export function MohenAgentComposer(props: Props) {
               </div>
               <div className="mh-agent-picker-grid">
                 <aside>
-                  <button data-active="true">
-                    <i className="mh-agent-dot" data-ready={ready} /> Codex
+                  <button
+                    data-active={provider === "codex"}
+                    onClick={() => chooseProvider("codex")}
+                  >
+                    <i className="mh-agent-dot" data-ready={provider === "codex" && ready} /> Codex
+                  </button>
+                  <button
+                    data-active={provider === "sensenova"}
+                    onClick={() => chooseProvider("sensenova")}
+                  >
+                    <i className="mh-agent-dot" data-ready={provider === "sensenova" && ready} />{" "}
+                    SenseNova
                   </button>
                   <button title="尚未接入 WorkBuddy" onClick={() => openSettings("agents")}>
                     WorkBuddy <small>待验证</small>
                   </button>
                   <button onClick={() => openSettings("agents")}>
-                    <Plus size={13} /> 更多
+                    <Plus size={13} /> 更多 Agent
                   </button>
                 </aside>
                 <div>
-                  <button
-                    className="mh-agent-option"
-                    aria-pressed={!prefs.model}
-                    onClick={() => chooseModel("")}
-                  >
-                    <strong>本机默认模型</strong>
-                    {!prefs.model && <Check size={15} />}
-                  </button>
-                  {catalog?.models.map((m) => (
-                    <button
-                      key={m.id}
-                      className="mh-agent-option"
-                      aria-pressed={prefs.model === m.id}
-                      onClick={() => chooseModel(m.id)}
-                    >
-                      <strong title={m.id}>{m.label}</strong>
-                      {prefs.model === m.id && <Check size={15} />}
-                    </button>
-                  ))}
-                  {prefs.model && !catalog?.models.some((m) => m.id === prefs.model) && (
+                  {provider === "codex" && (
                     <button
                       className="mh-agent-option"
-                      aria-pressed
-                      onClick={() => chooseModel(prefs.model)}
+                      aria-pressed={!prefs.model}
+                      onClick={() => chooseModel("")}
                     >
-                      <strong>{prefs.model}</strong>
-                      <Check size={15} />
+                      <strong>本机默认模型</strong>
+                      {!prefs.model && <Check size={15} />}
                     </button>
                   )}
+                  {catalog?.models.map((m) => {
+                    const selected = prefs.model
+                      ? prefs.model === m.id
+                      : provider === "sensenova" && m.isDefault;
+                    return (
+                      <button
+                        key={m.id}
+                        className="mh-agent-option"
+                        aria-pressed={selected}
+                        disabled={m.selectable === false}
+                        onClick={() => chooseModel(m.id)}
+                        title={m.note ?? m.id}
+                      >
+                        <span>
+                          <strong title={m.id}>{m.label}</strong>
+                          {m.note && <small>{m.note}</small>}
+                        </span>
+                        {selected && <Check size={15} />}
+                      </button>
+                    );
+                  })}
+                  {provider === "codex" &&
+                    prefs.model &&
+                    !catalog?.models.some((m) => m.id === prefs.model) && (
+                      <button
+                        className="mh-agent-option"
+                        aria-pressed
+                        onClick={() => chooseModel(prefs.model)}
+                      >
+                        <strong>{prefs.model}</strong>
+                        <Check size={15} />
+                      </button>
+                    )}
                   <div className="mh-agent-catalog-note">
-                    {catalog?.source === "codex"
-                      ? "来自本机 CLI 目录，实际账户可用性以发送结果为准。"
-                      : "未取得模型目录，可使用本机默认或自定义 ID。"}
+                    {catalog?.source === "sensenova"
+                      ? `商汤真实目录：${catalog.models.length} 个模型。标注未兼容或按量计费的模型不可选，实际免费额度以账户为准。`
+                      : catalog?.source === "codex"
+                        ? "来自本机 CLI 目录，实际账户可用性以发送结果为准。"
+                        : provider === "sensenova"
+                          ? "添加并验证商汤后可用。"
+                          : "未取得模型目录，可使用本机默认或自定义 ID。"}
                   </div>
-                  <button className="mh-agent-option" onClick={() => openSettings("agents")}>
-                    <strong>自定义模型 ID</strong>
-                    <CaretRight size={13} />
-                  </button>
+                  {provider === "sensenova" ? (
+                    <button
+                      className="mh-agent-option"
+                      disabled={senseBusy || !props.onRefreshSenseNova}
+                      onClick={async () => {
+                        setSenseBusy(true);
+                        try {
+                          const result = await props.onRefreshSenseNova?.();
+                          setSenseMessage(result?.message ?? "已刷新");
+                        } catch {
+                          setSenseMessage("商汤目录刷新失败。");
+                        } finally {
+                          setSenseBusy(false);
+                        }
+                      }}
+                    >
+                      <strong>{senseBusy ? "正在刷新…" : "刷新模型目录"}</strong>
+                      <CaretRight size={13} />
+                    </button>
+                  ) : (
+                    <button className="mh-agent-option" onClick={() => openSettings("agents")}>
+                      <strong>自定义模型 ID</strong>
+                      <CaretRight size={13} />
+                    </button>
+                  )}
+                  {provider === "sensenova" && senseMessage && (
+                    <div className="mh-agent-catalog-note">{senseMessage}</div>
+                  )}
                 </div>
               </div>
             </>

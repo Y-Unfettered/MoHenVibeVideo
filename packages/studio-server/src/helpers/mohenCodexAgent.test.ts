@@ -48,6 +48,7 @@ function fixture(enabled = true, registeredCoreHosted = false) {
     `
 const fs=require("node:fs"); const crypto=require("node:crypto");
 const args=process.argv.slice(2);
+if(args[0]==="--version"){console.log("codex-cli 0.172.0");process.exit(0);}
 if(args[0]==="login"){console.log("Logged in using ChatGPT");process.exit(0);}
 if(args[0]==="app-server"){
  const rl=require("node:readline").createInterface({input:process.stdin});
@@ -100,6 +101,7 @@ setTimeout(()=>{emit({type:"turn.completed"});},80);
       enabled,
       registeredCoreHosted,
       locate: () => ({ command: process.execPath, prefix: [cli] }),
+      senseNovaFetch: async () => Response.json({ data: [{ id: "sensenova-6.8-flash-lite" }] }),
     });
   const agent = make();
   cleanups.push(() => agent.close());
@@ -333,5 +335,33 @@ describe("MoHen Codex local runner", () => {
     });
     expect(f.agent.busy(f.a.dir)).toBe(false);
     expect(readFileSync(join(f.a.dir, "index.html"), "utf8")).toBe("before");
+  });
+});
+
+describe("SenseNova provider through Codex runtime", () => {
+  it("requires explicit cloud consent, keeps provider sessions isolated and never passes the actual API key", async () => {
+    const f = fixture();
+    const fakeKey = "sk-fixture-only-fake-key";
+    expect((await f.agent.connectSenseNova(fakeKey)).state).toBe("ready");
+    const request = { ...f.req("sense-chat", "first"), provider: "sensenova" as const };
+    await expect(f.agent.start(f.a, request, f.history)).rejects.toMatchObject({ status: 400 });
+    expect(f.agent.list(f.a, "sense-chat")).toEqual([]);
+    await f.agent.start(f.a, { ...request, cloudConsent: true }, f.history);
+    const runs = await f.done(f.agent, f.a, "sense-chat");
+    expect(runs[0]?.state).toBe("completed");
+    expect(runs[0]?.provider).toBe("sensenova");
+    const args = f.args().join(" ");
+    expect(args).toContain('model_provider="mohen_sensenova"');
+    expect(args).toContain("workspace-write");
+    expect(args).toContain("sensenova-6.8-flash-lite");
+    expect(args).not.toContain(fakeKey);
+    f.agent.disconnectSenseNova();
+    await expect(
+      f.agent.start(
+        f.a,
+        { ...f.req("sense-chat", "not sent"), provider: "sensenova", cloudConsent: true },
+        f.history,
+      ),
+    ).rejects.toMatchObject({ status: 503 });
   });
 });
