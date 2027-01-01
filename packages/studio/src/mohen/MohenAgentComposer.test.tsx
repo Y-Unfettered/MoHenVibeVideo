@@ -46,6 +46,7 @@ function mount(
     sendBlockedReason?: string;
     catalog?: AgentModelCatalog;
     providers?: AgentProviderStatus[];
+    executionModes?: import("./mohenAgentClient").AgentExecutionMode[];
   } = {},
 ) {
   function Harness() {
@@ -63,7 +64,7 @@ function mount(
           setPrefs(next);
           onChange(next);
         }}
-        status={{ state: "ready", message: "已登录" }}
+        status={{ state: "ready", message: "已登录", executionModes: extra.executionModes }}
         catalog={extra.catalog ?? catalog}
         uploading={false}
         uploadDisabled={false}
@@ -148,11 +149,49 @@ describe("MoHen Agent toolbar", () => {
     act(() => buttons.find((b) => b.textContent?.includes("帮我批准"))?.click());
     expect(change).toHaveBeenCalledWith({ ...initial, cloudApproval: "project" });
   });
+  it("does not enable unrestricted access in non-desktop mode", () => {
+    const change = vi.fn();
+    mount(defaultAgentPreferences, change);
+    click("批准模式");
+    expect(
+      [...document.querySelectorAll<HTMLButtonElement>(".mh-agent-option")].find((b) =>
+        b.textContent?.includes("完全访问权限"),
+      )?.disabled,
+    ).toBe(true);
+    expect(change).not.toHaveBeenCalled();
+  });
+  it("shows full mode only when the provider declares it and the native bridge exists", () => {
+    const change = vi.fn();
+    window.mohenDesktopAgentAccess = {
+      authorizeFull: vi.fn(async () => null),
+      revokeFull: vi.fn(async () => {}),
+    };
+    try {
+      mount(defaultAgentPreferences, change, vi.fn(), {
+        executionModes: ["confirm", "project", "full"],
+      });
+      click("批准模式");
+      const button = [...document.querySelectorAll<HTMLButtonElement>(".mh-agent-option")].find(
+        (b) => b.textContent?.includes("完全访问权限"),
+      );
+      expect(button?.disabled).toBe(false);
+      act(() => button?.click());
+      expect(change).toHaveBeenCalledWith({ ...defaultAgentPreferences, approval: "full" });
+      expect(window.mohenDesktopAgentAccess.authorizeFull).not.toHaveBeenCalled();
+    } finally {
+      delete window.mohenDesktopAgentAccess;
+    }
+  });
   it("scopes remembered consent by project and model, and revokes on reconnection", () => {
     revokeCloudGrants();
     const revision = cloudConsentRevision();
     expect(hasCloudGrant("a", "model-1")).toBe(false);
     grantCloudForProject("a", "model-1");
+    expect(hasCloudGrant("a", "model-1")).toBe(true);
+    expect(hasCloudGrant("a", "model-1", "workbuddy")).toBe(false);
+    grantCloudForProject("a", "model-1", "workbuddy");
+    expect(hasCloudGrant("a", "model-1", "workbuddy")).toBe(true);
+    revokeCloudGrants("workbuddy");
     expect(hasCloudGrant("a", "model-1")).toBe(true);
     expect(hasCloudGrant("b", "model-1")).toBe(false);
     expect(hasCloudGrant("a", "model-2")).toBe(false);
@@ -249,14 +288,19 @@ describe("V15-002 WorkBuddy approval and send gate UI", () => {
       { id: "wb/default", label: "WB Default", isDefault: true, reasoningEfforts: ["low", "max"] },
     ],
   };
-  it("shows per-item approval only, never project-auto, for WorkBuddy", () => {
-    mount(workbuddyPrefs, vi.fn(), vi.fn(), { catalog: workbuddyCatalog });
-    expect(document.body.textContent).toContain("逐项批准");
+  it("offers both WorkBuddy project approval and request approval", () => {
+    const change = vi.fn();
+    mount(workbuddyPrefs, change, vi.fn(), { catalog: workbuddyCatalog });
+    expect(selectedApproval(workbuddyPrefs)).toBe("confirm");
     click("批准模式");
-    const popover = document.body.querySelector(".mh-agent-popover");
-    expect(popover?.textContent).toContain("允许一次");
-    expect(popover?.textContent).not.toContain("项目内自动");
-    expect(popover?.textContent).not.toContain("不逐条批准");
+    const buttons = [
+      ...document.querySelectorAll<HTMLButtonElement>(".mh-agent-popover .mh-agent-option"),
+    ];
+    expect(
+      buttons.find((b) => b.textContent?.includes("请求批准"))?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    act(() => buttons.find((b) => b.textContent?.includes("帮我批准"))?.click());
+    expect(change).toHaveBeenCalledWith({ ...workbuddyPrefs, workBuddyApproval: "project" });
   });
   it("does not send when blocked; the button explains instead", () => {
     const send = vi.fn();

@@ -39,11 +39,23 @@ import {
 import { revokeCloudGrants } from "./mohenAgentConsent";
 import "./mohen-agent-composer.css";
 
+declare global {
+  interface Window {
+    mohenDesktopAgentAccess?: {
+      authorizeFull(projectId: string, chatId: string): Promise<string | null>;
+      revokeFull(): Promise<void>;
+    };
+  }
+}
+export const desktopFullAccessAvailable = () =>
+  typeof window !== "undefined" &&
+  typeof window.mohenDesktopAgentAccess?.authorizeFull === "function";
 export type AgentEffort = "default" | AgentReasoningEffort;
 export type AgentComposerPreferences = {
   provider?: AgentProvider;
-  approval: "project" | "confirm";
+  approval: "project" | "confirm" | "full";
   cloudApproval?: "project" | "confirm";
+  workBuddyApproval?: "project" | "confirm";
   model: string;
   effort: AgentEffort;
 };
@@ -71,17 +83,22 @@ export function readAgentPreferences(): AgentComposerPreferences {
     if (value && typeof value === "object")
       return {
         provider:
-          value.provider === "sensenova" || value.provider === "workbuddy"
+          value.provider === "sensenova" ||
+          value.provider === "workbuddy" ||
+          value.provider === "sensenova"
             ? value.provider
             : "codex",
         approval: value.approval === "confirm" ? "confirm" : "project",
         ...(value.cloudApproval === "project" || value.cloudApproval === "confirm"
           ? { cloudApproval: value.cloudApproval }
           : {}),
+        ...(value.workBuddyApproval === "project" || value.workBuddyApproval === "confirm"
+          ? { workBuddyApproval: value.workBuddyApproval }
+          : {}),
         model: validAgentModelId(value.model) ? value.model : "",
         effort:
           typeof value.effort === "string" &&
-          (value.provider === "workbuddy"
+          (value.provider === "workbuddy" || value.provider === "sensenova"
             ? /^[a-z][a-z0-9_-]{0,31}$/.test(value.effort)
             : Object.hasOwn(effortLabels, value.effort))
             ? value.effort
@@ -103,6 +120,8 @@ export function useAgentPreferences() {
   }, []);
   function update(next: AgentComposerPreferences) {
     const id = next.provider ?? "codex";
+    if (selectedApproval(next) !== "full" || id !== "codex")
+      void window.mohenDesktopAgentAccess?.revokeFull().catch(() => {});
     try {
       localStorage.setItem(
         storageKey + "-" + id,
@@ -111,7 +130,6 @@ export function useAgentPreferences() {
     } catch {
       /* session only */
     }
-    if (next.cloudApproval !== "project") revokeCloudGrants();
     setPreferences(next);
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
@@ -123,13 +141,18 @@ export function useAgentPreferences() {
   return [preferences, update] as const;
 }
 export function selectedApproval(prefs: AgentComposerPreferences) {
-  if (prefs.provider === "workbuddy") return "confirm";
+  if (prefs.provider === "workbuddy") return prefs.workBuddyApproval ?? "confirm";
   return prefs.provider === "sensenova" ? (prefs.cloudApproval ?? "confirm") : prefs.approval;
 }
 type Menu = "approval" | "model" | "models" | null;
 type Settings = "permissions" | "agents" | "handoff";
 const approvals = [
-  { id: "confirm", label: "请求批准", description: "每次任务发送前确认。", Icon: HandPalm },
+  {
+    id: "confirm",
+    label: "请求批准",
+    description: "需要操作授权时请求批准。",
+    Icon: HandPalm,
+  },
   {
     id: "project",
     label: "帮我批准",
@@ -224,7 +247,7 @@ export function AgentPermissionDialog({
   projectName,
 }: {
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: (remember?: boolean) => void;
   provider?: AgentProvider;
   model?: string;
   remember?: boolean;
@@ -243,24 +266,27 @@ export function AgentPermissionDialog({
         {provider === "sensenova"
           ? `本轮对话及 Agent 读取的相关项目内容将发送至商汤云端模型 ${model ?? "（请先选择）"}。模型目录不代表免费权限，请确认您的 Token Plan 套餐包含该模型；不会自动充值或切换模型。可在当前项目读取、创作源码、检查、截图并导出 MP4。请求批准模式首次修改或导出需确认；帮我批准模式直接执行项目内任务。禁止任意系统命令。截图支持结构化审查，暂未确认模型可直接看图。`
           : provider === "workbuddy"
-            ? "本轮对话以及工作台读取的相关工程内容将发送至 WorkBuddy 所选云端模型，可能消耗账号额度。MoHen 执行受控的项目工具，源码修改和导出需要批准；不会开放 WorkBuddy 内置系统命令。"
+            ? "本轮对话以及工作台读取的相关工程内容将发送至 WorkBuddy 所选云端模型，可能消耗账号额度。MoHen 执行项目工具；请求批准模式修改或导出时询问，帮我批准模式项目内直接执行。不会因此开启系统范围访问。"
             : "本轮任务将自动执行，但仅限当前项目目录，不开放完整系统访问或命令联网。"}
       </p>
       <p>
         工作台将载入本机 HyperFrames 官方
         Skill。任务持续执行到完成、手动停止或遇到实际错误，不设固定任务总轮数、工具调用总数或总时长。
       </p>
-      {provider === "sensenova" && remember && (
+      {provider !== "codex" && remember && (
         <p>
-          选择帮我批准后，确认将允许在本次工作台会话内，把项目「{projectName}
-          」的相关内容发送给此模型。其他项目或未授权模型、重新连接或重启需新的授权；可随时在设置切回请求批准。
+          若选择记住本项目，将允许在本次工作台会话内，把项目「{projectName}
+          」的相关内容发送给此模型。其他项目或未授权模型、重新连接或重启需新的授权；可随时在设置撤销云端授权。
         </p>
       )}
       <div className="mh-agent-dialog-actions">
         <button onClick={onClose}>取消</button>
-        <button className="mh-agent-accent" onClick={onConfirm}>
-          {remember && provider === "sensenova" ? "确认并记住本项目" : "确认发送"}
-        </button>
+        <button onClick={() => onConfirm(false)}>{remember ? "仅本次" : "确认发送"}</button>
+        {remember && provider !== "codex" && (
+          <button className="mh-agent-accent" onClick={() => onConfirm(true)}>
+            确认并记住本项目
+          </button>
+        )}
       </div>
     </AgentDialog>
   );
@@ -374,9 +400,11 @@ export function MohenAgentComposer(props: Props) {
   const approvalRef = useRef<HTMLButtonElement>(null);
   const modelRef = useRef<HTMLButtonElement>(null);
   const activeApproval = selectedApproval(prefs);
+  const canUseFull =
+    status?.executionModes?.includes("full") === true && desktopFullAccessAvailable();
   const approved =
-    provider === "workbuddy"
-      ? { label: "逐项批准", description: "每次只授权当前操作", Icon: ShieldCheck }
+    activeApproval === "full"
+      ? { label: "完全访问", description: "由桌面系统确认授权", Icon: ShieldSlash }
       : (approvals.find((a) => a.id === activeApproval) ?? approvals[0]);
   const gate = providerSendGate(provider, status);
   const ready = gate.allowed;
@@ -431,13 +459,6 @@ export function MohenAgentComposer(props: Props) {
       update({ ...prefs, effort: effectiveEffort });
   }, [effectiveEffort, prefs, selectedEntry, update]);
   function approvalOptions() {
-    if (provider === "workbuddy")
-      return (
-        <div className="mh-agent-catalog-note">
-          <b>逐项批准</b>
-          <p>每次操作可选允许一次、拒绝或取消。超时自动拒绝。命令、外部网络和项目外路径不放行。</p>
-        </div>
-      );
     return (
       <>
         {approvals.map((a) => (
@@ -449,7 +470,9 @@ export function MohenAgentComposer(props: Props) {
               update(
                 provider === "sensenova"
                   ? { ...prefs, cloudApproval: a.id }
-                  : { ...prefs, approval: a.id },
+                  : provider === "workbuddy"
+                    ? { ...prefs, workBuddyApproval: a.id }
+                    : { ...prefs, approval: a.id },
               );
               setMenu(null);
             }}
@@ -459,9 +482,11 @@ export function MohenAgentComposer(props: Props) {
             <div>
               <strong>{a.label}</strong>
               <small>
-                {provider === "sensenova" && a.id === "project"
-                  ? "首次明确授权后，本次工作台会话内同项目、同模型免重复确认。"
-                  : a.description}
+                {provider !== "codex" && a.id === "project"
+                  ? "允许当前项目内工程修改、检查、渲染，不逐个询问。云端数据授权另行管理。"
+                  : provider === "codex" && a.id === "confirm"
+                    ? "每次任务发送前确认；仍使用项目沙盒。"
+                    : a.description}
               </small>
             </div>
             {activeApproval === a.id && <Check size={16} />}
@@ -469,13 +494,21 @@ export function MohenAgentComposer(props: Props) {
         ))}
         <button
           className="mh-agent-option mh-agent-approval-option mh-agent-full-access"
-          disabled
-          aria-pressed={false}
+          disabled={busy || !canUseFull}
+          aria-pressed={activeApproval === "full"}
+          onClick={() => {
+            update({ ...prefs, approval: "full" });
+            setMenu(null);
+          }}
         >
           <ShieldSlash size={17} />
           <div>
             <strong>完全访问权限</strong>
-            <small>当前 Agent 仅支持项目沙盒；完整系统访问暂未开放。</small>
+            <small>
+              {canUseFull
+                ? "首次发送由桌面原生窗口确认；当前对话内允许系统访问。"
+                : "此适配器未声明整机执行能力，暂不可用。"}
+            </small>
           </div>
         </button>
       </>
@@ -513,6 +546,14 @@ export function MohenAgentComposer(props: Props) {
                 <p>调整发送任务的方式。权限始终受到本机 Agent 的项目沙箱限制。</p>
                 <h3>{agentProviderLabels[provider]} · 默认批准模式</h3>
                 <div className="mh-agent-settings-card">{approvalOptions()}</div>
+                {provider !== "codex" && (
+                  <div className="mh-agent-settings-card">
+                    <div className="mh-agent-setting-row">
+                      <span>云端数据授权（与执行审批独立）</span>
+                      <button onClick={() => revokeCloudGrants(provider)}>撤销已记住授权</button>
+                    </div>
+                  </div>
+                )}
                 <h3>Agent 可以用的</h3>
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
@@ -931,6 +972,13 @@ export function MohenAgentComposer(props: Props) {
                   </button>
                 ))}
               </div>
+              {supportedEfforts.length === 1 && (
+                <small className="mh-agent-catalog-note">
+                  {selectedEntry?.reasoningControl === "unsupported"
+                    ? "此模型明确没有可调思考档位。"
+                    : "当前 Agent 尚未报告可调思考档位，将保留提供方默认设置。"}
+                </small>
+              )}
               {supportedEfforts.length > 1 && (
                 <div className="mh-agent-effort-range">
                   <span>更快</span>

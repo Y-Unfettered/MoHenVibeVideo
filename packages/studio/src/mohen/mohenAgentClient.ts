@@ -14,12 +14,14 @@ export type AgentProviderId = AgentProvider;
 export type AgentExecutionIsolation = boolean | "verified";
 export const isolationVerified = (value: AgentExecutionIsolation | undefined) =>
   value === true || value === "verified";
+export type AgentExecutionMode = "confirm" | "project" | "full";
 export type AgentProviderStatus = {
   id: AgentProvider;
   label: string;
   state: AgentStatus["state"];
   message: string;
   executionIsolation?: AgentExecutionIsolation;
+  executionModes?: AgentExecutionMode[];
 };
 export const agentProviderLabels: Record<AgentProvider, string> = {
   codex: "Codex",
@@ -37,6 +39,7 @@ export type AgentStatus = {
   state: "disabled" | "missing" | "signed-out" | "ready" | "unavailable";
   message: string;
   executionIsolation?: AgentExecutionIsolation;
+  executionModes?: AgentExecutionMode[];
 };
 /**
  * Reasoning-effort tiers come from the provider's real catalog, not a fixed
@@ -65,6 +68,7 @@ export type AgentModel = {
   label: string;
   isDefault: boolean;
   reasoningEfforts: AgentReasoningEffort[];
+  reasoningControl?: "reported" | "not-reported" | "unsupported";
   defaultReasoningEffort?: AgentReasoningEffort;
   selectable?: boolean;
   note?: string;
@@ -78,6 +82,7 @@ export type AgentRun = AgentTraceLog & {
   id: string;
   chatId: string;
   provider?: AgentProvider;
+  fullAccess?: boolean;
   instruction: string;
   createdAt: string;
   state: "running" | "stopping" | "completed" | "failed" | "cancelled" | "interrupted";
@@ -102,7 +107,10 @@ export function parseAgentProviders(value: unknown): AgentProviderStatus[] | nul
   const providers: AgentProviderStatus[] = [];
   for (const item of value) {
     if (!item || typeof item !== "object") continue;
-    const { id, label, state, message, executionIsolation } = item as Record<string, unknown>;
+    const { id, label, state, message, executionIsolation, executionModes } = item as Record<
+      string,
+      unknown
+    >;
     if (
       (id === "codex" || id === "workbuddy" || id === "sensenova") &&
       typeof label === "string" &&
@@ -115,6 +123,13 @@ export function parseAgentProviders(value: unknown): AgentProviderStatus[] | nul
         label,
         state: state as AgentStatus["state"],
         message,
+        ...(Array.isArray(executionModes)
+          ? {
+              executionModes: executionModes.filter(
+                (m): m is AgentExecutionMode => m === "confirm" || m === "project" || m === "full",
+              ),
+            }
+          : {}),
         ...(executionIsolation === true ||
         executionIsolation === false ||
         executionIsolation === "verified"
@@ -145,6 +160,7 @@ export function resolveProviderStatus(
   return {
     state: entry.state,
     message: entry.message,
+    ...(entry.executionModes ? { executionModes: entry.executionModes } : {}),
     ...(entry.executionIsolation !== undefined
       ? { executionIsolation: entry.executionIsolation }
       : {}),
@@ -194,7 +210,7 @@ export function resolveSendEffort(
   model: string,
   effort: string,
 ): AgentReasoningEffort | undefined {
-  if (provider === "sensenova" || !effort || effort === "default") return undefined;
+  if (!effort || effort === "default") return undefined;
   const entry =
     catalog?.source === provider
       ? catalog.models.find((m) => (model ? m.id === model : m.isDefault))
@@ -255,6 +271,7 @@ export async function startAgentRun(
   provider: AgentProvider = "codex",
   cloudConsent = false,
   projectApproval = false,
+  fullAccessToken?: string,
 ): Promise<AgentRun> {
   const result = await request(endpoint(project, chat), {
     method: "POST",
@@ -267,7 +284,10 @@ export async function startAgentRun(
       reasoningEffort,
       provider,
       cloudConsent,
-      ...(provider === "sensenova" && projectApproval ? { projectApproval: true } : {}),
+      ...(fullAccessToken ? { fullAccessToken } : {}),
+      ...((provider === "sensenova" || provider === "workbuddy") && projectApproval
+        ? { projectApproval: true }
+        : {}),
     }),
   });
   return result.run;

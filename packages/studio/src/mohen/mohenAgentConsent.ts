@@ -4,14 +4,18 @@
 const cloudGrants = new Set<string>();
 let revision = 0;
 export const cloudConsentRevision = () => revision;
-const key = (project: string, model: string) => JSON.stringify([project, model]);
-export function hasCloudGrant(project: string, model: string) {
-  return Boolean(project && model && cloudGrants.has(key(project, model)));
+const key = (project: string, model: string, provider: string) =>
+  JSON.stringify([provider, project, model]);
+export function hasCloudGrant(project: string, model: string, provider = "sensenova") {
+  return Boolean(project && model && cloudGrants.has(key(project, model, provider)));
 }
-export function grantCloudForProject(project: string, model: string) {
-  if (project && model) cloudGrants.add(key(project, model));
+export function grantCloudForProject(project: string, model: string, provider = "sensenova") {
+  if (project && model) cloudGrants.add(key(project, model, provider));
 }
-export function revokeCloudGrants() {
-  cloudGrants.clear();
+export function revokeCloudGrants(provider?: string) {
+  if (provider) {
+    for (const grant of cloudGrants)
+      if (JSON.parse(grant)[0] === provider) cloudGrants.delete(grant);
+  } else cloudGrants.clear();
   revision++;
 }
