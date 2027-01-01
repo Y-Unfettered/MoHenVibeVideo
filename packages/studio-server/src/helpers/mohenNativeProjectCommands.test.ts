@@ -89,6 +89,26 @@ describe("Native SenseNova project workflow", () => {
       t.close();
     }
   });
+  it("keeps planning documents out of native render inputs without invalidating rendered artifacts", async () => {
+    const f = fixture();
+    writeFileSync(join(f.dir, "large-notes.md"), "a".repeat(300000));
+    const t = tools(f, async (req) => {
+      expect(existsSync(join(req.dir, "large-notes.md"))).toBe(false);
+      expect(existsSync(join(req.dir, "docs/plan.md"))).toBe(false);
+      return runner(req);
+    });
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      await t.call("run_hyperframes", { command: "render", times: "" });
+      t.call("write_source", { path: "docs/plan.md", content: "# 分镜计划" });
+      const artifacts = t.commit();
+      expect(artifacts).toHaveLength(1);
+      expect(readFileSync(join(f.dir, "docs/plan.md"), "utf8")).toBe("# 分镜计划");
+    } finally {
+      t.close();
+    }
+  });
   it("can read a long project source by explicit ranges without widening the file boundary", () => {
     const f = fixture(),
       t = tools(f);

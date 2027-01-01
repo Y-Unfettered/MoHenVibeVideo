@@ -6,6 +6,12 @@ import { createInterface } from "node:readline";
 import { replaceFileAtomically } from "@hyperframes/core/atomic-file";
 import type { ProjectHistory, HistoryWindow } from "../history/projectHistory.js";
 import { createNativeProjectRunner } from "./mohenNativeProjectCommands.js";
+import {
+  listVerifiedAgentArtifacts,
+  readVerifiedAgentArtifact,
+  validAgentArtifactName,
+  type MohenAgentArtifact,
+} from "./mohenAgentArtifacts.js";
 import type { ResolvedProject } from "../types.js";
 import {
   recordAgentTrace,
@@ -81,6 +87,8 @@ export type AgentRun = AgentTraceLog &
     error?: string;
     sessionId?: string;
     finishedAt?: string;
+    artifactNames?: string[];
+    documentPaths?: string[];
   };
 export type AgentRequest = AgentModelSettings & {
   id: string;
@@ -229,6 +237,11 @@ export interface MohenCodexAgent {
   refreshSenseNova(): Promise<AgentStatus>;
   disconnectSenseNova(): AgentStatus;
   list(project: ResolvedProject, chatId: string): AgentRun[];
+  listArtifacts?(project: ResolvedProject): MohenAgentArtifact[];
+  readArtifact?(
+    project: ResolvedProject,
+    name: string,
+  ): { artifact: MohenAgentArtifact; data: Uint8Array } | null;
   start(
     project: ResolvedProject,
     request: AgentRequest,
@@ -371,6 +384,16 @@ export function createMohenCodexAgent({
             typeof r.activity !== "string" ||
             !runStates.has(r.state) ||
             (r.error !== undefined && typeof r.error !== "string") ||
+            (r.artifactNames !== undefined &&
+              (!Array.isArray(r.artifactNames) ||
+                r.artifactNames.length > 100 ||
+                !r.artifactNames.every(validAgentArtifactName))) ||
+            (r.documentPaths !== undefined &&
+              (!Array.isArray(r.documentPaths) ||
+                r.documentPaths.length > 100 ||
+                !r.documentPaths.every(
+                  (path) => typeof path === "string" && path.length <= 400,
+                ))) ||
             (r.provider !== undefined && !validAgentProvider(r.provider)) ||
             (r.fullAccess !== undefined && r.fullAccess !== true) ||
             (r.sessionId !== undefined &&
@@ -798,6 +821,9 @@ export function createMohenCodexAgent({
                     signal: execution.signal,
                     outputDir: nativeOutputDir,
                     projectId: project.id,
+                    onCommittedDocuments(paths) {
+                      run.documentPaths = paths.slice(0, 100);
+                    },
                     async authorizeMutation() {
                       if (request.projectApproval === true) return true;
                       const now = Date.now();
@@ -825,6 +851,9 @@ export function createMohenCodexAgent({
               : {}),
             prompt: JSON.stringify({ ...request.context, instruction: request.instruction }),
             verify: execution.verify,
+            completedArtifacts(names) {
+              run.artifactNames = names.filter(validAgentArtifactName).slice(0, 100);
+            },
             activity(label, phase, summary) {
               run.activity = label;
               if (phase) {
@@ -887,6 +916,9 @@ export function createMohenCodexAgent({
             signal: task.signal,
             outputDir: nativeOutputDir,
             projectId: project.id,
+            onCommittedDocuments(paths) {
+              run.documentPaths = paths.slice(0, 100);
+            },
           },
           verify: task.verify,
           async authorize(name) {
@@ -945,6 +977,10 @@ export function createMohenCodexAgent({
             callbacks: {
               onSession(sessionId) {
                 run.sessionId = sessionId;
+                schedulePersist();
+              },
+              onArtifacts(names) {
+                run.artifactNames = names.filter(validAgentArtifactName).slice(0, 100);
                 schedulePersist();
               },
               onText(text) {
@@ -1145,6 +1181,23 @@ export function createMohenCodexAgent({
       const scope = scopeFor(project);
       const data = load(scope);
       return data.runs.filter((r) => r.chatId === chatId);
+    },
+    listArtifacts(project) {
+      const scope = scopeFor(project);
+      return listVerifiedAgentArtifacts(project.id, projectsDir, nativeOutputDir, load(scope).runs);
+    },
+    readArtifact(project, name) {
+      if (!nativeOutputDir || !validAgentArtifactName(name)) return null;
+      const scope = scopeFor(project);
+      const artifact = listVerifiedAgentArtifacts(
+        project.id,
+        projectsDir,
+        nativeOutputDir,
+        load(scope).runs,
+      ).find((a) => a.name === name);
+      if (!artifact) return null;
+      const data = readVerifiedAgentArtifact(nativeOutputDir, artifact);
+      return data ? { artifact, data } : null;
     },
     start,
     stop(project, chatId, id) {
