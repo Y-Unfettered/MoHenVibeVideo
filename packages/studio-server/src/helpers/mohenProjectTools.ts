@@ -257,7 +257,8 @@ export function hyperFramesSkillContext(skill: string): string {
   ].join("\n");
 }
 /** A turn owns its snapshot. Model input is never passed to a shell or resolved as an arbitrary path.
- * Native checks run on a private copy. A stopped/failed turn never publishes staged edits. */
+ * Native checks run on a private copy. Only a host-verified recovery checkpoint may be
+ * published as partial; cancelled or unverified drafts never publish. */
 export function createProjectTools(
   dir: string,
   skillPath: string,
@@ -271,6 +272,7 @@ export function createProjectTools(
   let stageDir: string | undefined;
   let revision = 0;
   const artifacts: { path: string; name: string; revision: number }[] = [];
+  let verifiedCheckpoint: { pending: Map<string, string>; artifacts: typeof artifacts } | undefined;
   const copied = new Map<string, { size: number; mtime: number; ino: number }>();
   function assertRoot() {
     verify();
@@ -620,6 +622,88 @@ export function createProjectTools(
         "截图为真实本机画面，但当前模型只收到结构化检测信息和文件名，并未直接看图。仅可根据报告判断。",
     };
   }
+  function publish(publishPending: Map<string, string>, publishArtifacts: typeof artifacts) {
+    verify();
+    assertCopiedUnchanged();
+    const plans = Array.from(publishPending, ([path, text]) => {
+      const old = snapshots.get(path);
+      const file = target(path, old === null);
+      if (old === undefined || (old !== null && readChecked(file) !== old)) throw failure();
+      return { file, old, text };
+    });
+    const published: string[] = [];
+    const changed: typeof plans = [];
+    const createdDirs: string[] = [];
+    try {
+      for (const plan of plans) {
+        verify();
+        if (plan.old === null) {
+          let parent = root;
+          for (const part of relative(root, dirname(plan.file)).split(sep).filter(Boolean)) {
+            parent = join(parent, part);
+            if (missing(parent)) {
+              mkdirSync(parent);
+              createdDirs.push(parent);
+            }
+            if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
+              throw failure();
+          }
+          createFileAtomically(plan.file, plan.text);
+        } else {
+          if (readChecked(plan.file) !== plan.old) throw failure();
+          replaceFileAtomically(plan.file, plan.text);
+        }
+        changed.push(plan);
+      }
+      if (native && publishArtifacts.length) {
+        const outputDir = resolve(native.outputDir);
+        const outputParent = dirname(outputDir);
+        if (realpathSync(outputParent) !== outputParent || !lstatSync(outputParent).isDirectory())
+          throw failure();
+        if (missing(outputDir)) mkdirSync(outputDir);
+        if (realpathSync(outputDir) !== outputDir || !lstatSync(outputDir).isDirectory())
+          throw failure();
+        for (const a of publishArtifacts) {
+          verify();
+          const dest = join(outputDir, basename(a.name));
+          copyFileSync(a.path, dest, constants.COPYFILE_EXCL);
+          published.push(dest);
+        }
+      }
+    } catch (error) {
+      for (const dest of published) {
+        try {
+          unlinkSync(dest);
+        } catch {
+          /* own unique artifacts only */
+        }
+      }
+      for (const plan of changed.reverse()) {
+        try {
+          if (realpathSync(plan.file) === plan.file && readChecked(plan.file) === plan.text) {
+            if (plan.old === null) unlinkSync(plan.file);
+            else replaceFileAtomically(plan.file, plan.old);
+          }
+        } catch {
+          /* don't overwrite divergent user changes; history remains available */
+        }
+      }
+      for (const folder of createdDirs.reverse()) {
+        try {
+          rmdirSync(folder);
+        } catch {
+          /* retain user files */
+        }
+      }
+      throw error;
+    }
+    native?.onCommittedDocuments?.(
+      [...publishPending.keys()].filter((path) => documentFile.test(path)),
+    );
+    pending.clear();
+    verifiedCheckpoint = undefined;
+    return published.map((path) => basename(path));
+  }
   return {
     toolSpecs: native ? [...projectTools, ...nativeProjectTools] : projectTools,
     // The provider cannot supply a path: only our generated, current-revision
@@ -717,84 +801,29 @@ export function createProjectTools(
       stageSource(path, replaceVisibleText(text, before, after), true);
       return "已暂存，本轮正常结束后保存。";
     },
-    commit() {
+    // Host-only: the model cannot request these as tools. The WorkBuddy
+    // execution controller calls this only after lint AND browser check pass
+    // at the same exact revision. Keep one immutable checkpoint; subsequent
+    // unvalidated edits cannot change its source bytes or artifact manifest.
+    rememberVerifiedRevision() {
       verify();
-      assertCopiedUnchanged();
-      const plans = Array.from(pending, ([path, text]) => {
-        const old = snapshots.get(path);
-        const file = target(path, old === null);
-        if (old === undefined || (old !== null && readChecked(file) !== old)) throw failure();
-        return { file, old, text };
-      });
-      const published: string[] = [];
-      const changed: typeof plans = [];
-      const createdDirs: string[] = [];
-      try {
-        for (const plan of plans) {
-          verify();
-          if (plan.old === null) {
-            let parent = root;
-            for (const part of relative(root, dirname(plan.file)).split(sep).filter(Boolean)) {
-              parent = join(parent, part);
-              if (missing(parent)) {
-                mkdirSync(parent);
-                createdDirs.push(parent);
-              }
-              if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
-                throw failure();
-            }
-            createFileAtomically(plan.file, plan.text);
-          } else {
-            if (readChecked(plan.file) !== plan.old) throw failure();
-            replaceFileAtomically(plan.file, plan.text);
-          }
-          changed.push(plan);
-        }
-        if (native && artifacts.some((a) => a.revision === revision)) {
-          const outputDir = resolve(native.outputDir);
-          const outputParent = dirname(outputDir);
-          if (realpathSync(outputParent) !== outputParent || !lstatSync(outputParent).isDirectory())
-            throw failure();
-          if (missing(outputDir)) mkdirSync(outputDir);
-          if (realpathSync(outputDir) !== outputDir || !lstatSync(outputDir).isDirectory())
-            throw failure();
-          for (const a of artifacts.filter((a) => a.revision === revision)) {
-            verify();
-            const dest = join(outputDir, basename(a.name));
-            copyFileSync(a.path, dest, constants.COPYFILE_EXCL);
-            published.push(dest);
-          }
-        }
-      } catch (error) {
-        for (const dest of published) {
-          try {
-            unlinkSync(dest);
-          } catch {
-            /* own unique artifacts only */
-          }
-        }
-        for (const plan of changed.reverse()) {
-          try {
-            if (realpathSync(plan.file) === plan.file && readChecked(plan.file) === plan.text) {
-              if (plan.old === null) unlinkSync(plan.file);
-              else replaceFileAtomically(plan.file, plan.old);
-            }
-          } catch {
-            /* don't overwrite divergent user changes; history remains available */
-          }
-        }
-        for (const folder of createdDirs.reverse()) {
-          try {
-            rmdirSync(folder);
-          } catch {
-            /* retain user files */
-          }
-        }
-        throw error;
-      }
-      native?.onCommittedDocuments?.([...pending.keys()].filter((path) => documentFile.test(path)));
-      pending.clear();
-      return published.map((path) => basename(path));
+      if (!native || !pending.size) return false;
+      verifiedCheckpoint = {
+        pending: new Map(pending),
+        artifacts: artifacts.filter((a) => a.revision === revision),
+      };
+      return true;
+    },
+    commitVerifiedRevision() {
+      verify();
+      if (!verifiedCheckpoint) throw new ProjectToolError("没有可保存的已验证阶段性版本。");
+      return publish(verifiedCheckpoint.pending, verifiedCheckpoint.artifacts);
+    },
+    commit() {
+      return publish(
+        pending,
+        artifacts.filter((a) => a.revision === revision),
+      );
     },
     close() {
       if (stage) rmSync(stage, { recursive: true, force: true });

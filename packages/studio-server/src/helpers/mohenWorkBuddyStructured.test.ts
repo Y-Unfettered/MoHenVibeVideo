@@ -11,10 +11,38 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
-import {
-  createNativeProjectRunner,
-  type NativeProjectRunner,
-} from "./mohenNativeProjectCommands.js";
+import { execFile } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import type { NativeProjectRunner } from "./mohenNativeProjectCommands.js";
+
+// Start the actual Node runtime for the native CLI integration, not the
+// Vitest module loader (which cannot resolve the runtime's file: URL import).
+// No mock of HyperFrames, browser, or render is used here.
+function createTestNativeRunner(repo: string): NativeProjectRunner {
+  const moduleUrl = pathToFileURL(
+    join(repo, "packages/studio-server/src/helpers/mohenNativeProjectCommands.ts"),
+  ).href;
+  const script = `import {createNativeProjectRunner} from ${JSON.stringify(moduleUrl)}; const request=JSON.parse(process.argv[1]);const run=createNativeProjectRunner(process.cwd(),()=>process.env.MOHEN_QA_CHROME);const result=await run({...request,signal:new AbortController().signal});console.log(JSON.stringify(result));`;
+  return async ({ signal, ...request }) =>
+    new Promise((resolveResult, reject) => {
+      execFile(
+        process.execPath,
+        ["--import", "tsx", "--input-type=module", "-e", script, JSON.stringify(request)],
+        { cwd: repo, signal, encoding: "utf8", maxBuffer: 16_000_000 },
+        (error, stdout) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          try {
+            resolveResult(JSON.parse(stdout));
+          } catch (error) {
+            reject(error);
+          }
+        },
+      );
+    });
+}
 import { createWorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
 import {
   confirmWorkBuddyOption,
@@ -63,18 +91,19 @@ function fixture(
     cli,
     `
 const rl=require("node:readline").createInterface({input:process.stdin});
-const send=x=>console.log(JSON.stringify(x));let n=0;const sid="structured-session";
+const send=x=>console.log(JSON.stringify(x));let n=0, sessions=0;let sid="";
 const reply=(m,result)=>send({jsonrpc:"2.0",id:m.id,result});
 rl.on("line",line=>{const m=JSON.parse(line);
 if(m.method==="initialize")reply(m,{protocolVersion:1,agentCapabilities:{auth:{status:{}},promptCapabilities:{image:${imagePrompt}}}});
 if(m.method==="auth/status")reply(m,{state:"authenticated"});
-if(m.method==="session/new"){if(m.params.cwd.includes("project"))process.exit(8);reply(m,{sessionId:sid,configOptions:[]});}
+if(m.method==="session/new"){if(m.params.cwd.includes("project"))process.exit(8);sid="structured-session-"+(++sessions);reply(m,{sessionId:sid,configOptions:[]});}
 if(m.method==="session/set_config_option"){
 if(m.params.configId!=="model"||m.params.value!=="hy4.1-flash")process.exit(10);
 reply(m,{configOptions:[{id:"model",currentValue:"hy4.1-flash",options:[{value:"hy4.1-flash"}]}]});
 }
 if(m.method==="session/prompt"){
 n++;
+if(m.params.sessionId!==sid)process.exit(13);
 if(n===1&&!m.params.prompt[0].text.includes("test skill"))process.exit(14);
 const images=m.params.prompt.filter(c=>c.type==="image");
 if(!${imagePrompt}&&images.length)process.exit(15);
@@ -85,6 +114,7 @@ const response=scripted?(scripted[n-1]??{final:"已完成"}):n===1?{actions:[{to
 if(!scripted&&n===2&&!m.params.prompt[0].text.includes("before"))process.exit(9);
 
 
+if(response&&response.fixtureRequireSessions&&sessions!==response.fixtureRequireSessions)process.exit(19);
 if(response&&response.fixtureRequirePrompt&&!response.fixtureRequirePrompt.every(x=>m.params.prompt[0].text.includes(x)))process.exit(18);
 if(response&&response.fixtureStopReason){reply(m,{stopReason:response.fixtureStopReason});return;}
 const raw=typeof response?.fixtureRaw==="string"?response.fixtureRaw:JSON.stringify(response?.fixtureResponse??response);
@@ -280,18 +310,114 @@ describe("WorkBuddy model-only structured instructions", () => {
     ]);
     const activity: string[] = [];
     await expect(runScript(f, activity)).resolves.toMatchObject({ stopReason: "end_turn" });
-    expect(activity.filter((v) => v === "WorkBuddy 正在纠正工具请求格式")).toHaveLength(2);
+    expect(activity.filter((v) => v === "WorkBuddy 正在纠正工具请求格式")).toHaveLength(1);
+    expect(activity.some((v) => v.includes("保留当前工程草稿"))).toBe(true);
     expect(readFileSync(f.file, "utf8")).toBe("<h1>bezier</h1>");
     expect(f.nativeCommands).toEqual(["lint", "check"]);
   });
-  it("fails closed without publishing an edited draft when all format repairs fail", async () => {
+  it("renews the model context after repeated invalid responses without losing a staged edit", async () => {
     const f = fixture(false, [
       read,
       edit("before", "draft"),
-      ...Array.from({ length: 4 }, () => ({ fixtureRaw: "not JSON" })),
+      { fixtureRaw: "not JSON" },
+      { fixtureRaw: '{"actions":[{"tool":"edit_source"' },
+      {
+        fixtureResponse: read,
+        fixtureRequireSessions: 2,
+        fixtureRequirePrompt: [
+          "此前实际工程修改与检查仍在暂存草稿中",
+          "test skill",
+          "modify and validate",
+          "edit_source",
+        ],
+      },
+      { fixtureResponse: edit("draft", "recovered"), fixtureRequirePrompt: ["<h1>draft</h1>"] },
+      { fixtureRaw: "FINAL:\n**修复完成**" },
     ]);
-    await expect(runScript(f)).rejects.toThrow("连续返回无效的 JSON");
+    const activity: string[] = [];
+    await expect(runScript(f, activity)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(activity.some((v) => v.includes("保留当前工程草稿"))).toBe(true);
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>recovered</h1>");
+    expect(f.nativeCommands).toEqual(["lint", "check"]);
+  });
+  it("keeps an exact verified partial revision when all recovery attempts fail, without claiming completion", async () => {
+    const f = fixture(false, [
+      read,
+      edit("before", "draft"),
+      lint,
+      step("run_hyperframes", { command: "check", times: "" }),
+      ...Array.from({ length: 6 }, () => ({ fixtureRaw: "not JSON" })),
+    ]);
+    const onPartialSaved = vi.fn();
+    const h = startWorkBuddyStructuredRun({
+      ...f,
+      verifiedFixture: true,
+      prompt: "modify and validate",
+      settings: { model: "hy4.1-flash" },
+      callbacks: { onSession() {}, onActivity() {}, onText() {}, onPartialSaved },
+    });
+    await expect(h.done).rejects.toThrow("已保存通过原生检查的阶段性版本");
+    expect(onPartialSaved).toHaveBeenCalledTimes(1);
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>draft</h1>");
+    expect(f.nativeCommands).toEqual(["lint", "check"]);
+  });
+  it("preserves the last verified checkpoint even when subsequent edits are invalid", async () => {
+    const f = fixture(
+      false,
+      [
+        read,
+        edit("before", "verified"),
+        lint,
+        step("run_hyperframes", { command: "check", times: "" }),
+        edit("verified", "invalid"),
+        lint,
+        step("run_hyperframes", { command: "check", times: "" }),
+        ...Array.from({ length: 6 }, () => ({ fixtureRaw: "not JSON" })),
+      ],
+      [0, 0, 0, 1],
+    );
+    await expect(runScript(f)).rejects.toThrow("工程版本 1");
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>verified</h1>");
+    expect(f.nativeCommands).toEqual(["lint", "check", "lint", "check"]);
+  });
+  it("does not publish an invalid draft when all format repairs fail", async () => {
+    const f = fixture(
+      false,
+      [
+        read,
+        edit("before", "draft"),
+        ...Array.from({ length: 6 }, () => ({ fixtureRaw: "not JSON" })),
+      ],
+      [0, 1],
+    );
+    await expect(runScript(f)).rejects.toThrow("未通过最终检查的草稿未提交");
     expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it("accepts compact valid tool formats and a native Markdown final, but does not execute partial or ambiguous JSON", () => {
+    const f = fixture();
+    const action = read.actions[0];
+    for (const raw of [
+      JSON.stringify(action),
+      JSON.stringify([action]),
+      "下一步读取。\n" + JSON.stringify(action) + "\n继续。",
+    ])
+      expect(parseWorkBuddyInstruction(raw, f.delegate.definitions)).toEqual(read);
+    expect(
+      parseWorkBuddyInstruction("FINAL:\n# 完成\n\n正常 Markdown", f.delegate.definitions),
+    ).toEqual({ final: "# 完成\n\n正常 Markdown" });
+    for (const raw of [
+      "[" + JSON.stringify(action),
+      JSON.stringify(action) + JSON.stringify(action),
+      "<tool_call>" + JSON.stringify(action) + "</tool_call>",
+      '{"actions":[' + JSON.stringify(action),
+    ])
+      expect(() => parseWorkBuddyInstruction(raw, f.delegate.definitions)).toThrow();
+    expect(() =>
+      parseWorkBuddyInstruction(
+        JSON.stringify({ tool: "exec_command", args: { command: "echo" } }),
+        f.delegate.definitions,
+      ),
+    ).toThrow("未授权");
   });
   it("accepts one explicitly fenced JSON response with harmless prose, but rejects ambiguous or unauthorized calls", () => {
     const f = fixture();
@@ -323,14 +449,30 @@ describe("WorkBuddy model-only structured instructions", () => {
       fence;
     expect(() => parseWorkBuddyInstruction(bad, f.delegate.definitions)).toThrow("未授权");
   });
-  it("reports a real provider request limit without confusing it with a MoHen round limit", async () => {
+  it("recovers from a real provider session request limit without restarting the project", async () => {
     const f = fixture(false, [
       read,
       edit("before", "draft"),
       { fixtureStopReason: "max_turn_requests" },
+      {
+        fixtureResponse: read,
+        fixtureRequireSessions: 2,
+        fixtureRequirePrompt: ["max_turn_requests", "草稿"],
+      },
+      { fixtureResponse: edit("draft", "after"), fixtureRequirePrompt: ["<h1>draft</h1>"] },
+      { final: "完成" },
     ]);
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
+  it("stops recurring provider session limits with no verified progress", async () => {
+    const f = fixture(
+      false,
+      Array.from({ length: 3 }, () => ({ fixtureStopReason: "max_turn_requests" })),
+    );
     await expect(runScript(f)).rejects.toThrow("max_turn_requests");
     expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+    expect(f.nativeCommands).toEqual([]);
   });
   it("recovers one provider token-truncated response without executing partial JSON", async () => {
     const f = fixture(false, [
@@ -363,7 +505,7 @@ describe("WorkBuddy model-only structured instructions", () => {
           { final: "完成" },
         ],
         [],
-        createNativeProjectRunner(repo, () => process.env.MOHEN_QA_CHROME),
+        createTestNativeRunner(repo),
         true,
       );
       await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
@@ -403,7 +545,7 @@ describe("WorkBuddy model-only structured instructions", () => {
           { final: "缓动完成" },
         ],
         [],
-        createNativeProjectRunner(repo, () => process.env.MOHEN_QA_CHROME),
+        createTestNativeRunner(repo),
       );
       writeFileSync(f.file, before);
       await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
@@ -476,6 +618,81 @@ describe("WorkBuddy model-only structured instructions", () => {
     expect(activity.some((s) => s.includes("第 107 次往返") && s.includes("106 项已执行"))).toBe(
       true,
     );
+  });
+  it("recovers two separate malformed stretches during a long multi-edit task without replaying edits", async () => {
+    const steps = [
+      read,
+      ...Array.from({ length: 24 }, (_, i) => edit(i ? `step-${i - 1}!` : "before", `step-${i}!`)),
+    ];
+    const f = fixture(false, [
+      ...steps,
+      { fixtureRaw: "not JSON" },
+      { fixtureRaw: "{broken" },
+      {
+        fixtureResponse: read,
+        fixtureRequireSessions: 2,
+        fixtureRequirePrompt: ["当前草稿版本：24"],
+      },
+      { fixtureResponse: edit("step-23!", "saved-stage"), fixtureRequirePrompt: ["step-23!"] },
+      { fixtureStopReason: "max_tokens" },
+      { fixtureRaw: "not JSON" },
+      {
+        fixtureResponse: read,
+        fixtureRequireSessions: 3,
+        fixtureRequirePrompt: ["当前草稿版本：25"],
+      },
+      { fixtureResponse: edit("saved-stage", "finished"), fixtureRequirePrompt: ["saved-stage"] },
+      { fixtureRaw: "FINAL:\n已完成" },
+    ]);
+    const recovered: string[] = [];
+    const phases: string[] = [];
+    const h = startWorkBuddyStructuredRun({
+      ...f,
+      verifiedFixture: true,
+      prompt: "modify and validate",
+      settings: { model: "hy4.1-flash" },
+      callbacks: {
+        onSession: (s) => recovered.push(s),
+        onRecovery: (s) => phases.push(s),
+        onText() {},
+        onActivity() {},
+      },
+    });
+    await expect(h.done).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(recovered).toEqual([
+      "structured-session-1",
+      "structured-session-2",
+      "structured-session-3",
+    ]);
+    expect(phases).toEqual(["started", "finished", "started", "finished"]);
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>finished</h1>");
+    expect(f.nativeCommands).toEqual(["lint", "check"]);
+  });
+  it("does not save a verified draft if the user cancels during format recovery", async () => {
+    const f = fixture(false, [
+      read,
+      edit("before", "draft"),
+      lint,
+      step("run_hyperframes", { command: "check", times: "" }),
+      { fixtureRaw: "not JSON" },
+      { fixtureRaw: "not JSON" },
+    ]);
+    const h = startWorkBuddyStructuredRun({
+      ...f,
+      verifiedFixture: true,
+      prompt: "modify",
+      settings: { model: "hy4.1-flash" },
+      callbacks: {
+        onSession() {},
+        onText() {},
+        onRecovery(phase) {
+          if (phase === "started") h.cancel();
+        },
+        onActivity() {},
+      },
+    });
+    await expect(h.done).rejects.toMatchObject({ kind: "cancelled" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
   });
   it("can stop a long productive run manually without committing staged source", async () => {
     const f = fixture(false, [

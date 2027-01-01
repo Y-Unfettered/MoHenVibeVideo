@@ -89,6 +89,7 @@ export type AgentRun = AgentTraceLog &
     finishedAt?: string;
     artifactNames?: string[];
     documentPaths?: string[];
+    partialSaved?: true;
   };
 export type AgentRequest = AgentModelSettings & {
   id: string;
@@ -384,6 +385,8 @@ export function createMohenCodexAgent({
             typeof r.activity !== "string" ||
             !runStates.has(r.state) ||
             (r.error !== undefined && typeof r.error !== "string") ||
+            (r.partialSaved !== undefined &&
+              (r.partialSaved !== true || r.provider !== "workbuddy")) ||
             (r.artifactNames !== undefined &&
               (!Array.isArray(r.artifactNames) ||
                 r.artifactNames.length > 100 ||
@@ -908,6 +911,7 @@ export function createMohenCodexAgent({
           persistTimer.unref();
         };
         let workBuddyTraceSequence = 0;
+        let recoveryTraceSequence = 0;
         const delegate = createWorkBuddyDelegate({
           projectDir: scope.dir,
           skillPath,
@@ -983,6 +987,20 @@ export function createMohenCodexAgent({
                 run.artifactNames = names.filter(validAgentArtifactName).slice(0, 100);
                 schedulePersist();
               },
+              onPartialSaved() {
+                run.partialSaved = true;
+                schedulePersist();
+              },
+              onRecovery(phase) {
+                if (phase === "started") recoveryTraceSequence++;
+                recordHostToolTrace(
+                  run,
+                  "wb-recovery-" + recoveryTraceSequence,
+                  "WorkBuddy · 恢复模型会话（保留工程草稿）",
+                  phase,
+                );
+                schedulePersist();
+              },
               onText(text) {
                 run.output = bounded(run.output + text);
                 schedulePersist();
@@ -1009,7 +1027,9 @@ export function createMohenCodexAgent({
               ? "已停止"
               : error instanceof WorkBuddyFailure && error.kind === "permission"
                 ? "需要授权，未完成"
-                : "执行失败";
+                : run.partialSaved
+                  ? "阶段性版本已保存 · 任务未完成"
+                  : "执行失败";
             if (!cancelled)
               run.error ??=
                 error instanceof WorkBuddyFailure

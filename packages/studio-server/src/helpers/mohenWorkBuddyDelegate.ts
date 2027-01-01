@@ -70,6 +70,22 @@ export function createWorkBuddyDelegate({
       sessionId = id;
       active = true;
     },
+    // Host-only session rollover. The transaction, approval checks, replay
+    // protection and staged files stay bound to the same MoHen task.
+    rebind(previous: string, next: string) {
+      if (
+        !active ||
+        running ||
+        compromised ||
+        native.signal.aborted ||
+        sessionId !== previous ||
+        !next ||
+        previous === next
+      )
+        throw new ProjectToolError("WorkBuddy 恢复会话绑定异常。");
+      verify();
+      sessionId = next;
+    },
     async call(raw: unknown): Promise<DelegateResult> {
       if (!active || native.signal.aborted || running || compromised)
         return denied("WorkBuddy 工具调用已停止、重复或并发。");
@@ -128,6 +144,16 @@ export function createWorkBuddyDelegate({
       } finally {
         running = false;
       }
+    },
+    rememberVerifiedRevision() {
+      if (!active || compromised || running || native.signal.aborted) return false;
+      return tools.rememberVerifiedRevision();
+    },
+    commitVerifiedRevision() {
+      if (!active || compromised || running || native.signal.aborted)
+        throw new ProjectToolError("WorkBuddy 工程工具未完整结束，未保存草稿。");
+      active = false;
+      return tools.commitVerifiedRevision();
     },
     commit() {
       if (!active || compromised || running || native.signal.aborted)
