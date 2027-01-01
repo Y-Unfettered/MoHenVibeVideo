@@ -16,6 +16,7 @@ export type AgentModel = {
   label: string;
   isDefault: boolean;
   reasoningEfforts: AgentReasoningEffort[];
+  reasoningControl?: "reported" | "not-reported" | "unsupported";
   defaultReasoningEffort?: AgentReasoningEffort;
   /** Provider discovery metadata. Absent for legacy Codex catalogs. */
   selectable?: boolean;
@@ -50,7 +51,7 @@ export const validModelSettings = (
 ) =>
   (value.model === undefined || validModelId(value.model)) &&
   (value.reasoningEffort === undefined ||
-    (provider === "workbuddy"
+    (provider !== "codex"
       ? validAgentReasoningEffort(value.reasoningEffort)
       : validReasoningEffort(value.reasoningEffort)));
 
@@ -87,6 +88,12 @@ function parseModel(value: unknown): AgentModel | undefined {
     label: label || entry.model,
     isDefault: entry.isDefault === true,
     reasoningEfforts: efforts,
+    reasoningControl: efforts.length
+      ? "reported"
+      : Array.isArray(entry.supportedReasoningEfforts) &&
+          entry.supportedReasoningEfforts.length === 0
+        ? "unsupported"
+        : "not-reported",
     ...(validReasoningEffort(entry.defaultReasoningEffort) &&
     efforts.includes(entry.defaultReasoningEffort)
       ? { defaultReasoningEffort: entry.defaultReasoningEffort }

@@ -88,7 +88,7 @@ const modelOption = (options: ConfigOption[]) =>
   options.find((o) => o.category === "model");
 const thoughtOption = (options: ConfigOption[]) =>
   options.find((o) => o.category === "thought_level") ??
-  options.find((o) => ["thought_level", "reasoning_effort", "effort"].includes(o.id));
+  options.find((o) => ["thought_level", "reasoning_effort", "effort", "thinking"].includes(o.id));
 
 /** Project an ACP session setup response into the shared model catalog shape. */
 export function workBuddyCatalogFromSession(result: unknown): AgentModelCatalog {
@@ -107,6 +107,7 @@ export function workBuddyCatalogFromSession(result: unknown): AgentModelCatalog 
   const withEfforts = (model: Omit<AgentModel, "reasoningEfforts">): AgentModel => ({
     ...model,
     reasoningEfforts: efforts,
+    reasoningControl: efforts.length ? "reported" : "not-reported",
     ...(defaultEffort && efforts.includes(defaultEffort)
       ? { defaultReasoningEffort: defaultEffort }
       : {}),

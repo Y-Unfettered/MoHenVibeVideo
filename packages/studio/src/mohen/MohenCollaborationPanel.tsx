@@ -167,6 +167,23 @@ function MohenPanel() {
         )
       : undefined;
   const approval = selectedApproval(preferences);
+  const nativeFullGrant = useRef<{
+    project: string;
+    chat: string;
+    token: string;
+    time: number;
+  } | null>(null);
+  useEffect(() => {
+    if (
+      approval !== "full" ||
+      provider !== "codex" ||
+      (nativeFullGrant.current &&
+        (nativeFullGrant.current.project !== projectId || nativeFullGrant.current.chat !== chat.id))
+    ) {
+      nativeFullGrant.current = null;
+      void window.mohenDesktopAgentAccess?.revokeFull().catch(() => {});
+    }
+  }, [approval, provider, projectId, chat.id]);
   const confirmKey =
     projectId +
     "\0" +
@@ -217,15 +234,10 @@ function MohenPanel() {
     }
     if (!hasDraft || sending || activeRun) return;
     const allowedCloud =
-      provider === "sensenova" &&
-      approval === "project" &&
-      !!selectedSense &&
-      hasCloudGrant(projectId, selectedSense.id);
-    if (
-      provider === "workbuddy" ||
-      approval === "confirm" ||
-      (provider === "sensenova" && !allowedCloud)
-    )
+      provider !== "codex" &&
+      !!(selectedSense ?? workModel) &&
+      hasCloudGrant(projectId, (selectedSense ?? workModel)!.id, provider);
+    if ((provider === "codex" && approval === "confirm") || (provider !== "codex" && !allowedCloud))
       setConfirmChat(confirmKey);
     else void sendAgent(allowedCloud);
   }
@@ -257,9 +269,31 @@ function MohenPanel() {
       if (
         !matchesMohenChatTarget(projectId, chatId, projectIdRef.current) ||
         confirmKeyRef.current !== confirmKey ||
-        (provider === "sensenova" && consentRevision !== cloudConsentRevision())
+        (provider !== "codex" && consentRevision !== cloudConsentRevision())
       )
         return;
+      let fullAccessToken: string | undefined;
+      if (provider === "codex" && approval === "full") {
+        const cached = nativeFullGrant.current;
+        if (
+          cached &&
+          cached.project === projectId &&
+          cached.chat === chatId &&
+          Date.now() - cached.time < 25 * 60_000
+        )
+          fullAccessToken = cached.token;
+        else {
+          const token = await window.mohenDesktopAgentAccess?.authorizeFull(projectId, chatId);
+          if (
+            !token ||
+            confirmKeyRef.current !== confirmKey ||
+            !matchesMohenChatTarget(projectId, chatId, projectIdRef.current)
+          )
+            return;
+          nativeFullGrant.current = { project: projectId, chat: chatId, token, time: Date.now() };
+          fullAccessToken = token;
+        }
+      }
       const run = await startAgentRun(
         projectId,
         chatId,
@@ -272,12 +306,14 @@ function MohenPanel() {
         resolveSendEffort(provider, agent.catalog, preferences.model, preferences.effort),
         provider,
         cloudConsent,
-        provider === "sensenova" && approval === "project",
+        provider !== "codex" && approval === "project",
+        fullAccessToken,
       );
       if (matchesMohenChatTarget(projectId, chatId, projectIdRef.current)) history.jumpToLatest();
       recordMohenAgentRequest(projectId, chatId, run.id, payload, run.provider);
       await agent.refresh();
     } catch (error) {
+      if (approval === "full") nativeFullGrant.current = null;
       showToast(error instanceof Error ? error.message : "发送失败，草稿仍保留。", "error");
     } finally {
       setSending(false);
@@ -693,13 +729,13 @@ function MohenPanel() {
           <AgentPermissionDialog
             provider={provider}
             model={selectedSense?.label ?? workModel?.label}
-            remember={provider === "sensenova" && approval === "project"}
+            remember={provider !== "codex"}
             projectName={projectTitle}
             onClose={() => setConfirmChat(null)}
-            onConfirm={() => {
+            onConfirm={(remember) => {
               setConfirmChat(null);
-              if (provider === "sensenova" && selectedSense && approval === "project")
-                grantCloudForProject(projectId, selectedSense.id);
+              if (remember && provider !== "codex" && (selectedSense ?? workModel))
+                grantCloudForProject(projectId, (selectedSense ?? workModel)!.id, provider);
               void sendAgent(provider === "sensenova" || provider === "workbuddy");
             }}
           />

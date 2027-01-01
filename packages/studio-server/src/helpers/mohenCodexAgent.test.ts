@@ -25,7 +25,16 @@ async function until<T>(fn: () => T, ok: (v: T) => boolean, timeout = 5000) {
   }
   throw Error("timed out");
 }
-function fixture(enabled = true, registeredCoreHosted = false) {
+function fixture(
+  enabled = true,
+  registeredCoreHosted = false,
+  authorizeDesktopFullAccess?: (
+    projectId: string,
+    chatId: string,
+    token: string,
+    scope: string,
+  ) => boolean,
+) {
   const root = mkdtempSync(join(tmpdir(), "mohen-agent-test-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const projectsDir = join(root, "projects"),
@@ -64,11 +73,11 @@ if(args[0]==="app-server"){
  return;
 }
 fs.writeFileSync(require("node:path").join(__dirname,"args.json"),JSON.stringify(args));
-if(!args.includes("workspace-write")||!args.includes("never")||args.includes("danger-full-access"))process.exit(12);
+if(!args.includes("never") || (args.includes("danger-full-access") ? !${!!authorizeDesktopFullAccess} : !args.includes("workspace-write")))process.exit(12);
 const resume=args.indexOf("resume");const thread=resume>=0?args[resume+1]:crypto.randomUUID();
 let input="";process.stdin.setEncoding("utf8");process.stdin.on("data",s=>input+=s);process.stdin.on("end",()=>{
 // Verify both first-turn and resumed subprocesses get the creative-only scope.
-if(!input.includes("任务模式：内容创作，而非软件开发")||!input.includes("不要调用 dev-workflow")||!input.includes("本模式不扩大权限")||!input.includes("普通问答只回答")||!input.includes("HyperFrames test skill"))process.exit(13);
+if(!input.includes("任务模式：内容创作，而非软件开发")||!input.includes("不要调用 dev-workflow")||!(args.includes("danger-full-access")?input.includes("已由用户在桌面原生窗口授权"):input.includes("本模式不扩大权限"))||!input.includes("普通问答只回答")||!input.includes("HyperFrames test skill"))process.exit(13);
 const p=JSON.parse(input.split("\\n\\n").at(-1));const emit=(x)=>console.log(JSON.stringify(x));
 emit({type:"thread.started",thread_id:thread});emit({type:"turn.started"});
 if(p.instruction==="many-steps"){
@@ -104,6 +113,7 @@ setTimeout(()=>{emit({type:"turn.completed"});},80);
       skillPath,
       enabled,
       registeredCoreHosted,
+      authorizeDesktopFullAccess,
       locate: () => ({ command: process.execPath, prefix: [cli] }),
       senseNovaFetch: async (url) =>
         String(url).endsWith("/responses")
@@ -159,6 +169,32 @@ describe("MoHen Codex local runner", () => {
     expect(codexArgs()).toContain("workspace-write");
     expect(codexArgs("session").slice(-3)).toEqual(["resume", "session", "-"]);
     expect(codexArgs()).not.toContain("danger-full-access");
+  });
+  it("requires native grant before unrestricted mode and never reuses its session for ordinary mode", async () => {
+    const token = randomUUID();
+    const f = fixture(
+      true,
+      false,
+      (projectId, chatId, candidate) =>
+        projectId === "甲项目" && chatId === "main" && candidate === token,
+    );
+    expect((await f.agent.status()).executionModes).toContain("full");
+    await expect(
+      f.agent.start(f.a, { ...f.req("wrong", "not allowed"), fullAccessToken: token }),
+    ).rejects.toMatchObject({ status: 403 });
+    await f.agent.start(
+      f.a,
+      { ...f.req("main", "fixture full"), fullAccessToken: token },
+      f.history,
+    );
+    const completed = await f.done(f.agent, f.a, "main");
+    expect(completed.at(-1)).toMatchObject({ state: "completed", fullAccess: true });
+    expect(f.args()).toContain("danger-full-access");
+    expect(JSON.stringify(completed)).not.toContain(token);
+    await f.agent.start(f.a, f.req("main", "fixture constrained"), f.history);
+    await f.done(f.agent, f.a, "main");
+    expect(f.args()).toContain("workspace-write");
+    expect(f.args()).not.toContain("resume");
   });
   it("passes only safe model/effort flags on first turn and resume; leaves old callers unchanged", async () => {
     const f = fixture();

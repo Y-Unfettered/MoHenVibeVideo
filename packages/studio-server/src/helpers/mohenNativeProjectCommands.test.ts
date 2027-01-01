@@ -320,6 +320,76 @@ describe("Native SenseNova project workflow", () => {
     },
     180000,
   );
+  it.skipIf(!chrome)(
+    "controlled shape animation repairs a failed check request before real check, snapshots and MP4",
+    async () => {
+      const f = fixture();
+      const signal = new AbortController().signal;
+      const shape = `<!DOCTYPE html><html><head><meta charset="utf-8"><script src="vendor/gsap.min.js"></script><style>html,body{margin:0;background:#17181a}#stage{position:relative;width:640px;height:360px;overflow:hidden;background:#17181a}#motion{position:absolute;inset:0;overflow:hidden}#square{position:absolute;width:64px;height:64px;left:0;top:148px;background:#fff}</style></head><body><div id="stage" data-composition-id="main" data-start="0" data-duration="4" data-width="640" data-height="360"><div id="motion" class="clip" data-start="0" data-duration="4" data-track-index="0"><div id="square"></div></div></div><script>window.__timelines=window.__timelines||{};const tl=gsap.timeline({paused:true});tl.to("#square",{x:288,rotation:360,duration:2,ease:"none"},0).to("#square",{borderRadius:"50%",duration:.4},1.8).to("#square",{x:650,rotation:720,duration:2,ease:"none"},2);window.__timelines.main=tl;</script></body></html>`;
+      const calls: Array<[string, Record<string, string>] | null> = [
+        ["read_project", { path: "index.html" }],
+        ["write_source", { path: "index.html", content: shape }],
+        ["run_hyperframes", { command: "lint", times: "" }],
+        ["run_hyperframes", { command: "check", times: "bad-time" }],
+        null,
+        ["run_hyperframes", { command: "check", times: "0.5,2,3" }],
+        ["run_hyperframes", { command: "snapshot", times: "0.5,2,3" }],
+        ["run_hyperframes", { command: "render", times: "" }],
+      ];
+      const results: any[] = [];
+      let i = 0,
+        recoverySeen = false;
+      const provider = createSenseNovaProvider(async (url, opts) => {
+        if (String(url).endsWith("/models"))
+          return Response.json({ data: [{ id: SENSENOVA_MODEL }] });
+        const body = JSON.parse(String(opts?.body));
+        const reply = body.input.at(-1);
+        if (reply?.type === "function_call_output") results.push(JSON.parse(reply.output));
+        if (JSON.stringify(reply).includes("最终验证未通过")) recoverySeen = true;
+        const call = calls[i++];
+        if (!call) return Response.json({ output_text: "fixture final" });
+        const [name, args] = call;
+        return Response.json({
+          status: "completed",
+          output: [
+            { type: "function_call", call_id: "shape-" + i, name, arguments: JSON.stringify(args) },
+          ],
+        });
+      });
+      await provider.connect("sk-fixture-only-fake-key");
+      await provider.run({
+        model: SENSENOVA_MODEL,
+        prompt: "白色方块向右滚动，中央变圆后滚出画面",
+        projectDir: f.dir,
+        skillPath: f.skillPath,
+        signal,
+        verify() {},
+        activity() {},
+        native: {
+          runner: createNativeProjectRunner(rootRepo, () => chrome!),
+          signal,
+          outputDir: f.outputDir,
+          projectId: "shape",
+        },
+      });
+      expect(recoverySeen).toBe(true);
+      expect(results.some((r) => r.command === "check" && r.exitCode === -1)).toBe(true);
+      expect(
+        results.filter((r) => r.actualNativeExecution).map((r) => [r.command, r.exitCode]),
+      ).toEqual([
+        ["lint", 0],
+        ["check", 0],
+        ["snapshot", 0],
+        ["render", 0],
+      ]);
+      expect(results.find((r) => r.command === "snapshot")?.images.length).toBeGreaterThanOrEqual(
+        3,
+      );
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).toContain("borderRadius");
+      expect(readdirSync(f.outputDir).some((n) => n.endsWith(".mp4"))).toBe(true);
+    },
+    180000,
+  );
 });
 
 it("loads the complete official skill and nested video-type references without opening other paths", () => {

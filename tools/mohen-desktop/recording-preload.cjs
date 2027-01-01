@@ -15,3 +15,13 @@ contextBridge.exposeInMainWorld(
         : Promise.resolve({ status: "denied" }),
   }),
 );
+
+// Fixed desktop permission bridge; never expose a generic IPC or shell API.
+contextBridge.exposeInMainWorld(
+  "mohenDesktopAgentAccess",
+  Object.freeze({
+    authorizeFull: (projectId, chatId) =>
+      ipcRenderer.invoke("mohen:agent:authorize-full", projectId, chatId),
+    revokeFull: () => ipcRenderer.invoke("mohen:agent:revoke-full"),
+  }),
+);

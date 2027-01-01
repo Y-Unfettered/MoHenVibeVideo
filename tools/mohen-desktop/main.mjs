@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, dialog, session, ipcMain } from "electron";
+import { randomUUID } from "node:crypto";
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -158,6 +159,89 @@ async function launch() {
     workbenchRecording.nextFrame(event, token),
   );
   ipcMain.handle(RECORDING_CHANNELS.stop, (event, token) => workbenchRecording.stop(event, token));
+  // Full access grants are minted only after a native modal and delivered
+  // to the owned server's private IPC channel, never via a renderer HTTP API.
+  let accessPromptOpen = false;
+  function accessFrame(event) {
+    const contents = mainWindow?.webContents;
+    if (
+      !contents ||
+      contents.isDestroyed() ||
+      event.sender !== contents ||
+      event.senderFrame !== contents.mainFrame ||
+      !isStudioShell(event.senderFrame.url)
+    )
+      return null;
+    return contents;
+  }
+  ipcMain.handle("mohen:agent:authorize-full", async (event, projectId, chatId) => {
+    const contents = accessFrame(event);
+    if (
+      !agentEnabled ||
+      !contents ||
+      accessPromptOpen ||
+      !ownedServer?.child.connected ||
+      typeof projectId !== "string" ||
+      !projectId ||
+      projectId.length > 255 ||
+      typeof chatId !== "string" ||
+      !/^[a-zA-Z0-9._-]{1,128}$/.test(chatId)
+    )
+      return null;
+    const currentProject = () => {
+      try {
+        return decodeURIComponent(new URL(contents.getURL()).hash.slice(9).split("?")[0]);
+      } catch {
+        return "";
+      }
+    };
+    if (!new URL(contents.getURL()).hash.startsWith("#project/") || currentProject() !== projectId)
+      return null;
+    accessPromptOpen = true;
+    try {
+      const result = await dialog.showMessageBox(mainWindow, {
+        type: "warning",
+        title: "启用 Codex 完全访问？",
+        message: "允许本机 Codex 在此项目对话中使用完整系统权限？",
+        detail:
+          "可读取或修改项目之外的文件、运行系统命令并联网。只用于可信任务；可能造成数据丢失或泄露。此授权不涵盖付费、发布等未经明确要求的操作；退出工作台或切换权限模式后失效。",
+        buttons: ["取消", "允许完全访问"],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      if (
+        result.response !== 1 ||
+        accessFrame(event) !== contents ||
+        currentProject() !== projectId ||
+        !ownedServer?.child.connected
+      )
+        return null;
+      const child = ownedServer.child;
+      const token = randomUUID();
+      return await new Promise((resolve) => {
+        const finish = (value) => {
+          clearTimeout(timer);
+          child.off("message", onMessage);
+          resolve(value);
+        };
+        const onMessage = (message) => {
+          if (message?.type === "mohen-agent-access-ack" && message.token === token) finish(token);
+        };
+        const timer = setTimeout(() => finish(null), 3000);
+        child.on("message", onMessage);
+        child.send({ type: "mohen-agent-access-grant", token, projectId, chatId }, (error) => {
+          if (error) finish(null);
+        });
+      });
+    } finally {
+      accessPromptOpen = false;
+    }
+  });
+  ipcMain.handle("mohen:agent:revoke-full", (event) => {
+    if (accessFrame(event) && ownedServer?.child.connected)
+      ownedServer.child.send({ type: "mohen-agent-access-revoke" });
+  });
   ownedServer = startOwnedServer({
     bun,
     cwd: studioDir,

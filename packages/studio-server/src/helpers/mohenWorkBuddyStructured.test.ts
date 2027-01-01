@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -187,6 +187,23 @@ describe("WorkBuddy model-only structured instructions", () => {
     await expect(runScript(f)).rejects.toThrow("lint 尚未通过");
     expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
   });
+  it("continues after premature final then actually repairs and rechecks", async () => {
+    const f = fixture(
+      false,
+      [
+        read,
+        edit("before", "first"),
+        lint,
+        { final: "提前结束" },
+        edit("first", "after"),
+        lint,
+        { final: "已修复" },
+      ],
+      [1, 0],
+    );
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
   it("allows retrying the failed validation after a repair", async () => {
     const f = fixture(
       false,
@@ -269,6 +286,35 @@ describe("WorkBuddy model-only structured instructions", () => {
         params: { sessionId: "s", configId: "model", value: "hy4.1-flash" },
       },
     ]);
+  });
+  it("uses the actual ACP thought control ID and nested options", async () => {
+    const response = {
+      configOptions: [
+        {
+          id: "reasoning_effort",
+          category: "thought_level",
+          currentValue: "max",
+          options: [{ options: [{ value: "low" }, { options: [{ value: "max" }] }] }],
+        },
+      ],
+    };
+    const request = vi.fn(async () => response);
+    await expect(
+      confirmWorkBuddyOption({
+        sessionId: "s",
+        id: "thought_level",
+        value: "max",
+        initial: response,
+        latest: () => undefined,
+        cancelled: () => false,
+        request,
+      }),
+    ).resolves.toEqual(response);
+    expect(request).toHaveBeenCalledWith("session/set_config_option", {
+      sessionId: "s",
+      configId: "reasoning_effort",
+      value: "max",
+    });
   });
   it("does not send with a provider-selected replacement, even when it is a paid model", async () => {
     await expect(

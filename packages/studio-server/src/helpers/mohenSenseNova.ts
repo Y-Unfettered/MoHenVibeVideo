@@ -3,7 +3,12 @@ import {
   ProjectToolError,
   type NativeProjectOptions,
 } from "./mohenProjectTools.js";
-import { validModelId, type AgentModel, type AgentModelCatalog } from "./mohenCodexModels.js";
+import {
+  validModelId,
+  validAgentReasoningEffort,
+  type AgentModel,
+  type AgentModelCatalog,
+} from "./mohenCodexModels.js";
 
 import {
   createAgentTaskContext,
@@ -21,6 +26,7 @@ const documentedResponses: Record<string, string> = {
 const ORIGIN = "https://token.sensenova.cn/v1";
 export type SenseTask = {
   model: string;
+  reasoningEffort?: string;
   prompt: string;
   projectDir: string;
   skillPath: string;
@@ -62,7 +68,17 @@ function summarizeTool(name: string, args: Record<string, unknown>, value: unkno
     return "已暂存源码修改，任务正常结束后才保存。";
   if (name === "run_hyperframes" && validObject(value) && typeof value.exitCode === "number") {
     const images = Array.isArray(value.images) ? value.images.length : 0;
-    return `原生工具退出码 ${value.exitCode}。${images ? `生成 ${images} 张实际截图。` : ""}${typeof value.video === "string" ? "生成 MP4，待最终版本发布。" : ""}`;
+    const report = validObject(value.report) ? value.report : undefined;
+    const error = report?.error;
+    const reason =
+      typeof error === "string"
+        ? error
+        : validObject(error) && typeof error.message === "string"
+          ? error.message
+          : typeof report?.message === "string"
+            ? report.message
+            : "";
+    return `原生工具退出码 ${value.exitCode}。${reason ? "原因：" + reason.slice(0, 360) : ""}${typeof value.error === "string" ? value.error : ""}${images ? `生成 ${images} 张实际截图。` : ""}${typeof value.video === "string" ? "生成 MP4，待最终版本发布。" : ""}`;
   }
   return "工具已返回结果。";
 }
@@ -160,11 +176,35 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
         const tokenPlan = businesses.length === 0 || businesses.includes("tokenplan");
         const supported = Object.hasOwn(documentedResponses, id);
         const selectable = supported && tokenPlan;
+        // Do not fabricate model tiers. If the actual catalog publishes
+        // supported reasoning values, preserve the provider's IDs verbatim.
+        const advertised =
+          raw.supported_reasoning_efforts ?? raw.supportedReasoningEfforts ?? raw.reasoning_efforts;
+        const efforts = Array.isArray(advertised)
+          ? [
+              ...new Set(
+                advertised
+                  .map((entry) =>
+                    validObject(entry) ? (entry.reasoningEffort ?? entry.effort) : entry,
+                  )
+                  .filter(validAgentReasoningEffort),
+              ),
+            ]
+          : [];
         unique.set(id, {
           id,
           label: documentedResponses[id] ?? id,
           isDefault: selectable && id === SENSENOVA_MODEL,
-          reasoningEfforts: [],
+          reasoningEfforts: efforts,
+          reasoningControl: efforts.length
+            ? "reported"
+            : Array.isArray(advertised) && advertised.length === 0
+              ? "unsupported"
+              : "not-reported",
+          ...(validAgentReasoningEffort(raw.default_reasoning_effort) &&
+          efforts.includes(raw.default_reasoning_effort)
+            ? { defaultReasoningEffort: raw.default_reasoning_effort }
+            : {}),
           selectable,
           note: !supported
             ? "真实目录 · 尚未验证 Responses Agent 兼容"
@@ -247,7 +287,7 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
       return key
         ? {
             source: "sensenova",
-            models: discovered.map((m) => ({ ...m, reasoningEfforts: [] })),
+            models: discovered.map((m) => ({ ...m, reasoningEfforts: [...m.reasoningEfforts] })),
             message:
               "来自商汤实际模型目录，兼容 Responses 的订阅型号可选；目录不等于账户免费额度。",
           }
@@ -260,13 +300,18 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
         : undefined;
     },
     async run(task: SenseTask): Promise<string> {
-      const { model, signal } = task;
+      const { model, signal, reasoningEffort } = task;
       if (
         !key ||
         connection.state !== "ready" ||
         !discovered.some((m) => m.id === model && m.selectable)
       )
         throw new ProjectToolError("商汤模型未验证。");
+      if (
+        reasoningEffort &&
+        !discovered.find((m) => m.id === model)?.reasoningEfforts.includes(reasoningEffort)
+      )
+        throw new ProjectToolError("商汤未报告该模型支持所选思考档位，未发送模型请求。");
       const current = generation;
       const cloudKey = key;
       function verify() {
@@ -333,6 +378,7 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
           : [];
         return JSON.stringify({
           model,
+          ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
           input: [...baseInput, ...checkpoint, ...exchanges.flatMap((e) => e.items)],
           tools: functions.toolSpecs,
           store: false,
@@ -397,6 +443,13 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
             (result.status !== undefined && result.status !== "completed")
           )
             throw new ProjectToolError("商汤回复未完成，未保存本轮修改。");
+          if (
+            reasoningEffort &&
+            validObject(result.reasoning) &&
+            typeof result.reasoning.effort === "string" &&
+            result.reasoning.effort !== reasoningEffort
+          )
+            throw new ProjectToolError("商汤没有采用所选思考强度，已停止；请重新选择。");
           const output = Array.isArray(result.output) ? result.output : [];
           const calls: Record<string, unknown>[] = [];
           const text: string[] = [];
@@ -420,7 +473,19 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
             ).trim();
             if (!answer) throw new ProjectToolError("商汤没有返回有效正文，未保存本轮修改。");
             verify();
-            if (progress.revision || renderAttempted) progress.assertValidated();
+            const followup = progress.finalizationFeedback();
+            if (followup) {
+              task.activity("原生检查未通过，正在继续修复");
+              exchanges.push({
+                items: [
+                  { role: "assistant", content: answer },
+                  { role: "user", content: followup },
+                ],
+                readSignatures: [],
+              });
+              continue;
+            }
+            progress.assertValidated();
             const published = functions.commit();
             task.completedArtifacts?.(published);
             const evidence = nativeEvidence.length
@@ -473,8 +538,18 @@ export function createSenseNovaProvider(fetcher: typeof fetch = fetch, vault?: S
               verify();
             } catch (error) {
               progress.result(attempt, false);
-              task.activity(actionLabel, "failed", "工具调用未完成，未返回有效结果。");
-              throw error;
+              // Native failures can be actionable (e.g. malformed timing or
+              // browser startup). Return the failure to the model, not a
+              // successful result. Cancellation/project identity still aborts.
+              verify();
+              if (name !== "run_hyperframes" || !(error instanceof ProjectToolError)) throw error;
+              value = {
+                command: args.command,
+                exitCode: -1,
+                error: error.message,
+                actualNativeExecution: false,
+                pendingPublication: true,
+              };
             }
             if (name === "run_hyperframes" && validObject(value) && "exitCode" in value) {
               const command = String(args.command);

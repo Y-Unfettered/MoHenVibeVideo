@@ -136,6 +136,13 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
         throw new AgentFailure(400, "Agent provider 无效。");
       if (!validModelSettings(body, body.provider ?? "codex"))
         throw new AgentFailure(400, "模型 ID 或思考强度无效。");
+      if (
+        body.fullAccessToken !== undefined &&
+        ((body.provider ?? "codex") !== "codex" ||
+          typeof body.fullAccessToken !== "string" ||
+          !/^[a-f0-9-]{36}$/i.test(body.fullAccessToken))
+      )
+        throw new AgentFailure(400, "完全访问授权无效。");
       const project = await projectFor(c);
       return {
         run: publicRun(
@@ -148,7 +155,11 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
               context: body.context,
               ...(body.provider !== undefined ? { provider: body.provider } : {}),
               ...(body.cloudConsent === true ? { cloudConsent: true } : {}),
-              ...(body.provider === "sensenova" && body.projectApproval === true
+              ...(body.fullAccessToken !== undefined
+                ? { fullAccessToken: body.fullAccessToken }
+                : {}),
+              ...((body.provider === "sensenova" || body.provider === "workbuddy") &&
+              body.projectApproval === true
                 ? { projectApproval: true }
                 : {}),
               ...(body.model !== undefined ? { model: body.model } : {}),
