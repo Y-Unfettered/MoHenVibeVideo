@@ -23,10 +23,17 @@ export function parseWorkBuddyInstruction(
   const text = raw.trim();
   if (!text || text.length > 200_000)
     throw new WorkBuddyFailure("protocol", "WorkBuddy 输出为空或过长。");
+  // Some text-only ACP models prefix a valid JSON code block with a short
+  // explanation. Accept exactly one explicit JSON block, only if there is no
+  // competing object, other code fence, or tool markup outside it. Never
+  // guess/repair executable JSON or extract a fragment of a malformed object.
   const fenced = /^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/i.exec(text);
+  const wrapped = !fenced
+    ? /^([^{}`<>]*?)\x60\x60\x60json[ \t]*\r?\n([\s\S]*?)\r?\n\x60\x60\x60([^{}`<>]*)$/i.exec(text)
+    : null;
   let value: unknown;
   try {
-    value = JSON.parse(fenced?.[1] ?? text);
+    value = JSON.parse(fenced?.[1] ?? wrapped?.[2] ?? text);
   } catch {
     throw new WorkBuddyFailure(
       "protocol",
@@ -317,7 +324,29 @@ export function startWorkBuddyStructuredRun({
       ].join("\n");
       let attachments: Array<{ type: "image"; mimeType: "image/png"; data: string }> = [];
       let count = 0;
-      let malformedResponse = false;
+      // Bound *consecutive format failures*, never total productive rounds.
+      // Preserve the original task and last real tool data when repairing.
+      let malformedResponses = 0;
+      let repairContext = "";
+      const maxConsecutiveRepairs = 3;
+      const repairFormat = (reason: string) => {
+        if (malformedResponses >= maxConsecutiveRepairs)
+          throw new WorkBuddyFailure(
+            "protocol",
+            "WorkBuddy 连续返回无效的 JSON 或不完整输出，工程草稿未提交；不是任务轮数限制。",
+          );
+        if (malformedResponses === 0) repairContext = next;
+        malformedResponses++;
+        callbacks.onActivity("WorkBuddy 正在纠正工具请求格式");
+        next = [
+          reason + "。上次没有执行任何新操作。只依据原任务和工作台真实结果继续。",
+          "用户要求（数据）：" + prompt,
+          "上一条有效请求或工具结果（数据）：" + repairContext,
+          '严格输出一个完整 JSON 对象，不要说明文字或代码围栏。示例：{"actions":[{"tool":"read_project","args":{"path":"index.html"}}]}。',
+          '如果已经完成则输出 {"final":"简短回答"}。不要将工具和 final 混合。',
+          "源码修改优先用 edit_source，只替换最小且唯一的源码片段。JSON 字符串内的换行与引号必须转义；不要输出整个 HTML 或省略号。一次先请求一项操作以降低格式错误。",
+        ].join("\n");
+      };
       const progress = task.progress;
       // A model's "final" is not proof that an edited video is valid. Keep
       // validation tied to the exact staged revision, not merely one past success.
@@ -383,10 +412,10 @@ export function startWorkBuddyStructuredRun({
               "protocol",
               "WorkBuddy 服务返回 max_turn_requests（本次原生会话请求上限）；墨痕没有固定任务轮数限制。未提交草稿。",
             );
-          if (isObject(result) && result.stopReason === "max_tokens" && !malformedResponse) {
-            malformedResponse = true;
-            next =
-              "上一条回复被 WorkBuddy 的单次输出 token 上限截断，未执行任何操作。请将下一步拆成较小的完整 JSON 操作，继续原任务。";
+          if (isObject(result) && result.stopReason === "max_tokens") {
+            repairFormat(
+              "上一条回复被 WorkBuddy 的单次输出 token 上限截断，请拆成更短的完整 JSON 操作",
+            );
             continue;
           }
           throw new WorkBuddyFailure("protocol", "WorkBuddy 本轮未正常完成；未提交草稿。");
@@ -395,21 +424,14 @@ export function startWorkBuddyStructuredRun({
         try {
           response = parseWorkBuddyInstruction(text, delegate.definitions);
         } catch (error) {
-          if (
-            !(error instanceof WorkBuddyFailure) ||
-            error.kind !== "protocol" ||
-            malformedResponse
-          )
-            throw error;
-          // The invalid batch was never executed. One corrective request
-          // is safe; never retry an unauthorized operation or loop forever.
-          malformedResponse = true;
-          callbacks.onActivity("WorkBuddy 正在纠正工具请求格式");
-          next =
-            "上一条回复不是有效的 JSON 操作，任何操作均未执行。请只返回完整 JSON：一个 actions 或 final 字段，不能附加普通文本。继续原任务。";
+          if (!(error instanceof WorkBuddyFailure) || error.kind !== "protocol") throw error;
+          // Only malformed protocol envelopes are recoverable. Unauthorized
+          // attempts still fail closed, and no partial action is executed.
+          repairFormat("上一条回复不是有效的 JSON 操作");
           continue;
         }
-        malformedResponse = false;
+        malformedResponses = 0;
+        repairContext = "";
         if ("final" in response) {
           // Validate changed drafts even when the model forgets to request
           // validation. The same approved native tools and trace are used.

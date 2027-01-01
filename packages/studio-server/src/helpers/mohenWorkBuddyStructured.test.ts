@@ -85,8 +85,10 @@ const response=scripted?(scripted[n-1]??{final:"已完成"}):n===1?{actions:[{to
 if(!scripted&&n===2&&!m.params.prompt[0].text.includes("before"))process.exit(9);
 
 
+if(response&&response.fixtureRequirePrompt&&!response.fixtureRequirePrompt.every(x=>m.params.prompt[0].text.includes(x)))process.exit(18);
 if(response&&response.fixtureStopReason){reply(m,{stopReason:response.fixtureStopReason});return;}
-send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:JSON.stringify(response)}}}});
+const raw=typeof response?.fixtureRaw==="string"?response.fixtureRaw:JSON.stringify(response?.fixtureResponse??response);
+send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:raw}}}});
 reply(m,{stopReason:"end_turn"});
 }
 });
@@ -262,6 +264,65 @@ describe("WorkBuddy model-only structured instructions", () => {
     expect(activity).toContain("WorkBuddy 正在纠正工具请求格式");
     expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
   });
+  it("recovers a subsequent edit after two malformed envelopes and preserves the prior read result", async () => {
+    const f = fixture(false, [
+      read,
+      { fixtureRaw: "我将修改贝塞尔曲线，但这条不是 JSON" },
+      {
+        fixtureRaw: '{"actions":[{"tool":"edit_source"',
+        fixtureRequirePrompt: ["<h1>before</h1>", "modify and validate"],
+      },
+      {
+        fixtureResponse: edit("before", "bezier"),
+        fixtureRequirePrompt: ["<h1>before</h1>", "modify and validate"],
+      },
+      { final: "完成" },
+    ]);
+    const activity: string[] = [];
+    await expect(runScript(f, activity)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(activity.filter((v) => v === "WorkBuddy 正在纠正工具请求格式")).toHaveLength(2);
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>bezier</h1>");
+    expect(f.nativeCommands).toEqual(["lint", "check"]);
+  });
+  it("fails closed without publishing an edited draft when all format repairs fail", async () => {
+    const f = fixture(false, [
+      read,
+      edit("before", "draft"),
+      ...Array.from({ length: 4 }, () => ({ fixtureRaw: "not JSON" })),
+    ]);
+    await expect(runScript(f)).rejects.toThrow("连续返回无效的 JSON");
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it("accepts one explicitly fenced JSON response with harmless prose, but rejects ambiguous or unauthorized calls", () => {
+    const f = fixture();
+    const fence = "```";
+    const raw =
+      "下一步读取现有文件。\n" +
+      fence +
+      "json\n" +
+      JSON.stringify(read) +
+      "\n" +
+      fence +
+      "\n继续处理。";
+    expect(parseWorkBuddyInstruction(raw, f.delegate.definitions)).toEqual(read);
+    expect(() =>
+      parseWorkBuddyInstruction(
+        raw + "\n" + fence + "json\n" + JSON.stringify(read) + "\n" + fence,
+        f.delegate.definitions,
+      ),
+    ).toThrow();
+    expect(() =>
+      parseWorkBuddyInstruction("<tool_call>bad</tool_call>\n" + raw, f.delegate.definitions),
+    ).toThrow();
+    const bad =
+      "下一步。\n" +
+      fence +
+      "json\n" +
+      JSON.stringify(step("exec_command", { command: "echo" })) +
+      "\n" +
+      fence;
+    expect(() => parseWorkBuddyInstruction(bad, f.delegate.definitions)).toThrow("未授权");
+  });
   it("reports a real provider request limit without confusing it with a MoHen round limit", async () => {
     const f = fixture(false, [
       read,
@@ -311,6 +372,47 @@ describe("WorkBuddy model-only structured instructions", () => {
       const assets = readdirSync(f.outputDir);
       expect(assets.filter((name) => name.endsWith(".png")).length).toBeGreaterThanOrEqual(3);
       expect(assets.some((name) => name.endsWith(".mp4"))).toBe(true);
+    },
+    180_000,
+  );
+  it.skipIf(!process.env.MOHEN_QA_CHROME)(
+    "recovers malformed follow-up motion edits and renders an actual eased video from an existing composition",
+    async () => {
+      const repo = resolve(import.meta.dirname, "../../../..");
+      const before =
+        '<!doctype html><html><head><meta charset="utf-8"><script src="vendor/gsap.min.js"></script><style>html,body{margin:0;background:#17181a}#stage{position:relative;width:640px;height:360px;overflow:hidden;background:#17181a}#motion{position:absolute;inset:0;overflow:hidden}#square{position:absolute;width:64px;height:64px;left:30px;top:148px;background:#fff}</style></head><body><div id="stage" data-composition-id="main" data-start="0" data-duration="4" data-width="640" data-height="360"><div id="motion" class="clip" data-start="0" data-duration="4" data-track-index="0"><div id="square"></div></div></div><script>window.__timelines=window.__timelines||{};const tl=gsap.timeline({paused:true});tl.to("#square",{x:288,rotation:360,duration:2,ease:"none"},0).to("#square",{borderRadius:"50%",duration:.4},1.8).to("#square",{x:650,rotation:720,duration:2,ease:"none"},2);window.__timelines.main=tl;</script></body></html>';
+      const oldEase = 'x:288,rotation:360,duration:2,ease:"none"';
+      // Cubic symmetric ease: cubic Bezier with linear x and control points
+      // (1/3, 0), (2/3, 1), evaluated deterministically by GSAP.
+      const newEase = "x:288,rotation:360,duration:2,ease:(p)=>p*p*(3-2*p)";
+      const f = fixture(
+        false,
+        [
+          read,
+          { fixtureRaw: "先把线性运动调整成贝塞尔缓动" },
+          {
+            fixtureRaw: '{"actions":[{"tool":"edit_source"',
+            fixtureRequirePrompt: ["x:288,rotation:360,duration:2"],
+          },
+          {
+            fixtureResponse: edit(oldEase, newEase),
+            fixtureRequirePrompt: ["x:288,rotation:360,duration:2"],
+          },
+          step("run_hyperframes", { command: "snapshot", times: "0.5,2,3" }),
+          step("run_hyperframes", { command: "render", times: "" }),
+          { final: "缓动完成" },
+        ],
+        [],
+        createNativeProjectRunner(repo, () => process.env.MOHEN_QA_CHROME),
+      );
+      writeFileSync(f.file, before);
+      await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+      expect(readFileSync(f.file, "utf8")).toContain(newEase);
+      expect(f.nativeCommands).toEqual(["snapshot", "render", "lint", "check"]);
+      expect(
+        readdirSync(f.outputDir).filter((x) => x.endsWith(".png")).length,
+      ).toBeGreaterThanOrEqual(3);
+      expect(readdirSync(f.outputDir).some((x) => x.endsWith(".mp4"))).toBe(true);
     },
     180_000,
   );
