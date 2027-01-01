@@ -52,7 +52,7 @@ type ConfigOption = {
   id: string;
   category?: string;
   currentValue?: string;
-  values: Array<{ value: string; name: string }>;
+  values: Array<{ value: string; name: string; rate?: string }>;
 };
 
 function parseConfigOptions(value: unknown): ConfigOption[] {
@@ -66,7 +66,14 @@ function parseConfigOptions(value: unknown): ConfigOption[] {
       for (const item of items) {
         if (!isObject(item)) continue;
         if (typeof item.value === "string")
-          values.push({ value: item.value, name: cleanLabel(item.name, item.value) });
+          values.push({
+            value: item.value,
+            name: cleanLabel(item.name, item.value),
+            ...(typeof item.description === "string" &&
+            /^x\d{1,3}(?:\.\d{1,4})?$/i.test(item.description)
+              ? { rate: item.description }
+              : {}),
+          });
         else collect(item.options); // grouped select options
       }
     };
@@ -121,8 +128,15 @@ export function workBuddyCatalogFromSession(result: unknown): AgentModelCatalog 
       models.push(
         withEfforts({
           id: value.value,
-          label: value.value.endsWith("-paid") ? value.name + "（付费标识）" : value.name,
-          ...(value.value.endsWith("-paid") ? { note: "账号目录中的付费模型 ID" } : {}),
+          label:
+            value.name +
+            (value.value.endsWith("-paid") ? "（付费标识）" : "") +
+            (value.rate ? " · " + value.rate : ""),
+          ...(value.rate
+            ? { note: "WorkBuddy 当前公布倍率 " + value.rate + "；以服务端实际计费为准。" }
+            : value.value.endsWith("-paid")
+              ? { note: "账号目录中的付费模型 ID" }
+              : {}),
           isDefault: option.currentValue === value.value,
         }),
       );
@@ -191,7 +205,7 @@ export async function probeWorkBuddy({
     mkdirSync(probeDir, { recursive: true, mode: 0o700 });
     if (lstatSync(probeDir).isSymbolicLink() || realpathSync(probeDir) !== resolve(probeDir))
       throw new WorkBuddyFailure("config", "WorkBuddy 探测目录异常。");
-    const updates = new Map<string, AgentModelCatalog>();
+    const updates = new Map<string, { catalog: AgentModelCatalog; time: number }>();
     client = new AcpClient(
       launch,
       probeDir,
@@ -206,7 +220,8 @@ export async function probeWorkBuddy({
         )
           return;
         const candidate = workBuddyCatalogFromSession(params.update);
-        if (candidate.models.length) updates.set(params.sessionId, candidate);
+        if (candidate.models.length)
+          updates.set(params.sessionId, { catalog: candidate, time: Date.now() });
       },
       spawnProcess,
       undefined,
@@ -235,14 +250,24 @@ export async function probeWorkBuddy({
     const session = await client.request("session/new", { cwd: probeDir, mcpServers: [] });
     if (!isObject(session) || typeof session.sessionId !== "string" || !session.sessionId)
       throw new WorkBuddyFailure("protocol", "WorkBuddy ACP 未返回有效会话。");
-    let catalog = updates.get(session.sessionId) ?? workBuddyCatalogFromSession(session);
-    // Desktop builds populate the provider model catalog asynchronously
-    // after session/new. Wait for actual config updates, not invented IDs.
-    if (proof.state === "authenticated" && launch.bundled && catalog.models.length === 0) {
-      const until = Date.now() + 30_000;
-      while (catalog.models.length === 0 && Date.now() < until) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        catalog = updates.get(session.sessionId) ?? catalog;
+    let catalog = updates.get(session.sessionId)?.catalog ?? workBuddyCatalogFromSession(session);
+    // Windows WorkBuddy can first announce a nonempty stale directory, then
+    // asynchronously publish the real account's current model/rate catalog.
+    // Give even nonempty initial catalogs a short refresh window; never
+    // merge removed models into a freshly announced directory.
+    if (proof.state === "authenticated" && launch.bundled) {
+      const start = Date.now();
+      const until = start + 30_000;
+      while (Date.now() < until) {
+        const update = updates.get(session.sessionId);
+        if (update) catalog = update.catalog;
+        if (
+          catalog.models.length &&
+          Date.now() >= start + 5_000 &&
+          (!update || Date.now() >= update.time + 1_000)
+        )
+          break;
+        await new Promise((resolve) => setTimeout(resolve, 200));
       }
     }
     if (proof.state !== "authenticated") {

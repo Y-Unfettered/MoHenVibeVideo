@@ -182,15 +182,23 @@ export function createNativeProjectRunner(
     const home = join(req.dir, ".mohen-native-home");
     mkdirSync(home, { recursive: true, mode: 0o700 });
     const executable = nodeExecutable();
+    let chrome: string | undefined | null;
+    if (req.command !== "lint") {
+      // Reuse the same trusted, pinned Headless Shell resolver as HyperFrames
+      // rendering. The Studio thumbnail browser is a fallback only: full
+      // desktop Chrome timed out on actual Windows snapshot/render QA.
+      const manager = join(repo, "packages", "engine", "dist", "services", "browserManager.js");
+      const { resolveHeadlessShellPath } = (await import(pathToFileURL(manager).href)) as {
+        resolveHeadlessShellPath(): string | undefined;
+      };
+      chrome = resolveHeadlessShellPath() ?? browserPath?.();
+      req.signal.throwIfAborted();
+    }
     return new Promise((resolveResult, reject) => {
       let stdout = "",
         overflow = false,
         cancelled = false,
         settled = false;
-      const chrome =
-        browserPath?.() ??
-        process.env.HYPERFRAMES_BROWSER_PATH ??
-        process.env.PRODUCER_HEADLESS_SHELL_PATH;
       if (!chrome && req.command !== "lint") {
         reject(
           new ProjectToolError(

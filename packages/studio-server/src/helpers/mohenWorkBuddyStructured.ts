@@ -98,7 +98,7 @@ export async function confirmWorkBuddyOption({
   latest,
   request,
   cancelled,
-  settleMs = 8_000,
+  settleMs = 30_000,
 }: {
   sessionId: string;
   id: "model" | "thought_level";
@@ -130,8 +130,11 @@ export async function confirmWorkBuddyOption({
       value,
     });
   let response: unknown;
+  let requestAccepted = false;
+  let retried = false;
   try {
     response = await set();
+    requestAccepted = true;
     if (confirmed(response)) return response;
   } catch (error) {
     if (!(error instanceof WorkBuddyFailure) || error.kind !== "protocol") throw error;
@@ -141,10 +144,16 @@ export async function confirmWorkBuddyOption({
   const until = Date.now() + settleMs;
   while (!cancelled() && Date.now() < until) {
     const published = options(latest(), id);
-    if (published?.values.includes(value)) {
-      const retry = await set();
-      if (confirmed(retry)) return retry;
-      break;
+    if (requestAccepted && confirmed(latest())) return latest();
+    if (!retried && published?.values.includes(value)) {
+      retried = true;
+      try {
+        const retry = await set();
+        requestAccepted = true;
+        if (confirmed(retry)) return retry;
+      } catch (error) {
+        if (!(error instanceof WorkBuddyFailure) || error.kind !== "protocol") throw error;
+      }
     }
     await new Promise((r) => setTimeout(r, 200));
   }

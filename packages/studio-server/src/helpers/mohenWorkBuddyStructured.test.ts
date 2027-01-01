@@ -434,6 +434,42 @@ describe("WorkBuddy model-only structured instructions", () => {
       },
     ]);
   });
+  it("accepts an asynchronous exact selection after the setting response carried an older catalogue", async () => {
+    const stale = {
+      configOptions: [
+        { id: "model", currentValue: "fast-model", options: [{ value: "fast-model" }] },
+      ],
+    };
+    const actual = {
+      configOptions: [
+        {
+          id: "model",
+          currentValue: "deepseek-v4.1-flash",
+          options: [{ value: "deepseek-v4.1-flash" }],
+        },
+      ],
+    };
+    let published = false;
+    const request = vi.fn(async () => {
+      setTimeout(() => {
+        published = true;
+      }, 20);
+      return stale;
+    });
+    await expect(
+      confirmWorkBuddyOption({
+        sessionId: "s",
+        id: "model",
+        value: "deepseek-v4.1-flash",
+        initial: stale,
+        latest: () => (published ? actual : stale),
+        cancelled: () => false,
+        settleMs: 1000,
+        request,
+      }),
+    ).resolves.toEqual(actual);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
   it("uses the actual ACP thought control ID and nested options", async () => {
     const response = {
       configOptions: [

@@ -635,6 +635,32 @@ describe("WorkBuddy ACP adapter", () => {
     expect(output).not.toContain("WRONG_SESSION");
   });
 
+  it("retains provider-announced pricing and distinguishes identical free/paid labels", () => {
+    const catalog = workBuddyCatalogFromSession({
+      configOptions: [
+        {
+          id: "model",
+          type: "select",
+          currentValue: "deepseek-v4.1-flash",
+          options: [
+            { value: "deepseek-v4.1-flash", name: "DeepSeek-V4.1-Flash", description: "x0.00" },
+            {
+              value: "deepseek-v4.1-flash-paid",
+              name: "DeepSeek-V4.1-Flash",
+              description: "x0.11",
+            },
+            { value: "other", name: "Other", description: "unexpected arbitrary diagnostic" },
+          ],
+        },
+      ],
+    });
+    expect(catalog.models).toMatchObject([
+      { id: "deepseek-v4.1-flash", label: "DeepSeek-V4.1-Flash · x0.00", isDefault: true },
+      { id: "deepseek-v4.1-flash-paid", label: "DeepSeek-V4.1-Flash（付费标识） · x0.11" },
+      { id: "other", label: "Other" },
+    ]);
+    expect(JSON.stringify(catalog)).not.toContain("unexpected arbitrary diagnostic");
+  });
   it("does not show legacy-only model IDs as selectable and preserves max tier", () => {
     const legacy = workBuddyCatalogFromSession({
       models: {
