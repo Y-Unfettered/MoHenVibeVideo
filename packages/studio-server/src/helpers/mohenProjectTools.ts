@@ -54,6 +54,11 @@ export const projectTools = [
 
 export const nativeProjectTools = [
   tool(
+    "read_project_range",
+    "读取同一工程源码文件的指定字符区间。offset 为从 0 开始的 UTF-16 字符偏移，length 为 1 至 24000 的十进制字符串。长文件分段读取，返回 total 和 nextOffset。",
+    ["path", "offset", "length"],
+  ),
+  tool(
     "write_source",
     "在隔离草稿中创建或完整重写 HTML/CSS/JS/字幕。已有文件必须先 read_project；新文件使用相对路径。每轮成功后统一保存。",
     ["path", "content"],
@@ -584,6 +589,14 @@ export function createProjectTools(
       const files = report?.snapshots?.files?.slice(0, 10) ?? [];
       files.forEach((file, index) => addFrame(file, report?.snapshots?.times?.[index], draft));
     }
+    if (command === "snapshot" && res.code === 0 && !frames.length)
+      throw new ProjectToolError("HyperFrames 未生成有效截图，不能视为完成画面检查。");
+    if (
+      command === "check" &&
+      res.code === 0 &&
+      (res.report as { browserSkipped?: unknown } | undefined)?.browserSkipped === true
+    )
+      throw new ProjectToolError("HyperFrames 跳过了浏览器检查，不能视为真实画面验收。");
     const images = frames.map((frame) => frame.file);
     const video = command === "render" && res.code === 0 ? addArtifact(output, ".mp4") : undefined;
     return {
@@ -602,6 +615,42 @@ export function createProjectTools(
   }
   return {
     toolSpecs: native ? [...projectTools, ...nativeProjectTools] : projectTools,
+    // The provider cannot supply a path: only our generated, current-revision
+    // PNG artifacts in the isolated staging directory can be attached.
+    readCapturedFrame(name: string, maxBytes: number) {
+      verify();
+      const artifact = artifacts.find((a) => a.name === name && a.revision === revision);
+      if (!artifact || !name.endsWith(".png") || !stage || !artifact.path.startsWith(stage + sep))
+        return undefined;
+      const stat = lstatSync(artifact.path);
+      if (
+        !stat.isFile() ||
+        stat.nlink !== 1 ||
+        stat.size > maxBytes ||
+        realpathSync(artifact.path) !== artifact.path
+      )
+        return undefined;
+      const fd = openSync(artifact.path, "r");
+      try {
+        const current = fstatSync(fd);
+        if (
+          current.ino !== stat.ino ||
+          current.dev !== stat.dev ||
+          current.nlink !== 1 ||
+          current.size !== stat.size
+        )
+          return undefined;
+        const data = readFileSync(fd);
+        if (
+          data.length !== stat.size ||
+          !data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        )
+          return undefined;
+        return data;
+      } finally {
+        closeSync(fd);
+      }
+    },
     call(name: string, args: Record<string, unknown>) {
       verify();
       const spec = (native ? [...projectTools, ...nativeProjectTools] : projectTools).find(
@@ -624,6 +673,22 @@ export function createProjectTools(
         return runNative(args.command as string, args.times as string);
       const path = args.path as string;
       if (name === "read_project") return readSource(path);
+      if (name === "read_project_range") {
+        const rawOffset = args.offset as string,
+          rawLength = args.length as string;
+        if (!/^\d{1,6}$/.test(rawOffset) || !/^\d{1,5}$/.test(rawLength)) throw failure();
+        const offset = Number(rawOffset),
+          length = Number(rawLength);
+        const content = readSource(path);
+        if (length < 1 || length > 24_000 || offset >= content.length) throw failure();
+        const end = Math.min(offset + length, content.length);
+        return {
+          content: content.slice(offset, end),
+          offset,
+          total: content.length,
+          nextOffset: end < content.length ? end : null,
+        };
+      }
       if (name === "write_source") return stageSource(path, args.content as string);
       const before = args.before as string,
         after = args.after as string;

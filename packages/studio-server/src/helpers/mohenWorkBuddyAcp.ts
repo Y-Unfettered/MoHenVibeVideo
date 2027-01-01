@@ -62,6 +62,27 @@ export function openWorkBuddyAuthUrl(url: string) {
 type RpcError = { code?: number; message: string };
 const authError = (error: RpcError) =>
   /auth|login|log in|sign in|unauthorized|401|credential/i.test(error.message);
+// Do not surface raw provider error text, which may contain credentials or
+// private endpoint information; preserve a narrow human-readable category.
+function protocolError(error: RpcError): string {
+  const category = /invalid session mode/i.test(error.message)
+    ? "会话模式无效"
+    : /(?:insufficient|exceeded|exhausted).{0,25}(?:quota|credit|balance)|(?:quota|credit|balance).{0,25}(?:insufficient|exceeded|exhausted)/i.test(
+          error.message,
+        )
+      ? "账号额度受限"
+      : /rate.?limit|too many requests|\b429\b/i.test(error.message)
+        ? "请求频率受限"
+        : /model.{0,30}(?:unavailable|not found|not supported)/i.test(error.message)
+          ? "模型不可用"
+          : undefined;
+  return (
+    "WorkBuddy ACP 请求被拒绝" +
+    (category ? "：" + category : "") +
+    (Number.isSafeInteger(error.code) ? "（RPC " + error.code + "）" : "") +
+    "。"
+  );
+}
 
 export class AcpClient {
   private nextId = 1;
@@ -233,7 +254,7 @@ export class AcpClient {
           authError(error) ||
             (isObject(message.error.data) && message.error.data.category === "auth")
             ? new WorkBuddyFailure("auth", "WorkBuddy 尚未在隔离配置中登录。")
-            : new WorkBuddyFailure("protocol", "WorkBuddy ACP 请求被拒绝。"),
+            : new WorkBuddyFailure("protocol", protocolError(error)),
         );
       } else pending.resolve(message.result);
       return;
@@ -580,6 +601,7 @@ export class AcpClient {
 
 type InitializeInfo = {
   loadSession: boolean;
+  imagePrompt: boolean;
   authMethods: string[];
   authStatusCapable: boolean;
   delegateToolsSupport: boolean;
@@ -607,6 +629,8 @@ export async function initialize(client: AcpClient, timeoutMs = 15_000): Promise
     : [];
   return {
     loadSession: capabilities.loadSession === true,
+    imagePrompt:
+      isObject(capabilities.promptCapabilities) && capabilities.promptCapabilities.image === true,
     delegateToolsSupport: capabilities.delegateToolsSupport === true,
     authMethods,
     // ACP auth/status is supported only when advertised as an object ({}).

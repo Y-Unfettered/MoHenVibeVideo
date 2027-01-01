@@ -348,10 +348,21 @@ describe("SenseNova failed verification recovery", () => {
       await p.run({
         ...f,
         native: {
-          runner: async () => ({
-            code: ++n <= 2 ? 1 : 0,
-            report: n <= 2 ? { error: { message: "fixture failure" } } : { ok: true },
-          }),
+          runner: async ({ command, output }) => {
+            if (++n <= 2) return { code: 1, report: { error: { message: "fixture failure" } } };
+            if (command === "snapshot") {
+              const name = "fixture.png";
+              writeFileSync(
+                join(output, name),
+                Buffer.from(
+                  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jM3sAAAAASUVORK5CYII=",
+                  "base64",
+                ),
+              );
+              return { code: 0, report: { frames: [{ path: name, time: 1 }] } };
+            }
+            return { code: 0, report: { ok: true } };
+          },
           signal: f.signal,
           outputDir: join(f.projectDir, "renders"),
           projectId: "fixture",

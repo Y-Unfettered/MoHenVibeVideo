@@ -89,6 +89,49 @@ describe("Native SenseNova project workflow", () => {
       t.close();
     }
   });
+  it("can read a long project source by explicit ranges without widening the file boundary", () => {
+    const f = fixture(),
+      t = tools(f);
+    try {
+      const content = "a".repeat(24000) + "b".repeat(12000);
+      writeFileSync(join(f.dir, "long.css"), content);
+      expect(
+        t.call("read_project_range", { path: "long.css", offset: "0", length: "24000" }),
+      ).toMatchObject({
+        content: content.slice(0, 24000),
+        offset: 0,
+        total: 36000,
+        nextOffset: 24000,
+      });
+      expect(
+        t.call("read_project_range", { path: "long.css", offset: "24000", length: "24000" }),
+      ).toMatchObject({ content: content.slice(24000), nextOffset: null });
+      expect(() =>
+        t.call("read_project_range", { path: "../index.html", offset: "0", length: "10" }),
+      ).toThrow();
+      expect(() =>
+        t.call("read_project_range", { path: "long.css", offset: "0", length: "24001" }),
+      ).toThrow();
+    } finally {
+      t.close();
+    }
+  });
+  it("rejects empty snapshots and skipped browser checks instead of claiming successful visuals", async () => {
+    const t = tools(fixture(), async ({ command }) => ({
+      code: 0,
+      report: command === "check" ? { browserSkipped: true } : { frames: [] },
+    }));
+    try {
+      await expect(t.call("run_hyperframes", { command: "snapshot", times: "1" })).rejects.toThrow(
+        "未生成有效截图",
+      );
+      await expect(t.call("run_hyperframes", { command: "check", times: "" })).rejects.toThrow(
+        "跳过了浏览器检查",
+      );
+    } finally {
+      t.close();
+    }
+  });
   it.each([
     "../index.html",
     "C:/private.js",
