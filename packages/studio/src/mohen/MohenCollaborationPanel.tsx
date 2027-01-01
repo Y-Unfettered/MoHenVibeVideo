@@ -51,6 +51,7 @@ import {
   useChatSendKeys,
 } from "./MohenChatInteraction";
 import { MohenAgentTimeline } from "./MohenAgentTimeline";
+import { useMohenFileWorkspace } from "./MohenFileWorkspace";
 import "./mohen-agent.css";
 import {
   MohenAgentComposer,
@@ -158,6 +159,14 @@ function MohenPanel() {
   const [preferences, setPreferences] = useAgentPreferences();
   const provider = preferences.provider ?? "codex";
   const agent = useMohenAgent(projectId, chat.id, provider);
+  const refreshArtifacts = useMohenFileWorkspace()?.refresh;
+  const completedArtifactRuns = agent.runs
+    .filter((r) => r.state === "completed")
+    .map((r) => r.id + ":" + r.finishedAt)
+    .join("|");
+  useEffect(() => {
+    if (completedArtifactRuns) refreshArtifacts?.();
+  }, [completedArtifactRuns, refreshArtifacts]);
   const selectedSense =
     provider === "sensenova"
       ? agent.catalog?.models.find(

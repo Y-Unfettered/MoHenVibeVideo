@@ -12,6 +12,7 @@ import { runningAgentRun, type AgentRun } from "./mohenAgentClient";
 import "./mohen-agent-trace.css";
 import { MohenMessageActions } from "./MohenChatInteraction";
 import { MohenAgentMarkdown } from "./MohenAgentMarkdown";
+import { MohenArtifactCards } from "./MohenFileWorkspace";
 
 const stepLabel: Record<AgentTraceState, string> = {
   running: "执行中",
@@ -261,6 +262,23 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
         <p role="alert" className="mohen-agent-error">
           {run.error}
         </p>
+      )}
+      {!running && (
+        <MohenArtifactCards
+          runId={run.id}
+          documentPaths={
+            run.state === "completed"
+              ? [
+                  ...(run.documentPaths ?? []),
+                  ...entries
+                    .filter((e) => e.kind === "files" && e.state === "finished")
+                    .flatMap((e) =>
+                      (e.files ?? []).filter((f) => f.action !== "delete").map((f) => f.path),
+                    ),
+                ]
+              : []
+          }
+        />
       )}
       {!running && finalText && <MohenMessageActions text={finalText} />}
     </article>
