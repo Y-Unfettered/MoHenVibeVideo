@@ -24,6 +24,7 @@ import type { TimelineProps } from "../player/components/TimelineTypes";
 import { Dock } from "./dock/Dock";
 import { MohenRightRail } from "../mohen/MohenRightRail";
 import { MohenCollaborationPanel } from "../mohen/MohenCollaborationPanel";
+import { MohenFileWorkspaceLayout } from "../mohen/MohenFileWorkspace";
 import { MohenWorkspacePersistence } from "../mohen/mohenWorkspacePersistence";
 
 type RenderClipContent = (
@@ -289,7 +290,7 @@ function EditorShellBody({
   clipMenuItems,
   splitShortcut,
 }: EditorShellBodyProps) {
-  const { updateCompositionStack, containerRef } = useNLEContext();
+  const { updateCompositionStack, containerRef, pause } = useNLEContext();
 
   // The caption track's blocks are seek targets; CaptionTimeline took an onSeek
   // prop that nothing ever passed, so clicking a block did nothing.
@@ -310,7 +311,7 @@ function EditorShellBody({
           here rather than in App because it needs the DomEdit contexts. */}
       <StudioAgentTools />
       <MohenWorkspacePersistence projectId={projectId} />
-      <div className="mh-dock-row">
+      <MohenFileWorkspaceLayout projectId={projectId} pause={pause}>
         <Dock.Root
           projectId={projectId}
           storageKey="mohen-native-dock-v3"
@@ -363,7 +364,7 @@ function EditorShellBody({
           {panels}
         </Dock.Root>
         <MohenRightRail />
-      </div>
+      </MohenFileWorkspaceLayout>
     </div>
   );
 }
