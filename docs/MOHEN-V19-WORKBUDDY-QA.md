@@ -26,3 +26,18 @@
 ## 下一步
 
 在独立 Windows 临时工程上用用户指定非付费 WorkBuddy 模型完成一次受控短视频任务；核实实际模型目录、审批、修改、截图和导出。禁止使用用户现有项目、Codex 额度或付费模型；测试完保留报告和成片。
+
+## 2027-01-01 Windows 真机补充验收
+
+通过独立克隆精确验证 PR #72 的原始候选树 `5a38acefb731505683d16755891a07d01b5ae2a4`，未修改用户当前检出或真实视频工程。
+
+- 真机 ACP 独立认证通过。最初返回 9 项旧模型目录；随后获取到完整 23 项目录（包含 `deepseek-v4.1-flash`、`deepseek-v4.1-flash-paid`，分别标注 x0.00、x0.11）。不根据名称猜测模型或免费额度。
+- 首次 GLM-5.1 请求被 ACP 拒绝，日志出现 invalid session mode；未执行工程工具。首次 DeepSeek 配置确认失败，未发送推理。后续真实 ACP 精确确认 DeepSeek-V4.1-Flash 后执行。
+- 用户指定的 `deepseek-v4.1-flash` 原生会话真实执行 10 轮、14 项操作。读取官方 HyperFrames SKILL.md（8030 字符）、源码和素材，首次修改失败后自主读取并修正、根据检查反馈再次修改。
+- 真机 HyperFrames lint ×2、check ×2、snapshot ×1、render ×1 全部 exit 0，实际发送 5 张及 9 张 PNG 画面块，最终模型回答并提交源码/产物。
+- 输出 9 张 PNG 与 1 个无声 MP4；ffprobe 验证 H.264、640×360、30 FPS、120 帧、4.000 秒、23706 字节。元素白方块横移并变圆；确认源码修改并保存。
+- 以上为真实 WorkBuddy ACP + MoHen 源码执行层验收，不是 Electron UI 操作或安装包验收；未验证全部模型的图像理解能力。
+- Windows 使用完整桌面 Chrome 的初次定向回归 75/78，三项真实渲染失败或超时；使用已安装的官方 HyperFrames headless shell 的 WorkBuddy 原生受控回归 1/1，通过 26.8 秒。后续收尾改用 HyperFrames 自身可信缓存解析器优先选取 headless shell，Studio 浏览器仅作 fallback；同时等待真实模型目录异步更新，保留提供方倍率标识，严格确认实际选定 ID，给出脱敏错误类别。
+- 未充值、未用 Codex。用户的原工作台分支与未追踪文件保持原样。
+- 最终收尾代码 Windows 自动发现原生官方 Headless Shell（158.0.8127.88），四个定向测试文件 **80/80 通过**，包含商汤与 WorkBuddy 实际原生渲染 fixture；无需配置外部浏览器。云端服务端 8 个文件 **134/134 通过**，Studio 原回归 49/49，服务端 TypeScript 与变更 lint/format 通过。
+- 最终代码无推理复测真实 WorkBuddy：认证 ready，完整 23 项目录；DeepSeek-V4.1-Flash · x0.00 与 DeepSeek-V4.1-Flash（付费标识） · x0.11 区分显示。模型档位按 ACP 真实返回。未重复真机模型推理。
