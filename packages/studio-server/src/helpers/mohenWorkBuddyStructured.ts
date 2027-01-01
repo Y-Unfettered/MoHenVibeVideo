@@ -196,6 +196,7 @@ export function startWorkBuddyStructuredRun({
   callbacks: {
     onSession(id: string): void;
     onText(text: string): void;
+    onArtifacts?(names: string[]): void;
     onActivity(text: string): void;
   };
   spawnProcess?: typeof spawn;
@@ -476,6 +477,7 @@ export function startWorkBuddyStructuredRun({
             continue;
           }
           const artifacts = delegate.commit();
+          callbacks.onArtifacts?.(artifacts);
           callbacks.onText(
             response.final +
               (count === 0 ? "\n\n本轮未执行工程工具。" : "") +

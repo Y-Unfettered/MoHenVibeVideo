@@ -60,7 +60,7 @@ export const nativeProjectTools = [
   ),
   tool(
     "write_source",
-    "在隔离草稿中创建或完整重写 HTML/CSS/JS/字幕。已有文件必须先 read_project；新文件使用相对路径。每轮成功后统一保存。",
+    "在隔离草稿中创建或完整重写 HTML/CSS/JS/字幕及 Markdown/纯文本策划文档。已有文件必须先 read_project；新文件使用相对路径。每轮成功后统一保存。",
     ["path", "content"],
   ),
   tool(
@@ -85,8 +85,10 @@ export type NativeProjectOptions = {
   outputDir: string;
   projectId: string;
   authorizeMutation?: () => Promise<boolean>;
+  onCommittedDocuments?: (paths: string[]) => void;
 };
-const source = /\.(?:html|css|js|mjs|srt|vtt)$/i;
+const source = /\.(?:html|css|js|mjs|srt|vtt|md|markdown|txt)$/i;
+const documentFile = /\.(?:md|markdown|txt)$/i;
 const asset = /\.(?:mp4|webm|mov|png|jpg|jpeg|svg|webp|wav|mp3|m4a|woff2?)$/i;
 const safeName = /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]{0,150}$/u;
 const blocked = new Set([
@@ -108,6 +110,7 @@ const approvedFolders = new Set([
   "scripts",
   "assets",
   "subtitles",
+  "docs",
   "fonts",
   "images",
   "audio",
@@ -340,7 +343,7 @@ export function createProjectTools(
   }
   function stageSource(path: string, content: string, existingOnly = false) {
     checkedContent(content);
-    if (native) safeSourceForNative(content);
+    if (native && !documentFile.test(path)) safeSourceForNative(content);
     if (native) {
       let sourceBytes = Buffer.byteLength(content);
       for (const [other, text] of pending)
@@ -359,8 +362,10 @@ export function createProjectTools(
       if (before !== null && readChecked(full) !== before) throw failure();
     }
     pending.set(path, content);
-    revision++;
-    if (stageDir) {
+    // Planning documents are not executable composition inputs. Preserve the
+    // previous render closure and already captured frames when only docs change.
+    if (!documentFile.test(path)) revision++;
+    if (stageDir && !documentFile.test(path)) {
       const file = join(stageDir, path);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content);
@@ -374,7 +379,7 @@ export function createProjectTools(
     stageDir = join(stage, "project");
     mkdirSync(stageDir, { mode: 0o700 });
     let bytes = 0;
-    const sourceFiles = scan();
+    const sourceFiles = new Map([...scan()].filter(([path]) => !documentFile.test(path)));
     if (sourceFiles.size >= 500)
       throw new ProjectToolError("当前隔离草稿最多支持 499 个工程文件，请缩小工程范围。");
     for (const [path, file] of sourceFiles) {
@@ -414,6 +419,7 @@ export function createProjectTools(
       copied.set("vendor/gsap.min.js", { size: stat.size, mtime: stat.mtimeMs, ino: stat.ino });
     }
     for (const [path, content] of pending) {
+      if (documentFile.test(path)) continue;
       const file = join(stageDir, path);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content);
@@ -423,7 +429,8 @@ export function createProjectTools(
   function assertCopiedUnchanged() {
     if (!copied.size) return;
     const current = scan();
-    if ([...current.keys()].some((path) => !copied.has(path))) throw failure();
+    if ([...current.keys()].some((path) => !documentFile.test(path) && !copied.has(path)))
+      throw failure();
     for (const [path, old] of copied) {
       const file = path === "vendor/gsap.min.js" ? join(root, path) : current.get(path);
       if (!file) throw failure();
@@ -785,6 +792,7 @@ export function createProjectTools(
         }
         throw error;
       }
+      native?.onCommittedDocuments?.([...pending.keys()].filter((path) => documentFile.test(path)));
       pending.clear();
       return published.map((path) => basename(path));
     },

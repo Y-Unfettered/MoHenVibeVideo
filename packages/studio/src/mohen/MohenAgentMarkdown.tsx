@@ -106,7 +106,10 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
 
 /** Render the existing CodeMirror GFM syntax tree into React elements. No HTML
  * injection, no network access, no new dependency and no interpreting raw HTML. */
-function renderMarkdown(source: string): ReactNode[] {
+function renderMarkdown(
+  source: string,
+  resolveImage?: (path: string) => string | undefined,
+): ReactNode[] {
   const raw = (node: MarkdownNode) => source.slice(node.from, node.to);
   const key = (node: MarkdownNode) => `${node.name}-${node.from}-${node.to}`;
   function inline(
@@ -157,8 +160,20 @@ function renderMarkdown(source: string): ReactNode[] {
         const marks = nested.filter((c) => c.name === "LinkMark");
         const label =
           marks.length >= 2 ? inline(node, depth, marks[0]!.to, marks[1]!.from) : raw(node);
-        if (node.name === "Image") return <span className="mh-agent-md-image">图片：{label}</span>;
         const url = nested.find((c) => c.name === "URL");
+        if (node.name === "Image") {
+          const src = url && resolveImage?.(raw(url));
+          return src ? (
+            <img
+              className="mh-agent-md-embedded"
+              src={src}
+              alt={marks.length >= 2 ? source.slice(marks[0]!.to, marks[1]!.from) : "文档图片"}
+              loading="lazy"
+            />
+          ) : (
+            <span className="mh-agent-md-image">图片：{label}</span>
+          );
+        }
         return <LinkText href={url ? safeHref(raw(url)) : undefined}>{label}</LinkText>;
       }
       case "URL":
@@ -316,7 +331,15 @@ function renderMarkdown(source: string): ReactNode[] {
   return blockList(markdownLanguage.parser.parse(source).topNode, 0);
 }
 
-export function MohenAgentMarkdown({ text, className = "" }: { text: string; className?: string }) {
-  const content = useMemo(() => renderMarkdown(text), [text]);
+export function MohenAgentMarkdown({
+  text,
+  className = "",
+  resolveImage,
+}: {
+  text: string;
+  className?: string;
+  resolveImage?: (path: string) => string | undefined;
+}) {
+  const content = useMemo(() => renderMarkdown(text, resolveImage), [text, resolveImage]);
   return <div className={`mh-agent-markdown ${className}`.trim()}>{content}</div>;
 }

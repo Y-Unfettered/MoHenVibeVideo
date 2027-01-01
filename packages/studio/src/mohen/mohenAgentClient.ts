@@ -90,6 +90,7 @@ export type AgentRun = AgentTraceLog & {
   activity: string;
   error?: string;
   finishedAt?: string;
+  documentPaths?: string[];
 };
 export const runningAgentRun = (r: AgentRun) => r.state === "running" || r.state === "stopping";
 /** Runs recorded before provider support have no provider field; they were Codex. */

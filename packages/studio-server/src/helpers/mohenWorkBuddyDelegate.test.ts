@@ -19,6 +19,7 @@ function fixture(allow = true, code = 0) {
   writeFileSync(file, "<h1>before</h1>");
   writeFileSync(skillPath, "HyperFrames fixture");
   const signal = new AbortController();
+  const documents: string[] = [];
   const activity: Array<{ label: string; state: string; summary?: string }> = [];
   const bridge = createWorkBuddyDelegate({
     projectDir: root,
@@ -29,6 +30,7 @@ function fixture(allow = true, code = 0) {
       signal: signal.signal,
       outputDir: join(root, "renders"),
       projectId: "fixture",
+      onCommittedDocuments: (paths) => documents.push(...paths),
     },
     authorize: async () => allow,
     activity: (label, state, summary) => activity.push({ label, state, summary }),
@@ -37,7 +39,7 @@ function fixture(allow = true, code = 0) {
   bridge.bind("test-session");
   const call = (tool: string, input: Record<string, unknown>, id = tool) =>
     bridge.call({ sessionId: "", toolId: "mohen_" + tool, toolCallId: id, input });
-  return { root, file, bridge, signal, call, activity };
+  return { root, file, bridge, signal, call, activity, documents };
 }
 
 describe("WorkBuddy delegated HyperFrames project tools", () => {
@@ -46,7 +48,7 @@ describe("WorkBuddy delegated HyperFrames project tools", () => {
     expect(f.bridge.definitions.map((d) => d.id)).toContain("mohen_run_hyperframes");
     expect(await f.call("list_project", {})).toMatchObject({
       status: "success",
-      output: '["index.html"]',
+      output: '["SKILL.md","index.html"]',
     });
     expect(await f.call("read_project", { path: "index.html" })).toMatchObject({
       status: "success",
@@ -61,6 +63,16 @@ describe("WorkBuddy delegated HyperFrames project tools", () => {
     expect(await f.call("list_project", {}, "late")).toMatchObject({ status: "error" });
   });
 
+  it("commits actual Markdown documents and records their project-relative paths", async () => {
+    const f = fixture();
+    expect(
+      await f.call("write_source", { path: "docs/story.md", content: "# 分镜\n\n标题入场" }),
+    ).toMatchObject({ status: "success" });
+    expect(f.documents).toEqual([]);
+    f.bridge.commit();
+    expect(readFileSync(join(f.root, "docs/story.md"), "utf8")).toBe("# 分镜\n\n标题入场");
+    expect(f.documents).toEqual(["docs/story.md"]);
+  });
   it("stages and commits more than twelve shot files in one long project", async () => {
     const f = fixture();
     for (let i = 0; i < 24; i++) {

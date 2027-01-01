@@ -6,6 +6,30 @@ import { AgentFailure } from "../helpers/mohenCodexAgent.js";
 import type { StudioApiAdapter } from "../types.js";
 const headers = { "x-mohen-agent": "local-studio", "sec-fetch-site": "same-origin" };
 describe("local agent endpoints", () => {
+  it("serves only project-scoped local artifacts with the expected content type and no cache", async () => {
+    const api = new Hono();
+    const artifact = { kind: "image", name: "frame.png" };
+    const data = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const listArtifacts = vi.fn(() => [artifact]);
+    const readArtifact = vi.fn((_project, name) =>
+      name === "frame.png" ? { artifact, data } : null,
+    );
+    registerMohenCodexAgentRoutes(api, {
+      resolveProject: (id: string) => (id === "test" ? { id, dir: "/tmp" } : null),
+      mohenAgent: { listArtifacts, readArtifact },
+    } as unknown as StudioApiAdapter);
+    const base = "http://localhost/mohen/agent/projects/test/artifacts";
+    expect((await api.request(base + "/frame.png")).status).toBe(403);
+    expect(readArtifact).not.toHaveBeenCalled();
+    expect(await (await api.request(base, { headers })).json()).toEqual({ artifacts: [artifact] });
+    const res = await api.request(base + "/frame.png", { headers });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(data);
+    expect((await api.request(base + "/missing.png", { headers })).status).toBe(404);
+    expect((await api.request(base.replace("/test/", "/other/"), { headers })).status).toBe(404);
+  });
   it("rejects remote, forwarded, cross-site, and missing custom header before invoking the adapter", async () => {
     const status = vi.fn(async () => ({ state: "ready", message: "ready" }));
     const api = new Hono();
