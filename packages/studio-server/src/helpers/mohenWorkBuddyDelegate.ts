@@ -53,6 +53,10 @@ export function createWorkBuddyDelegate({
   };
   return {
     definitions,
+    readCapturedFrame(name: string, maxBytes: number) {
+      if (!active || compromised || running || native.signal.aborted) return undefined;
+      return tools.readCapturedFrame(name, maxBytes);
+    },
     prepareTask() {
       return createAgentTaskContext({
         skillPath,

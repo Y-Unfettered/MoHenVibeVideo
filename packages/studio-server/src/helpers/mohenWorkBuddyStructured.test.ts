@@ -1,7 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import {
+  createNativeProjectRunner,
+  type NativeProjectRunner,
+} from "./mohenNativeProjectCommands.js";
 import { createWorkBuddyDelegate } from "./mohenWorkBuddyDelegate.js";
 import {
   confirmWorkBuddyOption,
@@ -17,7 +30,13 @@ afterEach(() =>
     .reverse()
     .forEach((f) => f()),
 );
-function fixture(rogue = false, sequence?: unknown[], codes: number[] = []) {
+function fixture(
+  rogue = false,
+  sequence?: unknown[],
+  codes: number[] = [],
+  realRunner?: NativeProjectRunner,
+  imagePrompt = false,
+) {
   const root = mkdtempSync(join(tmpdir(), "mohen-workbuddy-structured-"));
   cleanups.push(() => rmSync(root, { recursive: true, force: true }));
   const projectDir = join(root, "project"),
@@ -28,6 +47,18 @@ function fixture(rogue = false, sequence?: unknown[], codes: number[] = []) {
   mkdirSync(projectDir);
   writeFileSync(file, "<h1>before</h1>");
   writeFileSync(skillPath, "test skill");
+  if (realRunner) {
+    const repo = resolve(import.meta.dirname, "../../../..");
+    mkdirSync(join(projectDir, "vendor"));
+    copyFileSync(
+      createRequire(join(repo, "packages/studio/package.json")).resolve("gsap/dist/gsap.min.js"),
+      join(projectDir, "vendor/gsap.min.js"),
+    );
+    writeFileSync(
+      skillPath,
+      "test skill\n" + readFileSync(join(repo, "skills/hyperframes/SKILL.md"), "utf8"),
+    );
+  }
   writeFileSync(
     cli,
     `
@@ -35,7 +66,7 @@ const rl=require("node:readline").createInterface({input:process.stdin});
 const send=x=>console.log(JSON.stringify(x));let n=0;const sid="structured-session";
 const reply=(m,result)=>send({jsonrpc:"2.0",id:m.id,result});
 rl.on("line",line=>{const m=JSON.parse(line);
-if(m.method==="initialize")reply(m,{protocolVersion:1,agentCapabilities:{auth:{status:{}}}});
+if(m.method==="initialize")reply(m,{protocolVersion:1,agentCapabilities:{auth:{status:{}},promptCapabilities:{image:${imagePrompt}}}});
 if(m.method==="auth/status")reply(m,{state:"authenticated"});
 if(m.method==="session/new"){if(m.params.cwd.includes("project"))process.exit(8);reply(m,{sessionId:sid,configOptions:[]});}
 if(m.method==="session/set_config_option"){
@@ -45,12 +76,16 @@ reply(m,{configOptions:[{id:"model",currentValue:"hy4.1-flash",options:[{value:"
 if(m.method==="session/prompt"){
 n++;
 if(n===1&&!m.params.prompt[0].text.includes("test skill"))process.exit(14);
+const images=m.params.prompt.filter(c=>c.type==="image");
+if(!${imagePrompt}&&images.length)process.exit(15);
+if(${imagePrompt}&&n===4&&(images.length<3||images.some(c=>c.mimeType!=="image/png"||!Buffer.from(c.data,"base64").subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))))process.exit(16);
 if(${rogue}){send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"tool_call",status:"in_progress",title:"Bash"}}});return;}
 const scripted=${JSON.stringify(sequence ?? null)};
 const response=scripted?(scripted[n-1]??{final:"已完成"}):n===1?{actions:[{tool:"read_project",args:{path:"index.html"}}]}:n===2?{actions:[{tool:"edit_source",args:{path:"index.html",before:"before",after:"after"}}]}:{final:"已完成"};
 if(!scripted&&n===2&&!m.params.prompt[0].text.includes("before"))process.exit(9);
 
 
+if(response&&response.fixtureStopReason){reply(m,{stopReason:response.fixtureStopReason});return;}
 send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:JSON.stringify(response)}}}});
 reply(m,{stopReason:"end_turn"});
 }
@@ -58,20 +93,31 @@ reply(m,{stopReason:"end_turn"});
 `,
   );
   const controller = new AbortController();
+  const nativeCommands: string[] = [];
   const delegate = createWorkBuddyDelegate({
     projectDir,
     skillPath,
     verify() {},
     authorize: async () => true,
     native: {
-      runner: async () => ({ code: codes.shift() ?? 0 }),
+      runner: async (request) => {
+        nativeCommands.push(request.command);
+        return realRunner ? realRunner(request) : { code: codes.shift() ?? 0 };
+      },
       signal: controller.signal,
       outputDir: join(root, "renders"),
       projectId: "fixture",
     },
   });
   cleanups.push(() => delegate.close());
-  return { file, configDir, delegate, launch: { command: process.execPath, prefix: [cli] } };
+  return {
+    file,
+    configDir,
+    delegate,
+    nativeCommands,
+    outputDir: join(root, "renders"),
+    launch: { command: process.execPath, prefix: [cli] },
+  };
 }
 describe("WorkBuddy model-only structured instructions", () => {
   it("limits approved runtime layout and rejects unrelated executables", () => {
@@ -129,6 +175,7 @@ describe("WorkBuddy model-only structured instructions", () => {
     });
     expect((await h.done).stopReason).toBe("end_turn");
     expect(output).toBe("已完成");
+    expect(f.nativeCommands).toEqual(["lint", "check"]);
     expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
   });
   const step = (tool: string, args: Record<string, string>) => ({ actions: [{ tool, args }] });
@@ -167,6 +214,106 @@ describe("WorkBuddy model-only structured instructions", () => {
       true,
     );
   });
+  it("validates the final edited revision rather than an older successful check", async () => {
+    const f = fixture(false, [
+      read,
+      edit("before", "first"),
+      lint,
+      step("run_hyperframes", { command: "check", times: "" }),
+      edit("first", "final"),
+      { final: "完成" },
+    ]);
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(f.nativeCommands).toEqual(["lint", "check", "lint", "check"]);
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>final</h1>");
+  });
+  it("uses no native validation or mutation for a chat-only final answer", async () => {
+    const f = fixture(false, [{ final: "你好" }]);
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(f.nativeCommands).toEqual([]);
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it("does not publish when the host detects a failed final check", async () => {
+    const f = fixture(false, [read, edit("before", "draft"), { final: "完成" }], [0, 1]);
+    await expect(runScript(f)).rejects.toThrow("check 尚未通过");
+    expect(f.nativeCommands).toEqual(["lint", "check"]);
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it("continues to repair a failed mandatory validation and validates the new draft", async () => {
+    const f = fixture(
+      false,
+      [
+        read,
+        edit("before", "draft"),
+        { final: "提前完成" },
+        edit("draft", "repaired"),
+        { final: "已修复" },
+      ],
+      [0, 1, 0, 0],
+    );
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(f.nativeCommands).toEqual(["lint", "check", "lint", "check"]);
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>repaired</h1>");
+  });
+  it("recovers an invalid JSON response once without executing it", async () => {
+    const f = fixture(false, ["not JSON", read, edit("before", "after"), { final: "完成" }]);
+    const activity: string[] = [];
+    await expect(runScript(f, activity)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(activity).toContain("WorkBuddy 正在纠正工具请求格式");
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
+  it("reports a real provider request limit without confusing it with a MoHen round limit", async () => {
+    const f = fixture(false, [
+      read,
+      edit("before", "draft"),
+      { fixtureStopReason: "max_turn_requests" },
+    ]);
+    await expect(runScript(f)).rejects.toThrow("max_turn_requests");
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it("recovers one provider token-truncated response without executing partial JSON", async () => {
+    const f = fixture(false, [
+      read,
+      { fixtureStopReason: "max_tokens" },
+      edit("before", "after"),
+      { final: "完成" },
+    ]);
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
+  it("never retries a malformed tool authorization", async () => {
+    const f = fixture(false, [step("exec_command", { command: "echo" }), read]);
+    await expect(runScript(f)).rejects.toMatchObject({ kind: "permission" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+  });
+  it.skipIf(!process.env.MOHEN_QA_CHROME)(
+    "uses real HyperFrames lint, browser checks, frame capture and MP4 from a controlled ACP WorkBuddy transport",
+    async () => {
+      const repo = resolve(import.meta.dirname, "../../../..");
+      const shape =
+        '<!doctype html><html><head><meta charset="utf-8"><script src="vendor/gsap.min.js"></script><style>html,body{margin:0;background:#17181a}#stage{position:relative;width:640px;height:360px;overflow:hidden;background:#17181a}#motion{position:absolute;inset:0;overflow:hidden}#square{position:absolute;width:64px;height:64px;left:0;top:148px;background:#fff}</style></head><body><div id="stage" data-composition-id="main" data-start="0" data-duration="4" data-width="640" data-height="360"><div id="motion" class="clip" data-start="0" data-duration="4" data-track-index="0"><div id="square"></div></div></div><script>window.__timelines=window.__timelines||{};const tl=gsap.timeline({paused:true});tl.to("#square",{x:288,rotation:360,duration:2,ease:"none"},0).to("#square",{borderRadius:"50%",duration:.4},1.8).to("#square",{x:650,rotation:720,duration:2,ease:"none"},2);window.__timelines.main=tl;</script></body></html>';
+      const f = fixture(
+        false,
+        [
+          read,
+          step("write_source", { path: "index.html", content: shape }),
+          step("run_hyperframes", { command: "snapshot", times: "0.5,2,3" }),
+          step("run_hyperframes", { command: "render", times: "" }),
+          { final: "完成" },
+        ],
+        [],
+        createNativeProjectRunner(repo, () => process.env.MOHEN_QA_CHROME),
+        true,
+      );
+      await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+      expect(f.nativeCommands).toEqual(["snapshot", "render", "lint", "check"]);
+      expect(readFileSync(f.file, "utf8")).toContain("borderRadius");
+      const assets = readdirSync(f.outputDir);
+      expect(assets.filter((name) => name.endsWith(".png")).length).toBeGreaterThanOrEqual(3);
+      expect(assets.some((name) => name.endsWith(".mp4"))).toBe(true);
+    },
+    180_000,
+  );
   it("still stops repeated identical reads without progress", async () => {
     const f = fixture(false, [read, read, read, { final: "完成" }]);
     await expect(runScript(f)).rejects.toThrow("重复请求同一操作");

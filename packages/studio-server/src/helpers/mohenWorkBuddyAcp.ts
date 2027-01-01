@@ -580,6 +580,7 @@ export class AcpClient {
 
 type InitializeInfo = {
   loadSession: boolean;
+  imagePrompt: boolean;
   authMethods: string[];
   authStatusCapable: boolean;
   delegateToolsSupport: boolean;
@@ -607,6 +608,8 @@ export async function initialize(client: AcpClient, timeoutMs = 15_000): Promise
     : [];
   return {
     loadSession: capabilities.loadSession === true,
+    imagePrompt:
+      isObject(capabilities.promptCapabilities) && capabilities.promptCapabilities.image === true,
     delegateToolsSupport: capabilities.delegateToolsSupport === true,
     authMethods,
     // ACP auth/status is supported only when advertised as an object ({}).

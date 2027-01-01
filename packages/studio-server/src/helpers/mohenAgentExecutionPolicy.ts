@@ -120,6 +120,7 @@ const mutations = new Set(["write_source", "edit_source", "replace_text"]);
 const rereadable = new Set([
   "list_project",
   "read_project",
+  "read_project_range",
   "read_hyperframes",
   "read_skill_reference",
 ]);
