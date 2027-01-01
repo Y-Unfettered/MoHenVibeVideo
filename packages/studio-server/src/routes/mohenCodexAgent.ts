@@ -105,6 +105,31 @@ export function registerMohenCodexAgentRoutes(api: Hono, adapter: StudioApiAdapt
     return project;
   }
   api.get(
+    "/mohen/agent/projects/:id/artifacts",
+    guarded(async (c) => ({
+      artifacts: adapter.mohenAgent!.listArtifacts?.(await projectFor(c)) ?? [],
+    })),
+  );
+  api.get("/mohen/agent/projects/:id/artifacts/:name", async (c) => {
+    try {
+      const value = adapter.mohenAgent!.readArtifact?.(
+        await projectFor(c),
+        c.req.param("name") ?? "",
+      );
+      if (!value) return c.json({ error: "文件不存在、未授权或超过预览大小限制。" }, 404);
+      return new Response(new Uint8Array(value.data).buffer, {
+        headers: {
+          "Content-Type": value.artifact.kind === "image" ? "image/png" : "video/mp4",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Disposition": "inline",
+        },
+      });
+    } catch {
+      return c.json({ error: "无法读取项目产物。" }, 404);
+    }
+  });
+  api.get(
     "/mohen/agent/projects/:id/chats/:chat",
     guarded(async (c) => ({
       runs: adapter.mohenAgent!.list(await projectFor(c), c.req.param("chat") ?? "").map(publicRun),
