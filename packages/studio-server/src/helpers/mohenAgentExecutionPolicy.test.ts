@@ -94,6 +94,17 @@ describe("shared progress guards", () => {
     p.result(check, true);
     expect(p.revision).toBe(1);
   });
+  it("returns repair feedback for premature final and only fails unchanged repeated final", () => {
+    const p = createAgentProgressGuard();
+    const args = { command: "check", times: "" };
+    p.result(p.begin("run_hyperframes", args), false);
+    expect(p.finalizationFeedback()).toContain("草稿尚未提交");
+    expect(() => p.finalizationFeedback()).toThrow("check 尚未通过");
+    p.result(p.begin("edit_source", { path: "index.html", before: "a", after: "b" }), true);
+    expect(p.finalizationFeedback()).toContain("check");
+    p.result(p.begin("run_hyperframes", args), true);
+    expect(p.finalizationFeedback()).toBeUndefined();
+  });
   it("permits a reread after context eviction without allowing an endless cycle", () => {
     const p = createAgentProgressGuard(),
       args = { path: "index.html" };

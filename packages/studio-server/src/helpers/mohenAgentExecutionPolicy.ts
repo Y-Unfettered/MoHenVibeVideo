@@ -144,6 +144,7 @@ export function createAgentProgressGuard() {
     failedBatches = 0;
   const attempts = new Map<string, AttemptRecord>();
   const unresolved = new Set<string>();
+  let lastPrematureFinal: string | undefined;
   function begin(name: string, args: Record<string, unknown>): ToolAttempt {
     const mutation = mutations.has(name);
     const key = createHash("sha256")
@@ -192,6 +193,21 @@ export function createAgentProgressGuard() {
         "连续三批工程工具全部失败且无进展，已停止；请检查实际工具错误。不是账号额度限制。",
       );
   }
+  /** A provider may emit a final answer before repairing a real failed check.
+   * Return actionable feedback once for each distinct project/failure state.
+   * Repeating final without changing that state is genuine non-progress. */
+  function finalizationFeedback() {
+    if (!unresolved.size) return undefined;
+    const state = JSON.stringify([revision, [...unresolved].sort()]);
+    if (lastPrematureFinal === state) assertValidated();
+    lastPrematureFinal = state;
+    return (
+      "工作台最终验证未通过：" +
+      [...unresolved].join("、") +
+      "。草稿尚未提交。不要结束或重复宣称完成。根据前面实际工具报告检查失败原因，修复必要的源码、时间参数或配置，再重新运行未通过的检查；" +
+      "如果本机依赖或权限确实不可用，请如实说明无法修复，不得伪造通过。"
+    );
+  }
   function assertValidated() {
     if (unresolved.size)
       throw new ProjectToolError(
@@ -204,6 +220,7 @@ export function createAgentProgressGuard() {
     contextEvicted,
     endBatch,
     assertValidated,
+    finalizationFeedback,
     get revision() {
       return revision;
     },

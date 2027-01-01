@@ -61,15 +61,29 @@ export function parseWorkBuddyInstruction(
   return { actions };
 }
 
-function options(session: unknown, id: string) {
+// Resolve semantic controls to the ID actually announced by this ACP session.
+// Both discovery and execution accept provider categories and common aliases.
+function options(session: unknown, id: "model" | "thought_level") {
   if (!isObject(session) || !Array.isArray(session.configOptions)) return undefined;
-  const item = session.configOptions.find((o) => isObject(o) && o.id === id);
-  if (!isObject(item) || !Array.isArray(item.options)) return undefined;
-  const values = item.options
-    .flatMap((o: unknown) => (isObject(o) && Array.isArray(o.options) ? o.options : [o]))
-    .filter(isObject)
-    .map((o) => o.value);
-  return { current: item.currentValue, values };
+  const items = session.configOptions.filter(isObject);
+  const aliases =
+    id === "model" ? ["model"] : ["thought_level", "reasoning_effort", "effort", "thinking"];
+  const item =
+    items.find((o) => o.category === id && o.id === id) ??
+    items.find((o) => o.category === id) ??
+    items.find((o) => typeof o.id === "string" && aliases.includes(o.id));
+  if (!isObject(item) || typeof item.id !== "string" || !Array.isArray(item.options))
+    return undefined;
+  const values: unknown[] = [];
+  const collect = (entries: unknown[]) => {
+    for (const entry of entries) {
+      if (!isObject(entry)) continue;
+      if (typeof entry.value === "string") values.push(entry.value);
+      else if (Array.isArray(entry.options)) collect(entry.options);
+    }
+  };
+  collect(item.options);
+  return { id: item.id, current: item.currentValue, values };
 }
 
 /** Select the user-requested configuration via the provider's own RPC.
@@ -109,7 +123,12 @@ export async function confirmWorkBuddyOption({
   // Always use the exact configuration ID/value the user selected. Setting
   // a configuration is not inference; the provider can reject unavailable
   // IDs, and the returned currentValue must match before any prompt.
-  const set = () => request("session/set_config_option", { sessionId, configId: id, value });
+  const set = () =>
+    request("session/set_config_option", {
+      sessionId,
+      configId: options(latest(), id)?.id ?? options(initial, id)?.id ?? id,
+      value,
+    });
   let response: unknown;
   try {
     response = await set();
@@ -316,6 +335,12 @@ export function startWorkBuddyStructuredRun({
           throw new WorkBuddyFailure("protocol", "WorkBuddy 本轮未正常完成。");
         const response = parseWorkBuddyInstruction(text, delegate.definitions);
         if ("final" in response) {
+          const followup = progress.finalizationFeedback();
+          if (followup) {
+            callbacks.onActivity("原生检查未通过，正在继续修复");
+            next = followup + "\n请继续返回 JSON 工具操作。";
+            continue;
+          }
           progress.assertValidated();
           const artifacts = delegate.commit();
           callbacks.onText(

@@ -296,6 +296,74 @@ function providerFor(responses: Response[], requests: string[] = []) {
   });
 }
 
+describe("SenseNova provider-announced reasoning", () => {
+  it("forwards the announced effort unchanged on Responses and rejects unreported choices before inference", async () => {
+    const f = task(),
+      sent: Record<string, unknown>[] = [];
+    const provider = createSenseNovaProvider(async (url, init) => {
+      if (String(url).endsWith("/models"))
+        return Response.json({
+          data: [
+            {
+              id: SENSENOVA_MODEL,
+              supported_reasoning_efforts: ["low", "max"],
+              default_reasoning_effort: "low",
+            },
+          ],
+        });
+      sent.push(JSON.parse(String(init?.body)));
+      return Response.json({ output_text: "完成", reasoning: { effort: "max" } });
+    });
+    await provider.connect(fixtureKey);
+    expect(provider.catalog().models[0]).toMatchObject({
+      reasoningEfforts: ["low", "max"],
+      defaultReasoningEffort: "low",
+    });
+    await expect(provider.run({ ...f, reasoningEffort: "high" })).rejects.toThrow("未报告");
+    expect(sent).toHaveLength(0);
+    await expect(provider.run({ ...f, reasoningEffort: "max" })).resolves.toBe("完成");
+    expect(sent[0]?.reasoning).toEqual({ effort: "max" });
+  });
+});
+describe("SenseNova failed verification recovery", () => {
+  it("does not finish on a premature final; feeds back failures, repairs and rechecks", async () => {
+    const f = task(),
+      requests: string[] = [];
+    rmSync(join(f.projectDir, "secrets.js")); // This fixture exercises native staging, not secret exclusion.
+    const sequence = [
+      call("read_project", { path: "index.html" }),
+      edit("旧标题", "第一次草稿"),
+      call("run_hyperframes", { command: "check", times: "1" }),
+      call("run_hyperframes", { command: "snapshot", times: "1" }),
+      done(),
+      edit("第一次草稿", "修复结果"),
+      call("run_hyperframes", { command: "check", times: "1" }),
+      call("run_hyperframes", { command: "snapshot", times: "1" }),
+      done(),
+    ];
+    const p = providerFor(sequence, requests);
+    await p.connect(fixtureKey);
+    let n = 0;
+    expect(
+      await p.run({
+        ...f,
+        native: {
+          runner: async () => ({
+            code: ++n <= 2 ? 1 : 0,
+            report: n <= 2 ? { error: { message: "fixture failure" } } : { ok: true },
+          }),
+          signal: f.signal,
+          outputDir: join(f.projectDir, "renders"),
+          projectId: "fixture",
+        },
+      }),
+    ).toContain("已完成");
+    expect(n).toBe(4);
+    expect(requests[5]).toContain("最终验证未通过");
+    expect(readFileSync(join(f.projectDir, "index.html"), "utf8")).toContain("修复结果");
+  });
+});
+
 describe("SenseNova encrypted credential lifecycle", () => {
   function fixtureVault() {
     let stored: string | undefined;
