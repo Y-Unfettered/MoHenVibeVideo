@@ -118,6 +118,46 @@ describe("WorkBuddy delegated HyperFrames project tools", () => {
     expect(() => h.bridge.commit()).toThrow();
   });
 
+  it("keeps staged edits and replay protection after a host-authorized rollover", async () => {
+    const f = fixture();
+    await f.call("read_project", { path: "index.html" }, "old-read");
+    await f.call(
+      "edit_source",
+      { path: "index.html", before: "before", after: "draft" },
+      "old-edit",
+    );
+    f.bridge.rebind("test-session", "next-session");
+    expect(
+      await f.bridge.call({
+        sessionId: "next-session",
+        toolId: "mohen_read_project",
+        toolCallId: "next-read",
+        input: { path: "index.html" },
+      }),
+    ).toMatchObject({ status: "success", output: "<h1>draft</h1>" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
+    expect(
+      await f.bridge.call({
+        sessionId: "test-session",
+        toolId: "mohen_read_project",
+        toolCallId: "late",
+        input: { path: "index.html" },
+      }),
+    ).toMatchObject({ status: "error" });
+    expect(() => f.bridge.commit()).toThrow();
+    const g = fixture();
+    await g.call("read_project", { path: "index.html" }, "read-id");
+    g.bridge.rebind("test-session", "next-session");
+    expect(
+      await g.bridge.call({
+        sessionId: "next-session",
+        toolId: "mohen_read_project",
+        toolCallId: "read-id",
+        input: { path: "index.html" },
+      }),
+    ).toMatchObject({ status: "error" });
+    expect(() => g.bridge.commit()).toThrow();
+  });
   it("refuses traversal and denies unapproved or stopped edits", async () => {
     const f = fixture(false);
     expect(await f.call("read_project", { path: "../secret.html" })).toMatchObject({

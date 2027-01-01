@@ -109,6 +109,48 @@ describe("Native SenseNova project workflow", () => {
       t.close();
     }
   });
+  it("commits only the immutable host-verified checkpoint and its artifacts, not later edits", async () => {
+    const f = fixture(),
+      t = tools(f, runner);
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      await t.call("run_hyperframes", { command: "lint", times: "" });
+      await t.call("run_hyperframes", { command: "check", times: "" });
+      await t.call("run_hyperframes", { command: "render", times: "" });
+      expect(t.rememberVerifiedRevision()).toBe(true);
+      t.call("edit_source", {
+        path: "index.html",
+        before: "AI video cost",
+        after: "BAD LATER DRAFT",
+      });
+      t.call("write_source", { path: "docs/later.md", content: "not part of verified stage" });
+      const files = t.commitVerifiedRevision();
+      expect(files).toHaveLength(1);
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).toContain("AI video cost");
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).not.toContain("BAD LATER DRAFT");
+      expect(existsSync(join(f.dir, "docs/later.md"))).toBe(false);
+      expect(readdirSync(f.outputDir)).toEqual(files);
+    } finally {
+      t.close();
+    }
+  });
+  it("cannot overwrite divergent user changes when saving a recovery checkpoint", async () => {
+    const f = fixture(),
+      t = tools(f, runner);
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      await t.call("run_hyperframes", { command: "lint", times: "" });
+      await t.call("run_hyperframes", { command: "check", times: "" });
+      expect(t.rememberVerifiedRevision()).toBe(true);
+      writeFileSync(join(f.dir, "index.html"), html.replace("旧标题", "用户刚改的标题"));
+      expect(() => t.commitVerifiedRevision()).toThrow();
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).toContain("用户刚改的标题");
+    } finally {
+      t.close();
+    }
+  });
   it("can read a long project source by explicit ranges without widening the file boundary", () => {
     const f = fixture(),
       t = tools(f);
