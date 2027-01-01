@@ -36,6 +36,7 @@ import type { BundleOptions } from "@hyperframes/core/compiler";
 import { createRetryingModuleLoader, ensureProducerDist } from "./vite.producer";
 import { createStudioDevRenderBodyScripts } from "./vite.studioMotion";
 import { generateThumbnail, findSystemChrome } from "./vite.browser";
+import { createDesktopAgentGrantRegistry } from "../studio-server/src/helpers/mohenDesktopAgentGrant.js";
 import {
   createProjectNavigationStore,
   launchProjectFolder,
@@ -137,6 +138,17 @@ export function createViteAdapter(
   const localAgentHost =
     typeof server.config?.server?.host === "string" &&
     ["127.0.0.1", "localhost", "::1"].includes(server.config.server.host);
+  const desktopGrants =
+    process.connected && process.send && localAgentHost
+      ? createDesktopAgentGrantRegistry()
+      : undefined;
+  const onDesktopGrant = (message: unknown) => {
+    if (desktopGrants?.receive(message)) {
+      const token = (message as { token?: unknown }).token;
+      if (typeof token === "string") process.send?.({ type: "mohen-agent-access-ack", token });
+    }
+  };
+  if (desktopGrants) process.on("message", onDesktopGrant);
   const mohenAgent = createMohenCodexAgent({
     projectsDir: dataDir,
     stateDir: resolve(dataDir, "../.mohen-agent-runs"),
@@ -147,8 +159,13 @@ export function createViteAdapter(
     nativeOutputDir: resolve(dataDir, "../renders"),
     nativeBrowserPath: findSystemChrome,
     enabled: localAgentHost && process.env.MOHEN_ENABLE_CODEX === "1",
+    authorizeDesktopFullAccess: desktopGrants?.permits,
   });
-  server.httpServer?.on("close", () => mohenAgent.close());
+  server.httpServer?.on("close", () => {
+    process.off("message", onDesktopGrant);
+    desktopGrants?.clear();
+    mohenAgent.close();
+  });
   const histories = historyCache((projectDir) =>
     openHistory({ projectDir, historyRoot }).catch((error: unknown) => {
       console.warn(`[studio] Project history is off for ${basename(projectDir)}: ${String(error)}`);
