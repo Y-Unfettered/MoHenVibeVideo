@@ -267,7 +267,8 @@ export function MohenAgentTimeline({ run }: { run: AgentRun }) {
         <MohenArtifactCards
           runId={run.id}
           documentPaths={
-            run.state === "completed"
+            run.state === "completed" ||
+            (run.state === "failed" && run.partialSaved === true && run.provider === "workbuddy")
               ? [
                   ...(run.documentPaths ?? []),
                   ...entries
