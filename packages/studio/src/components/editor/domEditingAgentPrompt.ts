@@ -129,7 +129,21 @@ export function buildElementAgentPrompt({
   sourceFilePath,
   timeline,
 }: {
-  selection: DomEditSelection;
+  // A saved selection can provide the same facts without a live iframe or DOM node.
+  selection: Pick<
+    DomEditSelection,
+    | "id"
+    | "selector"
+    | "selectorIndex"
+    | "tagName"
+    | "boundingBox"
+    | "textContent"
+    | "textFields"
+    | "inlineStyles"
+    | "computedStyles"
+    | "sourceFile"
+    | "compositionPath"
+  >;
   currentTime: number;
   tagSnippet?: string;
   selectionContext?: string;

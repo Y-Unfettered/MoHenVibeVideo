@@ -1,4 +1,5 @@
 import type { DomEditSelection } from "../components/editor/domEditing";
+import { buildElementAgentPrompt } from "../components/editor/domEditingAgentPrompt";
 import type { CompositionDimensions } from "../components/renders/RenderQueue";
 
 export type MohenAnchorRole = "point" | "A" | "B";
@@ -6,6 +7,7 @@ export interface MohenAnchor {
   id: string;
   role: MohenAnchorRole;
   objectKey: string;
+  tagName?: string;
   label: string;
   sourceFile: string;
   compositionPath: string;
@@ -234,6 +236,7 @@ export function captureMohenPosition(
   return {
     id: newId(),
     role,
+    tagName: selection.tagName,
     objectKey: [
       selection.sourceFile,
       selection.hfId ?? selection.id ?? selection.selector ?? "",
@@ -317,6 +320,54 @@ export function recordMohenMessage(
   return writeMohenWorkspace(project, workspace);
 }
 
+// Studio's element-edit prompt has single-target guardrails. Never apply those
+// to A/B pairs, multi-target messages or an implicit selection at send time.
+function nativeElementRequest(references: MohenReference[], instruction: string) {
+  const ref = references[0];
+  if (references.length !== 1 || ref?.kind !== "position" || ref.anchors.length !== 1) return;
+  const point = ref.anchors[0];
+  if (
+    !point ||
+    point.role !== "point" ||
+    typeof point.tagName !== "string" ||
+    !point.tagName ||
+    typeof point.compositionPath !== "string" ||
+    ![point.bounds?.x, point.bounds?.y, point.bounds?.width, point.bounds?.height].every(
+      Number.isFinite,
+    ) ||
+    !(
+      (typeof point.domId === "string" && point.domId) ||
+      (typeof point.selector === "string" && point.selector)
+    )
+  )
+    return;
+  const styles: Record<string, string> = {};
+  for (const key of ["left", "top", "width", "height", "opacity", "transform"]) {
+    const value = point.styles?.[key];
+    if (typeof value === "string") styles[key] = value;
+  }
+  return buildElementAgentPrompt({
+    currentTime: point.seconds,
+    userInstruction: instruction,
+    selection: {
+      id: typeof point.domId === "string" ? point.domId : null,
+      tagName: point.tagName,
+      selector: typeof point.selector === "string" ? point.selector : undefined,
+      selectorIndex:
+        typeof point.selectorIndex === "number" && Number.isSafeInteger(point.selectorIndex)
+          ? point.selectorIndex
+          : undefined,
+      sourceFile: point.sourceFile,
+      compositionPath: point.compositionPath,
+      boundingBox: point.bounds,
+      computedStyles: styles,
+      textContent: null,
+      textFields: [],
+      inlineStyles: {},
+    },
+  });
+}
+
 /** The current conversation only. Prefer unsent content; otherwise reuse the last
  * recorded request instead of exporting an empty instruction. Bound older history. */
 export function buildMohenRequest(
@@ -335,18 +386,27 @@ export function buildMohenRequest(
         .find((message) => message.role !== "assistant");
   if (!hasDraft && !latest) return null;
   const history = latest ? chat.messages.slice(0, chat.messages.indexOf(latest)) : chat.messages;
-  return {
+  const instruction = latest?.text ?? (chat.draft?.trim() || "请参考位置引用。");
+  const references = latest?.references ?? chat.pending;
+  const payload = {
     schema: "mohen.native.ai-context.v2",
     project,
     conversation: { id: chat.id, name: chat.name },
     composition: latest?.scope?.composition ?? composition,
     time: latest?.scope?.time ?? time,
-    instruction: latest?.text ?? (chat.draft?.trim() || "请参考位置引用。"),
-    references: latest?.references ?? chat.pending,
+    instruction,
+    references,
     assets: latest?.assets ?? chat.pendingAssets ?? [],
     messages: historyLimit > 0 ? history.slice(-historyLimit) : [],
     omittedMessages: Math.max(0, history.length - historyLimit),
   };
+  const elementRequest = nativeElementRequest(references, instruction);
+  if (elementRequest) {
+    const enriched = { ...payload, elementRequest };
+    // Keep existing large conversations within the server's context budget.
+    if (JSON.stringify(enriched).length <= 120_000) return enriched;
+  }
+  return payload;
 }
 
 /** Link the accepted run to the precise conversation; do not clear newer drafts. */

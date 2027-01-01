@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { startAgentRun } from "./mohenAgentClient";
 import {
   activeMohenChat,
   buildMohenRequest,
@@ -38,6 +39,70 @@ const anchor = (
 });
 describe("MoHen references", () => {
   beforeEach(() => localStorage.clear());
+  it("sends Studio's native request using the captured element and time, not the later playhead", async () => {
+    const point = {
+      ...anchor("point", 3.125, 400),
+      tagName: "div",
+      selectorIndex: 2,
+      sourceFile: "hero.html",
+      styles: { opacity: "0.8", backgroundImage: "do-not-forward" },
+    };
+    addMohenReference("demo", point);
+    setMohenChatDraft("demo", "main", "把标题往右移");
+    const payload = buildMohenRequest(
+      "demo",
+      "index.html",
+      9,
+      activeMohenChat(readMohenWorkspace("demo")),
+    )!;
+    const fetch = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ run: { id: "run" } }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    try {
+      await startAgentRun("demo", "main", "run", payload.instruction, payload);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const [url, init] = fetch.mock.calls[0]!;
+      expect(url).toBe("/api/mohen/agent/projects/demo/chats/main");
+      const body = JSON.parse(String(init?.body));
+      expect(body.instruction).toBe("把标题往右移");
+      expect(body.context.references[0].anchors[0].seconds).toBe(3.125);
+      const prompt = body.context.elementRequest;
+      expect(prompt).toContain("## HyperFrames element edit request v1");
+      expect(prompt).toContain("Playback time: 00:03");
+      expect(prompt).toContain('Source file: "hero.html"');
+      expect(prompt).toContain("Selector index: 2");
+      expect(prompt).toContain("Bounds: x=300, y=100, width=200, height=150");
+      expect(prompt).toContain('opacity: "0.8"');
+      expect(prompt).not.toContain("do-not-forward");
+      expect(prompt).toContain("Guardrails:");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("keeps the single-element prompt out of other chats, legacy anchors, pairs and large contexts", () => {
+    const current = () =>
+      buildMohenRequest("demo", "index.html", 0, activeMohenChat(readMohenWorkspace("demo")));
+    const point = { ...anchor("point", 1, 20), tagName: "div" };
+    addMohenReference("demo", point);
+    expect(current()).toHaveProperty("elementRequest");
+    addMohenReference("demo", { ...point, id: "other" });
+    expect(current()).not.toHaveProperty("elementRequest");
+    newMohenChat("demo", "another");
+    setMohenChatDraft("demo", activeMohenChat(readMohenWorkspace("demo")).id, "hello");
+    expect(current()).not.toHaveProperty("elementRequest");
+    addMohenReference("demo", anchor("point", 1, 20));
+    expect(current()).not.toHaveProperty("elementRequest");
+    newMohenChat("demo", "motion");
+    addMohenReference("demo", { ...point, role: "A" });
+    expect(current()).not.toHaveProperty("elementRequest");
+    addMohenReference("demo", { ...point, role: "B", seconds: 2 });
+    expect(current()?.references[0]?.kind).toBe("motion");
+    expect(current()).not.toHaveProperty("elementRequest");
+    newMohenChat("demo", "big");
+    addMohenReference("demo", { ...point, selector: "a".repeat(61000) });
+    expect(current()).not.toHaveProperty("elementRequest");
+  });
   it("pairs immutable A/B anchors with correct time and displacement", () => {
     expect(addMohenReference("demo", anchor("A", 1.2, 400)).ok).toBe(true);
     expect(addMohenReference("demo", anchor("B", 2.7, 800)).ok).toBe(true);
