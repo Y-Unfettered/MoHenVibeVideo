@@ -84,6 +84,42 @@ class PlanTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate(self.plan)
 
+    def test_nonfinite_duration(self):
+        self.plan["duration"] = float("inf")
+        self.shots[-1]["end"] = float("inf")
+        with self.assertRaisesRegex(ValueError, "non-finite"):
+            validate(self.plan)
+
+    def test_nonfinite_shot(self):
+        self.shots[0]["end"] = float("nan")
+        with self.assertRaisesRegex(ValueError, "non-finite"):
+            validate(self.plan)
+
+    def test_nonhtml_scene(self):
+        self.shots[0]["src"] = "assets/train.svg"
+        with self.assertRaisesRegex(ValueError, "HTML composition"):
+            validate(self.plan, DEMO)
+
+    def test_missing_focus_element(self):
+        self.shots[0]["focus"] = "missing-object"
+        with self.assertRaisesRegex(ValueError, "static focus element missing"):
+            validate(self.plan, DEMO)
+
+    def test_missing_motion_element(self):
+        self.shots[0]["motion"][0]["target"] = "missing-object"
+        with self.assertRaisesRegex(ValueError, "static motion target missing"):
+            validate(self.plan, DEMO)
+
+    def test_wrong_native_mount_timing(self):
+        self.shots[0]["end"] += 0.1
+        self.shots[1]["start"] += 0.1
+        with self.assertRaisesRegex(ValueError, "native host path/timing mismatch"):
+            validate(self.plan, DEMO)
+
+    def test_small_float_time_roundoff(self):
+        self.shots[0]["end"] += 1e-9
+        validate(self.plan, DEMO)
+
     def test_empty_evidence(self):
         self.shots[0]["acceptance"] = []
         with self.assertRaises(ValidationError):
