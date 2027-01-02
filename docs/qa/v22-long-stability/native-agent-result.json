@@ -1,0 +1,98 @@
+[
+  {
+    "name": "broken",
+    "range": "3.1,5.9",
+    "visual": {
+      "errors": 5,
+      "warnings": 0,
+      "start": 3.1,
+      "end": 5.9,
+      "frames": 5,
+      "findings": [
+        {
+          "rule": "solid-frame",
+          "evidencePath": "V22-broken_agent_8ddb6f79-1fd6-4474-935a-5846973f982d.png",
+          "severity": "error",
+          "message": "Solid-color frame at 3.256s (100% single color, 100% opaque, no content variance)",
+          "time": 3.256
+        },
+        {
+          "rule": "solid-frame",
+          "evidencePath": "V22-broken_agent_02d17e2c-8690-4a5a-a8f4-ae62298cb0f1.png",
+          "severity": "error",
+          "message": "Solid-color frame at 3.878s (100% single color, 100% opaque, no content variance)",
+          "time": 3.878
+        },
+        {
+          "rule": "solid-frame",
+          "evidencePath": "V22-broken_agent_7b6faca2-ba51-46bf-ba1a-6ea5328334f6.png",
+          "severity": "error",
+          "message": "Solid-color frame at 4.5s (100% single color, 100% opaque, no content variance)",
+          "time": 4.5
+        },
+        {
+          "rule": "solid-frame",
+          "evidencePath": "V22-broken_agent_136d61d4-484c-4369-8d3b-0048978e02f1.png",
+          "severity": "error",
+          "message": "Solid-color frame at 5.122s (100% single color, 100% opaque, no content variance)",
+          "time": 5.122
+        },
+        {
+          "rule": "solid-frame",
+          "evidencePath": "V22-broken_agent_4115f3d7-6c18-4742-81fb-10fe0b426807.png",
+          "severity": "error",
+          "message": "Solid-color frame at 5.744s (100% single color, 100% opaque, no content variance)",
+          "time": 5.744
+        }
+      ]
+    },
+    "images": [
+      "V22-broken_agent_8ddb6f79-1fd6-4474-935a-5846973f982d.png",
+      "V22-broken_agent_02d17e2c-8690-4a5a-a8f4-ae62298cb0f1.png",
+      "V22-broken_agent_7b6faca2-ba51-46bf-ba1a-6ea5328334f6.png",
+      "V22-broken_agent_136d61d4-484c-4369-8d3b-0048978e02f1.png",
+      "V22-broken_agent_4115f3d7-6c18-4742-81fb-10fe0b426807.png"
+    ],
+    "exitCode": 1
+  },
+  {
+    "name": "fixed",
+    "range": "3.1,5.9",
+    "visual": {
+      "errors": 0,
+      "warnings": 0,
+      "start": 3.1,
+      "end": 5.9,
+      "frames": 5,
+      "findings": []
+    },
+    "images": [
+      "V22-fixed_agent_e2f7faf3-bb08-479c-9e5b-39c6ce867a05.png",
+      "V22-fixed_agent_cc250c2a-44a3-4f2d-a9fc-c4b995f63b05.png",
+      "V22-fixed_agent_ef5f3d43-f639-4e14-8572-8d352edebef6.png",
+      "V22-fixed_agent_dbcbf213-2854-4e23-9e04-36b8863fb510.png",
+      "V22-fixed_agent_f6821e06-3146-4faf-9e4f-f82dc06abc1e.png"
+    ],
+    "exitCode": 0
+  },
+  {
+    "name": "outside",
+    "range": "0.1,2.9",
+    "visual": {
+      "errors": 0,
+      "warnings": 0,
+      "start": 0.1,
+      "end": 2.9,
+      "frames": 5,
+      "findings": []
+    },
+    "images": [
+      "V22-outside_agent_1a745e37-ffae-4dfa-9f49-ffdd4ab9f871.png",
+      "V22-outside_agent_2a4ef9de-9e01-403f-bafd-e2b7389fe245.png",
+      "V22-outside_agent_a4fc85e6-dd45-4e25-9e25-dfdeda8a2f33.png",
+      "V22-outside_agent_63adccb8-5b21-4271-bb74-74491d02601f.png",
+      "V22-outside_agent_1e30e94a-7ce9-4547-88cd-777314ae9dff.png"
+    ],
+    "exitCode": 0
+  }
+]

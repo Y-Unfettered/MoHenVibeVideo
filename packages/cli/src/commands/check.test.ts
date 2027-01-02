@@ -4877,7 +4877,11 @@ describe("check cache", () => {
     await run();
     rmSync(join(dir, "node_modules"), { recursive: true });
     mkdirSync(join(dir, "real"));
-    symlinkSync(join(dir, "real"), join(dir, "linked"), "dir");
+    symlinkSync(
+      join(dir, "real"),
+      join(dir, "linked"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
     await run();
     await run();
     expect(runPipeline).toHaveBeenCalledTimes(4);
@@ -4936,7 +4940,11 @@ describe("check cache", () => {
     const { dir, runPipeline, run } = setup(reportWithFindings());
     mkdirSync(join(dir, "real"));
     mkdirSync(join(dir, ".hyperframes"));
-    symlinkSync(join(dir, "real"), join(dir, ".hyperframes", "linked"), "dir");
+    symlinkSync(
+      join(dir, "real"),
+      join(dir, ".hyperframes", "linked"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
     await run();
     await run();
     expect(runPipeline).toHaveBeenCalledTimes(2);
@@ -5031,8 +5039,7 @@ describe("check --visual-qa", () => {
     expect(report.ok).toBe(true);
     expect(checkExitCode(report)).toBe(0);
     // The browser driver is asked for plain frames only under --visual-qa.
-    for (const call of vi.mocked(driver.collectContrast).mock.calls)
-      expect(call[3]).toBe(true);
+    for (const call of vi.mocked(driver.collectContrast).mock.calls) expect(call[3]).toBe(true);
   });
 
   it("a solid sampled frame is an error finding with a snapshot evidence path", async () => {
