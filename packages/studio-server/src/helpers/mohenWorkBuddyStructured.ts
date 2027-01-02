@@ -52,8 +52,8 @@ export function parseWorkBuddyInstruction(
     if (
       start >= 0 &&
       end > start &&
-      /^[^{}\[\]`<>]*$/.test(text.slice(0, start)) &&
-      /^[^{}\[\]`<>]*$/.test(text.slice(end + 1))
+      /^[^{}[\]`<>]*$/.test(text.slice(0, start)) &&
+      /^[^{}[\]`<>]*$/.test(text.slice(end + 1))
     ) {
       try {
         value = JSON.parse(text.slice(start, end + 1));

@@ -43,22 +43,23 @@ function run(cmd: string, args: string[]): Buffer {
   return r.stdout as Buffer;
 }
 
-/** PNG IHDR dimensions without a decoder dependency. */
-function pngSize(buf: Buffer): { width: number; height: number } | null {
-  if (buf.length < 24 || buf.toString("ascii", 1, 4) !== "PNG") return null;
-  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
-}
-
 function decodePng(path: string): { width: number; height: number; pixels: Uint8Array } | null {
   const probe = run("ffprobe", [
-    "-v", "error", "-select_streams", "v:0",
-    "-show_entries", "stream=width,height", "-of", "csv=p=0", path,
-  ]).toString().trim();
+    "-v",
+    "error",
+    "-select_streams",
+    "v:0",
+    "-show_entries",
+    "stream=width,height",
+    "-of",
+    "csv=p=0",
+    path,
+  ])
+    .toString()
+    .trim();
   const [w, h] = probe.split(",").map(Number);
   if (!w || !h) return null;
-  const raw = run("ffmpeg", [
-    "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgba", "-",
-  ]);
+  const raw = run("ffmpeg", ["-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgba", "-"]);
   if (raw.length < w * h * 4) return null;
   return { width: w, height: h, pixels: new Uint8Array(raw.subarray(0, w * h * 4)) };
 }
@@ -80,10 +81,7 @@ if (video) {
     const name = `frame-${String(i).padStart(2, "0")}-at-${t}s.png`;
     const png = join(outDir, name);
     // Exact-frame seek; -frames:v 1 keeps the still at the sample time.
-    run("ffmpeg", [
-      "-v", "error", "-ss", String(t), "-i", video,
-      "-frames:v", "1", "-y", png,
-    ]);
+    run("ffmpeg", ["-v", "error", "-ss", String(t), "-i", video, "-frames:v", "1", "-y", png]);
     const decoded = existsSync(png) ? decodePng(png) : null;
     frames.push(
       decoded
@@ -101,7 +99,10 @@ if (video) {
     return decodePng(src);
   });
   // Evidence paths in the report are relative to the out dir.
-  frames = frames.map((f) => ({ ...f, evidencePath: f.evidencePath ? basename(f.evidencePath) : undefined }));
+  frames = frames.map((f) => ({
+    ...f,
+    evidencePath: f.evidencePath ? basename(f.evidencePath) : undefined,
+  }));
 }
 
 const report = inspectRange({ start, end, frames });
@@ -111,5 +112,6 @@ console.log(
   `visual-qa range [${report.start}s, ${report.end}s]: ${report.frames} frames, ` +
     `${report.findings.length} findings (${errors.length} errors) -> ${join(outDir, "report.json")}`,
 );
-for (const f of report.findings) console.log(`  [${f.severity}] ${f.rule} @${f.time}s ${f.message}`);
+for (const f of report.findings)
+  console.log(`  [${f.severity}] ${f.rule} @${f.time}s ${f.message}`);
 process.exit(errors.length > 0 ? 1 : 0);

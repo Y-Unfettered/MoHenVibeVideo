@@ -669,7 +669,6 @@ export function MohenSegmentWorkspaceWithProjectFile(props: MohenSegmentWorkspac
     void load();
     return () => {
       alive.current = false;
-      ++sequence.current;
     };
   }, [load]);
   const persist = useCallback(

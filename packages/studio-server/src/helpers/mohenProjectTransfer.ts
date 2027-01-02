@@ -83,7 +83,7 @@ function safePath(path: string): string[] {
       part === ".." ||
       norm === "." ||
       norm === ".." ||
-      /[<>:"/\\|?*\u0000-\u001f\u007f\p{Default_Ignorable_Code_Point}]/u.test(norm) ||
+      /[<>:"/\\|?*\p{Cc}\p{Default_Ignorable_Code_Point}]/u.test(norm) ||
       /[. ]$/.test(norm) ||
       /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(norm) ||
       /~\d/.test(norm) ||
