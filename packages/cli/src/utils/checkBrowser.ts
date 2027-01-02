@@ -1262,8 +1262,8 @@ export function createPageDriver(
     collectMotionFrame: (time, selectors, scopes) =>
       collectMotionFrame(page, time, selectors, scopes),
     anchorMotionIssues: (issues) => anchorLayoutIssues(page, issues),
-    collectContrast: (time, annotations, skipInMotion) =>
-      collectContrast(page, time, annotations, skipInMotion),
+    collectContrast: (time, annotations, skipInMotion, visualQa) =>
+      collectContrast(page, time, annotations, skipInMotion, visualQa),
     collectCraftFrame: (time) => collectCraftFrame(page, time),
     collectCraftFilm: () => collectCraftFilm(page),
     stageIsEmpty: async (capture) => {
@@ -1951,13 +1951,15 @@ async function collectContrast(
   time: number,
   snapshotAnnotations?: CheckAnnotationBox[],
   skipInMotion = false,
+  visualQa = false,
 ): Promise<ContrastCapture> {
   let prepared: PreparedContrast[] = [];
   try {
     const raw = await prepareContrast(page, time);
     const motion = skipInMotion ? await page.evaluate(readContrastMotion).catch(() => []) : [];
     prepared = parsePreparedContrast(raw, motion, time);
-    if (prepared.length === 0 && !snapshotAnnotations) return { entries: [], candidates: [] };
+    if (prepared.length === 0 && !snapshotAnnotations && !visualQa)
+      return { entries: [], candidates: [] };
     // Measured with the glyphs hidden, so the annotated overview below is always a second shot.
     const { shot, region } = await measurementShot(page, prepared);
     await restoreContrastPaint(page);
@@ -1967,9 +1969,12 @@ async function collectContrast(
     const candidates = prepared.flatMap(({ candidate, anchor }, index) =>
       !candidate.knownBackdrop || measured[index]?.some((entry) => !entry.wcagAA) ? [anchor] : [],
     );
-    if (!snapshotAnnotations) return { entries, candidates };
+    if (!snapshotAnnotations && !visualQa) return { entries, candidates };
+    // The plain, unannotated frame: visual QA measures this one, never the
+    // annotation overlay drawn for --snapshots.
     const overviewShot = await page.screenshot({ encoding: "base64", type: "png" });
     if (typeof overviewShot !== "string") throw new Error("Overview screenshot was not base64");
+    if (!snapshotAnnotations) return { entries, candidates, plainBase64: overviewShot };
     // Contrast failures are only known once measurement above completes, so
     // they're appended to the layout-derived annotations passed in by the
     // pipeline rather than being requested up front.
