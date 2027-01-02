@@ -74,7 +74,7 @@
       ],
       "previous": "window",
       "next": "rays",
-      "transitionIn": "左移 1440 px",
+      "transitionIn": "峰顶与橙树对齐",
       "transitionOut": "两种颜色沿用到俯视图",
       "acceptance": ["同一段运动，峰顶向左 280 px，树尖向左 840 px，两个箭头均朝左。"]
     },
@@ -92,7 +92,7 @@
       ],
       "previous": "measure",
       "next": "return",
-      "transitionIn": "x=460",
+      "transitionIn": "两种颜色沿用到俯视图",
       "transitionOut": "视线交点匹配窗外两标记",
       "acceptance": ["山、树不动，列车向右。橙色交点向窗左侧偏移的距离为蓝色的三倍。"]
     },
@@ -110,7 +110,7 @@
       ],
       "previous": "rays",
       "next": null,
-      "transitionIn": "x=1460",
+      "transitionIn": "视线交点匹配窗外两标记",
       "transitionOut": "车窗定题",
       "acceptance": ["遮住片名，仍能从窗框、树林和山峰判断相对快慢。"]
     }

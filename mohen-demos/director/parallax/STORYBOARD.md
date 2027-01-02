@@ -23,7 +23,7 @@ mode: autonomous
 - status: outline
 - src: compositions/measure.html
 - duration: 7s
-- transition_in: 左移 1440 px
+- transition_in: 峰顶与橙树对齐
 - shot_id: measure
 - poster: 5s
 
@@ -34,7 +34,7 @@ mode: autonomous
 - status: outline
 - src: compositions/rays.html
 - duration: 9s
-- transition_in: x=460
+- transition_in: 两种颜色沿用到俯视图
 - shot_id: rays
 - poster: 7s
 
@@ -45,7 +45,7 @@ mode: autonomous
 - status: outline
 - src: compositions/return.html
 - duration: 8s
-- transition_in: x=1460
+- transition_in: 视线交点匹配窗外两标记
 - shot_id: return
 - poster: 4s
 
