@@ -83,6 +83,7 @@
 .mh-segment-active input[type="number"] {
   width: 72px;
 }
+.mh-segment-toggle,
 .mh-segment-create button,
 .mh-segment-actions button,
 .mh-segment-actions a {
@@ -130,4 +131,16 @@
 }
 .mh-segment-active progress {
   width: 120px;
+}
+
+.mh-segment-toggle {
+  margin-left: auto;
+  flex: none;
+}
+.mh-segment-chips {
+  flex: 1 1 auto;
+}
+
+.mh-segment-bar [hidden] {
+  display: none !important;
 }
