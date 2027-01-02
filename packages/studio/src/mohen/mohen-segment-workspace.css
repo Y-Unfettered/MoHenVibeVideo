@@ -97,7 +97,9 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.mh-segment-create button:disabled {
+.mh-segment-create button:disabled,
+.mh-segment-actions button:disabled,
+.mh-segment-create input:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
