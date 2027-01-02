@@ -1967,7 +1967,9 @@ async function collectContrast(
     const measured = prepared.map((entry) => contrastEntry(entry, pixels, region));
     const entries = measured.flat();
     const candidates = prepared.flatMap(({ candidate, anchor }, index) =>
-      !candidate.knownBackdrop || measured[index]?.some((entry) => !entry.wcagAA) ? [anchor] : [],
+      visualQa || !candidate.knownBackdrop || measured[index]?.some((entry) => !entry.wcagAA)
+        ? [anchor]
+        : [],
     );
     if (!snapshotAnnotations && !visualQa) return { entries, candidates };
     // The plain, unannotated frame: visual QA measures this one, never the

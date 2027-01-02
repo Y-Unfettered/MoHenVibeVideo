@@ -265,8 +265,7 @@ async function buildSampleGrid(
     transitionSamplesDropped: transitions.dropped,
     // --visual-qa samples the same audited frames even with --no-contrast,
     // so a requested visual-QA gate never runs with zero coverage by design.
-    contrastSamples:
-      options.contrast || options.visualQa ? selectContrastTimes(auditSamples) : [],
+    contrastSamples: options.contrast || options.visualQa ? selectContrastTimes(auditSamples) : [],
   };
 }
 
@@ -740,7 +739,7 @@ async function collectContrastAt(
   if (options.contrast) collected.contrastEntries.push(...capture.entries);
   collected.contrastCandidates.push(...(capture.candidates ?? capture.entries));
   const { pngBase64, plainBase64 } = capture;
-  if (pngBase64 || plainBase64)
+  if (pngBase64 || plainBase64 || options.visualQa)
     collected.screenshots.push({ time, pngBase64: pngBase64 ?? plainBase64 ?? "", plainBase64 });
 }
 
@@ -2030,7 +2029,7 @@ async function writeContrastSnapshots(
   const files: string[] = [];
   for (let index = 0; index < browser.screenshots.length; index += 1) {
     const shot = browser.screenshots[index];
-    if (!shot) continue;
+    if (!shot?.pngBase64) continue;
     try {
       files.push(await dependencies.writeSnapshot(projectDir, index, shot.time, shot.pngBase64));
     } catch (error) {
@@ -2321,7 +2320,11 @@ function buildReport(
     snapshots: {
       enabled: options.snapshots,
       files: snapshotFiles,
-      times: options.snapshots ? browser.screenshots.map((shot) => shot.time) : [],
+      times:
+        options.snapshots &&
+        snapshotFiles.length === browser.screenshots.filter((shot) => !!shot.pngBase64).length
+          ? browser.screenshots.filter((shot) => !!shot.pngBase64).map((shot) => shot.time)
+          : [],
       findingFiles: [],
     },
     ...(visualQa ? { visualQa } : {}),

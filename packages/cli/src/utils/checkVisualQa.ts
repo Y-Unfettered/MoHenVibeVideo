@@ -20,6 +20,7 @@
  */
 import {
   inspectRange,
+  isSafeEvidencePath,
   type VisualQaFrame,
   type VisualQaReport,
   type VisualQaTextBox,
@@ -52,12 +53,30 @@ export function buildCheckVisualQa(input: CheckVisualQaInput): VisualQaReport {
   const decode = input.decode ?? framePixels;
   const frames: VisualQaFrame[] = [];
   const canvasByTime = new Map<number, { width: number; height: number }>();
+  const hasPlainSample = input.screenshots.some(
+    (shot) => shot.plainBase64 && shot.time >= start && shot.time <= end,
+  );
   input.screenshots.forEach((shot, index) => {
-    // Annotated overviews are evidence for humans, not measurement input:
-    // a frame without its plain twin is not inspected (and if that leaves
-    // zero coverage, inspectRange errors instead of passing).
-    if (!shot.plainBase64) return;
-    const evidencePath = input.snapshotFiles?.[index];
+    // Native snapshot paths use Windows separators on Windows. Normalize only
+    // safe relative evidence paths, never turn an absolute path into evidence.
+    const candidate = input.snapshotFiles?.[index]?.replaceAll("\\", "/");
+    const evidencePath =
+      candidate && isSafeEvidencePath(candidate) && !candidate.includes(":")
+        ? candidate
+        : undefined;
+    // An annotated frame is not a measurement. If coverage exists but one
+    // requested plain frame was lost, record the unverified point as invalid.
+    if (!shot.plainBase64) {
+      if (hasPlainSample)
+        frames.push({
+          time: shot.time,
+          width: 0,
+          height: 0,
+          pixels: new Uint8Array(0),
+          ...(evidencePath ? { evidencePath } : {}),
+        });
+      return;
+    }
     try {
       const { width, height, data } = decode(shot.plainBase64);
       canvasByTime.set(shot.time, { width, height });

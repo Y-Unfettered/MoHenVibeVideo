@@ -60,7 +60,8 @@ describe("buildCheckVisualQa", () => {
       duration: 9,
       screenshots: times.map((time) => shot(time, "a")),
       snapshotFiles: times.map(
-        (time, index) => `snapshots/frame-${String(index).padStart(2, "0")}-at-${time.toFixed(1)}s.png`,
+        (time, index) =>
+          `snapshots/frame-${String(index).padStart(2, "0")}-at-${time.toFixed(1)}s.png`,
       ),
       decode: decodeSolid([0, 0, 0, 255]),
     });
@@ -92,6 +93,33 @@ describe("buildCheckVisualQa", () => {
     expect(annotatedOnly.findings[0]?.rule).toBe("range-no-coverage");
   });
 
+  it("normalizes Windows evidence paths and never passes a partially missing plain frame", () => {
+    const report = buildCheckVisualQa({
+      duration: 4,
+      screenshots: [shot(1, "a"), shot(2)],
+      snapshotFiles: [
+        ".hyperframes\\artifacts\\snapshots\\frame-0-at-1s.png",
+        ".hyperframes\\artifacts\\snapshots\\frame-1-at-2s.png",
+      ],
+      decode: decodeVaried,
+    });
+    expect(report.frames).toBe(2);
+    expect(report.findings).toEqual([
+      expect.objectContaining({
+        rule: "frame-invalid",
+        severity: "error",
+        time: 2,
+        evidencePath: ".hyperframes/artifacts/snapshots/frame-1-at-2s.png",
+      }),
+    ]);
+    const absolute = buildCheckVisualQa({
+      duration: 2,
+      screenshots: [shot(1, "a")],
+      snapshotFiles: ["C:\\private\\x.png"],
+      decode: decodeSolid([0, 0, 0, 255]),
+    });
+    expect(absolute.findings[0]?.evidencePath).toBeUndefined();
+  });
   it("keeps warning/info distinct from errors", () => {
     const half = buildCheckVisualQa({
       duration: 4,

@@ -578,7 +578,9 @@ export function createProjectTools(
             rule: safeText(f.rule),
             elementId: safeText(f.elementId),
             evidencePath:
-              typeof f.evidencePath === "string" ? evidenceNames.get(f.evidencePath) : undefined,
+              typeof f.evidencePath === "string"
+                ? evidenceNames.get(f.evidencePath.replaceAll("\\", "/"))
+                : undefined,
             severity: safeText(f.severity),
             message: safeText(f.message),
             fixHint: safeText(f.fixHint),
@@ -693,9 +695,10 @@ export function createProjectTools(
       if (typeof path !== "string") return;
       const file = resolve(base, path);
       if (!file.startsWith(base + sep) || !file.endsWith(".png")) return;
-      if (evidenceNames.has(path)) return;
+      const evidenceKey = path.replaceAll("\\", "/");
+      if (evidenceNames.has(evidenceKey)) return;
       const name = addArtifact(file, ".png");
-      evidenceNames.set(path, name);
+      evidenceNames.set(evidenceKey, name);
       frames.push({
         file: name,
         ...(typeof time === "number" && Number.isFinite(time) ? { time } : {}),
