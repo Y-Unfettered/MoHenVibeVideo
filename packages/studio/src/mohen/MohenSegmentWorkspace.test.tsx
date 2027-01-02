@@ -201,4 +201,105 @@ describe("MohenSegmentWorkspacePanel", () => {
     expect(host?.querySelector('input[aria-label="分段名称"]')).toBeTruthy();
     expect(host?.textContent).toContain("00:12.0 – 00:20.0");
   });
+
+  it("deletes a manual segment for good and rejects blank timecodes", () => {
+    const queue = { jobs: [], startRender: vi.fn(async () => "job-1"), cancelRender: vi.fn() };
+    renderPanel(queue);
+    // Blank start/end must not default to 0 and create a segment.
+    act(() => buttonByText("按时间码新建").click());
+    expect(host?.querySelectorAll(".mh-segment-chip")).toHaveLength(2);
+    expect(host?.textContent).toContain("先在时间线上选择");
+
+    const setInput = (label: string, value: string) => {
+      const input = host?.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+      if (!input) throw new Error(`input not found: ${label}`);
+      act(() => {
+        const setter = Object.getOwnPropertyDescriptor(
+          window.HTMLInputElement.prototype,
+          "value",
+        )?.set;
+        setter?.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    setInput("新分段起始秒", "2");
+    setInput("新分段结束秒", "5");
+    act(() => buttonByText("按时间码新建").click());
+    expect(host?.textContent).toContain("分段 3");
+    act(() => buttonByText("删除分段").click());
+    expect(host?.textContent).not.toContain("分段 3");
+    expect(host?.querySelectorAll(".mh-segment-chip")).toHaveLength(2);
+  });
+
+  it("restores in/out and loopEnabled exactly when segment looping ends", () => {
+    usePlayerStore.setState({ inPoint: 1, outPoint: 9, loopEnabled: false });
+    const queue = { jobs: [], startRender: vi.fn(async () => "job-1"), cancelRender: vi.fn() };
+    renderPanel(queue);
+    act(() => buttonByText("高潮").click());
+    // Sub-composition range inputs are read-only (follow the timeline clip).
+    expect(host?.querySelector<HTMLInputElement>('input[aria-label="分段起始秒"]')?.disabled).toBe(
+      true,
+    );
+    act(() => buttonByText("区间循环播放").click());
+    expect(usePlayerStore.getState()).toMatchObject({
+      inPoint: 12,
+      outPoint: 20,
+      loopEnabled: true,
+    });
+    act(() => buttonByText("取消区间循环").click());
+    expect(usePlayerStore.getState()).toMatchObject({
+      inPoint: 1,
+      outPoint: 9,
+      loopEnabled: false,
+    });
+  });
+
+  it("syncs a job that finished before its id was bound to the segment", async () => {
+    const queue = {
+      jobs: [
+        { id: "job-fast", status: "complete", progress: 100, filename: "f.mp4", createdAt: 1 },
+      ],
+      startRender: vi.fn(async () => "job-fast"),
+      cancelRender: vi.fn(),
+    };
+    renderPanel(queue);
+    act(() => buttonByText("高潮").click());
+    await act(async () => buttonByText("导出区间 MP4").click());
+    expect(host?.textContent).toContain("已完成");
+    expect(host?.textContent).toContain("查看成片");
+  });
+
+  it("does not leak an in-flight export callback into the next project", async () => {
+    let resolveJob: (id: string) => void = () => {};
+    const startRender = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveJob = resolve;
+        }),
+    );
+    const queue = { jobs: [], startRender, cancelRender: vi.fn() };
+    const { showToast } = renderPanel(queue);
+    act(() => buttonByText("高潮").click());
+    act(() => buttonByText("导出区间 MP4").click());
+    // Switch projects before startRender resolves.
+    act(() => {
+      root?.render(
+        <MohenSegmentWorkspacePanel
+          projectId="proj-other"
+          activeCompPath="index.html"
+          showToast={showToast}
+          renderQueue={queue}
+        />,
+      );
+    });
+    await act(async () => resolveJob("job-late"));
+    // The new project shows no bound job; the old project's storage got it.
+    expect(host?.textContent).not.toContain("查看成片");
+    const stored = JSON.parse(
+      localStorage.getItem("mohen.segment-workspace.v1.proj-v22") ?? "{}",
+    ) as { segments?: Array<{ jobId?: string }> };
+    expect(stored.segments?.some((s) => s.jobId === "job-late")).toBe(true);
+    const other = localStorage.getItem("mohen.segment-workspace.v1.proj-other");
+    expect(other ?? "").not.toContain("job-late");
+  });
 });

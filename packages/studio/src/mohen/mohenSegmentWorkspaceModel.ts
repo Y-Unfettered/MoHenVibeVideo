@@ -29,6 +29,13 @@ export interface MohenSegment {
   progress: number;
   jobId?: string;
   error?: string;
+  /**
+   * Immutable window the bound job was rendered for. If the segment window
+   * later moves away from it, the old artifact must not pose as the new
+   * range's output (see mergeSegments / invalidateStaleRender).
+   */
+  renderedStart?: number;
+  renderedEnd?: number;
 }
 
 export interface MohenSegmentWorkspaceState {
@@ -65,14 +72,30 @@ export function validateSegmentRange(
     return { ok: false, error: "尚未选中片段或时间码范围，先在时间线上选择再新建分段。" };
   }
   if (start < 0) return { ok: false, error: "分段起始时间不能小于 0。" };
-  if (end <= start) return { ok: false, error: "分段结束时间必须晚于起始时间。" };
-  if (Number.isFinite(projectDuration) && projectDuration > 0 && end > projectDuration) {
+  // Validate at the precision actually sent (milliseconds): a range like
+  // 0.0001–0.0004 would round to start=end=0 and must be rejected here,
+  // not accepted and then sent as an empty range.
+  const roundedStart = round3(start);
+  const roundedEnd = round3(end);
+  if (roundedEnd <= roundedStart) {
+    return { ok: false, error: "分段结束时间必须晚于起始时间（按毫秒精度）。" };
+  }
+  if (Number.isFinite(projectDuration) && projectDuration > 0 && roundedEnd > projectDuration) {
     return {
       ok: false,
-      error: `分段结束 ${formatSegmentClock(end)} 超出项目时长 ${formatSegmentClock(projectDuration)}。`,
+      error: `分段结束 ${formatSegmentClock(roundedEnd)} 超出项目时长 ${formatSegmentClock(projectDuration)}。`,
     };
   }
-  return { ok: true, start: round3(start), end: round3(end) };
+  return { ok: true, start: roundedStart, end: roundedEnd };
+}
+
+/**
+ * Parse a seconds input field. Blank means "not entered" (NaN, which
+ * validateSegmentRange rejects) — never silently 0.
+ */
+export function parseSegmentSecondsInput(text: string): number {
+  const trimmed = text.trim();
+  return trimmed === "" ? Number.NaN : Number(trimmed);
 }
 
 function clipDisplayName(element: TimelineElement): string {
@@ -157,10 +180,40 @@ export function createSegment(input: {
 }
 
 /**
+ * Drop a bound render job when the segment window no longer matches the
+ * window that job was rendered for, so an old artifact never poses as the
+ * new range's output. Legacy saved segments without renderedStart/End fall
+ * back to their saved window. Returns the segment unchanged when there is
+ * no job or the window still matches.
+ */
+export function invalidateStaleRender(segment: MohenSegment): MohenSegment {
+  if (!segment.jobId) return segment;
+  const renderedStart = segment.renderedStart ?? segment.start;
+  const renderedEnd = segment.renderedEnd ?? segment.end;
+  if (
+    round3(renderedStart) === round3(segment.start) &&
+    round3(renderedEnd) === round3(segment.end)
+  ) {
+    return segment;
+  }
+  return {
+    ...segment,
+    status: "idle",
+    progress: 0,
+    jobId: undefined,
+    renderedStart: undefined,
+    renderedEnd: undefined,
+    error: "分段区间已变更，旧成片已失效，请重新导出。",
+  };
+}
+
+/**
  * Merge the live sub-composition windows with the user's saved segments.
  * Saved state (name edits, export status) wins per id; a sub-composition
- * whose clip moved keeps its saved name/status but follows the clip's new
- * window, so the master timeline stays the single source of timing truth.
+ * whose clip moved keeps its saved name but follows the clip's new window
+ * (the master timeline is the single source of timing truth — the segment
+ * range inputs for sub-compositions are read-only), and any render bound
+ * to the old window is invalidated instead of carried over.
  */
 export function mergeSegments(
   live: readonly MohenSegment[],
@@ -170,7 +223,16 @@ export function mergeSegments(
   const merged = live.map((segment) => {
     const prior = savedById.get(segment.id);
     return prior
-      ? { ...prior, start: segment.start, end: segment.end, compositionSrc: segment.compositionSrc }
+      ? invalidateStaleRender({
+          ...prior,
+          start: segment.start,
+          end: segment.end,
+          compositionSrc: segment.compositionSrc,
+          // Legacy saves have no rendered window; their saved window is
+          // what the bound job rendered.
+          renderedStart: prior.renderedStart ?? prior.start,
+          renderedEnd: prior.renderedEnd ?? prior.end,
+        })
       : segment;
   });
   for (const segment of saved) {
