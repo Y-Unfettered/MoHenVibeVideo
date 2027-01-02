@@ -39,13 +39,25 @@ export interface StartRenderOptions {
    * user currently has open — only the sidebar's per-composition Render button
    * names one, because it renders a card the user is not looking at.
    */
-  composition?: string;
+  /**
+   * `null` renders the root composition (server default) even while a
+   * sub-composition is open — range exports use absolute root-timeline
+   * seconds, so they must not retarget to the open sub-composition file.
+   */
+  composition?: string | null;
   /**
    * Composition-variable overrides ({variableId: value}), forwarded to the
    * render route and injected as window.__hfVariables — the same channel
    * `hyperframes render --variables` uses.
    */
   variables?: Record<string, unknown>;
+  /**
+   * V22 segment range export: absolute seconds on the master timeline.
+   * Sent as `start`/`end` in the render body (Dot's range contract); the
+   * job then flows through this same queue, SSE progress and cancel path
+   * as a full render. Omit for a whole-composition render.
+   */
+  range?: { start: number; end: number };
 }
 
 // "Hide" (formerly "Clear") is a view operation, not a delete: hidden ids are
@@ -205,7 +217,10 @@ export function useRenderQueue(
       // exporting a file the user is not looking at. The header's Export
       // passed no options at all, so every render it started went to
       // index.html no matter which composition was selected (#3549).
-      const composition = opts.composition ?? activeCompPathRef.current ?? undefined;
+      const composition =
+        opts.composition === null
+          ? undefined
+          : (opts.composition ?? activeCompPathRef.current ?? undefined);
 
       trackStudioRenderStart({
         fps,
@@ -238,6 +253,8 @@ export function useRenderQueue(
         variables?: Record<string, unknown>;
         gpu?: boolean;
         gifLoop?: number;
+        start?: number;
+        end?: number;
         telemetryDistinctId?: string;
         telemetryOptOut?: boolean;
       } = {
@@ -264,6 +281,10 @@ export function useRenderQueue(
       if (composition) body.composition = composition;
       if (opts.gpu) body.gpu = true;
       if (format === "gif" && opts.gifLoop !== undefined) body.gifLoop = opts.gifLoop;
+      if (opts.range) {
+        body.start = opts.range.start;
+        body.end = opts.range.end;
+      }
       if (opts.variables && Object.keys(opts.variables).length > 0) {
         body.variables = opts.variables;
       }
@@ -496,7 +517,9 @@ export function useRenderQueue(
       deleteRender,
       cancelRender,
       clearCompleted,
-      startRender: startRender as (options: unknown) => Promise<void>,
+      // Resolves to the server jobId (undefined when refused/failed to
+      // start) so range-export callers can bind their segment to the job.
+      startRender: startRender as (options: unknown) => Promise<string | undefined>,
       // Every Export control reads these, so no caller has to decide for
       // itself whether this machine can encode.
       ffmpeg,

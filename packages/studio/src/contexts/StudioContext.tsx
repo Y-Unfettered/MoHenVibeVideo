@@ -35,7 +35,7 @@ export interface StudioShellValue {
     deleteRender: (jobId: string) => void;
     cancelRender: (jobId: string) => void;
     clearCompleted: () => void;
-    startRender: (options: unknown) => Promise<void>;
+    startRender: (options: unknown) => Promise<string | undefined>;
     /** Encoder availability. `null` means "no answer", not "missing". */
     ffmpeg: FfmpegStatus | null;
     /** True only when the server positively reported no usable FFmpeg. */
