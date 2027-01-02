@@ -17,6 +17,7 @@ import { createProjectTools, readHyperFramesSkill } from "./mohenProjectTools.js
 import {
   createNativeProjectRunner,
   nativeCommandArgs,
+  nativeVisualQaResult,
   type NativeProjectRunner,
 } from "./mohenNativeProjectCommands.js";
 import { createMohenCodexAgent } from "./mohenCodexAgent.js";
@@ -109,6 +110,48 @@ describe("Native SenseNova project workflow", () => {
       t.close();
     }
   });
+  it("commits only the immutable host-verified checkpoint and its artifacts, not later edits", async () => {
+    const f = fixture(),
+      t = tools(f, runner);
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      await t.call("run_hyperframes", { command: "lint", times: "" });
+      await t.call("run_hyperframes", { command: "check", times: "" });
+      await t.call("run_hyperframes", { command: "render", times: "" });
+      expect(t.rememberVerifiedRevision()).toBe(true);
+      t.call("edit_source", {
+        path: "index.html",
+        before: "AI video cost",
+        after: "BAD LATER DRAFT",
+      });
+      t.call("write_source", { path: "docs/later.md", content: "not part of verified stage" });
+      const files = t.commitVerifiedRevision();
+      expect(files).toHaveLength(1);
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).toContain("AI video cost");
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).not.toContain("BAD LATER DRAFT");
+      expect(existsSync(join(f.dir, "docs/later.md"))).toBe(false);
+      expect(readdirSync(f.outputDir)).toEqual(files);
+    } finally {
+      t.close();
+    }
+  });
+  it("cannot overwrite divergent user changes when saving a recovery checkpoint", async () => {
+    const f = fixture(),
+      t = tools(f, runner);
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      await t.call("run_hyperframes", { command: "lint", times: "" });
+      await t.call("run_hyperframes", { command: "check", times: "" });
+      expect(t.rememberVerifiedRevision()).toBe(true);
+      writeFileSync(join(f.dir, "index.html"), html.replace("旧标题", "用户刚改的标题"));
+      expect(() => t.commitVerifiedRevision()).toThrow();
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).toContain("用户刚改的标题");
+    } finally {
+      t.close();
+    }
+  });
   it("can read a long project source by explicit ranges without widening the file boundary", () => {
     const f = fixture(),
       t = tools(f);
@@ -192,6 +235,196 @@ describe("Native SenseNova project workflow", () => {
       await expect(
         t.call("run_hyperframes", { command: "check", times: "1; echo foo" }),
       ).rejects.toThrow();
+    } finally {
+      t.close();
+    }
+  });
+  it("passes only an explicit ascending two-time range to native rendering", async () => {
+    const f = fixture();
+    const t = tools(f, async (req) => {
+      expect(req.times).toEqual([1, 2.5]);
+      expect(nativeCommandArgs(req)).toContain("--start");
+      expect(nativeCommandArgs(req)).toContain("--end");
+      return runner(req);
+    });
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      for (const times of ["1", "2,1", "1,1", "1,2,3", "1;echo,2"]) {
+        await expect(t.call("run_hyperframes", { command: "render", times })).rejects.toThrow();
+      }
+      const res = await t.call("run_hyperframes", { command: "render", times: "1,2.5" });
+      expect(res).toMatchObject({ exitCode: 0, renderRange: { start: 1, end: 2.5 } });
+      expect(t.commit()).toHaveLength(1);
+    } finally {
+      t.close();
+    }
+  });
+  it("checks only the selected absolute-time interval without pretending it is full-project runtime validation", async () => {
+    const f = fixture();
+    const t = tools(f, async (req) => {
+      expect(req.command).toBe("check_range");
+      expect(nativeCommandArgs(req)).toEqual([
+        "check",
+        req.dir,
+        "--json",
+        "--snapshots",
+        "--visual-qa",
+        "--no-browser-gpu",
+        "--range",
+        "1,2.5",
+      ]);
+      return { code: 0, report: { scope: { range: [1, 2.5] }, findings: [] } };
+    });
+    try {
+      for (const times of ["", "1", "2,1", "1,1", "1,2,3", "1;echo,2"]) {
+        await expect(
+          t.call("run_hyperframes", { command: "check_range", times }),
+        ).rejects.toThrow();
+      }
+      const result = await t.call("run_hyperframes", { command: "check_range", times: "1,2.5" });
+      expect(result).toMatchObject({
+        command: "check_range",
+        exitCode: 0,
+        checkRange: { start: 1, end: 2.5 },
+        fullProjectRuntimeCheck: false,
+      });
+    } finally {
+      t.close();
+    }
+  });
+  it("allows static SVG artwork and fragment gradients but rejects decoded external and active SVG content", () => {
+    const f = fixture(),
+      t = tools(f);
+    try {
+      const good =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g"><stop offset="1" stop-color="#fff"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/></svg>';
+      t.call("write_source", { path: "assets/card.svg", content: good });
+      for (const bad of [
+        "<svg><script>alert(1)</script></svg>",
+        '<svg><rect onload="alert(1)"/></svg>',
+        '<svg><image href="//example.invalid/a.png"/></svg>',
+        '<svg><rect style="fill:u&#114;l(&#47;&#47;example.invalid/a.svg)"/></svg>',
+        '<svg xml:base="&#47;outside"><use href="#g"/></svg>',
+        "<svg><foreignObject><div>html</div></foreignObject></svg>",
+        '<svg><animate attributeName="opacity"/></svg>',
+      ])
+        expect(() =>
+          t.call("write_source", { path: "assets/rejected.svg", content: bad }),
+        ).toThrow();
+      t.commit();
+      expect(readFileSync(join(f.dir, "assets/card.svg"), "utf8")).toBe(good);
+      expect(existsSync(join(f.dir, "assets/rejected.svg"))).toBe(false);
+    } finally {
+      t.close();
+    }
+  });
+  it("cannot accept missing, zero-coverage, malformed or wrong-scope visual QA, even on exit 0", () => {
+    const request = { command: "check_range" as const, times: [1, 2.5] };
+    const visual = { start: 1, end: 2.5, frames: 3, findings: [] };
+    for (const report of [
+      {},
+      { visualQa: { ...visual, frames: 0 } },
+      { visualQa: { ...visual, start: 0 } },
+      { visualQa: { ...visual, findings: [null] } },
+    ]) {
+      expect(nativeVisualQaResult(request, { code: 0, report })).toMatchObject({
+        code: 1,
+        report: { ok: false, error: { code: "visual_qa_incomplete" } },
+      });
+    }
+    expect(
+      nativeVisualQaResult(request, {
+        code: 0,
+        report: {
+          visualQa: {
+            ...visual,
+            findings: [{ rule: "solid-frame", severity: "error", message: "black", time: 2 }],
+          },
+        },
+      }),
+    ).toMatchObject({ code: 1 });
+    expect(
+      nativeVisualQaResult(request, {
+        code: 0,
+        report: {
+          visualQa: {
+            ...visual,
+            findings: [{ rule: "text-contrast", severity: "warning", message: "review", time: 2 }],
+          },
+        },
+      }),
+    ).toMatchObject({ code: 0 });
+    const original = { code: 1, report: { error: "native error" } };
+    expect(nativeVisualQaResult(request, original)).toEqual(original);
+    expect(
+      nativeVisualQaResult({ command: "snapshot", times: [] }, { code: 0, report: {} }),
+    ).toMatchObject({ code: 0 });
+  });
+  it("returns structured visual QA findings with safe published PNG evidence, never arbitrary paths", async () => {
+    const f = fixture();
+    const p = ".hyperframes/artifacts/snapshots/frame-0-at-1s.png";
+    const t = tools(f, async (req) => {
+      mkdirSync(join(req.dir, ".hyperframes/artifacts/snapshots"), { recursive: true });
+      writeFileSync(join(req.dir, p), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+      return {
+        code: 1,
+        report: {
+          visualQa: {
+            start: 1,
+            end: 2,
+            frames: 2,
+            findings: [
+              {
+                rule: "solid-frame",
+                severity: "error",
+                message: "bad frame",
+                time: 1,
+                elementId: "title",
+                evidencePath: p,
+              },
+              {
+                rule: "text-overlap",
+                severity: "warning",
+                message: "overlap",
+                time: 1.5,
+                evidencePath: "../outside.png",
+              },
+            ],
+          },
+        },
+      };
+    });
+    try {
+      const result = (await t.call("run_hyperframes", {
+        command: "check_range",
+        times: "1,2",
+      })) as {
+        exitCode: number;
+        images: string[];
+        report: { visualQa: { findings: { evidencePath?: string }[] } };
+      };
+      expect(result.exitCode).toBe(1);
+      expect(result.images).toHaveLength(1);
+      expect(result.report.visualQa).toMatchObject({
+        start: 1,
+        end: 2,
+        frames: 2,
+        errors: 1,
+        warnings: 1,
+        findings: [
+          {
+            rule: "solid-frame",
+            elementId: "title",
+            severity: "error",
+            time: 1,
+            evidencePath: result.images[0],
+          },
+          { rule: "text-overlap", severity: "warning", time: 1.5 },
+        ],
+      });
+      expect(result.report.visualQa.findings[1]?.evidencePath).toBeUndefined();
+      expect(JSON.stringify(result)).not.toContain("../outside.png");
     } finally {
       t.close();
     }

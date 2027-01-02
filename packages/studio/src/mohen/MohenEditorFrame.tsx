@@ -23,6 +23,7 @@ import {
   type HomeChatIntent,
   type MohenProject,
 } from "./mohenHomeChatNavigation";
+import { MohenProductionChecklist } from "./MohenProductionChecklist";
 import { MOHEN_EVENT, readMohenWorkspace } from "./mohenReferences";
 import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
 
@@ -196,6 +197,9 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
 const steps = ["稿件与配音", "导演与分镜", "全篇简样", "分段精修", "成片验收"] as const;
 export function MohenStageBar({ actions }: { actions?: ReactNode }) {
   const { projectId } = useStudioShellContext();
+  return <ProjectStageBar key={projectId} projectId={projectId} actions={actions} />;
+}
+function ProjectStageBar({ projectId, actions }: { projectId: string; actions?: ReactNode }) {
   const key = "mohen.stage.v1." + projectId;
   const [stage, setStage] = useState(() => {
     try {
@@ -220,7 +224,7 @@ export function MohenStageBar({ actions }: { actions?: ReactNode }) {
   return (
     <div className="mh-stage-toolbar">
       <nav className="mh-stage-bar" aria-label="制作阶段">
-        <span className="mh-stage-label">制作流程</span>
+        <MohenProductionChecklist key={projectId} projectId={projectId} />
         {steps.map((label, i) => (
           <div key={label} className="mh-step-wrap">
             {i > 0 && <CaretRight size={11} className="mh-step-sep" />}

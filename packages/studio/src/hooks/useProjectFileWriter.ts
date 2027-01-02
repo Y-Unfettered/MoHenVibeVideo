@@ -51,6 +51,12 @@ export function useMohenWorkspaceFileWriter(options: UseProjectFileWriterOptions
   return { readWorkspace, writeWorkspace, fileVersions };
 }
 
+/** Manual metadata uses the same native compare-and-swap writes as chat, but
+ * never advances the composition revision. */
+export function useMohenMetadataFileWriter(options: UseProjectFileWriterOptions) {
+  return useProjectFileWriterScoped(options, false);
+}
+
 function useProjectFileWriterScoped(
   { projectId }: UseProjectFileWriterOptions,
   affectsComposition: boolean,

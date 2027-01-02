@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
-import { chooseMohenWorkspace } from "./mohenWorkspacePersistence";
+import { chooseMohenWorkspace, isStaleWorkspaceView } from "./mohenWorkspacePersistence";
 import {
   markMohenWorkspaceSynced,
   readMohenWorkspace,
@@ -42,5 +42,43 @@ describe("Project workspace persistence", () => {
     setMohenChatDraft("a", "main", "版本二");
     markMohenWorkspaceSynced("a", raw, "v1");
     expect(readMohenWorkspaceMeta("a")).toEqual({ dirty: true, baseVersion: "v1" });
+  });
+});
+
+describe("cross-window stale chat state", () => {
+  const message = { id: "a", text: "real reply", references: [] };
+  const local = {
+    active: "main",
+    chats: [{ id: "main", name: "one", pending: [], messages: [message] }],
+  };
+  const remote = {
+    active: "next",
+    chats: [
+      {
+        ...local.chats[0]!,
+        messages: [
+          { ...message, provider: "workbuddy" as const },
+          { id: "b", text: "next", references: [] },
+        ],
+      },
+      { id: "next", name: "two", pending: [], messages: [] },
+    ],
+  };
+  it("detects a stale desktop snapshot, not a destructive conflict", () => {
+    expect(isStaleWorkspaceView(local, remote)).toBe(true);
+  });
+  it("does not drop an unsent draft or divergent message", () => {
+    expect(
+      isStaleWorkspaceView({ ...local, chats: [{ ...local.chats[0]!, draft: "unsent" }] }, remote),
+    ).toBe(false);
+    expect(
+      isStaleWorkspaceView(
+        {
+          ...local,
+          chats: [{ ...local.chats[0]!, messages: [{ ...message, text: "different" }] }],
+        },
+        remote,
+      ),
+    ).toBe(false);
   });
 });

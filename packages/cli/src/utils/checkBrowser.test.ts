@@ -1456,18 +1456,28 @@ describe("servedProjectFile", () => {
     };
     for (const path of [".env", ".git/take.mp4", "takes/.hyperframes/take.mp4", "takes/id_rsa"])
       write(path);
-    symlinkSync(join(projectDir, ".env"), join(projectDir, "takes", "env.mp4"));
+
     mkdirSync(join(root, ".ssh"));
     writeFileSync(join(root, ".ssh", "id_rsa"), "");
-    symlinkSync(join(root, ".ssh", "id_rsa"), join(projectDir, "takes", "key.mp4"));
+    const linkedPaths =
+      process.platform === "win32"
+        ? ["takes/private-dir/take.mp4", "takes/outside-dir/id_rsa"]
+        : ["takes/env.mp4", "takes/key.mp4"];
+    if (process.platform === "win32") {
+      // Directory junctions exercise real reparse points without Developer Mode.
+      symlinkSync(join(projectDir, ".git"), join(projectDir, "takes", "private-dir"), "junction");
+      symlinkSync(join(root, ".ssh"), join(projectDir, "takes", "outside-dir"), "junction");
+    } else {
+      symlinkSync(join(projectDir, ".env"), join(projectDir, "takes", "env.mp4"));
+      symlinkSync(join(root, ".ssh", "id_rsa"), join(projectDir, "takes", "key.mp4"));
+    }
     mkdirSync(join(projectDir, "takes", "folder.mp4"));
     for (const path of [
       ".env",
       ".git/take.mp4",
       "takes/.hyperframes/take.mp4",
       "takes/id_rsa",
-      "takes/env.mp4",
-      "takes/key.mp4",
+      ...linkedPaths,
       "takes/folder.mp4",
     ]) {
       expect(servedProjectFile(`${page}${path}`, page, projectDir), path).toBeNull();

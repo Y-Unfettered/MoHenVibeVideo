@@ -3,7 +3,7 @@ import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { measuredInMotion, readContrastMotion } from "./contrastMotion.js";
-import { collectSeekClock, createPageDriver } from "./checkBrowser.js";
+import { collectDecodedImageFailures, collectSeekClock, createPageDriver } from "./checkBrowser.js";
 
 const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
 
@@ -87,6 +87,29 @@ describe.runIf(executablePath)("collectSeekClock in Chromium", () => {
     }, time);
     return collectSeekClock(page);
   }
+
+  it("detects invalid XML SVG decoded as a broken image even without HTTP failure", async () => {
+    page = await browser.newPage();
+    const good = encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="red"/></svg>',
+    );
+    const bad = encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><text data-layout-ignore>bad</text></svg>',
+    );
+    await page.setContent(
+      `<img id="good" src="data:image/svg+xml,${good}"><img id="bad-svg" src="data:image/svg+xml,${bad}"><img id="empty">`,
+      { waitUntil: "load" },
+    );
+    const findings = await collectDecodedImageFailures(page);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      code: "image_decode_failed",
+      severity: "error",
+      message: expect.stringContaining("#bad-svg"),
+    });
+    expect(findings[0]!.message).not.toContain("data:image");
+    await page.close();
+  });
 
   it("marks finished clocks done, an infinite one never, and keeps ids across samples", async () => {
     page = await browser.newPage();

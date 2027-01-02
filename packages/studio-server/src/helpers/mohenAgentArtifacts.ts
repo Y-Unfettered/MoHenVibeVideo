@@ -26,6 +26,7 @@ type ArtifactRun = {
   finishedAt?: string;
   output: string;
   artifactNames?: string[];
+  partialSaved?: true;
 };
 
 const suffix = /_agent_[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\.(png|mp4)$/i;
@@ -104,7 +105,18 @@ export function listVerifiedAgentArtifacts(
   const result: MohenAgentArtifact[] = [],
     seen = new Set<string>();
   for (const run of [...runs].reverse()) {
-    if (run.state !== "completed") continue;
+    // Partial recovery exposes only an explicit host-generated manifest,
+    // never a legacy text footer or an ordinary failed/aborted run.
+    if (
+      run.state !== "completed" &&
+      !(
+        run.state === "failed" &&
+        run.provider === "workbuddy" &&
+        run.partialSaved === true &&
+        Array.isArray(run.artifactNames)
+      )
+    )
+      continue;
     const legacy = run.artifactNames === undefined;
     const names = run.artifactNames ?? (uniqueLegacyPrefix ? legacyNames(run) : []);
     for (const name of names.slice(0, 100)) {

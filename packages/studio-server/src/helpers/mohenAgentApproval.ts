@@ -91,6 +91,8 @@ const internalDirs = new Set([
   ".codex",
   ".env",
   "mohen-workspace.json",
+  "mohen-production.json",
+  "mohen-segments.json",
   "node_modules",
 ]);
 

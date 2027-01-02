@@ -1,0 +1,35 @@
+{
+  "start": 1,
+  "end": 5,
+  "frames": 9,
+  "findings": [
+    {
+      "time": 2,
+      "evidencePath": "frame-02-at-2s.png",
+      "rule": "solid-frame",
+      "severity": "error",
+      "message": "Solid-color frame at 2s (100% single color, 100% opaque, no content variance)"
+    },
+    {
+      "time": 2.5,
+      "evidencePath": "frame-03-at-2.5s.png",
+      "rule": "solid-frame",
+      "severity": "error",
+      "message": "Solid-color frame at 2.5s (100% single color, 100% opaque, no content variance)"
+    },
+    {
+      "time": 3,
+      "evidencePath": "frame-04-at-3s.png",
+      "rule": "solid-frame",
+      "severity": "error",
+      "message": "Solid-color frame at 3s (100% single color, 100% opaque, no content variance)"
+    },
+    {
+      "time": 3.5,
+      "evidencePath": "frame-05-at-3.5s.png",
+      "rule": "solid-frame",
+      "severity": "error",
+      "message": "Solid-color frame at 3.5s (100% single color, 100% opaque, no content variance)"
+    }
+  ]
+}

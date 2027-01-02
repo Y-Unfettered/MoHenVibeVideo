@@ -84,6 +84,20 @@ function protocolError(error: RpcError): string {
   );
 }
 
+/** The bounded ACP pipe is no longer usable. Only this classified failure
+ * permits a structured-text task to restart the transport, not a generic
+ * provider/auth/permission failure. No oversized payload is executed. */
+export class AcpOutputLimitFailure extends WorkBuddyFailure {
+  constructor(public readonly limit: "line" | "process" | "message") {
+    super(
+      "protocol",
+      "WorkBuddy ACP " +
+        (limit === "line" ? "单条消息" : limit === "process" ? "进程累计输出" : "本轮文本输出") +
+        "超过安全上限。",
+    );
+  }
+}
+
 export class AcpClient {
   private nextId = 1;
   private pending = new Map<
@@ -211,7 +225,7 @@ export class AcpClient {
     if (this.closed) return;
     this.totalBytes += Buffer.byteLength(line, "utf8");
     if (line.length > 2_000_000 || this.totalBytes > 64_000_000) {
-      this.fail(new WorkBuddyFailure("protocol", "WorkBuddy ACP 输出超过安全上限，已停止。"));
+      this.fail(new AcpOutputLimitFailure(line.length > 2_000_000 ? "line" : "process"));
       this.kill();
       return;
     }
@@ -534,6 +548,12 @@ export class AcpClient {
       this.pending.set(id, { resolve, reject, timer });
       this.send({ jsonrpc: "2.0", id, method, params });
     });
+  }
+
+  /** Renew proactively between complete prompts, before the process-wide
+   * safety cap. The cap itself stays unchanged. */
+  get shouldRotateOutput(): boolean {
+    return this.totalBytes >= 48_000_000;
   }
 
   notify(method: string, params: unknown) {

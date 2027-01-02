@@ -1126,19 +1126,20 @@ describe("external file change coordinator", () => {
       expect(options.refreshFileTree).not.toHaveBeenCalled();
     });
 
-    it("keeps unacknowledged root metadata watcher events out of native saves", async () => {
-      const { options } = await mountCoordinator({ refreshFileTree: vi.fn() });
-      await act(async () =>
-        handler?.(
-          sseDelivery({ path: "mohen-workspace.json", projectId: "project-a", version: "v3" }),
-        ),
-      );
-      expect(options.onAcceptedPersistedFileChange).not.toHaveBeenCalled();
-      expect(options.drainPendingChanges).not.toHaveBeenCalled();
-      expect(options.reloadPreview).not.toHaveBeenCalled();
-      expect(options.reloadSdkSession).not.toHaveBeenCalled();
-      expect(options.refreshFileTree).not.toHaveBeenCalled();
-    });
+    it.each(["mohen-workspace.json", "mohen-production.json", "mohen-segments.json"])(
+      "keeps %s watcher events out of native saves",
+      async (metadataPath) => {
+        const { options } = await mountCoordinator({ refreshFileTree: vi.fn() });
+        await act(async () =>
+          handler?.(sseDelivery({ path: metadataPath, projectId: "project-a", version: "v3" })),
+        );
+        expect(options.onAcceptedPersistedFileChange).not.toHaveBeenCalled();
+        expect(options.drainPendingChanges).not.toHaveBeenCalled();
+        expect(options.reloadPreview).not.toHaveBeenCalled();
+        expect(options.reloadSdkSession).not.toHaveBeenCalled();
+        expect(options.refreshFileTree).not.toHaveBeenCalled();
+      },
+    );
 
     it("does not hide a normal nested JSON asset with the same filename", async () => {
       const { options } = await mountCoordinator({ refreshFileTree: vi.fn() });

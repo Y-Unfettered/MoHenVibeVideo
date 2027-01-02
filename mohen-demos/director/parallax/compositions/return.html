@@ -1,0 +1,98 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #fff1cf;
+    }
+    #root .layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="return"
+    data-width="1920"
+    data-height="1080"
+    data-start="0"
+    data-duration="8"
+  >
+    <img
+      id="return-peak"
+      class="layer"
+      src="assets/peak.svg"
+      style="left: -540px"
+      width="3520"
+      height="1080"
+      alt="远处的雪峰和湖面"
+      data-layout-allow-overflow
+    />
+    <img
+      id="return-grove"
+      class="layer"
+      src="assets/grove.svg"
+      style="left: -1600px"
+      width="6520"
+      height="1080"
+      alt="近处的橙色松树"
+      data-layout-allow-overflow
+    />
+    <img
+      id="return-frame"
+      class="layer"
+      width="1920"
+      height="1080"
+      src="assets/frame.svg"
+      alt="车厢窗框"
+      data-layout-allow-overflow
+    />
+    <svg class="layer" width="1920" height="1080">
+      <g id="return-pins">
+        <g id="return-far">
+          <circle cx="1020" cy="260" r="22" fill="#14587a" stroke="#fff9e9" stroke-width="7" />
+          <circle cx="1020" cy="260" r="6" fill="#fff9e9" />
+        </g>
+        <g id="return-near">
+          <circle cx="460" cy="620" r="22" fill="#bc3b15" stroke="#fff9e9" stroke-width="7" />
+          <circle cx="460" cy="620" r="6" fill="#fff9e9" />
+        </g>
+      </g>
+    </svg>
+    <div
+      id="return-title"
+      data-var-text="title"
+      style="
+        position: absolute;
+        left: 773px;
+        top: 168px;
+        font: 900 88px/1.2 sans-serif;
+        color: #123744;
+        letter-spacing: 6px;
+      "
+    >
+      运动视差
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#return-pins", { opacity: 1 }, { opacity: 0, duration: 0.5 }, 0.4);
+    tl.fromTo(
+      "#return-frame",
+      { scale: 1.6 },
+      { scale: 1, duration: 1.8, ease: "power2.inOut" },
+      0.8,
+    );
+    tl.fromTo("#return-peak", { x: -280 }, { x: -840, duration: 7, ease: "none" }, 1);
+    tl.fromTo("#return-grove", { x: -840 }, { x: -2520, duration: 7, ease: "none" }, 1);
+    tl.fromTo(
+      "#return-title",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.65, ease: "power3.out" },
+      4.68,
+    );
+    window.__timelines["return"] = tl;
+  </script>
+</template>

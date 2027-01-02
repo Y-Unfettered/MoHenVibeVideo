@@ -523,6 +523,10 @@ export async function runBrowserCheck(
       drafts.push({ code: "gsap_tween_tail", severity: "warning", message, time: tail.later.end });
     }
     drafts.push(...(await collectNestedVisibilityDrafts(page)));
+    // HTTP 200 does not prove that Chromium decoded the image (malformed SVG,
+    // corrupt PNG, etc.). Inspect settled image elements independently of
+    // network events; lazy pending images are not false failures.
+    drafts.push(...(await collectDecodedImageFailures(page)));
     const blur = await collectMotionBlurDrafts(page);
     drafts.push(...blur);
     const sampleLog = sampleWindow(drafts);
@@ -1083,6 +1087,37 @@ export async function networkChangesStillFailing(
   return new Set(urls.filter((_, i) => failing[i] ?? true));
 }
 
+export async function collectDecodedImageFailures(page: Page): Promise<RuntimeDraft[]> {
+  const broken = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("img"))
+      .filter((img) => img.complete && img.naturalWidth === 0 && Boolean(img.currentSrc))
+      .map((img) => ({ id: img.id, src: img.currentSrc })),
+  );
+  const seen = new Set<string>();
+  const findings: RuntimeDraft[] = [];
+  for (const { id, src } of broken) {
+    // Do not expose data URL bytes, query strings, credentials or local paths.
+    const target = src.startsWith("data:")
+      ? "embedded image"
+      : src.startsWith("blob:")
+        ? "blob image"
+        : urlPath(src).slice(0, 200);
+    const label = id ? `#${id.slice(0, 80)}` : target;
+    const key = `${label} ${target}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    findings.push({
+      code: "image_decode_failed",
+      severity: "error",
+      message: `Browser could not decode image ${label} (${target})`,
+      time: 0,
+      fixHint:
+        "Verify that the image file is valid, complete, and the declared format matches its contents.",
+    });
+  }
+  return findings;
+}
+
 async function abortedImagesStillBroken(page: Page, drafts: RuntimeDraft[]): Promise<Set<string>> {
   const urls = drafts.filter((draft) => draft.abortedImage).map((draft) => draft.url ?? "");
   if (urls.length === 0) return new Set();
@@ -1227,8 +1262,8 @@ export function createPageDriver(
     collectMotionFrame: (time, selectors, scopes) =>
       collectMotionFrame(page, time, selectors, scopes),
     anchorMotionIssues: (issues) => anchorLayoutIssues(page, issues),
-    collectContrast: (time, annotations, skipInMotion) =>
-      collectContrast(page, time, annotations, skipInMotion),
+    collectContrast: (time, annotations, skipInMotion, visualQa) =>
+      collectContrast(page, time, annotations, skipInMotion, visualQa),
     collectCraftFrame: (time) => collectCraftFrame(page, time),
     collectCraftFilm: () => collectCraftFilm(page),
     stageIsEmpty: async (capture) => {
@@ -1916,13 +1951,15 @@ async function collectContrast(
   time: number,
   snapshotAnnotations?: CheckAnnotationBox[],
   skipInMotion = false,
+  visualQa = false,
 ): Promise<ContrastCapture> {
   let prepared: PreparedContrast[] = [];
   try {
     const raw = await prepareContrast(page, time);
     const motion = skipInMotion ? await page.evaluate(readContrastMotion).catch(() => []) : [];
     prepared = parsePreparedContrast(raw, motion, time);
-    if (prepared.length === 0 && !snapshotAnnotations) return { entries: [], candidates: [] };
+    if (prepared.length === 0 && !snapshotAnnotations && !visualQa)
+      return { entries: [], candidates: [] };
     // Measured with the glyphs hidden, so the annotated overview below is always a second shot.
     const { shot, region } = await measurementShot(page, prepared);
     await restoreContrastPaint(page);
@@ -1930,11 +1967,16 @@ async function collectContrast(
     const measured = prepared.map((entry) => contrastEntry(entry, pixels, region));
     const entries = measured.flat();
     const candidates = prepared.flatMap(({ candidate, anchor }, index) =>
-      !candidate.knownBackdrop || measured[index]?.some((entry) => !entry.wcagAA) ? [anchor] : [],
+      visualQa || !candidate.knownBackdrop || measured[index]?.some((entry) => !entry.wcagAA)
+        ? [anchor]
+        : [],
     );
-    if (!snapshotAnnotations) return { entries, candidates };
+    if (!snapshotAnnotations && !visualQa) return { entries, candidates };
+    // The plain, unannotated frame: visual QA measures this one, never the
+    // annotation overlay drawn for --snapshots.
     const overviewShot = await page.screenshot({ encoding: "base64", type: "png" });
     if (typeof overviewShot !== "string") throw new Error("Overview screenshot was not base64");
+    if (!snapshotAnnotations) return { entries, candidates, plainBase64: overviewShot };
     // Contrast failures are only known once measurement above completes, so
     // they're appended to the layout-derived annotations passed in by the
     // pipeline rather than being requested up front.

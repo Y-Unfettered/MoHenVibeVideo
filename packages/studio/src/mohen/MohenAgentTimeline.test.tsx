@@ -137,6 +137,34 @@ describe("MoHen Agent activity timeline", () => {
     expect(host.querySelector(".mh-agent-trace-meta")?.textContent).toContain("3 毫秒");
     expect(host.querySelector(".mh-agent-trace-root")?.textContent).not.toContain(sense.output);
   });
+  it("shows a verified partial save as unfinished and preserves the recovery trace", () => {
+    const partial: AgentRun = {
+      ...run,
+      provider: "workbuddy",
+      state: "failed",
+      partialSaved: true,
+      activity: "阶段性版本已保存 · 任务未完成",
+      error: "恢复会话后仍无进展；已保存通过原生检查的阶段性版本，任务尚未完成。",
+      output: "",
+      trace: [
+        {
+          id: "recovery-1",
+          kind: "tool",
+          state: "finished",
+          label: "WorkBuddy · 恢复模型会话（保留工程草稿）",
+          startedAt: 1,
+          endedAt: 2,
+        },
+      ],
+    };
+    act(() => root.render(<MohenAgentTimeline run={partial} />));
+    expect(host.querySelector("[role=status]")?.textContent).toContain("任务未完成");
+    expect(host.querySelector("[role=alert]")?.textContent).toContain(
+      "已保存通过原生检查的阶段性版本",
+    );
+    expect(host.querySelector(".mh-agent-trace-root")?.textContent).toContain("恢复模型会话");
+    expect(host.querySelector(".mh-agent-final-reply")).toBeNull();
+  });
   it("preserves legacy reply without invented execution history", () => {
     act(() => root.render(<MohenAgentTimeline run={{ ...run, trace: undefined }} />));
     expect(host.querySelector(".mh-agent-trace-root")).toBeNull();

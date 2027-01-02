@@ -1773,3 +1773,45 @@ describe("missing_timeline_registry with a script outside the project", () => {
     expect(await registryErrors(project)).toHaveLength(1);
   });
 });
+
+describe("mounted_host_descendant_id_collision", () => {
+  function nested(hostId: string, childRootId: string, descendantId: string) {
+    return makeProject(
+      validHtml().replace(
+        "</div>",
+        '<div id="' +
+          hostId +
+          '" data-composition-id="scene" data-composition-src="compositions/scene.html" data-start="0" data-duration="5" data-track-index="0" data-width="1920" data-height="1080"></div></div>',
+      ),
+      {
+        "scene.html":
+          '<template><div id="' +
+          childRootId +
+          '" data-composition-id="scene" data-start="0" data-duration="5" data-width="1920" data-height="1080">' +
+          '<div id="' +
+          descendantId +
+          '">Editable artwork</div></div>' +
+          "<script>window.__timelines=window.__timelines||{};window.__timelines.scene=gsap.timeline({paused:true});</script></template>",
+      },
+    );
+  }
+
+  it("reports the hosted descendant collision that can hide a whole composition", async () => {
+    const result = await lintProject(nested("scene-main", "scene-root", "scene-main"));
+    const hit = result.results
+      .flatMap((entry) => entry.result.findings)
+      .find((finding) => finding.code === "mounted_host_descendant_id_collision");
+    expect(hit?.severity).toBe("warning");
+    expect(hit?.elementId).toBe("scene-main");
+    expect(hit?.file).toContain("scene.html");
+  });
+
+  it("does not flag an authored root id or distinct descendant id", async () => {
+    const result = await lintProject(nested("scene-main", "scene-main", "actual-artwork"));
+    expect(
+      result.results
+        .flatMap((entry) => entry.result.findings)
+        .some((finding) => finding.code === "mounted_host_descendant_id_collision"),
+    ).toBe(false);
+  });
+});

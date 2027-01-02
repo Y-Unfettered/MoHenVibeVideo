@@ -2,6 +2,7 @@ import {
   closeSync,
   copyFileSync,
   constants,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -23,7 +24,7 @@ import { randomUUID } from "node:crypto";
 import type { NativeProjectRunner, NativeCommand } from "./mohenNativeProjectCommands.js";
 import { isWritableInProject, isPrivateProjectPath } from "./safePath.js";
 import { createFileAtomically, replaceFileAtomically } from "@hyperframes/core/atomic-file";
-import { parse, type DefaultTreeAdapterMap } from "parse5";
+import { parse, parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
 export class ProjectToolError extends Error {}
 function tool(name: string, description: string, fields: string[] = []) {
@@ -41,9 +42,11 @@ function tool(name: string, description: string, fields: string[] = []) {
 }
 export const projectTools = [
   tool("list_project", "列出本工程可读源码、字幕和素材名称。"),
-  tool("read_project", "读取列出的 UTF-8 合成、样式、脚本或字幕。path 必须是列表中的相对路径。", [
-    "path",
-  ]),
+  tool(
+    "read_project",
+    "读取列出的 UTF-8 合成、样式、脚本或字幕；原生模式可读取 SVG，长 SVG 请走 read_project_range。path 必须是列表中的相对路径。",
+    ["path"],
+  ),
   tool("read_hyperframes", "只读查看工作台内置 HyperFrames 规范。"),
   tool(
     "replace_text",
@@ -60,7 +63,7 @@ export const nativeProjectTools = [
   ),
   tool(
     "write_source",
-    "在隔离草稿中创建或完整重写 HTML/CSS/JS/字幕及 Markdown/纯文本策划文档。已有文件必须先 read_project；新文件使用相对路径。每轮成功后统一保存。",
+    "在隔离草稿中创建或完整重写 HTML/CSS/JS/字幕、安全的静态SVG及 Markdown/纯文本策划文档。已有文件必须先 read_project；新文件使用相对路径。每轮成功后统一保存。",
     ["path", "content"],
   ),
   tool(
@@ -70,7 +73,7 @@ export const nativeProjectTools = [
   ),
   tool(
     "run_hyperframes",
-    "真实调用本机 HyperFrames：command=lint（静态规范）、check（运行时/布局/对比度/截图）、snapshot（实际帧截图）或 render（MP4）。times 为逗号分隔秒数，最多 6 个；lint/render 使用空字符串。仅允许这些命令，不接受任意终端参数。",
+    "真实调用本机 HyperFrames：command=lint（静态规范）、check（运行时/布局/对比度/实际画面视觉质检与截图）、check_range（仅指定全片时间区间内的运行时检查，静态lint仍全工程）、snapshot（实际帧截图）或 render（MP4）。times 为逗号分隔秒数，最多 6 个；lint 使用空字符串；render 全片使用空字符串；render 分段使用两个升序全片秒数（start,end），保留对应音轨；check_range 同样使用两个升序全片秒数，局部检查不代表全片验收。仅允许这些命令，不接受任意终端参数。",
     ["command", "times"],
   ),
   tool(
@@ -88,6 +91,7 @@ export type NativeProjectOptions = {
   onCommittedDocuments?: (paths: string[]) => void;
 };
 const source = /\.(?:html|css|js|mjs|srt|vtt|md|markdown|txt)$/i;
+const svgSource = /\.svg$/i;
 const documentFile = /\.(?:md|markdown|txt)$/i;
 const asset = /\.(?:mp4|webm|mov|png|jpg|jpeg|svg|webp|wav|mp3|m4a|woff2?)$/i;
 const safeName = /^[\p{L}\p{N}_-][\p{L}\p{N}_. -]{0,150}$/u;
@@ -158,6 +162,66 @@ function safeSourceForNative(text: string) {
   if (/(?:file:\/\/|["'=(]\s*[a-z]:[\\/]|["'=(]\s*\\\\)/i.test(text))
     throw new ProjectToolError("项目源码包含绝对文件路径，请先导入素材并改成工程内相对路径。");
   return text;
+}
+function validateStaticSvg(text: string) {
+  // The project may contain already-imported opaque SVG assets. Editing one
+  // through the Agent is limited to static SVG in the existing project scope.
+  // Do not permit new script/event handlers, foreign content, DTDs, external
+  // references, CSS imports or escaped entities in URI-bearing attributes.
+  if (
+    !/^\s*(?:<\?xml\s+[^?]*\?>\s*)?<svg\b(?:[^>]*\/>|[\s\S]*<\/svg>)\s*$/i.test(text) ||
+    /<!\s*(?:DOCTYPE|ENTITY)|<\?(?!xml\s)|<\/?\s*[\w-]+:|<\s*(?:script|foreignObject|iframe|object|embed|style|animate|set|animateTransform|animateMotion|mpath|a)\b|\bon[a-z]+\s*=|@import|javascript\s*:|\\|\b(?:https?|file|ftp):\/\//i.test(
+      text.replace(/\bxmlns(?::[\w-]+)?\s*=\s*(["'])http:\/\/www\.w3\.org\/[^"']+\1/gi, ""),
+    )
+  )
+    throw new ProjectToolError("仅允许工程内静态 SVG 矢量源码，不允许脚本、外部引用或活动内容。");
+  // Inspect browser-decoded values too: numeric entities can otherwise hide
+  // URL tokens or an external reference from the raw-text guard. This is a
+  // conservative static SVG subset; actual XML decoding is verified separately.
+  const fragment = parseFragment(text);
+  const roots = fragment.childNodes.filter((node) => "tagName" in node);
+  if (roots.length !== 1 || roots[0]?.tagName !== "svg")
+    throw new ProjectToolError("仅允许一个静态 SVG 根节点。");
+  const visit = (node: DefaultTreeAdapterMap["node"]) => {
+    if ("tagName" in node) {
+      if (
+        node.namespaceURI !== "http://www.w3.org/2000/svg" ||
+        /^(?:script|foreignObject|iframe|object|embed|style|animate|set|animateTransform|animateMotion|mpath|a)$/i.test(
+          node.tagName,
+        )
+      )
+        throw new ProjectToolError("SVG 包含非静态矢量内容。");
+      for (const attr of node.attrs) {
+        const name = attr.name.toLowerCase();
+        const value = attr.value.trim();
+        if (name === "xmlns" || attr.prefix === "xmlns") {
+          if (!/^http:\/\/www\.w3\.org\/(?:2000\/svg|1999\/xlink)$/.test(value))
+            throw new ProjectToolError("不支持额外 SVG 命名空间。");
+          continue;
+        }
+        if (
+          /^on[a-z]+$/.test(name) ||
+          name === "base" ||
+          name === "xml:base" ||
+          /@import|javascript\s*:|\\|(?:https?|file|ftp):\/\//i.test(value)
+        )
+          throw new ProjectToolError("SVG 属性包含活动内容或外部引用。");
+        if (name === "href" || name === "src") {
+          if (
+            !/^#[\w.-]+$/.test(value) &&
+            !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(value)
+          )
+            throw new ProjectToolError("SVG 引用仅允许本文件片段或嵌入的静态位图。");
+        }
+        for (const match of value.matchAll(/url\(\s*([^)]*)\)/gi)) {
+          if (!/^["']?#[\w.-]+["']?$/.test((match[1] ?? "").trim()))
+            throw new ProjectToolError("SVG CSS url() 仅允许本文件内的矢量定义。");
+        }
+      }
+    }
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child);
+  };
+  visit(roots[0]);
 }
 const failure = () =>
   new ProjectToolError("文件不在可读清单、已变化或超出限制。请检查工程后重试。");
@@ -250,14 +314,16 @@ export function readHyperFramesSkill(skillPath: string): string {
 export function hyperFramesSkillContext(skill: string): string {
   return [
     "【MoHen 已从本机载入 HyperFrames 官方 Skill】创作任务必须遵循其合成契约、可编辑性、时间线、相关类型参考及检查/截图/修复流程；最后一次修改后必须按真实工具能力检查并修正问题；用户明确要求成片才渲染，不把未验证的内容当成成功。普通问答不修改工程。",
-    "官方 Skill 中的命令示例须映射为当前 Agent 已获授权的本地工具（如 read_skill_reference 路径 references/types/explainer.md、run_hyperframes lint/check/snapshot/render），Codex 可使用其已获授权的本地 CLI。MoHen 已管理工程历史和预览。默认不执行 telemetry/events、联网、安装、云渲染、分享、发布等外部行为；没有工具时如实说明，不虚构执行。不要为了重复读取已经提供的 SKILL.md 浪费请求。",
+    "官方 Skill 中的命令示例须映射为当前 Agent 已获授权的本地工具（如 read_skill_reference 路径 references/types/explainer.md、run_hyperframes lint/check/check_range/snapshot/render），Codex 可使用其已获授权的本地 CLI。MoHen 已管理工程历史和预览。默认不执行 telemetry/events、联网、安装、云渲染、分享、发布等外部行为；没有工具时如实说明，不虚构执行。不要为了重复读取已经提供的 SKILL.md 浪费请求。",
+    "本工作台的 check / check_range 已接入确定性视觉质检：使用实际采样画面检查纯色/空帧、文字越界/重叠及对比度，关注 visualQa.findings 的严重度、精确全局秒数与截图证据；先修复客观问题再复查。已获授权的本机 HyperFrames CLI 可显式使用 check --visual-qa --snapshots，局部检查加 --range start,end。无实际采样不得称通过，采样不是逐帧穷尽，也不是对主观审美或故事是否清楚的证明；有艺术意图的纯色转场请如实说明并结合真实画面审查，不伪造通过。",
     "以下是本机 Skill 原文：",
     skill,
     "【HyperFrames Skill 原文结束】",
   ].join("\n");
 }
 /** A turn owns its snapshot. Model input is never passed to a shell or resolved as an arbitrary path.
- * Native checks run on a private copy. A stopped/failed turn never publishes staged edits. */
+ * Native checks run on a private copy. Only a host-verified recovery checkpoint may be
+ * published as partial; cancelled or unverified drafts never publish. */
 export function createProjectTools(
   dir: string,
   skillPath: string,
@@ -271,6 +337,7 @@ export function createProjectTools(
   let stageDir: string | undefined;
   let revision = 0;
   const artifacts: { path: string; name: string; revision: number }[] = [];
+  let verifiedCheckpoint: { pending: Map<string, string>; artifacts: typeof artifacts } | undefined;
   const copied = new Map<string, { size: number; mtime: number; ino: number }>();
   function assertRoot() {
     verify();
@@ -310,12 +377,23 @@ export function createProjectTools(
   }
   function checked(path: string) {
     const file = scan().get(path);
-    if (!file || !source.test(path)) throw failure();
+    if (!file) throw failure();
+    if (!source.test(path) && !(native && svgSource.test(path))) {
+      if (asset.test(path))
+        throw new ProjectToolError(
+          "该路径是可引用的素材而非当前可编辑源码。请使用相对素材路径引用它，不要反复调用 read_project 或 read_project_range；SVG 源码修复可先通过工作台文件工具处理。",
+        );
+      throw failure();
+    }
     return file;
   }
   function target(path: string, create = false) {
     assertRoot();
-    if (!validRelative(path) || !source.test(path) || !isWritableInProject(root, path, "file"))
+    if (
+      !validRelative(path) ||
+      !(source.test(path) || (native && svgSource.test(path))) ||
+      !isWritableInProject(root, path, "file")
+    )
       throw failure();
     const parts = path.split("/");
     if (parts.length > 1 && !approvedFolders.has(parts[0]!.toLowerCase())) throw failure();
@@ -344,6 +422,7 @@ export function createProjectTools(
   function stageSource(path: string, content: string, existingOnly = false) {
     checkedContent(content);
     if (native && !documentFile.test(path)) safeSourceForNative(content);
+    if (native && svgSource.test(path)) validateStaticSvg(content);
     if (native) {
       let sourceBytes = Buffer.byteLength(content);
       for (const [other, text] of pending)
@@ -446,7 +525,7 @@ export function createProjectTools(
         throw failure();
     }
   }
-  function publicReport(report: unknown) {
+  function publicReport(report: unknown, evidenceNames: ReadonlyMap<string, string> = new Map()) {
     if (!report || typeof report !== "object") return null;
     // Return only known findings and scalar measures. No raw CLI stdout,
     // absolute paths, credentials, or unrelated command data reach the model.
@@ -462,19 +541,47 @@ export function createProjectTools(
     const filter = (value: unknown) => {
       if (!value || typeof value !== "object") return undefined;
       const section = value as Record<string, unknown>;
-      const findings = Array.isArray(section.findings) ? section.findings : [];
+      const findings = Array.isArray(section.findings)
+        ? section.findings.filter((raw) => raw && typeof raw === "object")
+        : [];
       return {
-        errors: section.errorCount ?? section.errors,
-        warnings: section.warningCount ?? section.warnings,
+        errors:
+          section.errorCount ??
+          section.errors ??
+          (Array.isArray(section.findings)
+            ? findings.filter((f) => f.severity === "error").length
+            : undefined),
+        warnings:
+          section.warningCount ??
+          section.warnings ??
+          (Array.isArray(section.findings)
+            ? findings.filter((f) => f.severity === "warning").length
+            : undefined),
         ok: section.ok,
         duration: section.duration,
         samples: section.samples,
         checked: section.checked,
         passed: section.passed,
+        start:
+          typeof section.start === "number" && Number.isFinite(section.start)
+            ? section.start
+            : undefined,
+        end:
+          typeof section.end === "number" && Number.isFinite(section.end) ? section.end : undefined,
+        frames:
+          typeof section.frames === "number" && Number.isSafeInteger(section.frames)
+            ? section.frames
+            : undefined,
         findings: findings.slice(0, 24).map((raw) => {
           const f = raw as Record<string, unknown>;
           return {
             code: safeText(f.code),
+            rule: safeText(f.rule),
+            elementId: safeText(f.elementId),
+            evidencePath:
+              typeof f.evidencePath === "string"
+                ? evidenceNames.get(f.evidencePath.replaceAll("\\", "/"))
+                : undefined,
             severity: safeText(f.severity),
             message: safeText(f.message),
             fixHint: safeText(f.fixHint),
@@ -501,6 +608,7 @@ export function createProjectTools(
       layout: filter(r.layout),
       motion: filter(r.motion),
       contrast: filter(r.contrast),
+      visualQa: filter(r.visualQa),
       craft: filter(r.craft),
       audio: filter(r.audio),
       results: results?.slice(0, 20).map((item) => {
@@ -548,7 +656,7 @@ export function createProjectTools(
     return name;
   }
   async function runNative(command: string, rawTimes: string) {
-    if (!native || !["lint", "check", "snapshot", "render"].includes(command))
+    if (!native || !["lint", "check", "check_range", "snapshot", "render"].includes(command))
       throw new ProjectToolError(
         "仅支持本机 HyperFrames lint/check/snapshot/render。禁止任意命令。",
       );
@@ -558,11 +666,19 @@ export function createProjectTools(
         : rawTimes.split(",").map((x) => (/^\d+(?:\.\d{1,3})?$/.test(x.trim()) ? Number(x) : NaN));
     if (
       times.length > 6 ||
-      times.some((x) => !Number.isFinite(x) || x < 0 || x > 3600) ||
+      times.some(
+        (x) => !Number.isFinite(x) || x < 0 || !Number.isSafeInteger(Math.round(x * 1000)),
+      ) ||
       new Set(times).size !== times.length ||
-      ((command === "lint" || command === "render") && times.length)
+      (command === "lint" && times.length) ||
+      (command === "render" &&
+        times.length !== 0 &&
+        (times.length !== 2 || times[0]! >= times[1]!)) ||
+      (command === "check_range" && (times.length !== 2 || times[0]! >= times[1]!))
     )
-      throw new ProjectToolError("时间参数无效；最多六个非负秒数，lint/render 不接收时间参数。");
+      throw new ProjectToolError(
+        "时间参数无效：check/snapshot 至多六个非负秒数；lint 空串；render 空串全片或两个升序起止秒数；check_range 必须两个升序起止秒数。",
+      );
     const draft = await ensureStage();
     const output = join(stage!, `native-${randomUUID()}${command === "render" ? ".mp4" : ""}`);
     if (command === "snapshot") mkdirSync(output);
@@ -575,12 +691,17 @@ export function createProjectTools(
     });
     verify();
     const frames: { file: string; time?: number }[] = [];
+    const evidenceNames = new Map<string, string>();
     function addFrame(path: unknown, time: unknown, base: string) {
       if (typeof path !== "string") return;
       const file = resolve(base, path);
       if (!file.startsWith(base + sep) || !file.endsWith(".png")) return;
+      const evidenceKey = path.replaceAll("\\", "/");
+      if (evidenceNames.has(evidenceKey)) return;
+      const name = addArtifact(file, ".png");
+      evidenceNames.set(evidenceKey, name);
       frames.push({
-        file: addArtifact(file, ".png"),
+        file: name,
         ...(typeof time === "number" && Number.isFinite(time) ? { time } : {}),
       });
     }
@@ -589,17 +710,42 @@ export function createProjectTools(
       for (const frame of report?.frames?.slice(0, 10) ?? [])
         addFrame(frame.path, frame.time, output);
     }
-    if (command === "check") {
+    if (command === "check" || command === "check_range") {
       const report = res.report as
         | { snapshots?: { files?: unknown[]; times?: unknown[] } }
         | undefined;
       const files = report?.snapshots?.files?.slice(0, 10) ?? [];
       files.forEach((file, index) => addFrame(file, report?.snapshots?.times?.[index], draft));
+      // Visual QA findings can point to a distinct unannotated snapshot.
+      // Only publish validated local PNG evidence from this exact draft.
+      const visual = (
+        res.report as
+          | { visualQa?: { findings?: { evidencePath?: unknown; time?: unknown }[] } }
+          | undefined
+      )?.visualQa;
+      for (const finding of visual?.findings?.slice(0, 24) ?? []) {
+        if (frames.length >= 10 || !finding || typeof finding.evidencePath !== "string") continue;
+        const path = finding.evidencePath;
+        if (
+          path.includes("\\") ||
+          path.includes(":") ||
+          path.startsWith("/") ||
+          path.split("/").some((p) => p === ".." || p === "." || !p)
+        )
+          continue;
+        if (
+          !path.startsWith(".hyperframes/artifacts/") ||
+          !path.endsWith(".png") ||
+          !existsSync(resolve(draft, path))
+        )
+          continue;
+        addFrame(path, finding.time, draft);
+      }
     }
     if (command === "snapshot" && res.code === 0 && !frames.length)
       throw new ProjectToolError("HyperFrames 未生成有效截图，不能视为完成画面检查。");
     if (
-      command === "check" &&
+      (command === "check" || command === "check_range") &&
       res.code === 0 &&
       (res.report as { browserSkipped?: unknown } | undefined)?.browserSkipped === true
     )
@@ -608,10 +754,16 @@ export function createProjectTools(
     const video = command === "render" && res.code === 0 ? addArtifact(output, ".mp4") : undefined;
     return {
       command,
+      ...(command === "render" && times.length === 2
+        ? { renderRange: { start: times[0], end: times[1] } }
+        : {}),
+      ...(command === "check_range"
+        ? { checkRange: { start: times[0], end: times[1] }, fullProjectRuntimeCheck: false }
+        : {}),
       exitCode: res.code,
       actualNativeExecution: true,
       revision,
-      report: publicReport(res.report),
+      report: publicReport(res.report, evidenceNames),
       images,
       frames,
       video,
@@ -619,6 +771,88 @@ export function createProjectTools(
       visualNote:
         "截图为真实本机画面，但当前模型只收到结构化检测信息和文件名，并未直接看图。仅可根据报告判断。",
     };
+  }
+  function publish(publishPending: Map<string, string>, publishArtifacts: typeof artifacts) {
+    verify();
+    assertCopiedUnchanged();
+    const plans = Array.from(publishPending, ([path, text]) => {
+      const old = snapshots.get(path);
+      const file = target(path, old === null);
+      if (old === undefined || (old !== null && readChecked(file) !== old)) throw failure();
+      return { file, old, text };
+    });
+    const published: string[] = [];
+    const changed: typeof plans = [];
+    const createdDirs: string[] = [];
+    try {
+      for (const plan of plans) {
+        verify();
+        if (plan.old === null) {
+          let parent = root;
+          for (const part of relative(root, dirname(plan.file)).split(sep).filter(Boolean)) {
+            parent = join(parent, part);
+            if (missing(parent)) {
+              mkdirSync(parent);
+              createdDirs.push(parent);
+            }
+            if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
+              throw failure();
+          }
+          createFileAtomically(plan.file, plan.text);
+        } else {
+          if (readChecked(plan.file) !== plan.old) throw failure();
+          replaceFileAtomically(plan.file, plan.text);
+        }
+        changed.push(plan);
+      }
+      if (native && publishArtifacts.length) {
+        const outputDir = resolve(native.outputDir);
+        const outputParent = dirname(outputDir);
+        if (realpathSync(outputParent) !== outputParent || !lstatSync(outputParent).isDirectory())
+          throw failure();
+        if (missing(outputDir)) mkdirSync(outputDir);
+        if (realpathSync(outputDir) !== outputDir || !lstatSync(outputDir).isDirectory())
+          throw failure();
+        for (const a of publishArtifacts) {
+          verify();
+          const dest = join(outputDir, basename(a.name));
+          copyFileSync(a.path, dest, constants.COPYFILE_EXCL);
+          published.push(dest);
+        }
+      }
+    } catch (error) {
+      for (const dest of published) {
+        try {
+          unlinkSync(dest);
+        } catch {
+          /* own unique artifacts only */
+        }
+      }
+      for (const plan of changed.reverse()) {
+        try {
+          if (realpathSync(plan.file) === plan.file && readChecked(plan.file) === plan.text) {
+            if (plan.old === null) unlinkSync(plan.file);
+            else replaceFileAtomically(plan.file, plan.old);
+          }
+        } catch {
+          /* don't overwrite divergent user changes; history remains available */
+        }
+      }
+      for (const folder of createdDirs.reverse()) {
+        try {
+          rmdirSync(folder);
+        } catch {
+          /* retain user files */
+        }
+      }
+      throw error;
+    }
+    native?.onCommittedDocuments?.(
+      [...publishPending.keys()].filter((path) => documentFile.test(path)),
+    );
+    pending.clear();
+    verifiedCheckpoint = undefined;
+    return published.map((path) => basename(path));
   }
   return {
     toolSpecs: native ? [...projectTools, ...nativeProjectTools] : projectTools,
@@ -669,7 +903,8 @@ export function createProjectTools(
         spec.parameters.required.some((k) => typeof args[k] !== "string")
       )
         throw new ProjectToolError("商汤请求了不支持的工具或参数，本轮已停止。");
-      if (name === "list_project") return [...new Set([...scan().keys(), ...pending.keys()])];
+      if (name === "list_project")
+        return [...new Set([...scan().keys(), ...pending.keys()])].sort();
       if (name === "read_hyperframes") return readHyperFramesSkill(skillPath);
       if (name === "read_skill_reference") {
         const path = args.path as string;
@@ -679,7 +914,14 @@ export function createProjectTools(
       if (name === "run_hyperframes")
         return runNative(args.command as string, args.times as string);
       const path = args.path as string;
-      if (name === "read_project") return readSource(path);
+      if (name === "read_project") {
+        const content = readSource(path);
+        if (native && svgSource.test(path) && content.length > 24_000)
+          throw new ProjectToolError(
+            "SVG 内容较长，请使用 read_project_range 分段读取，每次最多 24000 字符，避免输出超限。",
+          );
+        return content;
+      }
       if (name === "read_project_range") {
         const rawOffset = args.offset as string,
           rawLength = args.length as string;
@@ -717,84 +959,29 @@ export function createProjectTools(
       stageSource(path, replaceVisibleText(text, before, after), true);
       return "已暂存，本轮正常结束后保存。";
     },
-    commit() {
+    // Host-only: the model cannot request these as tools. The WorkBuddy
+    // execution controller calls this only after lint AND browser check pass
+    // at the same exact revision. Keep one immutable checkpoint; subsequent
+    // unvalidated edits cannot change its source bytes or artifact manifest.
+    rememberVerifiedRevision() {
       verify();
-      assertCopiedUnchanged();
-      const plans = Array.from(pending, ([path, text]) => {
-        const old = snapshots.get(path);
-        const file = target(path, old === null);
-        if (old === undefined || (old !== null && readChecked(file) !== old)) throw failure();
-        return { file, old, text };
-      });
-      const published: string[] = [];
-      const changed: typeof plans = [];
-      const createdDirs: string[] = [];
-      try {
-        for (const plan of plans) {
-          verify();
-          if (plan.old === null) {
-            let parent = root;
-            for (const part of relative(root, dirname(plan.file)).split(sep).filter(Boolean)) {
-              parent = join(parent, part);
-              if (missing(parent)) {
-                mkdirSync(parent);
-                createdDirs.push(parent);
-              }
-              if (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)
-                throw failure();
-            }
-            createFileAtomically(plan.file, plan.text);
-          } else {
-            if (readChecked(plan.file) !== plan.old) throw failure();
-            replaceFileAtomically(plan.file, plan.text);
-          }
-          changed.push(plan);
-        }
-        if (native && artifacts.some((a) => a.revision === revision)) {
-          const outputDir = resolve(native.outputDir);
-          const outputParent = dirname(outputDir);
-          if (realpathSync(outputParent) !== outputParent || !lstatSync(outputParent).isDirectory())
-            throw failure();
-          if (missing(outputDir)) mkdirSync(outputDir);
-          if (realpathSync(outputDir) !== outputDir || !lstatSync(outputDir).isDirectory())
-            throw failure();
-          for (const a of artifacts.filter((a) => a.revision === revision)) {
-            verify();
-            const dest = join(outputDir, basename(a.name));
-            copyFileSync(a.path, dest, constants.COPYFILE_EXCL);
-            published.push(dest);
-          }
-        }
-      } catch (error) {
-        for (const dest of published) {
-          try {
-            unlinkSync(dest);
-          } catch {
-            /* own unique artifacts only */
-          }
-        }
-        for (const plan of changed.reverse()) {
-          try {
-            if (realpathSync(plan.file) === plan.file && readChecked(plan.file) === plan.text) {
-              if (plan.old === null) unlinkSync(plan.file);
-              else replaceFileAtomically(plan.file, plan.old);
-            }
-          } catch {
-            /* don't overwrite divergent user changes; history remains available */
-          }
-        }
-        for (const folder of createdDirs.reverse()) {
-          try {
-            rmdirSync(folder);
-          } catch {
-            /* retain user files */
-          }
-        }
-        throw error;
-      }
-      native?.onCommittedDocuments?.([...pending.keys()].filter((path) => documentFile.test(path)));
-      pending.clear();
-      return published.map((path) => basename(path));
+      if (!native || !pending.size) return false;
+      verifiedCheckpoint = {
+        pending: new Map(pending),
+        artifacts: artifacts.filter((a) => a.revision === revision),
+      };
+      return true;
+    },
+    commitVerifiedRevision() {
+      verify();
+      if (!verifiedCheckpoint) throw new ProjectToolError("没有可保存的已验证阶段性版本。");
+      return publish(verifiedCheckpoint.pending, verifiedCheckpoint.artifacts);
+    },
+    commit() {
+      return publish(
+        pending,
+        artifacts.filter((a) => a.revision === revision),
+      );
     },
     close() {
       if (stage) rmSync(stage, { recursive: true, force: true });

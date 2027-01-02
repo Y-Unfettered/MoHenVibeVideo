@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+  <linearGradient id="wall" x2=".1" y2="1"><stop stop-color="#194356"/><stop offset="1" stop-color="#0b2535"/></linearGradient>
+  <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#081d2c"/><stop offset=".53" stop-color="#426067"/><stop offset=".89" stop-color="#d9b788"/><stop offset="1" stop-color="#765043"/></linearGradient>
+</defs>
+<path fill="url(#wall)" fill-rule="evenodd" d="M0 0h1920v1080H0z M294 100h1332q140 0 140 140v600q0 140-140 140H294q-140 0-140-140V240q0-140 140-140z"/>
+<g fill="none">
+  <rect x="106" y="52" width="1708" height="976" rx="188" stroke="#081d28" stroke-width="10"/>
+  <rect x="112" y="58" width="1696" height="964" rx="182" stroke="#3a626c" stroke-width="4"/>
+  <rect x="143" y="89" width="1634" height="902" rx="151" stroke="url(#steel)" stroke-width="58"/>
+  <rect x="165" y="111" width="1590" height="858" rx="129" stroke="#0d2a34" stroke-width="21"/>
+  <path stroke="#658287" stroke-width="5" d="M32 0v1080M1888 0v1080"/>
+</g>
+<path fill="#fff" opacity=".083" d="M580 122h96L284 936q-40-10-76-53zm150 0h34L366 956h-36z"/>
+<path fill="#0a2331" d="M791 999h338l-26 38H817z"/>
+<path fill="#58777a" d="M817 1002h286v8H817z"/>
+</svg>
