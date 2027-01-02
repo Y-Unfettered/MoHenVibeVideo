@@ -26,7 +26,7 @@ import { MohenRightRail } from "../mohen/MohenRightRail";
 import { MohenCollaborationPanel } from "../mohen/MohenCollaborationPanel";
 import { MohenFileWorkspaceLayout } from "../mohen/MohenFileWorkspace";
 import { MohenWorkspacePersistence } from "../mohen/mohenWorkspacePersistence";
-import { MohenSegmentWorkspace } from "../mohen/MohenSegmentWorkspace";
+import { MohenSegmentWorkspace } from "../mohen/MohenSegmentWorkspaceHost";
 
 type RenderClipContent = (
   element: TimelineElement,

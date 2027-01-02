@@ -47,30 +47,46 @@ function seedTimeline() {
   });
 }
 
-function renderPanel(renderQueue: {
+type PanelQueue = {
   jobs: unknown[];
   startRender: (options: unknown) => Promise<string | undefined>;
   cancelRender: (jobId: string) => void;
-}) {
+};
+type PanelOpts = {
+  activeCompPath?: string | null;
+  onDrillDownSegment?: (segment: unknown) => void;
+  onReturnToMaster?: () => void;
+  expand?: boolean;
+};
+
+function panelElement(renderQueue: PanelQueue, showToast: () => void, opts: PanelOpts = {}) {
+  return (
+    <MohenSegmentWorkspacePanel
+      projectId="proj-v22"
+      activeCompPath={opts.activeCompPath ?? "index.html"}
+      showToast={showToast}
+      renderQueue={renderQueue}
+      onDrillDownSegment={opts.onDrillDownSegment}
+      onReturnToMaster={opts.onReturnToMaster}
+    />
+  );
+}
+
+function renderPanel(renderQueue: PanelQueue, opts: PanelOpts = {}) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const showToast = vi.fn();
   act(() => {
-    root?.render(
-      <MohenSegmentWorkspacePanel
-        projectId="proj-v22"
-        activeCompPath="index.html"
-        showToast={showToast}
-        renderQueue={renderQueue}
-      />,
-    );
+    root?.render(panelElement(renderQueue, showToast, opts));
   });
-  // Create/detail start collapsed; expand for the interaction tests.
-  const toggle = [...host.querySelectorAll("button")].find((b) =>
-    b.textContent?.includes("新建/详情"),
-  );
-  act(() => toggle?.click());
+  if (opts.expand !== false) {
+    // Create/detail start collapsed; expand for the interaction tests.
+    const toggle = [...host.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("新建/详情"),
+    );
+    act(() => toggle?.click());
+  }
   return { host, showToast };
 }
 
@@ -334,5 +350,182 @@ describe("MohenSegmentWorkspacePanel", () => {
     expect(stored.segments?.some((s) => s.jobId === "job-late")).toBe(true);
     const other = localStorage.getItem("mohen.segment-workspace.v1.proj-other");
     expect(other ?? "").not.toContain("job-late");
+  });
+
+  it("enters a sub-composition segment through the native drill-down entry", () => {
+    usePlayerStore.setState({
+      duration: 9,
+      currentTime: 0,
+      elements: [
+        {
+          id: "scene-a",
+          tag: "div",
+          label: "SceneA",
+          start: 0,
+          duration: 3,
+          track: 0,
+          compositionSrc: "compositions/a.html",
+        },
+        {
+          id: "scene-b",
+          tag: "div",
+          label: "SceneB",
+          start: 3,
+          duration: 3,
+          track: 0,
+          compositionSrc: "compositions/b.html",
+        },
+        {
+          id: "scene-c",
+          tag: "div",
+          label: "SceneC",
+          start: 6,
+          duration: 3,
+          track: 0,
+          compositionSrc: "compositions/c.html",
+        },
+      ],
+    });
+    const onDrillDownSegment = vi.fn();
+    renderPanel(
+      { jobs: [], startRender: vi.fn(async () => "job-1"), cancelRender: vi.fn() },
+      { onDrillDownSegment },
+    );
+    act(() => buttonByText("SceneB").click());
+    act(() => buttonByText("进入子合成编辑").click());
+    expect(onDrillDownSegment).toHaveBeenCalledTimes(1);
+    expect(onDrillDownSegment.mock.calls[0][0]).toMatchObject({
+      name: "SceneB",
+      start: 3,
+      end: 6,
+      compositionSrc: "compositions/b.html",
+      clipId: "scene-b",
+    });
+    // Playhead parked at the segment start so the native stack restores
+    // global 3s on return.
+    expect(usePlayerStore.getState().requestedSeekTime).toBe(3);
+  });
+
+  it("keeps global segment windows read-only inside a sub-composition local timeline", async () => {
+    usePlayerStore.setState({
+      duration: 9,
+      currentTime: 3,
+      elements: [
+        {
+          id: "scene-a",
+          tag: "div",
+          label: "SceneA",
+          start: 0,
+          duration: 3,
+          track: 0,
+          compositionSrc: "compositions/a.html",
+        },
+        {
+          id: "scene-b",
+          tag: "div",
+          label: "SceneB",
+          start: 3,
+          duration: 3,
+          track: 0,
+          compositionSrc: "compositions/b.html",
+        },
+      ],
+    });
+    const startRender = vi.fn(async () => "job-9");
+    const queue = { jobs: [], startRender, cancelRender: vi.fn() };
+    const onReturnToMaster = vi.fn();
+    const { showToast } = renderPanel(queue, { onReturnToMaster });
+    act(() => buttonByText("SceneB").click());
+    expect(host?.textContent).toContain("00:03.0 – 00:06.0");
+
+    // Native drill-down swaps the player to b.html's local 0-3 timeline.
+    act(() => {
+      usePlayerStore.setState({
+        duration: 3,
+        currentTime: 1,
+        requestedSeekTime: null,
+        rangeSelection: { t0: 0, t1: 3 },
+        selectedElementIds: new Set(["b-title"]),
+        elements: [{ id: "b-title", tag: "div", label: "B 标题", start: 0, duration: 3, track: 0 }],
+      });
+      root?.render(
+        panelElement(queue, showToast, {
+          activeCompPath: "compositions/b.html",
+          onReturnToMaster,
+        }),
+      );
+    });
+    // Entering the sub-composition parks the LOCAL playhead at 0.
+    expect(usePlayerStore.getState().requestedSeekTime).toBe(0);
+    // Local clock is labelled local; the segment chip keeps global 3-6.
+    expect(host?.textContent).toContain("子合成局部 00:01.0 / 00:03.0");
+    expect(host?.textContent).not.toContain("全局 00:01.0");
+    expect(host?.textContent).toContain("SceneB");
+    expect(host?.textContent).toContain("00:03.0–00:06.0");
+    // Local 0-3 must not become a new global segment or a global export.
+    expect(buttonByText("从选中片段/范围新建").disabled).toBe(true);
+    expect(buttonByText("按时间码新建").disabled).toBe(true);
+    expect(buttonByText("导出区间 MP4").disabled).toBe(true);
+    expect(buttonByText("区间循环播放").disabled).toBe(true);
+    expect(buttonByText("定位起点").disabled).toBe(true);
+    expect(
+      host?.querySelector<HTMLInputElement>('input[aria-label="新分段起始秒"]')?.disabled,
+    ).toBe(true);
+    act(() => buttonByText("按时间码新建").click());
+    await act(async () => buttonByText("导出区间 MP4").click());
+    expect(startRender).not.toHaveBeenCalled();
+    expect(host?.querySelectorAll(".mh-segment-chip")).toHaveLength(2);
+    // Chip click inside the sub-composition must not seek the local
+    // timeline to the global start.
+    act(() => buttonByText("SceneA").click());
+    expect(usePlayerStore.getState().requestedSeekTime).toBe(0);
+    act(() => buttonByText("SceneB").click());
+    expect(usePlayerStore.getState().requestedSeekTime).toBe(0);
+
+    act(() => buttonByText("返回主合成").click());
+    expect(onReturnToMaster).toHaveBeenCalledTimes(1);
+
+    // Back on the master timeline the same segment is global 3-6 again
+    // and exports the root composition range.
+    act(() => {
+      usePlayerStore.setState({
+        duration: 9,
+        currentTime: 3,
+        rangeSelection: null,
+        selectedElementIds: new Set<string>(),
+        elements: [
+          {
+            id: "scene-a",
+            tag: "div",
+            label: "SceneA",
+            start: 0,
+            duration: 3,
+            track: 0,
+            compositionSrc: "compositions/a.html",
+          },
+          {
+            id: "scene-b",
+            tag: "div",
+            label: "SceneB",
+            start: 3,
+            duration: 3,
+            track: 0,
+            compositionSrc: "compositions/b.html",
+          },
+        ],
+      });
+      root?.render(panelElement(queue, showToast, { onReturnToMaster }));
+    });
+    expect(host?.textContent).toContain("全局 00:03.0 / 00:09.0");
+    expect(host?.textContent).toContain("00:03.0 – 00:06.0");
+    expect(buttonByText("导出区间 MP4").disabled).toBe(false);
+    await act(async () => buttonByText("导出区间 MP4").click());
+    expect(startRender).toHaveBeenCalledWith({
+      format: "mp4",
+      fps: 30,
+      quality: "standard",
+      composition: null,
+      range: { start: 3, end: 6 },
+    });
   });
 });

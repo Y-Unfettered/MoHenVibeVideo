@@ -9,7 +9,6 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePlayerStore } from "../player/store/playerStore";
-import { useStudioShellContext } from "../contexts/StudioContext";
 import type { RenderJob } from "../components/renders/useRenderQueue";
 import { activeMohenChat, addMohenReference, readMohenWorkspace } from "./mohenReferences";
 import {
@@ -28,6 +27,12 @@ import {
   validateSegmentRange,
   type MohenSegment,
 } from "./mohenSegmentWorkspaceModel";
+import {
+  isSubCompositionPath,
+  SegmentBarHeader,
+  SegmentCreateRow,
+  SEGMENT_STATUS_LABEL,
+} from "./MohenSegmentBoundary";
 import "./mohen-segment-workspace.css";
 
 export interface MohenSegmentWorkspaceProps {
@@ -39,22 +44,21 @@ export interface MohenSegmentWorkspaceProps {
     startRender: (options: unknown) => Promise<string | undefined>;
     cancelRender: (jobId: string) => void;
   };
+  /** Native HyperFrames drill-down into the segment's sub-composition file. */
+  onDrillDownSegment?: (segment: MohenSegment) => void;
+  /** Native composition-stack navigation back to the master composition. */
+  onReturnToMaster?: () => void;
 }
-
-const STATUS_LABEL: Record<MohenSegment["status"], string> = {
-  idle: "未导出",
-  rendering: "导出中",
-  complete: "已完成",
-  failed: "导出失败",
-  cancelled: "已取消",
-};
 
 export function MohenSegmentWorkspacePanel({
   projectId,
   activeCompPath,
   showToast,
   renderQueue,
+  onDrillDownSegment,
+  onReturnToMaster,
 }: MohenSegmentWorkspaceProps) {
+  const inSubComposition = isSubCompositionPath(activeCompPath);
   const elements = usePlayerStore((s) => s.elements);
   const selectedElementIds = usePlayerStore((s) => s.selectedElementIds);
   const rangeSelection = usePlayerStore((s) => s.rangeSelection);
@@ -108,9 +112,30 @@ export function MohenSegmentWorkspacePanel({
   }, [projectId, restoreWorkArea]);
 
   const segments = useMemo(
-    () => mergeSegments(subCompositionSegments(elements), saved),
-    [elements, saved],
+    () =>
+      inSubComposition
+        ? // Local elements are the sub-composition's own clips; deriving
+          // segments from them would mint global windows out of local
+          // times. Show the saved global windows unchanged instead.
+          [...saved].sort((a, b) => a.start - b.start || a.name.localeCompare(b.name))
+        : mergeSegments(subCompositionSegments(elements), saved),
+    [elements, saved, inSubComposition],
   );
+  // A segment loop's in/out points are global; they must not ride into
+  // the sub-composition's local timeline when the user drills down. The
+  // local playhead likewise starts at local 0 (the native stack has
+  // already saved the master seek and restores it on return), instead of
+  // showing the master position clamped onto the local duration.
+  const wasInSubComposition = useRef(false);
+  useEffect(() => {
+    const entered = inSubComposition && !wasInSubComposition.current;
+    wasInSubComposition.current = inSubComposition;
+    if (!entered) return;
+    restoreWorkArea();
+    setLoopSegmentId(null);
+    usePlayerStore.getState().requestSeek(0);
+  }, [inSubComposition, restoreWorkArea]);
+
   const active = segments.find((s) => s.id === activeId) ?? null;
   const selectionRange = currentSelectionRange({
     elements,
@@ -186,9 +211,23 @@ export function MohenSegmentWorkspacePanel({
   function openSegment(segment: MohenSegment) {
     setError(null);
     persist(segments, segment.id);
+    if (inSubComposition) return; // global start is not a local seek target
     // Same master timeline: seek inside it, keep selection/zoom/preview.
     usePlayerStore.getState().requestSeek(segment.start);
     if (segment.clipId) usePlayerStore.getState().setSelectedElementId(segment.clipId);
+  }
+
+  function drillDownSegment(segment: MohenSegment) {
+    if (inSubComposition || !segment.compositionSrc || !onDrillDownSegment) return;
+    setError(null);
+    // Persist the global window first so it survives the local timeline,
+    // and park the master playhead at the segment start: the native
+    // composition stack saves/restores that master seek across drill-down.
+    persist(segments, segment.id);
+    restoreWorkArea();
+    setLoopSegmentId(null);
+    usePlayerStore.getState().requestSeek(segment.start);
+    onDrillDownSegment(segment);
   }
 
   function closeWorkspace() {
@@ -198,6 +237,7 @@ export function MohenSegmentWorkspacePanel({
   }
 
   function toggleLoop(segment: MohenSegment) {
+    if (inSubComposition) return;
     const store = usePlayerStore.getState();
     if (loopSegmentId === segment.id) {
       restoreWorkArea();
@@ -218,6 +258,10 @@ export function MohenSegmentWorkspacePanel({
   }
 
   function addSegment(segment: MohenSegment) {
+    if (inSubComposition) {
+      setError("当前在子合成局部时间线，分段按主合成全局时间新建；先返回主合成。");
+      return;
+    }
     const check = validateSegmentRange(segment.start, segment.end, duration);
     if (!check.ok) {
       setError(check.error);
@@ -265,7 +309,9 @@ export function MohenSegmentWorkspacePanel({
   }
 
   function referenceToAi(segment: MohenSegment) {
-    const anchor = segmentReferenceAnchor(segment, activeCompPath ?? "index.html");
+    // Segment seconds are global, so the anchor always addresses the
+    // master composition even while a sub-composition file is open.
+    const anchor = segmentReferenceAnchor(segment, "index.html");
     const pending = activeMohenChat(readMohenWorkspace(projectId)).pending;
     if (pending.some((ref) => ref.anchors[0]?.objectKey === anchor.objectKey)) {
       showToast(`分段「${segment.name}」已在 AI 输入引用中。`, "info");
@@ -281,6 +327,12 @@ export function MohenSegmentWorkspacePanel({
   }
 
   async function exportSegment(segment: MohenSegment) {
+    if (inSubComposition) {
+      // duration/currentTime here are local; validating a global window
+      // against them would reject or mis-scope the export.
+      setError("当前在子合成局部时间线，区间导出按主合成全局时间；先返回主合成再导出。");
+      return;
+    }
     const check = validateSegmentRange(segment.start, segment.end, duration);
     if (!check.ok) {
       setError(check.error);
@@ -337,6 +389,7 @@ export function MohenSegmentWorkspacePanel({
   }
 
   function applyRangeEdit(segment: MohenSegment, startText: string, endText: string) {
+    if (inSubComposition) return;
     const check = validateSegmentRange(
       parseSegmentSecondsInput(startText),
       parseSegmentSecondsInput(endText),
@@ -359,86 +412,31 @@ export function MohenSegmentWorkspacePanel({
 
   return (
     <section className="mh-segment-bar" aria-label="分段工作区">
-      <div className="mh-segment-row">
-        <strong className="mh-segment-title">分段工作区</strong>
-        <span className="mh-segment-global" title="主时间线全局时间，分段不改变它">
-          全局 {formatSegmentClock(currentTime)} / {formatSegmentClock(duration)}
-        </span>
-        <div className="mh-segment-chips" role="list" aria-label="分段列表">
-          {segments.length === 0 && (
-            <span className="mh-segment-empty">暂无分段：选中片段或输入时间码范围新建。</span>
-          )}
-          {segments.map((segment) => (
-            <button
-              key={segment.id}
-              type="button"
-              role="listitem"
-              className={"mh-segment-chip" + (segment.id === activeId ? " active" : "")}
-              aria-pressed={segment.id === activeId}
-              title={`${segment.compositionSrc ?? segment.source} · ${formatSegmentClock(segment.start)}–${formatSegmentClock(segment.end)}`}
-              onClick={() => openSegment(segment)}
-            >
-              <span>{segment.name}</span>
-              <small>
-                {formatSegmentClock(segment.start)}–{formatSegmentClock(segment.end)}
-              </small>
-              <small data-status={segment.status}>
-                {STATUS_LABEL[segment.status]}
-                {segment.status === "rendering" ? ` ${Math.round(segment.progress)}%` : ""}
-              </small>
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="mh-segment-toggle"
-          aria-expanded={detailsOpen}
-          onClick={() => setDetailsOpen((open) => !open)}
-        >
-          {detailsOpen ? "收起新建/详情" : "新建/详情"}
-        </button>
-      </div>
-
-      <div className="mh-segment-row mh-segment-create" hidden={!detailsOpen}>
-        <input
-          aria-label="新分段名称"
-          placeholder="新分段名称（可空）"
-          value={draftName}
-          onChange={(e) => setDraftName(e.target.value)}
-        />
-        <button type="button" onClick={createFromSelection} disabled={!selectionRange}>
-          从选中片段/范围新建
-          {selectionRange
-            ? ` ${formatSegmentClock(selectionRange.start)}–${formatSegmentClock(selectionRange.end)}`
-            : ""}
-        </button>
-        <label>
-          起
-          <input
-            aria-label="新分段起始秒"
-            type="number"
-            min="0"
-            step="0.1"
-            value={draftStart}
-            onChange={(e) => setDraftStart(e.target.value)}
-          />
-        </label>
-        <label>
-          止
-          <input
-            aria-label="新分段结束秒"
-            type="number"
-            min="0"
-            step="0.1"
-            value={draftEnd}
-            onChange={(e) => setDraftEnd(e.target.value)}
-          />
-        </label>
-        <button type="button" onClick={createFromInputs}>
-          按时间码新建
-        </button>
-        {!selectionRange && <span className="mh-segment-hint">未选中片段或范围</span>}
-      </div>
+      <SegmentBarHeader
+        inSubComposition={inSubComposition}
+        activeCompPath={activeCompPath}
+        currentTime={currentTime}
+        duration={duration}
+        segments={segments}
+        activeId={activeId}
+        detailsOpen={detailsOpen}
+        onOpenSegment={openSegment}
+        onReturnToMaster={onReturnToMaster}
+        onToggleDetails={() => setDetailsOpen((open) => !open)}
+      />
+      <SegmentCreateRow
+        hidden={!detailsOpen}
+        inSubComposition={inSubComposition}
+        draftName={draftName}
+        draftStart={draftStart}
+        draftEnd={draftEnd}
+        selectionRange={selectionRange}
+        onDraftName={setDraftName}
+        onDraftStart={setDraftStart}
+        onDraftEnd={setDraftEnd}
+        onCreateFromSelection={createFromSelection}
+        onCreateFromInputs={createFromInputs}
+      />
 
       {error && (
         <div className="mh-segment-error" role="alert" hidden={!detailsOpen}>
@@ -471,7 +469,7 @@ export function MohenSegmentWorkspacePanel({
               step="0.1"
               defaultValue={active.start}
               key={`start-${active.id}-${active.start}`}
-              disabled={active.source === "sub-composition"}
+              disabled={inSubComposition || active.source === "sub-composition"}
               title={
                 active.source === "sub-composition"
                   ? "子合成区间跟随主时间线片段，只读；在时间线上移动/裁剪片段即可"
@@ -489,7 +487,7 @@ export function MohenSegmentWorkspacePanel({
               step="0.1"
               defaultValue={active.end}
               key={`end-${active.id}-${active.end}`}
-              disabled={active.source === "sub-composition"}
+              disabled={inSubComposition || active.source === "sub-composition"}
               title={
                 active.source === "sub-composition"
                   ? "子合成区间跟随主时间线片段，只读；在时间线上移动/裁剪片段即可"
@@ -502,7 +500,7 @@ export function MohenSegmentWorkspacePanel({
             <span className="mh-segment-hint">子合成区间跟随时间线片段（只读）</span>
           )}
           <span className="mh-segment-status" data-status={active.status}>
-            {STATUS_LABEL[active.status]}
+            {SEGMENT_STATUS_LABEL[active.status]}
             {active.status === "rendering" ? ` ${Math.round(active.progress)}%` : ""}
           </span>
           {active.status === "rendering" && (
@@ -514,17 +512,29 @@ export function MohenSegmentWorkspacePanel({
           <div className="mh-segment-actions">
             <button
               type="button"
+              disabled={inSubComposition}
+              title={inSubComposition ? "分段起点是全局时间，返回主合成后定位" : undefined}
               onClick={() => usePlayerStore.getState().requestSeek(active.start)}
             >
               定位起点
             </button>
             <button
               type="button"
+              disabled={inSubComposition}
               aria-pressed={loopSegmentId === active.id}
               onClick={() => toggleLoop(active)}
             >
               {loopSegmentId === active.id ? "取消区间循环" : "区间循环播放"}
             </button>
+            {!inSubComposition && active.compositionSrc && onDrillDownSegment && (
+              <button
+                type="button"
+                title={`用原生子合成编辑打开 ${active.compositionSrc}（局部时间线），返回后仍是全局 ${formatSegmentClock(active.start)}–${formatSegmentClock(active.end)}`}
+                onClick={() => drillDownSegment(active)}
+              >
+                进入子合成编辑
+              </button>
+            )}
             <button type="button" onClick={() => referenceToAi(active)}>
               引用到 AI 输入
             </button>
@@ -533,7 +543,12 @@ export function MohenSegmentWorkspacePanel({
                 取消导出
               </button>
             ) : (
-              <button type="button" onClick={() => void exportSegment(active)}>
+              <button
+                type="button"
+                disabled={inSubComposition}
+                title={inSubComposition ? "区间导出按主合成全局时间，返回主合成后导出" : undefined}
+                onClick={() => void exportSegment(active)}
+              >
                 导出区间 MP4
               </button>
             )}
@@ -550,6 +565,7 @@ export function MohenSegmentWorkspacePanel({
             {active.source !== "sub-composition" && (
               <button
                 type="button"
+                disabled={inSubComposition}
                 onClick={() => {
                   persist(
                     segments.filter((s) => s.id !== active.id),
@@ -567,17 +583,5 @@ export function MohenSegmentWorkspacePanel({
         </div>
       )}
     </section>
-  );
-}
-
-export function MohenSegmentWorkspace() {
-  const { projectId, activeCompPath, showToast, renderQueue } = useStudioShellContext();
-  return (
-    <MohenSegmentWorkspacePanel
-      projectId={projectId}
-      activeCompPath={activeCompPath}
-      showToast={showToast}
-      renderQueue={renderQueue}
-    />
   );
 }
