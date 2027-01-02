@@ -197,6 +197,8 @@ describe("MohenSegmentWorkspacePanel", () => {
     const pending = activeMohenChat(readMohenWorkspace("proj-v22")).pending;
     expect(pending).toHaveLength(1);
     expect(pending[0].anchors[0].label).toContain("高潮");
+    expect(host?.textContent).toContain("分段已引用到 AI 输入");
+    expect(showToast).not.toHaveBeenCalled();
     expect(pending[0].anchors[0].label).toContain("00:12.0–00:20.0");
   });
 

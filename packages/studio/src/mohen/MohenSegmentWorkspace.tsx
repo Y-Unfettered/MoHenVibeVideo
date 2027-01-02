@@ -61,7 +61,6 @@ const STATUS_LABEL: Record<MohenSegment["status"], string> = {
 export function MohenSegmentWorkspacePanel({
   projectId,
   activeCompPath,
-  showToast,
   renderQueue,
   initialState,
   onPersist,
@@ -83,6 +82,7 @@ export function MohenSegmentWorkspacePanel({
   );
   const [loopSegmentId, setLoopSegmentId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [referenceNotice, setReferenceNotice] = useState("");
   const [draftName, setDraftName] = useState("");
   const [draftStart, setDraftStart] = useState("");
   const [draftEnd, setDraftEnd] = useState("");
@@ -199,6 +199,8 @@ export function MohenSegmentWorkspacePanel({
 
   function openSegment(segment: MohenSegment) {
     setError(null);
+    setReferenceNotice("");
+    setDetailsOpen(true);
     persist(segments, segment.id);
     // Same master timeline: seek inside it, keep selection/zoom/preview.
     usePlayerStore.getState().requestSeek(segment.start);
@@ -206,6 +208,8 @@ export function MohenSegmentWorkspacePanel({
   }
 
   function closeWorkspace() {
+    setDetailsOpen(false);
+    setReferenceNotice("");
     restoreWorkArea();
     setLoopSegmentId(null);
     persist(segments, null);
@@ -282,16 +286,19 @@ export function MohenSegmentWorkspacePanel({
     const anchor = segmentReferenceAnchor(segment, activeCompPath ?? "index.html");
     const pending = activeMohenChat(readMohenWorkspace(projectId)).pending;
     if (pending.some((ref) => ref.anchors[0]?.objectKey === anchor.objectKey)) {
-      showToast(`分段「${segment.name}」已在 AI 输入引用中。`, "info");
+      setReferenceNotice("已在 AI 输入引用中");
       return;
     }
     const result = addMohenReference(projectId, anchor);
-    showToast(
-      result.ok
-        ? `已把分段「${segment.name}」${formatSegmentClock(segment.start)}–${formatSegmentClock(segment.end)} 引用到 AI 输入。`
-        : result.message,
-      result.ok ? "info" : "error",
-    );
+    // An inline announcement must not intercept the very next render/cancel
+    // click. The original global dismissible toast overlaps this footer.
+    if (result.ok) {
+      setError(null);
+      setReferenceNotice("分段已引用到 AI 输入");
+    } else {
+      setReferenceNotice("");
+      setError(result.message);
+    }
   }
 
   async function exportSegment(segment: MohenSegment) {
@@ -543,6 +550,11 @@ export function MohenSegmentWorkspacePanel({
             <button type="button" onClick={() => referenceToAi(active)}>
               引用到 AI 输入
             </button>
+            {referenceNotice && (
+              <small role="status" aria-live="polite">
+                {referenceNotice}
+              </small>
+            )}
             {active.status === "rendering" ? (
               <button type="button" onClick={() => cancelExport(active)}>
                 取消导出
