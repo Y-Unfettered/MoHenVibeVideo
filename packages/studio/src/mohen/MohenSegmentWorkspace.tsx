@@ -1,0 +1,494 @@
+/**
+ * V22 segment workspace bar, mounted directly above the native timeline.
+ *
+ * The master timeline, preview, playback, selection and zoom all stay the
+ * native ones — a segment only scopes loop points, the AI reference and the
+ * range export to a named [start, end) window in absolute master-timeline
+ * seconds. Range exports run through the existing RenderQueue (same SSE
+ * progress + cancel), bound to the segment by jobId.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePlayerStore } from "../player/store/playerStore";
+import { useStudioShellContext } from "../contexts/StudioContext";
+import type { RenderJob } from "../components/renders/useRenderQueue";
+import { activeMohenChat, addMohenReference, readMohenWorkspace } from "./mohenReferences";
+import {
+  createSegment,
+  currentSelectionRange,
+  formatSegmentClock,
+  loadSegmentWorkspace,
+  mergeSegments,
+  saveSegmentWorkspace,
+  segmentReferenceAnchor,
+  segmentRenderDownloadUrl,
+  segmentRenderViewUrl,
+  subCompositionSegments,
+  validateSegmentRange,
+  type MohenSegment,
+} from "./mohenSegmentWorkspaceModel";
+import "./mohen-segment-workspace.css";
+
+export interface MohenSegmentWorkspaceProps {
+  projectId: string;
+  activeCompPath: string | null;
+  showToast: (message: string, tone?: "error" | "info") => void;
+  renderQueue: {
+    jobs: unknown[];
+    startRender: (options: unknown) => Promise<string | undefined>;
+    cancelRender: (jobId: string) => void;
+  };
+}
+
+const STATUS_LABEL: Record<MohenSegment["status"], string> = {
+  idle: "未导出",
+  rendering: "导出中",
+  complete: "已完成",
+  failed: "导出失败",
+  cancelled: "已取消",
+};
+
+export function MohenSegmentWorkspacePanel({
+  projectId,
+  activeCompPath,
+  showToast,
+  renderQueue,
+}: MohenSegmentWorkspaceProps) {
+  const elements = usePlayerStore((s) => s.elements);
+  const selectedElementIds = usePlayerStore((s) => s.selectedElementIds);
+  const rangeSelection = usePlayerStore((s) => s.rangeSelection);
+  const inPoint = usePlayerStore((s) => s.inPoint);
+  const outPoint = usePlayerStore((s) => s.outPoint);
+  const duration = usePlayerStore((s) => s.duration);
+  const currentTime = usePlayerStore((s) => s.currentTime);
+
+  const [saved, setSaved] = useState<MohenSegment[]>(
+    () => loadSegmentWorkspace(projectId).segments,
+  );
+  const [activeId, setActiveId] = useState<string | null>(
+    () => loadSegmentWorkspace(projectId).activeSegmentId,
+  );
+  const [loopSegmentId, setLoopSegmentId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [draftName, setDraftName] = useState("");
+  const [draftStart, setDraftStart] = useState("");
+  const [draftEnd, setDraftEnd] = useState("");
+  const priorWorkArea = useRef<{ inPoint: number | null; outPoint: number | null } | null>(null);
+
+  useEffect(() => {
+    const loaded = loadSegmentWorkspace(projectId);
+    setSaved(loaded.segments);
+    setActiveId(loaded.activeSegmentId);
+    setLoopSegmentId(null);
+    priorWorkArea.current = null;
+  }, [projectId]);
+
+  const segments = useMemo(
+    () => mergeSegments(subCompositionSegments(elements), saved),
+    [elements, saved],
+  );
+  const active = segments.find((s) => s.id === activeId) ?? null;
+  const selectionRange = currentSelectionRange({
+    elements,
+    selectedElementIds,
+    rangeSelection,
+    inPoint,
+    outPoint,
+  });
+
+  const persist = useCallback(
+    (nextSegments: MohenSegment[], nextActiveId: string | null) => {
+      // Keep saved sub-composition entries whose clips have not loaded yet,
+      // so an early save never drops their name/status.
+      const nextIds = new Set(nextSegments.map((s) => s.id));
+      const retained = saved.filter((s) => !nextIds.has(s.id));
+      const all = [...nextSegments, ...retained];
+      setSaved(all);
+      setActiveId(nextActiveId);
+      saveSegmentWorkspace(projectId, { segments: all, activeSegmentId: nextActiveId });
+    },
+    [projectId, saved],
+  );
+
+  const updateSegment = useCallback(
+    (id: string, patch: Partial<MohenSegment>) => {
+      persist(
+        segments.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+        activeId,
+      );
+    },
+    [segments, activeId, persist],
+  );
+
+  // Bind queue jobs back onto their segments: progress, terminal status and
+  // the failure reason all come from the shared RenderQueue.
+  const jobs = renderQueue.jobs as RenderJob[];
+  useEffect(() => {
+    let changed = false;
+    const next = segments.map((segment) => {
+      if (!segment.jobId) return segment;
+      const job = jobs.find((j) => j.id === segment.jobId);
+      if (!job) return segment;
+      if (
+        job.status === segment.status &&
+        job.progress === segment.progress &&
+        (job.error ?? undefined) === segment.error
+      ) {
+        return segment;
+      }
+      changed = true;
+      return { ...segment, status: job.status, progress: job.progress, error: job.error };
+    });
+    if (changed) persist(next, activeId);
+    // segments/persist change identity every save; job list is the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobs]);
+
+  function openSegment(segment: MohenSegment) {
+    setError(null);
+    persist(segments, segment.id);
+    // Same master timeline: seek inside it, keep selection/zoom/preview.
+    usePlayerStore.getState().requestSeek(segment.start);
+    if (segment.clipId) usePlayerStore.getState().setSelectedElementId(segment.clipId);
+  }
+
+  function closeWorkspace() {
+    if (priorWorkArea.current) {
+      const store = usePlayerStore.getState();
+      store.setInPoint(priorWorkArea.current.inPoint);
+      store.setOutPoint(priorWorkArea.current.outPoint);
+      priorWorkArea.current = null;
+    }
+    setLoopSegmentId(null);
+    persist(segments, null);
+  }
+
+  function toggleLoop(segment: MohenSegment) {
+    const store = usePlayerStore.getState();
+    if (loopSegmentId === segment.id) {
+      if (priorWorkArea.current) {
+        store.setInPoint(priorWorkArea.current.inPoint);
+        store.setOutPoint(priorWorkArea.current.outPoint);
+        priorWorkArea.current = null;
+      }
+      setLoopSegmentId(null);
+      return;
+    }
+    if (!priorWorkArea.current) {
+      priorWorkArea.current = { inPoint: store.inPoint, outPoint: store.outPoint };
+    }
+    store.setInPoint(segment.start);
+    store.setOutPoint(segment.end);
+    store.setLoopEnabled(true);
+    setLoopSegmentId(segment.id);
+  }
+
+  function addSegment(segment: MohenSegment) {
+    const check = validateSegmentRange(segment.start, segment.end, duration);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
+    setError(null);
+    persist([...segments, { ...segment, start: check.start, end: check.end }], segment.id);
+    usePlayerStore.getState().requestSeek(check.start);
+  }
+
+  function createFromSelection() {
+    if (!selectionRange) {
+      setError("尚未选中片段或时间码范围，先在时间线上选择再新建分段。");
+      return;
+    }
+    const clip =
+      selectionRange.clipIds.length === 1
+        ? elements.find((el) => el.id === selectionRange.clipIds[0])
+        : undefined;
+    addSegment(
+      createSegment({
+        name: draftName,
+        start: selectionRange.start,
+        end: selectionRange.end,
+        source: "selection",
+        clipId: clip?.id,
+        compositionSrc: clip?.compositionSrc,
+        existingCount: segments.length,
+      }),
+    );
+    setDraftName("");
+  }
+
+  function createFromInputs() {
+    addSegment(
+      createSegment({
+        name: draftName,
+        start: Number(draftStart),
+        end: Number(draftEnd),
+        source: "range",
+        existingCount: segments.length,
+      }),
+    );
+    setDraftName("");
+  }
+
+  function referenceToAi(segment: MohenSegment) {
+    const anchor = segmentReferenceAnchor(segment, activeCompPath ?? "index.html");
+    const pending = activeMohenChat(readMohenWorkspace(projectId)).pending;
+    if (pending.some((ref) => ref.anchors[0]?.objectKey === anchor.objectKey)) {
+      showToast(`分段「${segment.name}」已在 AI 输入引用中。`, "info");
+      return;
+    }
+    const result = addMohenReference(projectId, anchor);
+    showToast(
+      result.ok
+        ? `已把分段「${segment.name}」${formatSegmentClock(segment.start)}–${formatSegmentClock(segment.end)} 引用到 AI 输入。`
+        : result.message,
+      result.ok ? "info" : "error",
+    );
+  }
+
+  async function exportSegment(segment: MohenSegment) {
+    const check = validateSegmentRange(segment.start, segment.end, duration);
+    if (!check.ok) {
+      setError(check.error);
+      updateSegment(segment.id, { status: "failed", error: check.error });
+      return;
+    }
+    setError(null);
+    updateSegment(segment.id, { status: "rendering", progress: 0, error: undefined });
+    // useRenderQueue turns `range` into the contract's start/end body fields.
+    const jobId = await renderQueue.startRender({
+      format: "mp4",
+      fps: 30,
+      quality: "standard",
+      // Absolute root-timeline seconds: render the root composition even
+      // while a sub-composition file is open in the editor.
+      composition: null,
+      range: { start: check.start, end: check.end },
+    });
+    if (!jobId) {
+      updateSegment(segment.id, {
+        status: "failed",
+        progress: 0,
+        error: "区间导出未能启动，原因见渲染队列。",
+      });
+      return;
+    }
+    updateSegment(segment.id, { jobId, status: "rendering", progress: 0 });
+  }
+
+  function cancelExport(segment: MohenSegment) {
+    if (segment.jobId) renderQueue.cancelRender(segment.jobId);
+    updateSegment(segment.id, { status: "cancelled" });
+  }
+
+  function applyRangeEdit(segment: MohenSegment, startText: string, endText: string) {
+    const check = validateSegmentRange(Number(startText), Number(endText), duration);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
+    setError(null);
+    updateSegment(segment.id, { start: check.start, end: check.end });
+    if (loopSegmentId === segment.id) {
+      const store = usePlayerStore.getState();
+      store.setInPoint(check.start);
+      store.setOutPoint(check.end);
+    }
+  }
+
+  return (
+    <section className="mh-segment-bar" aria-label="分段工作区">
+      <div className="mh-segment-row">
+        <strong className="mh-segment-title">分段工作区</strong>
+        <span className="mh-segment-global" title="主时间线全局时间，分段不改变它">
+          全局 {formatSegmentClock(currentTime)} / {formatSegmentClock(duration)}
+        </span>
+        <div className="mh-segment-chips" role="list" aria-label="分段列表">
+          {segments.length === 0 && (
+            <span className="mh-segment-empty">暂无分段：选中片段或输入时间码范围新建。</span>
+          )}
+          {segments.map((segment) => (
+            <button
+              key={segment.id}
+              type="button"
+              role="listitem"
+              className={"mh-segment-chip" + (segment.id === activeId ? " active" : "")}
+              aria-pressed={segment.id === activeId}
+              title={`${segment.compositionSrc ?? segment.source} · ${formatSegmentClock(segment.start)}–${formatSegmentClock(segment.end)}`}
+              onClick={() => openSegment(segment)}
+            >
+              <span>{segment.name}</span>
+              <small>
+                {formatSegmentClock(segment.start)}–{formatSegmentClock(segment.end)}
+              </small>
+              <small data-status={segment.status}>
+                {STATUS_LABEL[segment.status]}
+                {segment.status === "rendering" ? ` ${Math.round(segment.progress)}%` : ""}
+              </small>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mh-segment-row mh-segment-create">
+        <input
+          aria-label="新分段名称"
+          placeholder="新分段名称（可空）"
+          value={draftName}
+          onChange={(e) => setDraftName(e.target.value)}
+        />
+        <button type="button" onClick={createFromSelection} disabled={!selectionRange}>
+          从选中片段/范围新建
+          {selectionRange
+            ? ` ${formatSegmentClock(selectionRange.start)}–${formatSegmentClock(selectionRange.end)}`
+            : ""}
+        </button>
+        <label>
+          起
+          <input
+            aria-label="新分段起始秒"
+            type="number"
+            min="0"
+            step="0.1"
+            value={draftStart}
+            onChange={(e) => setDraftStart(e.target.value)}
+          />
+        </label>
+        <label>
+          止
+          <input
+            aria-label="新分段结束秒"
+            type="number"
+            min="0"
+            step="0.1"
+            value={draftEnd}
+            onChange={(e) => setDraftEnd(e.target.value)}
+          />
+        </label>
+        <button type="button" onClick={createFromInputs}>
+          按时间码新建
+        </button>
+        {!selectionRange && <span className="mh-segment-hint">未选中片段或范围</span>}
+      </div>
+
+      {error && (
+        <div className="mh-segment-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      {active && (
+        <div className="mh-segment-active" aria-label={`当前分段 ${active.name}`}>
+          <input
+            aria-label="分段名称"
+            className="mh-segment-name"
+            value={active.name}
+            onChange={(e) => updateSegment(active.id, { name: e.target.value })}
+          />
+          <span className="mh-segment-range">
+            {formatSegmentClock(active.start)} – {formatSegmentClock(active.end)}（
+            {(active.end - active.start).toFixed(1)}s）
+          </span>
+          <label>
+            起
+            <input
+              aria-label="分段起始秒"
+              type="number"
+              min="0"
+              step="0.1"
+              defaultValue={active.start}
+              key={`start-${active.id}-${active.start}`}
+              onBlur={(e) => applyRangeEdit(active, e.target.value, String(active.end))}
+            />
+          </label>
+          <label>
+            止
+            <input
+              aria-label="分段结束秒"
+              type="number"
+              min="0"
+              step="0.1"
+              defaultValue={active.end}
+              key={`end-${active.id}-${active.end}`}
+              onBlur={(e) => applyRangeEdit(active, String(active.start), e.target.value)}
+            />
+          </label>
+          <span className="mh-segment-status" data-status={active.status}>
+            {STATUS_LABEL[active.status]}
+            {active.status === "rendering" ? ` ${Math.round(active.progress)}%` : ""}
+          </span>
+          {active.status === "rendering" && (
+            <progress aria-label="区间导出进度" value={active.progress} max={100} />
+          )}
+          {active.error && active.status === "failed" && (
+            <span className="mh-segment-error-inline">{active.error}</span>
+          )}
+          <div className="mh-segment-actions">
+            <button
+              type="button"
+              onClick={() => usePlayerStore.getState().requestSeek(active.start)}
+            >
+              定位起点
+            </button>
+            <button
+              type="button"
+              aria-pressed={loopSegmentId === active.id}
+              onClick={() => toggleLoop(active)}
+            >
+              {loopSegmentId === active.id ? "取消区间循环" : "区间循环播放"}
+            </button>
+            <button type="button" onClick={() => referenceToAi(active)}>
+              引用到 AI 输入
+            </button>
+            {active.status === "rendering" ? (
+              <button type="button" onClick={() => cancelExport(active)}>
+                取消导出
+              </button>
+            ) : (
+              <button type="button" onClick={() => void exportSegment(active)}>
+                导出区间 MP4
+              </button>
+            )}
+            {active.status === "complete" && active.jobId && (
+              <>
+                <a href={segmentRenderViewUrl(active.jobId)} target="_blank" rel="noreferrer">
+                  查看成片
+                </a>
+                <a href={segmentRenderDownloadUrl(active.jobId)} download>
+                  下载
+                </a>
+              </>
+            )}
+            {active.source !== "sub-composition" && (
+              <button
+                type="button"
+                onClick={() => {
+                  persist(
+                    segments.filter((s) => s.id !== active.id),
+                    null,
+                  );
+                }}
+              >
+                删除分段
+              </button>
+            )}
+            <button type="button" onClick={closeWorkspace}>
+              关闭工作区
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function MohenSegmentWorkspace() {
+  const { projectId, activeCompPath, showToast, renderQueue } = useStudioShellContext();
+  return (
+    <MohenSegmentWorkspacePanel
+      projectId={projectId}
+      activeCompPath={activeCompPath}
+      showToast={showToast}
+      renderQueue={renderQueue}
+    />
+  );
+}

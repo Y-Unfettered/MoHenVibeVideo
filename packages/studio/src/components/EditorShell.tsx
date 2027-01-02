@@ -26,6 +26,7 @@ import { MohenRightRail } from "../mohen/MohenRightRail";
 import { MohenCollaborationPanel } from "../mohen/MohenCollaborationPanel";
 import { MohenFileWorkspaceLayout } from "../mohen/MohenFileWorkspace";
 import { MohenWorkspacePersistence } from "../mohen/mohenWorkspacePersistence";
+import { MohenSegmentWorkspace } from "../mohen/MohenSegmentWorkspace";
 
 type RenderClipContent = (
   element: TimelineElement,
@@ -348,16 +349,22 @@ function EditorShellBody({
               splitShortcut={splitShortcut}
               onSelectTimelineElement={onSelectTimelineElement}
               timelineFooter={
-                captionEditMode ? (
-                  <div className="border-t border-neutral-800/30 shrink-0" style={{ height: 60 }}>
-                    <div className="flex items-center gap-1.5 px-2 py-0.5">
-                      <span className="text-[9px] font-medium text-neutral-500 uppercase tracking-wider">
-                        Captions
-                      </span>
+                <>
+                  {/* V22: segment windows over the same master timeline,
+                      below the native tracks; preview/playback/selection/
+                      zoom stay native. */}
+                  <MohenSegmentWorkspace />
+                  {captionEditMode ? (
+                    <div className="border-t border-neutral-800/30 shrink-0" style={{ height: 60 }}>
+                      <div className="flex items-center gap-1.5 px-2 py-0.5">
+                        <span className="text-[9px] font-medium text-neutral-500 uppercase tracking-wider">
+                          Captions
+                        </span>
+                      </div>
+                      <CaptionTimeline pixelsPerSecond={100} onSeek={seekCaptionTime} />
                     </div>
-                    <CaptionTimeline pixelsPerSecond={100} onSeek={seekCaptionTime} />
-                  </div>
-                ) : undefined
+                  ) : null}
+                </>
               }
             />
           </Dock.Panel>
