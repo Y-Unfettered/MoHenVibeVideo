@@ -13,3 +13,8 @@
 
 ## 可迁移分段记录
 本地独立基础 `27c97126`：保留工程根 `mohen-segments.json` 项目自有分段定义（非服务器 render job、认证或进度），ETag 写入支持连续排队，冲突不覆盖、重新读取才可继续，切换项目严格隔离，不触发预览重编译；真实工程包携带该 sidecar。A 的 43f6ffc 修复后，本地整合候选独立五文件 32/32（含四项原先失败的回归均转绿）。继续在整合候选接入项目文件读写 UI；新建、迁移重开、旧 job 不迁移、冲突保留本机草稿三项组件测试通过。尚未进行候选 UI 的真实 Windows 导入复测。
+
+## 12:37 Windows 分段迁移真机复测已通过
+- A 修复 43f6ffc 四项独立回归从 4 FAIL 变 4 PASS；880e7ad 收起 UI 已合入本地候选。组合测试 8 文件 42/42；面板内非遮挡提示取代分段引用后的全局 toast，未改变其他原生 toast 行为。
+- Windows isolated QA 已应用 A/B 源码，另精确传入本地 5 个分段文件；面板源 SHA256 `cca938d1ce501134447a86081f90ad80f06335397eeb2f887ecc1dce2d35b0fd` 与云候选一致。1440×900 实际截图显示默认一行分段控制、两个原生轨道完整可见（此时预览尚在准备资源）。真鼠标点击 SceneB、命名 `V22 PORTABLE SEGMENT`、新建后实际 `mohen-segments.json` 落盘，3–6 秒、clip mount-b、子合成 compositions/b.html、选中 ID 一致。
+- 实际浏览器下载 `.mohen-project` 1,229,839 B，导入 HTTP201，新项目 v22-migration-proof-import-a77eb126a4cf；sidecar 字节 SHA256 一致 `9318ae2b13ee1d9db7e54ce18cf552a33ec67aec546361f8084816df5cc5d852`，无 render job ID/进度或前次产物，浏览器实际恢复选中分段且 JS pageerror=[]。真实截图从测试输出 `mohen-segment-portability-JCOtQY` 获得；移植后时间线尚准备资源时已恢复分段，待最终联合候选补复验完整预览。复用脚本 `packages/studio/tests/e2e/mohen-segment-portability.mjs` 收录时加了显式隔离 guard、每次唯一名称和导入后更严格的真实预览/轨道等待。自有端口5194已停止并验证关闭。
