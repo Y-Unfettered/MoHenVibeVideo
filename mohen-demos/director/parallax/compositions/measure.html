@@ -1,0 +1,188 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #fff1cf;
+    }
+    #root .layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="measure"
+    data-width="1920"
+    data-height="1080"
+    data-start="0"
+    data-duration="7"
+  >
+    <img
+      id="measure-peak"
+      class="layer"
+      src="assets/peak.svg"
+      style="left: -540px"
+      width="3520"
+      height="1080"
+      alt="远处的雪峰和湖面"
+      data-layout-allow-overflow
+    />
+    <img
+      id="measure-grove"
+      class="layer"
+      src="assets/grove.svg"
+      style="left: -1600px"
+      width="6520"
+      height="1080"
+      alt="近处的橙色松树"
+      data-layout-allow-overflow
+    />
+
+    <svg class="layer" width="1920" height="1080" viewBox="0 0 1920 1080">
+      <g id="measure-guide">
+        <path d="M1300 138V701" stroke="#fff7dd" stroke-width="7" stroke-dasharray="14 12" />
+        <path d="M1300 138V701" stroke="#163744" stroke-width="3" stroke-dasharray="14 12" />
+      </g>
+      <g id="measure-far">
+        <g id="measure-far-bar">
+          <path d="M1020 196h280" stroke="#fff8df" stroke-width="16" />
+          <path d="M1020 196h280" stroke="#14587a" stroke-width="9" />
+          <path d="M1300 179v34" stroke="#14587a" stroke-width="7" />
+          <path d="M1020 179v34" stroke="#14587a" stroke-width="7" />
+        </g>
+        <g id="measure-far-head">
+          <path d="M1300 196v64" stroke="#fff8df" stroke-width="6" />
+          <path d="M1334 173l-34 23 34 23" fill="none" stroke="#fff8df" stroke-width="16" />
+          <path d="M1334 173l-34 23 34 23" fill="none" stroke="#14587a" stroke-width="9" />
+          <g id="measure-far-pin">
+            <circle cx="1300" cy="260" r="22" fill="#14587a" stroke="#fff9e9" stroke-width="7" />
+            <circle cx="1300" cy="260" r="6" fill="#fff9e9" />
+          </g>
+        </g>
+        <g id="measure-far-value">
+          <rect
+            x="1340"
+            y="146"
+            width="161"
+            height="96"
+            rx="48"
+            fill="#14587a"
+            stroke="#fff8df"
+            stroke-width="5"
+          />
+          <text
+            x="1420"
+            y="216"
+            fill="#fff8df"
+            font-family="sans-serif"
+            font-size="63"
+            font-weight="700"
+            text-anchor="middle"
+          >
+            1×
+          </text>
+        </g>
+      </g>
+      <g id="measure-near">
+        <g id="measure-near-bar">
+          <path d="M460 556h840" stroke="#fff8df" stroke-width="16" />
+          <path d="M460 556h840" stroke="#bc3b15" stroke-width="9" />
+          <path d="M1300 539v34" stroke="#bc3b15" stroke-width="7" />
+          <path d="M1020 539v34" stroke="#bc3b15" stroke-width="7" />
+          <path d="M740 539v34" stroke="#bc3b15" stroke-width="7" />
+          <path d="M460 539v34" stroke="#bc3b15" stroke-width="7" />
+        </g>
+        <g id="measure-near-head">
+          <path d="M1300 556v64" stroke="#fff8df" stroke-width="6" />
+          <path d="M1334 533l-34 23 34 23" fill="none" stroke="#fff8df" stroke-width="16" />
+          <path d="M1334 533l-34 23 34 23" fill="none" stroke="#bc3b15" stroke-width="9" />
+          <g id="measure-near-pin">
+            <circle cx="1300" cy="620" r="22" fill="#bc3b15" stroke="#fff9e9" stroke-width="7" />
+            <circle cx="1300" cy="620" r="6" fill="#fff9e9" />
+          </g>
+        </g>
+        <g id="measure-near-value">
+          <rect
+            x="1340"
+            y="506"
+            width="161"
+            height="96"
+            rx="48"
+            fill="#bc3b15"
+            stroke="#fff8df"
+            stroke-width="5"
+          />
+          <text
+            x="1420"
+            y="576"
+            fill="#fff8df"
+            font-family="sans-serif"
+            font-size="63"
+            font-weight="700"
+            text-anchor="middle"
+          >
+            3×
+          </text>
+        </g>
+      </g>
+      <defs>
+        <clipPath id="measure-portal">
+          <circle id="measure-iris" cx="1020" cy="260" r="0" />
+        </clipPath>
+      </defs>
+      <image href="assets/map.svg" width="1920" height="1080" clip-path="url(#measure-portal)" />
+    </svg>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#measure-guide", { opacity: 0 }, { opacity: 1, duration: 0.45 }, 0);
+    tl.fromTo("#measure-far", { opacity: 0 }, { opacity: 1, duration: 0.38 }, 0.12);
+    tl.fromTo(
+      "#measure-peak,#measure-far-head",
+      { x: 0 },
+      { x: -280, duration: 3.3, ease: "power1.inOut" },
+      1.1,
+    );
+    tl.fromTo(
+      "#measure-far-bar",
+      { scaleX: 0, svgOrigin: "1300 196" },
+      { scaleX: 1, duration: 3.3, ease: "power1.inOut" },
+      1.1,
+    );
+    tl.fromTo(
+      "#measure-far-value",
+      { opacity: 0, x: -24 },
+      { opacity: 1, x: 0, duration: 0.42, ease: "power3.out" },
+      4.3,
+    );
+    tl.fromTo("#measure-near", { opacity: 0 }, { opacity: 1, duration: 0.38 }, 0.45);
+    tl.fromTo(
+      "#measure-grove,#measure-near-head",
+      { x: 0 },
+      { x: -840, duration: 3.3, ease: "power1.inOut" },
+      1.1,
+    );
+    tl.fromTo(
+      "#measure-near-bar",
+      { scaleX: 0, svgOrigin: "1300 556" },
+      { scaleX: 1, duration: 3.3, ease: "power1.inOut" },
+      1.1,
+    );
+    tl.fromTo(
+      "#measure-near-value",
+      { opacity: 0, x: -24 },
+      { opacity: 1, x: 0, duration: 0.42, ease: "power3.out" },
+      4.55,
+    );
+    tl.fromTo(
+      "#measure-iris",
+      { attr: { r: 0 } },
+      { attr: { r: 1350 }, duration: 0.85, ease: "power2.inOut" },
+      6.15,
+    );
+    window.__timelines["measure"] = tl;
+  </script>
+</template>

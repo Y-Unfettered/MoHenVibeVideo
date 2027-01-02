@@ -1,0 +1,65 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #fff1cf;
+    }
+    #root .layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="window"
+    data-width="1920"
+    data-height="1080"
+    data-start="0"
+    data-duration="6"
+  >
+    <img
+      id="window-peak"
+      class="layer"
+      src="assets/peak.svg"
+      style="left: -540px"
+      width="3520"
+      height="1080"
+      alt="远处的雪峰和湖面"
+      data-layout-allow-overflow
+    />
+    <img
+      id="window-grove"
+      class="layer"
+      src="assets/grove.svg"
+      style="left: -1600px"
+      width="6520"
+      height="1080"
+      alt="近处的橙色松树"
+      data-layout-allow-overflow
+    />
+    <img
+      id="window-frame"
+      class="layer"
+      width="1920"
+      height="1080"
+      src="assets/frame.svg"
+      alt="车厢窗框"
+      data-layout-allow-overflow
+    />
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#window-peak", { x: 360 }, { x: 0, duration: 6, ease: "none" }, 0);
+    tl.fromTo("#window-grove", { x: 1080 }, { x: 0, duration: 6, ease: "none" }, 0);
+    tl.fromTo(
+      "#window-frame",
+      { scale: 1 },
+      { scale: 1.6, duration: 1.5, ease: "power2.inOut" },
+      4.5,
+    );
+    window.__timelines["window"] = tl;
+  </script>
+</template>

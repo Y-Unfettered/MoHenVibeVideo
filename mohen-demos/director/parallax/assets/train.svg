@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="144" viewBox="0 0 800 144">
+<defs>
+  <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#b5c6c5"/><stop offset=".32" stop-color="#fff7df"/><stop offset=".65" stop-color="#eae2c8"/><stop offset="1" stop-color="#92a7a8"/></linearGradient>
+  <pattern id="vents" width="10" height="34" patternUnits="userSpaceOnUse"><path d="M4 0v34" stroke="#396072" stroke-width="5"/></pattern>
+</defs>
+<path d="M18 25H674q82 0 117 56-31 57-117 57H18Z" opacity=".18" fill="#163744"/>
+<rect x="2" y="24" width="345" height="96" rx="12" fill="#163744"/>
+<rect x="19" y="15" width="249" height="114" rx="16" fill="url(#steel)" stroke="#173f4e" stroke-width="5"/>
+<path d="M295 15H661Q758 15 792 72 758 129 661 129H295q-10 0-10-11V26q0-11 10-11Z" fill="url(#steel)" stroke="#173f4e" stroke-width="5"/>
+<path d="M39 26h208M39 118h208m63-92h339m-339 92h339" fill="none" stroke="#e8652e" stroke-width="12"/>
+<path d="M642 25q45 47 0 94h47q74-47 0-94Z" fill="#153c4c"/>
+<path d="M699 31l26 40-26 40 28-13 20-27-20-24Z" fill="#467483"/>
+<rect x="80" y="51" width="133" height="42" rx="6" fill="url(#vents)"/>
+<rect x="481" y="51" width="113" height="42" rx="6" fill="url(#vents)"/>
+<path d="M389 40h22v63h-22z" fill="#62818a"/>
+</svg>
