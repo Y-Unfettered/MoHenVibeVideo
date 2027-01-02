@@ -12,6 +12,7 @@ import type { ComponentReport } from "@hyperframes/inspector/live";
 import type { PrelaunchedBrowser } from "../capture/captureCompositionFrame.js";
 import type { CheckPhase } from "./checkDeadline.js";
 import type { SafeZone } from "./safeZones.js";
+import type { VisualQaReport } from "@hyperframes/lint";
 
 export interface CheckOptions {
   samples: number;
@@ -29,6 +30,8 @@ export interface CheckOptions {
   skipContrastInMotion?: boolean;
   strict: boolean;
   snapshots: boolean;
+  /** `--visual-qa`: add the deterministic visual-QA report over the sampled frames. Off = native behaviour unchanged. */
+  visualQa?: boolean;
   findingFrames?: boolean;
   inspect?: boolean;
   captionZone?: CaptionZoneOptions;
@@ -338,6 +341,7 @@ export interface CheckAuditDriver {
     time: number,
     snapshotAnnotations?: CheckAnnotationBox[],
     skipInMotion?: boolean,
+    visualQa?: boolean,
   ): Promise<ContrastCapture>;
   /** Craft section: text, stillness and paint at the current seek. A driver without it skips the section. */
   collectCraftFrame?(time: number): Promise<CraftFrame>;
@@ -466,6 +470,8 @@ export interface CheckReport {
     remoteNotInspected?: string[];
   };
   snapshots: { enabled: boolean; files: string[]; times: number[]; findingFiles: string[] };
+  /** Present only with `--visual-qa`: `{start,end,frames,findings}` in global seconds. */
+  visualQa?: VisualQaReport;
 }
 
 export interface CheckDependencies {

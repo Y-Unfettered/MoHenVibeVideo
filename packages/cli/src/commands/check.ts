@@ -302,6 +302,12 @@ const CHECK_COMMAND_ARGS = {
     description: "Save contrast-pass PNGs under .hyperframes/artifacts/snapshots/",
     default: false,
   },
+  "visual-qa": {
+    type: "boolean",
+    description:
+      "Add deterministic visual QA over the sampled frames (empty/solid frames, text bounds/overlap/contrast) as visualQa {start,end,frames,findings}; scoped by --range when given",
+    default: false,
+  },
   "include-unmounted": {
     type: "boolean",
     description: "Also lint compositions/ files that index.html never mounts",
@@ -523,6 +529,7 @@ function parseCheckOptions(args: Record<string, unknown>): CheckOptions {
     ...(checkReview()?.skipContrastInMotion ? { skipContrastInMotion: true } : {}),
     strict: args.strict === true,
     snapshots: args.snapshots === true,
+    visualQa: args["visual-qa"] === true,
     ...(checkReview()?.findingFrames ? { findingFrames: true } : {}),
     ...(checkReview()?.inspect ? { inspect: true } : {}),
     captionZone: parseCaptionZone(args["caption-zone"]),
@@ -807,6 +814,7 @@ function printHumanReport(report: CheckReport): void {
   printSection("Motion", report.motion);
   printContrastSection(report);
   printCraftSection(report);
+  printVisualQaSection(report);
   printSection("Audio", report.audio);
   printSnapshotSection(report);
   console.log();
@@ -885,6 +893,31 @@ function printCraftSection(report: CheckReport): void {
     return;
   }
   printSection("Craft", section);
+}
+
+function printVisualQaSection(report: CheckReport): void {
+  if (!report.visualQa) return;
+  const { start, end, frames, findings } = report.visualQa;
+  console.log();
+  console.log(c.bold("Visual QA"));
+  if (findings.length === 0) {
+    console.log(`  ${c.success("◇")} ${frames} frame(s) in ${start}–${end}s, no findings`);
+    return;
+  }
+  for (const finding of findings) {
+    const icon =
+      finding.severity === "error"
+        ? c.error("✗")
+        : finding.severity === "warning"
+          ? c.warn("⚠")
+          : c.dim("ℹ");
+    console.log(
+      `  ${icon} ${terminalText(finding.rule)}: ${terminalText(finding.message)}${finding.evidencePath ? c.dim(` (${terminalText(finding.evidencePath)})`) : ""}`,
+    );
+  }
+  console.log(
+    `  ${c.dim(`${frames} frame(s) in ${start}–${end}s; ${findings.filter((f) => f.severity === "error").length} error(s), ${findings.filter((f) => f.severity === "warning").length} warning(s), ${findings.filter((f) => f.severity === "info").length} info(s)`)}`,
+  );
 }
 
 function printSnapshotSection(report: CheckReport): void {

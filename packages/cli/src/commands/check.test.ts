@@ -4994,3 +4994,61 @@ describe("check --lint-verbose", () => {
     expect(() => assertKnownFlags(check, ["--lint-loud"], "check")).toThrow("Unknown flag");
   });
 });
+
+describe("check --visual-qa", () => {
+  it("is a known flag and stays off by default (no visualQa key, native report)", async () => {
+    const check = createCheckCommand() as never;
+    expect(() => assertKnownFlags(check, ["--visual-qa", "--json"], "check")).not.toThrow();
+    const { report } = await runScenario(fakeDriver());
+    expect("visualQa" in report).toBe(false);
+  });
+
+  it("errors (exit 1) when sampled frames have no plain image to inspect", async () => {
+    // Default fake driver returns annotated pngBase64 only: zero coverage.
+    const { report } = await runScenario(fakeDriver(), { visualQa: true });
+    expect(report.visualQa).toMatchObject({ start: 0, end: 9, frames: 0 });
+    expect(report.visualQa?.findings[0]).toMatchObject({
+      rule: "range-no-coverage",
+      severity: "error",
+    });
+    expect(report.ok).toBe(false);
+    expect(checkExitCode(report)).toBe(1);
+  });
+
+  it("scopes to --range and passes varied plain frames", async () => {
+    const { encodePng } = await import("@hyperframes/engine/alpha-blit");
+    const pixels = new Uint8Array(8 * 8 * 4);
+    for (let i = 0; i < 64; i++) pixels.set([i * 4, 255 - i * 4, i * 2, 255], i * 4);
+    const plainBase64 = encodePng(8, 8, pixels).toString("base64");
+    const driver = fakeDriver({
+      collectContrast: vi.fn(async () => ({ entries: [], plainBase64 })),
+    });
+    const { report } = await runScenario(driver, { visualQa: true, range: [2, 7] });
+    expect(report.visualQa?.start).toBe(2);
+    expect(report.visualQa?.end).toBe(7);
+    expect(report.visualQa?.frames).toBeGreaterThan(0);
+    expect(report.visualQa?.findings).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(checkExitCode(report)).toBe(0);
+    // The browser driver is asked for plain frames only under --visual-qa.
+    for (const call of vi.mocked(driver.collectContrast).mock.calls)
+      expect(call[3]).toBe(true);
+  });
+
+  it("a solid sampled frame is an error finding with a snapshot evidence path", async () => {
+    const { encodePng } = await import("@hyperframes/engine/alpha-blit");
+    const pixels = new Uint8Array(8 * 8 * 4);
+    for (let i = 0; i < 64; i++) pixels.set([0, 0, 0, 255], i * 4);
+    const plainBase64 = encodePng(8, 8, pixels).toString("base64");
+    const driver = fakeDriver({
+      collectContrast: vi.fn(async () => ({ entries: [], pngBase64: PNG_BASE64, plainBase64 })),
+    });
+    const { report } = await runScenario(driver, { visualQa: true, snapshots: true });
+    const solid = report.visualQa?.findings.filter((finding) => finding.rule === "solid-frame");
+    expect(solid?.length).toBeGreaterThan(0);
+    expect(solid?.[0]?.severity).toBe("error");
+    expect(solid?.[0]?.evidencePath).toMatch(/^snapshots\/frame-\d+-at-[\d.]+s\.png$/);
+    expect(report.ok).toBe(false);
+    expect(checkExitCode(report)).toBe(1);
+  });
+});
