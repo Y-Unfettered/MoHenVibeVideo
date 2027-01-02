@@ -15,6 +15,8 @@ import { activeMohenChat, addMohenReference, readMohenWorkspace } from "./mohenR
 import {
   createSegment,
   currentSelectionRange,
+  invalidateStaleRender,
+  parseSegmentSecondsInput,
   formatSegmentClock,
   loadSegmentWorkspace,
   mergeSegments,
@@ -72,15 +74,35 @@ export function MohenSegmentWorkspacePanel({
   const [draftName, setDraftName] = useState("");
   const [draftStart, setDraftStart] = useState("");
   const [draftEnd, setDraftEnd] = useState("");
-  const priorWorkArea = useRef<{ inPoint: number | null; outPoint: number | null } | null>(null);
+  const priorWorkArea = useRef<{
+    inPoint: number | null;
+    outPoint: number | null;
+    loopEnabled: boolean;
+  } | null>(null);
+  const projectIdRef = useRef(projectId);
+  projectIdRef.current = projectId;
+
+  // Restore the work area exactly as it was before segment looping,
+  // including loopEnabled (setInPoint/setOutPoint auto-enable looping, so
+  // loopEnabled is restored last).
+  const restoreWorkArea = useCallback(() => {
+    if (!priorWorkArea.current) return;
+    const store = usePlayerStore.getState();
+    store.setInPoint(priorWorkArea.current.inPoint);
+    store.setOutPoint(priorWorkArea.current.outPoint);
+    store.setLoopEnabled(priorWorkArea.current.loopEnabled);
+    priorWorkArea.current = null;
+  }, []);
 
   useEffect(() => {
+    // Switching projects must not leak this project's segment loop into
+    // the next one.
+    restoreWorkArea();
     const loaded = loadSegmentWorkspace(projectId);
     setSaved(loaded.segments);
     setActiveId(loaded.activeSegmentId);
     setLoopSegmentId(null);
-    priorWorkArea.current = null;
-  }, [projectId]);
+  }, [projectId, restoreWorkArea]);
 
   const segments = useMemo(
     () => mergeSegments(subCompositionSegments(elements), saved),
@@ -100,7 +122,10 @@ export function MohenSegmentWorkspacePanel({
       // Keep saved sub-composition entries whose clips have not loaded yet,
       // so an early save never drops their name/status.
       const nextIds = new Set(nextSegments.map((s) => s.id));
-      const retained = saved.filter((s) => !nextIds.has(s.id));
+      // Only sub-composition entries are retained (their clips may not
+      // have loaded yet). Retaining everything would resurrect a manual
+      // segment the user just deleted.
+      const retained = saved.filter((s) => s.source === "sub-composition" && !nextIds.has(s.id));
       const all = [...nextSegments, ...retained];
       setSaved(all);
       setActiveId(nextActiveId);
@@ -128,6 +153,15 @@ export function MohenSegmentWorkspacePanel({
       if (!segment.jobId) return segment;
       const job = jobs.find((j) => j.id === segment.jobId);
       if (!job) return segment;
+      // A locally terminal segment (e.g. just cancelled) must not be
+      // resurrected by a stale still-rendering job snapshot.
+      if (
+        segment.status !== "rendering" &&
+        segment.status !== "idle" &&
+        job.status === "rendering"
+      ) {
+        return segment;
+      }
       if (
         job.status === segment.status &&
         job.progress === segment.progress &&
@@ -139,9 +173,12 @@ export function MohenSegmentWorkspacePanel({
       return { ...segment, status: job.status, progress: job.progress, error: job.error };
     });
     if (changed) persist(next, activeId);
-    // segments/persist change identity every save; job list is the trigger.
+    // `segments` is a trigger too: a fast job can reach a terminal state
+    // before its jobId is bound to the segment, and binding must re-run
+    // this sync or the segment would spin in "rendering" forever. The
+    // changed-guard keeps the re-run from looping.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobs]);
+  }, [jobs, segments]);
 
   function openSegment(segment: MohenSegment) {
     setError(null);
@@ -152,12 +189,7 @@ export function MohenSegmentWorkspacePanel({
   }
 
   function closeWorkspace() {
-    if (priorWorkArea.current) {
-      const store = usePlayerStore.getState();
-      store.setInPoint(priorWorkArea.current.inPoint);
-      store.setOutPoint(priorWorkArea.current.outPoint);
-      priorWorkArea.current = null;
-    }
+    restoreWorkArea();
     setLoopSegmentId(null);
     persist(segments, null);
   }
@@ -165,16 +197,16 @@ export function MohenSegmentWorkspacePanel({
   function toggleLoop(segment: MohenSegment) {
     const store = usePlayerStore.getState();
     if (loopSegmentId === segment.id) {
-      if (priorWorkArea.current) {
-        store.setInPoint(priorWorkArea.current.inPoint);
-        store.setOutPoint(priorWorkArea.current.outPoint);
-        priorWorkArea.current = null;
-      }
+      restoreWorkArea();
       setLoopSegmentId(null);
       return;
     }
     if (!priorWorkArea.current) {
-      priorWorkArea.current = { inPoint: store.inPoint, outPoint: store.outPoint };
+      priorWorkArea.current = {
+        inPoint: store.inPoint,
+        outPoint: store.outPoint,
+        loopEnabled: store.loopEnabled,
+      };
     }
     store.setInPoint(segment.start);
     store.setOutPoint(segment.end);
@@ -220,8 +252,8 @@ export function MohenSegmentWorkspacePanel({
     addSegment(
       createSegment({
         name: draftName,
-        start: Number(draftStart),
-        end: Number(draftEnd),
+        start: parseSegmentSecondsInput(draftStart),
+        end: parseSegmentSecondsInput(draftEnd),
         source: "range",
         existingCount: segments.length,
       }),
@@ -253,7 +285,28 @@ export function MohenSegmentWorkspacePanel({
       return;
     }
     setError(null);
-    updateSegment(segment.id, { status: "rendering", progress: 0, error: undefined });
+    const exportProjectId = projectId;
+    updateSegment(segment.id, {
+      status: "rendering",
+      progress: 0,
+      error: undefined,
+      jobId: undefined,
+      renderedStart: check.start,
+      renderedEnd: check.end,
+    });
+    // The startRender callback may land after a project switch; it must
+    // patch the project the export belongs to, never the newly opened one.
+    const patchExportSegment = (patch: Partial<MohenSegment>) => {
+      if (projectIdRef.current === exportProjectId) {
+        updateSegment(segment.id, patch);
+        return;
+      }
+      const stored = loadSegmentWorkspace(exportProjectId);
+      saveSegmentWorkspace(exportProjectId, {
+        ...stored,
+        segments: stored.segments.map((s) => (s.id === segment.id ? { ...s, ...patch } : s)),
+      });
+    };
     // useRenderQueue turns `range` into the contract's start/end body fields.
     const jobId = await renderQueue.startRender({
       format: "mp4",
@@ -265,14 +318,14 @@ export function MohenSegmentWorkspacePanel({
       range: { start: check.start, end: check.end },
     });
     if (!jobId) {
-      updateSegment(segment.id, {
+      patchExportSegment({
         status: "failed",
         progress: 0,
         error: "区间导出未能启动，原因见渲染队列。",
       });
       return;
     }
-    updateSegment(segment.id, { jobId, status: "rendering", progress: 0 });
+    patchExportSegment({ jobId, status: "rendering", progress: 0 });
   }
 
   function cancelExport(segment: MohenSegment) {
@@ -281,13 +334,19 @@ export function MohenSegmentWorkspacePanel({
   }
 
   function applyRangeEdit(segment: MohenSegment, startText: string, endText: string) {
-    const check = validateSegmentRange(Number(startText), Number(endText), duration);
+    const check = validateSegmentRange(
+      parseSegmentSecondsInput(startText),
+      parseSegmentSecondsInput(endText),
+      duration,
+    );
     if (!check.ok) {
       setError(check.error);
       return;
     }
     setError(null);
-    updateSegment(segment.id, { start: check.start, end: check.end });
+    // Editing the window invalidates any artifact rendered for the old one.
+    const edited = invalidateStaleRender({ ...segment, start: check.start, end: check.end });
+    updateSegment(segment.id, edited);
     if (loopSegmentId === segment.id) {
       const store = usePlayerStore.getState();
       store.setInPoint(check.start);
@@ -397,6 +456,12 @@ export function MohenSegmentWorkspacePanel({
               step="0.1"
               defaultValue={active.start}
               key={`start-${active.id}-${active.start}`}
+              disabled={active.source === "sub-composition"}
+              title={
+                active.source === "sub-composition"
+                  ? "子合成区间跟随主时间线片段，只读；在时间线上移动/裁剪片段即可"
+                  : undefined
+              }
               onBlur={(e) => applyRangeEdit(active, e.target.value, String(active.end))}
             />
           </label>
@@ -409,9 +474,18 @@ export function MohenSegmentWorkspacePanel({
               step="0.1"
               defaultValue={active.end}
               key={`end-${active.id}-${active.end}`}
+              disabled={active.source === "sub-composition"}
+              title={
+                active.source === "sub-composition"
+                  ? "子合成区间跟随主时间线片段，只读；在时间线上移动/裁剪片段即可"
+                  : undefined
+              }
               onBlur={(e) => applyRangeEdit(active, String(active.start), e.target.value)}
             />
           </label>
+          {active.source === "sub-composition" && (
+            <span className="mh-segment-hint">子合成区间跟随时间线片段（只读）</span>
+          )}
           <span className="mh-segment-status" data-status={active.status}>
             {STATUS_LABEL[active.status]}
             {active.status === "rendering" ? ` ${Math.round(active.progress)}%` : ""}
@@ -419,7 +493,7 @@ export function MohenSegmentWorkspacePanel({
           {active.status === "rendering" && (
             <progress aria-label="区间导出进度" value={active.progress} max={100} />
           )}
-          {active.error && active.status === "failed" && (
+          {active.error && active.status !== "rendering" && (
             <span className="mh-segment-error-inline">{active.error}</span>
           )}
           <div className="mh-segment-actions">

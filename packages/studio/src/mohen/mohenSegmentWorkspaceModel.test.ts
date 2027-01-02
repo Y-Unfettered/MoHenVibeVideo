@@ -6,6 +6,7 @@ import {
   currentSelectionRange,
   loadSegmentWorkspace,
   mergeSegments,
+  parseSegmentSecondsInput,
   saveSegmentWorkspace,
   segmentReferenceAnchor,
   segmentRenderBody,
@@ -51,6 +52,13 @@ describe("segment workspace model", () => {
     expect(validateSegmentRange(15, 21, 20)).toMatchObject({ ok: false });
     expect(validateSegmentRange(15, 20, 20)).toEqual({ ok: true, start: 15, end: 20 });
     expect(validateSegmentRange(0, 20, 20).ok).toBe(true);
+    // Sub-millisecond ranges round to start=end at the sent precision.
+    expect(validateSegmentRange(0.0001, 0.0004, 20).ok).toBe(false);
+    expect(validateSegmentRange(0.0004, 0.0014, 20)).toEqual({ ok: true, start: 0, end: 0.001 });
+    // Blank input is "not entered", never 0.
+    expect(Number.isNaN(parseSegmentSecondsInput(""))).toBe(true);
+    expect(Number.isNaN(parseSegmentSecondsInput("  "))).toBe(true);
+    expect(parseSegmentSecondsInput(" 2.5 ")).toBe(2.5);
   });
 
   it("derives the range from ruler range, then selected clips, then in/out", () => {
@@ -78,16 +86,30 @@ describe("segment workspace model", () => {
     });
   });
 
-  it("keeps saved name/status while following a moved sub-composition clip", () => {
+  it("keeps saved name while following a moved clip, but invalidates its old render", () => {
     const live = subCompositionSegments(elements);
     const saved = [
-      { ...live[1], name: "高潮段", status: "complete" as const, jobId: "job-9", progress: 100 },
+      {
+        ...live[1],
+        name: "高潮段",
+        status: "complete" as const,
+        jobId: "job-9",
+        progress: 100,
+        renderedStart: 12,
+        renderedEnd: 20,
+      },
       createSegment({ name: "手动段", start: 2, end: 4, source: "range", existingCount: 2 }),
     ];
+    // Unmoved: the completed render stays bound.
+    const unmoved = mergeSegments(live, saved).find((s) => s.name === "高潮段");
+    expect(unmoved).toMatchObject({ start: 12, end: 20, status: "complete", jobId: "job-9" });
+    // Moved: name follows, old artifact must not pose as the new range.
     const moved = elements.map((e) => (e.id === "scene-b" ? { ...e, start: 14 } : e));
     const merged = mergeSegments(subCompositionSegments(moved), saved);
     const climax = merged.find((s) => s.name === "高潮段");
-    expect(climax).toMatchObject({ start: 14, end: 22, status: "complete", jobId: "job-9" });
+    expect(climax).toMatchObject({ start: 14, end: 22, status: "idle", progress: 0 });
+    expect(climax?.jobId).toBeUndefined();
+    expect(climax?.error).toContain("旧成片已失效");
     expect(merged.some((s) => s.name === "手动段")).toBe(true);
     expect(merged.find((s) => s.clipId === "scene-a")?.status).toBe("idle");
   });
