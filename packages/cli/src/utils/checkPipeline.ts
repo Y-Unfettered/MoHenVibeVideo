@@ -74,6 +74,7 @@ import {
 } from "../commands/contrast-bg.js";
 import { contrastFailureHeld } from "./contrastSeverity.js";
 import { rectToBbox } from "./checkTypes.js";
+import { buildCheckVisualQa, visualQaCounts } from "./checkVisualQa.js";
 import type {
   AnchoredLayoutIssue,
   CheckAnchor,
@@ -141,6 +142,7 @@ export const DEFAULT_CHECK_OPTIONS: CheckOptions = {
   contrast: true,
   strict: false,
   snapshots: false,
+  visualQa: false,
   browserGpuMode: "auto",
 };
 
@@ -261,7 +263,10 @@ async function buildSampleGrid(
     frameSamples,
     transitionSamples: transitions.times,
     transitionSamplesDropped: transitions.dropped,
-    contrastSamples: options.contrast ? selectContrastTimes(auditSamples) : [],
+    // --visual-qa samples the same audited frames even with --no-contrast,
+    // so a requested visual-QA gate never runs with zero coverage by design.
+    contrastSamples:
+      options.contrast || options.visualQa ? selectContrastTimes(auditSamples) : [],
   };
 }
 
@@ -717,16 +722,26 @@ async function collectContrastAt(
 ): Promise<void> {
   const contrastStart = Date.now();
   const annotations = options.snapshots ? annotationBoxesFrom(issuesAtTime) : undefined;
-  const capture = options.skipContrastInMotion
-    ? await driver.collectContrast(time, annotations, true)
-    : options.snapshots
-      ? await driver.collectContrast(time, annotations)
-      : await driver.collectContrast(time);
+  const capture = options.visualQa
+    ? await driver.collectContrast(
+        time,
+        annotations,
+        options.skipContrastInMotion ? true : undefined,
+        true,
+      )
+    : options.skipContrastInMotion
+      ? await driver.collectContrast(time, annotations, true)
+      : options.snapshots
+        ? await driver.collectContrast(time, annotations)
+        : await driver.collectContrast(time);
   collected.contrastMs += Date.now() - contrastStart;
-  collected.contrastEntries.push(...capture.entries);
+  // --visual-qa reuses this sampling pass even with --no-contrast; the
+  // contrast section itself stays empty then (candidates still feed visual QA).
+  if (options.contrast) collected.contrastEntries.push(...capture.entries);
   collected.contrastCandidates.push(...(capture.candidates ?? capture.entries));
   const { pngBase64, plainBase64 } = capture;
-  if (pngBase64) collected.screenshots.push({ time, pngBase64, plainBase64 });
+  if (pngBase64 || plainBase64)
+    collected.screenshots.push({ time, pngBase64: pngBase64 ?? plainBase64 ?? "", plainBase64 });
 }
 
 // Dense grid catches mid-motion text collisions the sparse layout grid seeks past; text-only overlap collection is cheap enough to afford it.
@@ -2237,6 +2252,21 @@ function buildReport(
   const contrastSection = section(browser.contrastFindings);
   const craftSection = section<CraftFinding>(browser.craft.findings);
   const audioSection = section(audioFindings);
+  const visualQa = options.visualQa
+    ? buildCheckVisualQa({
+        range: options.range,
+        duration: browser.duration,
+        screenshots: browser.screenshots,
+        // Evidence paths align by index only when every snapshot write landed.
+        snapshotFiles:
+          snapshotFiles.length === browser.screenshots.length ? snapshotFiles : undefined,
+        contrastCandidates: browser.contrastCandidates,
+        contrastFindings: browser.contrastFindings,
+      })
+    : undefined;
+  const visualQaTally = visualQa
+    ? visualQaCounts(visualQa)
+    : { errorCount: 0, warningCount: 0, infoCount: 0 };
   const warningCount =
     lint.warningCount +
     audioSection.warningCount +
@@ -2244,7 +2274,8 @@ function buildReport(
     layout.warningCount +
     motionSection.warningCount +
     contrastSection.warningCount +
-    craftSection.warningCount;
+    craftSection.warningCount +
+    visualQaTally.warningCount;
   const errorCount =
     lint.errorCount +
     audioSection.errorCount +
@@ -2252,7 +2283,8 @@ function buildReport(
     layout.errorCount +
     motionSection.errorCount +
     contrastSection.errorCount +
-    craftSection.errorCount;
+    craftSection.errorCount +
+    visualQaTally.errorCount;
   // Craft findings are judgment calls a film may break on purpose, so --strict gates defects only.
   const guidanceWarnings = layout.findings.filter(
     (finding) => finding.severity === "warning" && isGuidanceIssue(finding),
@@ -2292,6 +2324,7 @@ function buildReport(
       times: options.snapshots ? browser.screenshots.map((shot) => shot.time) : [],
       findingFiles: [],
     },
+    ...(visualQa ? { visualQa } : {}),
   };
   trackCheckReport({
     contrastGate: options.contrast,

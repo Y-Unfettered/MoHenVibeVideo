@@ -1416,6 +1416,7 @@ did, in one command and one browser session.
 npx hyperframes check [dir]
 npx hyperframes check [dir] --json         # {ok, browserSkipped, scope, lint, runtime, layout, motion, contrast, craft, audio, hdr, snapshots}
 npx hyperframes check [dir] --snapshots
+npx hyperframes check [dir] --visual-qa  # + visualQa {start,end,frames,findings} over the sampled frames
 npx hyperframes check [dir] --at 1.5,4,7.25
 npx hyperframes check [dir] --strict       # warnings fail too
 ```
@@ -1456,6 +1457,7 @@ cover every finding from the full check.
 | `--json`                                     | One aggregated envelope. Every finding carries a selector, `data-*` identity, source file, bbox, and sample time.           |
 | `--snapshots`                                | Save the five audited frames under `.hyperframes/artifacts/snapshots/`, plus a `finding-NN-<code>.png` crop per error finding, at most 12; a contrast crop is cut from its audited frame |
 | `--include-unmounted`                        | Also lint `compositions/` files that `index.html` never mounts (left out by default, with one line saying how many)          |
+| `--visual-qa` | Add deterministic visual QA over the sampled (unannotated) frames as `visualQa: {start, end, frames, findings}` in global seconds, scoped by `--range` when given: empty/solid/transparent frames, text out-of-bounds/overlap, WCAG contrast. Errors fail the check, warnings fail only under `--strict`, and zero sampled frames in scope is an error, never a pass. No subjective aesthetic judgment. Combine with `--snapshots` for evidence PNG paths |
 | `--samples`                                  | Midpoint samples across the duration (default 9)                                                                            |
 | `--at`                                       | Explicit timestamps in seconds, comma-separated                                                                             |
 | `--at-transitions`                           | Also sample every tween start and end, to catch transient overlaps at transition seams                                       |
