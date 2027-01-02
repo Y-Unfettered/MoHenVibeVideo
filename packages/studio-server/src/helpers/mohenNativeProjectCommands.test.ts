@@ -109,6 +109,48 @@ describe("Native SenseNova project workflow", () => {
       t.close();
     }
   });
+  it("commits only the immutable host-verified checkpoint and its artifacts, not later edits", async () => {
+    const f = fixture(),
+      t = tools(f, runner);
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      await t.call("run_hyperframes", { command: "lint", times: "" });
+      await t.call("run_hyperframes", { command: "check", times: "" });
+      await t.call("run_hyperframes", { command: "render", times: "" });
+      expect(t.rememberVerifiedRevision()).toBe(true);
+      t.call("edit_source", {
+        path: "index.html",
+        before: "AI video cost",
+        after: "BAD LATER DRAFT",
+      });
+      t.call("write_source", { path: "docs/later.md", content: "not part of verified stage" });
+      const files = t.commitVerifiedRevision();
+      expect(files).toHaveLength(1);
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).toContain("AI video cost");
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).not.toContain("BAD LATER DRAFT");
+      expect(existsSync(join(f.dir, "docs/later.md"))).toBe(false);
+      expect(readdirSync(f.outputDir)).toEqual(files);
+    } finally {
+      t.close();
+    }
+  });
+  it("cannot overwrite divergent user changes when saving a recovery checkpoint", async () => {
+    const f = fixture(),
+      t = tools(f, runner);
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      await t.call("run_hyperframes", { command: "lint", times: "" });
+      await t.call("run_hyperframes", { command: "check", times: "" });
+      expect(t.rememberVerifiedRevision()).toBe(true);
+      writeFileSync(join(f.dir, "index.html"), html.replace("旧标题", "用户刚改的标题"));
+      expect(() => t.commitVerifiedRevision()).toThrow();
+      expect(readFileSync(join(f.dir, "index.html"), "utf8")).toContain("用户刚改的标题");
+    } finally {
+      t.close();
+    }
+  });
   it("can read a long project source by explicit ranges without widening the file boundary", () => {
     const f = fixture(),
       t = tools(f);
@@ -192,6 +234,85 @@ describe("Native SenseNova project workflow", () => {
       await expect(
         t.call("run_hyperframes", { command: "check", times: "1; echo foo" }),
       ).rejects.toThrow();
+    } finally {
+      t.close();
+    }
+  });
+  it("passes only an explicit ascending two-time range to native rendering", async () => {
+    const f = fixture();
+    const t = tools(f, async (req) => {
+      expect(req.times).toEqual([1, 2.5]);
+      expect(nativeCommandArgs(req)).toContain("--start");
+      expect(nativeCommandArgs(req)).toContain("--end");
+      return runner(req);
+    });
+    try {
+      t.call("read_project", { path: "index.html" });
+      t.call("edit_source", { path: "index.html", before: "旧标题", after: "AI video cost" });
+      for (const times of ["1", "2,1", "1,1", "1,2,3", "1;echo,2"]) {
+        await expect(t.call("run_hyperframes", { command: "render", times })).rejects.toThrow();
+      }
+      const res = await t.call("run_hyperframes", { command: "render", times: "1,2.5" });
+      expect(res).toMatchObject({ exitCode: 0, renderRange: { start: 1, end: 2.5 } });
+      expect(t.commit()).toHaveLength(1);
+    } finally {
+      t.close();
+    }
+  });
+  it("checks only the selected absolute-time interval without pretending it is full-project runtime validation", async () => {
+    const f = fixture();
+    const t = tools(f, async (req) => {
+      expect(req.command).toBe("check_range");
+      expect(nativeCommandArgs(req)).toEqual([
+        "check",
+        req.dir,
+        "--json",
+        "--snapshots",
+        "--no-browser-gpu",
+        "--range",
+        "1,2.5",
+      ]);
+      return { code: 0, report: { scope: { range: [1, 2.5] }, findings: [] } };
+    });
+    try {
+      for (const times of ["", "1", "2,1", "1,1", "1,2,3", "1;echo,2"]) {
+        await expect(
+          t.call("run_hyperframes", { command: "check_range", times }),
+        ).rejects.toThrow();
+      }
+      const result = await t.call("run_hyperframes", { command: "check_range", times: "1,2.5" });
+      expect(result).toMatchObject({
+        command: "check_range",
+        exitCode: 0,
+        checkRange: { start: 1, end: 2.5 },
+        fullProjectRuntimeCheck: false,
+      });
+    } finally {
+      t.close();
+    }
+  });
+  it("allows static SVG artwork and fragment gradients but rejects decoded external and active SVG content", () => {
+    const f = fixture(),
+      t = tools(f);
+    try {
+      const good =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g"><stop offset="1" stop-color="#fff"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/></svg>';
+      t.call("write_source", { path: "assets/card.svg", content: good });
+      for (const bad of [
+        "<svg><script>alert(1)</script></svg>",
+        '<svg><rect onload="alert(1)"/></svg>',
+        '<svg><image href="//example.invalid/a.png"/></svg>',
+        '<svg><rect style="fill:u&#114;l(&#47;&#47;example.invalid/a.svg)"/></svg>',
+        '<svg xml:base="&#47;outside"><use href="#g"/></svg>',
+        "<svg><foreignObject><div>html</div></foreignObject></svg>",
+        '<svg><animate attributeName="opacity"/></svg>',
+      ])
+        expect(() =>
+          t.call("write_source", { path: "assets/rejected.svg", content: bad }),
+        ).toThrow();
+      t.commit();
+      expect(readFileSync(join(f.dir, "assets/card.svg"), "utf8")).toBe(good);
+      expect(existsSync(join(f.dir, "assets/rejected.svg"))).toBe(false);
     } finally {
       t.close();
     }

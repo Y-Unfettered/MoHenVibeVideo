@@ -2,7 +2,12 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MohenWorkspacePersistence, useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
+import {
+  MohenWorkspacePersistence,
+  useMohenWorkspaceStatus,
+  requestMohenWorkspaceRecovery,
+  readMohenWorkspaceRecoveryBackup,
+} from "./mohenWorkspacePersistence";
 import {
   readMohenWorkspace,
   readMohenWorkspaceMeta,
@@ -83,9 +88,23 @@ describe("chat sidecar lifecycle", () => {
     expect(studioFileRevision()).toBe(revision);
     expect(readMohenWorkspaceMeta(projectId)).toEqual({ dirty: false, baseVersion: diskVersion });
 
+    // A clean local viewer must see a newly added remote dialogue.
+    const newer = {
+      ...selected,
+      active: "next",
+      chats: [...selected.chats, { id: "next", name: "第三段", pending: [], messages: [] }],
+    };
+    disk = serializeMohenWorkspace(newer);
+    diskVersion = await studioFileContentVersion(disk);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+    });
+    expect(host.textContent).toBe("saved");
+    expect(readMohenWorkspace(projectId)).toEqual(newer);
+    expect(putHeaders).toHaveLength(1);
     // Another editor writes a newer sidecar while the local chat receives an
     // edit. Its conditional save must fail without changing either draft.
-    const other = { ...selected, active: "main" };
+    const other = { ...newer, active: "main" };
     disk = serializeMohenWorkspace(other);
     diskVersion = await studioFileContentVersion(disk);
     await act(async () => {
@@ -97,5 +116,16 @@ describe("chat sidecar lifecycle", () => {
     expect(readMohenWorkspace(projectId).chats[1]?.draft).toBe("本地未发送草稿");
     expect(readMohenWorkspaceMeta(projectId).dirty).toBe(true);
     expect(studioFileRevision()).toBe(revision);
+    const localBackup = serializeMohenWorkspace(readMohenWorkspace(projectId));
+    const writes = putHeaders.length;
+    await act(async () => {
+      requestMohenWorkspaceRecovery(projectId);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    });
+    expect(host.textContent).toBe("saved");
+    expect(readMohenWorkspaceRecoveryBackup(projectId)).toBe(localBackup);
+    expect(readMohenWorkspace(projectId)).toEqual(other);
+    expect(putHeaders).toHaveLength(writes);
+    expect(disk).toBe(serializeMohenWorkspace(other));
   });
 });

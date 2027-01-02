@@ -1,3 +1,4 @@
+import { createProjectTransfer } from "../studio-server/src/helpers/mohenProjectTransfer";
 import { createMohenCodexAgent } from "../studio-server/src/helpers/mohenCodexAgent";
 import { defaultWorkBuddyConfigDir } from "../studio-server/src/helpers/mohenWorkBuddyRuntime";
 import { isValidProjectId } from "./src/utils/projectRouting";
@@ -273,6 +274,19 @@ export function createViteAdapter(
 
     listProjects: listLocalProjects,
     mohenAgent: localAgentHost ? mohenAgent : undefined,
+    projectTransfer: localAgentHost
+      ? createProjectTransfer(
+          dataDir,
+          (dir) => renderingProjects.has(dir) || mohenAgent.busy(dir),
+          {
+            export: (id, dir) => mohenAgent.exportProjectHistory?.({ id, dir }),
+            import: (id, dir, bytes) => {
+              if (!mohenAgent.importProjectHistory) throw Error("Agent history import unavailable");
+              mohenAgent.importProjectHistory({ id, dir }, bytes);
+            },
+          },
+        )
+      : undefined,
     projectNavigation: createProjectNavigationStore(dataDir, listLocalProjects, {
       beforeRecycle: async (dir) => {
         if (renderingProjects.has(dir) || mohenAgent.busy(dir)) return false;

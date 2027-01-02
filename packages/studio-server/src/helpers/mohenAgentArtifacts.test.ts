@@ -52,6 +52,22 @@ describe("project-scoped Agent artifacts", () => {
     expect(readVerifiedAgentArtifact(output, records[0]!)).toEqual(new Uint8Array(png));
     expect(validAgentArtifactName("../" + name)).toBe(false);
   });
+  it("exposes only verified checkpoint artifacts from a partial WorkBuddy run", () => {
+    const good = run({ state: "failed", partialSaved: true });
+    expect(listVerifiedAgentArtifacts("项目", projects, output, [good])).toHaveLength(1);
+    for (const bad of [
+      run({ state: "failed" }),
+      run({ state: "cancelled", partialSaved: true }),
+      run({ state: "failed", provider: "codex", partialSaved: true }),
+      run({
+        state: "failed",
+        partialSaved: true,
+        artifactNames: undefined,
+        output: `已保存产物：\`${name}\``,
+      }),
+    ])
+      expect(listVerifiedAgentArtifacts("项目", projects, output, [bad])).toHaveLength(0);
+  });
   it("checks legacy footer and the run time rather than arbitrary mentioned paths", () => {
     expect(
       listVerifiedAgentArtifacts("项目", projects, output, [

@@ -523,6 +523,10 @@ export async function runBrowserCheck(
       drafts.push({ code: "gsap_tween_tail", severity: "warning", message, time: tail.later.end });
     }
     drafts.push(...(await collectNestedVisibilityDrafts(page)));
+    // HTTP 200 does not prove that Chromium decoded the image (malformed SVG,
+    // corrupt PNG, etc.). Inspect settled image elements independently of
+    // network events; lazy pending images are not false failures.
+    drafts.push(...(await collectDecodedImageFailures(page)));
     const blur = await collectMotionBlurDrafts(page);
     drafts.push(...blur);
     const sampleLog = sampleWindow(drafts);
@@ -1081,6 +1085,37 @@ export async function networkChangesStillFailing(
       .map((url) => networkChangeUrlStillFailing(url, pageOrigin, restricted)),
   );
   return new Set(urls.filter((_, i) => failing[i] ?? true));
+}
+
+export async function collectDecodedImageFailures(page: Page): Promise<RuntimeDraft[]> {
+  const broken = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("img"))
+      .filter((img) => img.complete && img.naturalWidth === 0 && Boolean(img.currentSrc))
+      .map((img) => ({ id: img.id, src: img.currentSrc })),
+  );
+  const seen = new Set<string>();
+  const findings: RuntimeDraft[] = [];
+  for (const { id, src } of broken) {
+    // Do not expose data URL bytes, query strings, credentials or local paths.
+    const target = src.startsWith("data:")
+      ? "embedded image"
+      : src.startsWith("blob:")
+        ? "blob image"
+        : urlPath(src).slice(0, 200);
+    const label = id ? `#${id.slice(0, 80)}` : target;
+    const key = `${label} ${target}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    findings.push({
+      code: "image_decode_failed",
+      severity: "error",
+      message: `Browser could not decode image ${label} (${target})`,
+      time: 0,
+      fixHint:
+        "Verify that the image file is valid, complete, and the declared format matches its contents.",
+    });
+  }
+  return findings;
 }
 
 async function abortedImagesStillBroken(page: Page, drafts: RuntimeDraft[]): Promise<Set<string>> {

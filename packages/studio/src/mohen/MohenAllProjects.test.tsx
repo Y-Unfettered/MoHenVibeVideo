@@ -9,6 +9,12 @@ import {
   type NavigationSnapshot,
 } from "./mohenProjectNavigationClient";
 
+import { downloadProjectPackage, importProjectPackage } from "./mohenProjectTransferClient";
+vi.mock("./mohenProjectTransferClient", () => ({
+  downloadProjectPackage: vi.fn(),
+  importProjectPackage: vi.fn(),
+}));
+
 vi.mock("./mohenProjectNavigationClient", () => ({
   readProjectNavigation: vi.fn(),
   mutateProjectNavigation: vi.fn(),
@@ -94,5 +100,51 @@ describe("all projects page", () => {
     )!;
     await act(async () => newProject.click());
     expect(create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("project portability controls", () => {
+  it("downloads selected project and reports status", async () => {
+    vi.mocked(downloadProjectPackage).mockResolvedValue({ excludedCount: 3, historyCount: 2 });
+    await act(async () => root.render(page()));
+    await click("导出工程：工程甲");
+    expect(downloadProjectPackage).toHaveBeenCalledWith("p");
+    expect(host.querySelector("[role=status]")?.textContent).toContain("工程包已交给浏览器下载");
+    expect(host.textContent).toContain("不含账号权限");
+    expect(host.textContent).toContain("排除 3 个文件或目录");
+    expect(host.textContent).toContain("包含 2 条历史执行记录");
+  });
+  it("imports a selected local package and refreshes projects without auto-opening", async () => {
+    const file = new File(["package"], "demo.mohen-project");
+    vi.mocked(importProjectPackage).mockResolvedValue({
+      id: "new-import-id",
+      fileCount: 3,
+      historyCount: 2,
+    });
+    await act(async () => root.render(page()));
+    const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    const next = {
+      ...snapshot,
+      projects: [
+        ...snapshot.projects,
+        {
+          id: "new-import-id",
+          title: "导入工程",
+          pinned: false,
+          groupId: null,
+          updatedAt: 3,
+          order: 3,
+        },
+      ],
+    };
+    vi.mocked(readProjectNavigation).mockResolvedValue(next);
+    await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(importProjectPackage).toHaveBeenCalledWith(file);
+    expect(onChange).toHaveBeenCalledWith(next.projects);
+    expect(open).not.toHaveBeenCalled();
+    expect(host.textContent).toContain("已导入新工程");
+    expect(host.textContent).toContain("2 条历史执行记录");
+    expect(host.textContent).toContain("导入工程");
   });
 });

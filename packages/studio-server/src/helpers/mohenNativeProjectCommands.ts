@@ -5,7 +5,7 @@ import { delimiter, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ProjectToolError } from "./mohenProjectTools.js";
 
-export type NativeCommand = "lint" | "check" | "snapshot" | "render";
+export type NativeCommand = "lint" | "check" | "check_range" | "snapshot" | "render";
 export type NativeCommandRequest = {
   command: NativeCommand;
   dir: string;
@@ -23,6 +23,7 @@ export function nativeCommandArgs({ command, dir, output, times }: NativeCommand
   switch (command) {
     case "lint":
       return ["lint", dir, "--json"];
+    case "check_range":
     case "check":
       return [
         "check",
@@ -30,7 +31,7 @@ export function nativeCommandArgs({ command, dir, output, times }: NativeCommand
         "--json",
         "--snapshots",
         "--no-browser-gpu",
-        ...(at ? ["--at", at] : []),
+        ...(at ? [command === "check_range" ? "--range" : "--at", at] : []),
       ];
     case "snapshot":
       return [
@@ -57,6 +58,7 @@ export function nativeCommandArgs({ command, dir, output, times }: NativeCommand
         "1",
         "--no-browser-gpu",
         "--refuse-outside-files",
+        ...(times.length === 2 ? ["--start", String(times[0]), "--end", String(times[1])] : []),
         "--output",
         output,
       ];

@@ -7,6 +7,8 @@ import {
   ArrowUp,
   ArrowsDownUp,
   Check,
+  DownloadSimple,
+  UploadSimple,
   FolderOpen,
   FolderSimple,
   Plus,
@@ -22,6 +24,7 @@ import {
   type NavigationMutation,
   type NavigationSnapshot,
 } from "./mohenProjectNavigationClient";
+import { downloadProjectPackage, importProjectPackage } from "./mohenProjectTransferClient";
 import "./mohen-all-projects.css";
 
 const NAV_EVENT = "mohen:project-navigation-changed";
@@ -52,6 +55,8 @@ export function MohenAllProjects(props: Props) {
   const [snapshot, setSnapshot] = useState<NavigationSnapshot | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [transferStatus, setTransferStatus] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu>(null);
@@ -137,6 +142,37 @@ export function MohenAllProjects(props: Props) {
     }
   }
 
+  async function transfer(action: () => Promise<string>, refresh = false) {
+    if (mutationLock.current) return;
+    mutationLock.current = true;
+    invalidateReads();
+    setLoading(false);
+    setBusy(true);
+    setError("");
+    setTransferStatus("正在处理工程包…");
+    try {
+      const status = await action();
+      if (!mounted.current) return;
+      setTransferStatus(status);
+      if (refresh) {
+        const value = await readProjectNavigation();
+        if (!mounted.current) return;
+        setSnapshot(value);
+        setGroupId(null);
+        props.onProjectsChange(value.projects);
+        window.dispatchEvent(new Event(NAV_EVENT));
+      }
+    } catch (reason) {
+      if (mounted.current) {
+        setTransferStatus("");
+        setError(reason instanceof Error ? reason.message : "工程迁移失败。");
+      }
+    } finally {
+      mutationLock.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+
   const activeProjects: ManagedProject[] =
     snapshot?.projects ??
     props.projects.map((project, order) => ({
@@ -200,6 +236,39 @@ export function MohenAllProjects(props: Props) {
           <h1>{activeGroup?.name ?? "所有项目"}</h1>
         </div>
         <div className="mh-all-projects-actions" ref={controls}>
+          <input
+            type="file"
+            accept=".mohen-project"
+            hidden
+            ref={picker}
+            aria-label="选择工程包"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file)
+                void transfer(async () => {
+                  const imported = await importProjectPackage(file);
+                  return (
+                    `已导入新工程：${imported.id}（${imported.fileCount} 个文件` +
+                    (imported.historyCount !== undefined
+                      ? `，${imported.historyCount} 条历史执行记录`
+                      : "") +
+                    "）"
+                  );
+                }, true);
+            }}
+          />
+          <button
+            type="button"
+            className="mh-all-projects-sort"
+            disabled={busy}
+            aria-label="导入工程包"
+            title="导入工程包（创建新工程，不覆盖）"
+            style={{ display: "flex", alignItems: "center", gap: 6 }}
+            onClick={() => picker.current?.click()}
+          >
+            <UploadSimple size={18} /> 导入
+          </button>
           <div className="mh-all-projects-menu-anchor">
             <button
               type="button"
@@ -277,6 +346,17 @@ export function MohenAllProjects(props: Props) {
           : `${groups.length} 个分组 · ${activeProjects.length} 个项目`}
         {manual && <span>拖动项目卡片调整顺序</span>}
       </div>
+      <div className="mh-all-projects-meta">
+        <span>
+          工程包（128 MiB / 4096 文件）：已保存的项目源码、素材、对话消息及已结束的 Agent
+          执行记录（导入后标注历史记录、不会继续旧会话）；不含账号权限、配置、渲染缓存和原生撤销历史。仅导入可信工程包；分享前请检查源码、素材和对话中的敏感内容。
+        </span>
+      </div>
+      {transferStatus && (
+        <p role="status" className="mh-all-projects-meta">
+          {transferStatus}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mh-all-projects-error">
           {error} <button onClick={reload}>重试</button>
@@ -363,6 +443,28 @@ export function MohenAllProjects(props: Props) {
                   </button>
                 </>
               )}
+              <button
+                aria-label={`导出工程：${nameOf(project)}`}
+                title="导出可编辑工程包"
+                disabled={busy}
+                onClick={() =>
+                  void transfer(async () => {
+                    const result = await downloadProjectPackage(project.id);
+                    const excluded =
+                      result.excludedCount === null
+                        ? "排除数量未知"
+                        : `排除 ${result.excludedCount} 个文件或目录（未支持类型或私有状态）`;
+                    return (
+                      `工程包已交给浏览器下载：${nameOf(project)}，${excluded}` +
+                      (result.historyCount !== undefined
+                        ? `，包含 ${result.historyCount} 条历史执行记录`
+                        : "")
+                    );
+                  })
+                }
+              >
+                <DownloadSimple size={18} />
+              </button>
               <button
                 aria-label={`${props.favorites.includes(project.id) ? "取消收藏" : "收藏"}项目：${nameOf(project)}`}
                 onClick={() => props.onFavoriteProject(project.id)}

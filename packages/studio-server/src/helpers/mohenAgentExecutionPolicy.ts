@@ -176,7 +176,16 @@ export function createAgentProgressGuard() {
     if (prior) prior.success = success;
     if (success && attempt.mutation) revision++;
     if (attempt.name === "run_hyperframes") {
-      const command = String(attempt.args.command);
+      const operation = String(attempt.args.command);
+      // Each sampled interval has independent evidence; confirming another interval
+      // is not a repair for a failed one. Full check remains distinct.
+      const command =
+        operation === "check_range"
+          ? `check_range(${String(attempt.args.times)
+              .split(",")
+              .map((x) => Number(x.trim()))
+              .join(",")})`
+          : operation;
       if (success) unresolved.delete(command);
       else unresolved.add(command);
     }

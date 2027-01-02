@@ -23,6 +23,7 @@ import { registerSelectionRoutes } from "./routes/selection.js";
 import { registerRecoveryDraftRoutes } from "./routes/recoveryDrafts.js";
 import { registerMediaRoutes } from "./routes/media.js";
 import { registerGlobalAssetRoutes } from "./routes/globalAssets.js";
+import { registerProjectTransferRoutes } from "./routes/mohenProjectTransfer.js";
 import { registerMohenCodexAgentRoutes } from "./routes/mohenCodexAgent.js";
 import { registerHistoryRoutes } from "./routes/history.js";
 import { replaceWithProjectDirMissing } from "./helpers/projectDirMissing.js";
@@ -299,6 +300,7 @@ export function createStudioApi(adapter: StudioApiAdapter, options: StudioApiOpt
     if (isProjectRootMissing(c.error)) replaceWithProjectDirMissing(c, hostHeaders);
   });
   registerMohenCodexAgentRoutes(api, adapter);
+  registerProjectTransferRoutes(api, adapter);
   registerProjectRevealRoute(api, adapter);
   api.use("/projects/:id/*", async function answerProjectDirMissingForVanishedFolder(c, next) {
     const hostHeaders = new Headers(c.res.headers);
