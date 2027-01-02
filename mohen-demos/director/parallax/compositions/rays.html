@@ -1,0 +1,152 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #fff1cf;
+    }
+    #root .layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="rays"
+    data-width="1920"
+    data-height="1080"
+    data-start="0"
+    data-duration="9"
+  >
+    <div id="rays-world">
+      <img class="layer" src="assets/map.svg" width="1920" height="1080" alt="沿河地图" />
+      <div id="rays-details">
+        <svg class="layer" width="1920" height="1080">
+          <g fill="#123744" font-family="sans-serif" font-size="50" font-weight="700">
+            <text x="1210" y="180" font-size="74">从上往下看</text>
+            <text x="1210" y="255" font-size="41">列车向右，窗景向左</text>
+            <text x="292" y="184">远山</text>
+            <text x="366" y="562">近树</text>
+            <text x="257" y="726">车窗</text>
+          </g>
+          <path d="M382 705H1660" stroke="#123744" stroke-width="22" stroke-linecap="round" />
+          <path d="M382 705H1660" stroke="#f2f6de" stroke-width="10" stroke-linecap="round" />
+          <path id="rays-fan" d="M620 155L620 905 620 655Z" fill="#f9ad49" opacity=".26" />
+          <g id="rays-rail">
+            <path d="M620 588V822" stroke="#123744" stroke-width="5" stroke-dasharray="10 9" />
+            <path
+              d="M520 794h200l-29-20m29 20-29 20"
+              fill="none"
+              stroke="#123744"
+              stroke-width="8"
+              stroke-linecap="round"
+            />
+          </g>
+          <line
+            id="rays-long"
+            x1="620"
+            y1="155"
+            x2="620"
+            y2="905"
+            stroke="#14587a"
+            stroke-width="8"
+          />
+          <line
+            id="rays-short"
+            x1="620"
+            y1="655"
+            x2="620"
+            y2="905"
+            stroke="#df5125"
+            stroke-width="9"
+          />
+          <g id="rays-peak">
+            <circle cx="620" cy="155" r="22" fill="#14587a" stroke="#fff9e9" stroke-width="7" />
+            <circle cx="620" cy="155" r="6" fill="#fff9e9" />
+          </g>
+          <g id="rays-tree">
+            <circle cx="620" cy="655" r="22" fill="#bc3b15" stroke="#fff9e9" stroke-width="7" />
+            <circle cx="620" cy="655" r="6" fill="#fff9e9" />
+          </g>
+          <g id="rays-length" fill="none" stroke-width="7">
+            <path id="rays-blue" stroke="#14587a" d="M1236 657h224m-199-15-25 15 25 15" />
+            <path id="rays-red" stroke="#bc3b15" d="M788 603h672m-647-15-25 15 25 15" />
+          </g>
+        </svg>
+        <img
+          class="layer"
+          id="rays-train"
+          style="left: 220px; top: 833px"
+          width="800"
+          height="144"
+          src="assets/train.svg"
+          alt="俯视列车"
+        />
+        <svg class="layer" width="1920" height="1080">
+          <g id="rays-eye">
+            <circle cx="620" cy="905" r="22" fill="#123744" stroke="#fff9e9" stroke-width="7" />
+            <circle cx="620" cy="905" r="6" fill="#fff9e9" />
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div id="rays-land" class="layer" style="width: 1920px; height: 1080px; overflow: hidden">
+      <img
+        class="layer"
+        style="left: -820px"
+        width="3520"
+        height="1080"
+        src="assets/peak.svg"
+        alt="远山"
+        data-layout-allow-overflow
+      />
+      <img
+        class="layer"
+        style="left: -2440px"
+        width="6520"
+        height="1080"
+        src="assets/grove.svg"
+        alt="近树"
+        data-layout-allow-overflow
+      />
+    </div>
+    <svg class="layer" width="1920" height="1080">
+      <g id="rays-far">
+        <circle cx="620" cy="705" r="22" fill="#14587a" stroke="#fff9e9" stroke-width="7" />
+        <circle cx="620" cy="705" r="6" fill="#fff9e9" />
+      </g>
+      <g id="rays-near">
+        <circle cx="620" cy="705" r="22" fill="#bc3b15" stroke="#fff9e9" stroke-width="7" />
+        <circle cx="620" cy="705" r="6" fill="#fff9e9" />
+      </g>
+    </svg>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#rays-details", { opacity: 0 }, { opacity: 1, duration: 0.35 }, 0);
+    tl.fromTo("#rays-near,#rays-far", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.6);
+    const travel = { duration: 4.5, ease: "power1.inOut" };
+    tl.fromTo("#rays-train,#rays-eye,#rays-rail", { x: 0 }, { x: 840, ...travel }, 1.5);
+    tl.fromTo(
+      "#rays-long,#rays-short",
+      { attr: { x2: 620 } },
+      { attr: { x2: 1460 }, ...travel },
+      1.5,
+    );
+    tl.fromTo(
+      "#rays-fan",
+      { attr: { d: "M620 155L620 905 620 655Z" } },
+      { attr: { d: "M620 155L1460 905 620 655Z" }, ...travel },
+      1.5,
+    );
+    tl.fromTo("#rays-far", { x: 0 }, { x: 616, ...travel }, 1.5);
+    tl.fromTo("#rays-near", { x: 0 }, { x: 168, ...travel }, 1.5);
+    tl.fromTo("#rays-length", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 6);
+    tl.fromTo("#rays-land", { opacity: 0 }, { opacity: 1, duration: 0.55 }, 8.45);
+    tl.to("#rays-far", { x: 400, y: -445, duration: 0.8, ease: "power2.inOut" }, 8.2);
+    tl.to("#rays-near", { x: -160, y: -85, duration: 0.8, ease: "power2.inOut" }, 8.2);
+    window.__timelines["rays"] = tl;
+  </script>
+</template>

@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "message": "列车匀速侧移，近景在车窗上比远景移动得快。",
+  "fps": 30,
+  "duration": 30,
+  "assets": {
+    "peak": {
+      "kind": "composition",
+      "path": "assets/peak.svg",
+      "rights": "本例原创矢量图形",
+      "parameters": "雪峰主顶 (1300, 260)"
+    },
+    "grove": {
+      "kind": "camera",
+      "path": "assets/grove.svg",
+      "rights": "本例原创矢量图形",
+      "parameters": "近景平移量为远景的 3 倍，主树尖 (1300, 620)"
+    },
+    "frame": {
+      "kind": "transition",
+      "path": "assets/frame.svg",
+      "rights": "本例原创矢量图形",
+      "parameters": "以 (960, 540) 为中心放大到 1.6 倍"
+    },
+    "rulers": {
+      "kind": "data",
+      "path": "compositions/measure.html",
+      "rights": "本例原创矢量图形",
+      "parameters": "共用 x=1300 基线，长度 px"
+    },
+    "diagram": {
+      "kind": "data",
+      "path": "compositions/rays.html",
+      "rights": "本例原创矢量图形",
+      "parameters": "垂直距离 750 与 250，窗距 200，单位 px"
+    },
+    "train": {
+      "kind": "composition",
+      "path": "assets/train.svg",
+      "rights": "本例原创矢量图形",
+      "parameters": "车顶观察点居中，行程 840 px"
+    },
+    "map": {
+      "kind": "transition",
+      "path": "assets/map.svg",
+      "rights": "本例原创矢量图形",
+      "parameters": "圆形遮罩，以雪峰为中心展开至半径 1350 px"
+    }
+  },
+  "shots": [
+    {
+      "id": "window",
+      "src": "compositions/window.html",
+      "start": 0,
+      "end": 6,
+      "purpose": "同一扇车窗里，什么跑得快？",
+      "action": "窗框不动，近处树群迅速向左掠过，雪峰缓慢后退。镜头越过窗框。",
+      "assets": ["peak", "grove", "frame"],
+      "focus": "window-grove",
+      "motion": [
+        { "target": "window-grove", "curve": "none", "from": "右侧树群", "to": "左移 1080 px" }
+      ],
+      "previous": null,
+      "next": "measure",
+      "transitionIn": "车窗建立空间",
+      "transitionOut": "峰顶与橙树对齐",
+      "acceptance": ["窗框消失前，至少有一棵树穿过中线，雪峰仍在窗内。"]
+    },
+    {
+      "id": "measure",
+      "src": "compositions/measure.html",
+      "start": 6,
+      "end": 13,
+      "purpose": "用相同时间和起点比较两段位移",
+      "action": "先圈峰顶和树尖，再由两个目标向左拉出标尺，保留共同起点。",
+      "assets": ["peak", "grove", "rulers", "map"],
+      "focus": "measure-grove",
+      "motion": [
+        { "target": "measure-grove", "curve": "power1.inOut", "from": "x=1300", "to": "x=460" }
+      ],
+      "previous": "window",
+      "next": "rays",
+      "transitionIn": "峰顶与橙树对齐",
+      "transitionOut": "两种颜色沿用到俯视图",
+      "acceptance": ["同一段运动，峰顶向左 280 px，树尖向左 840 px，两个箭头均朝左。"]
+    },
+    {
+      "id": "rays",
+      "src": "compositions/rays.html",
+      "start": 13,
+      "end": 22,
+      "purpose": "车往右开时，为何近树在窗上移得更多？",
+      "action": "从上方看列车右移。树与山固定，视线穿过车窗，两处交点离窗中心越来越远。",
+      "assets": ["diagram", "train", "map", "peak", "grove"],
+      "focus": "rays-train",
+      "motion": [
+        { "target": "rays-train", "curve": "power1.inOut", "from": "x=620", "to": "x=1460" }
+      ],
+      "previous": "measure",
+      "next": "return",
+      "transitionIn": "两种颜色沿用到俯视图",
+      "transitionOut": "视线交点匹配窗外两标记",
+      "acceptance": ["山、树不动，列车向右。橙色交点向窗左侧偏移的距离为蓝色的三倍。"]
+    },
+    {
+      "id": "return",
+      "src": "compositions/return.html",
+      "start": 22,
+      "end": 30,
+      "purpose": "回到车窗，预测并验证近快远慢",
+      "action": "重复同一路段，撤去标记，镜头退回车厢，树群再次掠过。",
+      "assets": ["peak", "grove", "frame"],
+      "focus": "return-grove",
+      "motion": [
+        { "target": "return-grove", "curve": "none", "from": "x=460", "to": "向左驶出视野" }
+      ],
+      "previous": "rays",
+      "next": null,
+      "transitionIn": "视线交点匹配窗外两标记",
+      "transitionOut": "车窗定题",
+      "acceptance": ["遮住片名，仍能从窗框、树林和山峰判断相对快慢。"]
+    }
+  ]
+}

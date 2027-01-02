@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MoHen director v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "message", "fps", "duration", "assets", "shots"],
+  "properties": {
+    "version": { "const": 1 },
+    "message": { "type": "string", "pattern": "\\S" },
+    "fps": { "type": "integer", "minimum": 1 },
+    "duration": { "type": "number", "exclusiveMinimum": 0 },
+    "assets": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "path", "rights", "parameters"],
+        "properties": {
+          "kind": {
+            "enum": [
+              "camera",
+              "interface",
+              "character",
+              "data",
+              "physics",
+              "transition",
+              "composition"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^(?:[A-Za-z0-9_\\-\\u4e00-\\u9fff]+/)*[A-Za-z0-9_\\-\\u4e00-\\u9fff]+\\.[A-Za-z0-9]+$"
+          },
+          "rights": { "type": "string", "pattern": "\\S" },
+          "parameters": { "type": "string", "pattern": "\\S" }
+        }
+      }
+    },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "src",
+          "start",
+          "end",
+          "purpose",
+          "action",
+          "assets",
+          "focus",
+          "motion",
+          "previous",
+          "next",
+          "transitionIn",
+          "transitionOut",
+          "acceptance"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "src": {
+            "type": "string",
+            "pattern": "^(?:[A-Za-z0-9_\\-\\u4e00-\\u9fff]+/)*[A-Za-z0-9_\\-\\u4e00-\\u9fff]+\\.[A-Za-z0-9]+$"
+          },
+          "start": { "type": "number", "minimum": 0 },
+          "end": { "type": "number", "exclusiveMinimum": 0 },
+          "purpose": { "type": "string", "pattern": "\\S" },
+          "action": { "type": "string", "pattern": "\\S" },
+          "assets": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+          },
+          "focus": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "motion": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["target", "curve", "from", "to"],
+              "properties": {
+                "target": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+                "curve": { "type": "string", "pattern": "\\S" },
+                "from": { "type": "string", "pattern": "\\S" },
+                "to": { "type": "string", "pattern": "\\S" }
+              }
+            }
+          },
+          "previous": {
+            "anyOf": [{ "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }, { "type": "null" }]
+          },
+          "next": {
+            "anyOf": [{ "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }, { "type": "null" }]
+          },
+          "transitionIn": { "type": "string", "pattern": "\\S" },
+          "transitionOut": { "type": "string", "pattern": "\\S" },
+          "acceptance": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "\\S" }
+          }
+        }
+      }
+    }
+  }
+}
