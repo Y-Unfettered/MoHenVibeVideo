@@ -66,6 +66,11 @@ function renderPanel(renderQueue: {
       />,
     );
   });
+  // Create/detail start collapsed; expand for the interaction tests.
+  const toggle = [...host.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes("新建/详情"),
+  );
+  act(() => toggle?.click());
   return { host, showToast };
 }
 
@@ -89,6 +94,34 @@ afterEach(() => {
 });
 
 describe("MohenSegmentWorkspacePanel", () => {
+  it("starts collapsed to one bar; toggle reveals create/detail rows", () => {
+    const queue = { jobs: [], startRender: vi.fn(async () => "job-1"), cancelRender: vi.fn() };
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => {
+      root?.render(
+        <MohenSegmentWorkspacePanel
+          projectId="proj-v22"
+          activeCompPath="index.html"
+          showToast={vi.fn()}
+          renderQueue={queue}
+        />,
+      );
+    });
+    expect(host.textContent).toContain("分段工作区");
+    expect(host.querySelector<HTMLElement>(".mh-segment-create")?.hidden).toBe(true);
+    const activeRow = host.querySelector<HTMLElement>(".mh-segment-active");
+    expect(activeRow === null || activeRow.hidden).toBe(true);
+    const toggle = buttonByText("新建/详情");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    act(() => toggle.click());
+    expect(host.querySelector<HTMLElement>(".mh-segment-create")?.hidden).toBe(false);
+    expect(buttonByText("收起新建/详情").getAttribute("aria-expanded")).toBe("true");
+    act(() => buttonByText("收起新建/详情").click());
+    expect(host.querySelector<HTMLElement>(".mh-segment-create")?.hidden).toBe(true);
+  });
+
   it("opens two sub-compositions independently and keeps the global timeline intact", () => {
     const queue = { jobs: [], startRender: vi.fn(async () => "job-1"), cancelRender: vi.fn() };
     renderPanel(queue);

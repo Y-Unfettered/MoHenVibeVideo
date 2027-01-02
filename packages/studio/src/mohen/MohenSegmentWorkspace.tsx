@@ -74,6 +74,9 @@ export function MohenSegmentWorkspacePanel({
   const [draftName, setDraftName] = useState("");
   const [draftStart, setDraftStart] = useState("");
   const [draftEnd, setDraftEnd] = useState("");
+  // Create/detail rows start collapsed to one bar so native timeline
+  // tracks stay visible at 1440x900 (Dot Windows acceptance, PR #8).
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const priorWorkArea = useRef<{
     inPoint: number | null;
     outPoint: number | null;
@@ -386,9 +389,17 @@ export function MohenSegmentWorkspacePanel({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="mh-segment-toggle"
+          aria-expanded={detailsOpen}
+          onClick={() => setDetailsOpen((open) => !open)}
+        >
+          {detailsOpen ? "收起新建/详情" : "新建/详情"}
+        </button>
       </div>
 
-      <div className="mh-segment-row mh-segment-create">
+      <div className="mh-segment-row mh-segment-create" hidden={!detailsOpen}>
         <input
           aria-label="新分段名称"
           placeholder="新分段名称（可空）"
@@ -430,13 +441,17 @@ export function MohenSegmentWorkspacePanel({
       </div>
 
       {error && (
-        <div className="mh-segment-error" role="alert">
+        <div className="mh-segment-error" role="alert" hidden={!detailsOpen}>
           {error}
         </div>
       )}
 
       {active && (
-        <div className="mh-segment-active" aria-label={`当前分段 ${active.name}`}>
+        <div
+          className="mh-segment-active"
+          aria-label={`当前分段 ${active.name}`}
+          hidden={!detailsOpen}
+        >
           <input
             aria-label="分段名称"
             className="mh-segment-name"
