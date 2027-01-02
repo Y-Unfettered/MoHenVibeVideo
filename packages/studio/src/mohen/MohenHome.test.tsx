@@ -224,3 +224,63 @@ describe("MoHen home excludes placeholder tools", () => {
     expect(intent).toMatchObject({ kind: "create", pendingAssets: ["assets/global/real.png"] });
   });
 });
+
+describe("settings workspace route", () => {
+  async function routeSettled() {
+    await act(async () => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    });
+  }
+  it("opens a normal main-content page from the gear and keeps the navigation mounted", async () => {
+    await act(async () => root.render(<MohenWorkspace />));
+    const nav = host.querySelector('[data-mohen-v121="nav"]');
+    await openSection("设置");
+    await routeSettled();
+    expect(window.location.hash).toBe("#home/settings/agents");
+    expect(host.querySelector(".mohen-home-main > .mh-settings-page")).not.toBeNull();
+    expect(host.querySelector('[data-mohen-v121="nav"]')).toBe(nav);
+    expect(host.querySelector('button[aria-label="设置"]')?.getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(document.querySelector("dialog.mh-agent-dialog")).toBeNull();
+    expect(host.querySelector(".mh-settings-page h2")?.textContent).toBe("Agent");
+    const search = host.querySelector<HTMLInputElement>('input[aria-label="搜索设置"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        search,
+        "批准",
+      );
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(host.querySelectorAll(".mh-settings-page nav button")).toHaveLength(1);
+    const permission = host.querySelector<HTMLButtonElement>(".mh-settings-page nav button")!;
+    expect(permission.textContent).toContain("批准与权限");
+    await act(async () => permission.click());
+    await routeSettled();
+    expect(window.location.hash).toBe("#home/settings/permissions");
+    expect(host.querySelector(".mh-settings-page h2")?.textContent).toBe("批准与权限");
+    expect(document.querySelector("dialog.mh-agent-dialog")).toBeNull();
+    const confirm = [
+      ...host.querySelectorAll<HTMLButtonElement>(".mh-settings-page .mh-agent-approval-option"),
+    ].find((b) => b.textContent?.includes("请求批准"))!;
+    await act(async () => confirm.click());
+    expect(JSON.parse(localStorage.getItem("mohen-agent-composer-v1")!).approval).toBe("confirm");
+    await openSection("首页");
+    expect(host.querySelector(".mh-settings-page")).toBeNull();
+    expect(host.querySelector('[data-mohen-v121="nav"]')).toBe(nav);
+  });
+  it("opens the permissions deep link on reload and returns to the exact project hash", async () => {
+    const returnHash = "#project/real?t=3.2&selId=title";
+    window.location.hash =
+      "#home/settings/permissions?" + new URLSearchParams({ from: returnHash, chat: "main" });
+    await act(async () => root.render(<MohenWorkspace />));
+    expect(host.querySelector(".mh-settings-page h2")?.textContent).toBe("批准与权限");
+    const back = host.querySelector<HTMLButtonElement>(".mh-settings-return")!;
+    expect(back).not.toBeNull();
+    await act(async () => back.click());
+    await routeSettled();
+    expect(window.location.hash).toBe(returnHash);
+    expect(host.querySelector(".mh-settings-page")).toBeNull();
+  });
+});

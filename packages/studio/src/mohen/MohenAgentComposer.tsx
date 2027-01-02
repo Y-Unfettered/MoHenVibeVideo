@@ -5,7 +5,7 @@ import {
   validAgentModelId,
   loginWorkBuddy,
 } from "./mohenAgentClient";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
@@ -16,6 +16,7 @@ import {
   CircleNotch,
   Gear,
   HandPalm,
+  MagnifyingGlass,
   ShieldSlash,
   Plus,
   ShieldCheck,
@@ -37,6 +38,7 @@ import {
   useMohenAgent,
 } from "./mohenAgentClient";
 import { revokeCloudGrants } from "./mohenAgentConsent";
+import { MohenSettingsNavigationContext, type MohenSettingsSection } from "./mohenSettingsRoute";
 import "./mohen-agent-composer.css";
 
 declare global {
@@ -359,7 +361,9 @@ type Props = {
   handoffDisabled: boolean;
   connectSignal: number;
   settingsOnly?: boolean;
-  onSettingsClose?: () => void;
+  settingsSection?: MohenSettingsSection;
+  onSettingsSectionChange?: (section: MohenSettingsSection) => void;
+  onSettingsReturn?: () => void;
 };
 export function MohenAgentComposer(props: Props) {
   const { status, preferences: prefs, onPreferences: update } = props;
@@ -392,7 +396,19 @@ export function MohenAgentComposer(props: Props) {
     setCustomModel(model);
   }
   const [menu, setMenu] = useState<Menu>(null);
-  const [settings, setSettings] = useState<Settings | null>(props.settingsOnly ? "agents" : null);
+  const [modalSettings, setModalSettings] = useState<Settings | null>(null);
+  const settings = props.settingsOnly ? (props.settingsSection ?? "agents") : modalSettings;
+  const [settingsSearch, setSettingsSearch] = useState("");
+  const navigateSettings = useContext(MohenSettingsNavigationContext);
+  const settingsNavigationRef = useRef(navigateSettings);
+  settingsNavigationRef.current = navigateSettings;
+  function setSettings(value: Settings | null) {
+    if (props.settingsOnly) {
+      if (value === "agents" || value === "permissions") props.onSettingsSectionChange?.(value);
+      return;
+    }
+    setModalSettings(value);
+  }
   useEffect(() => {
     if (settings !== "agents") setApiKey("");
   }, [settings]);
@@ -425,12 +441,17 @@ export function MohenAgentComposer(props: Props) {
   useEffect(() => {
     if (props.connectSignal) {
       setMenu(null);
-      setSettings("agents");
+      if (settingsNavigationRef.current) settingsNavigationRef.current("agents");
+      else setModalSettings("agents");
     }
   }, [props.connectSignal]);
   function openSettings(tab: Settings) {
     setMenu(null);
     setCustomModel(prefs.model);
+    if (tab !== "handoff" && navigateSettings && !props.settingsOnly) {
+      navigateSettings(tab);
+      return;
+    }
     setSettings(tab);
   }
   function chooseModel(model: string) {
@@ -515,332 +536,367 @@ export function MohenAgentComposer(props: Props) {
     );
   }
   function settingsPanel() {
-    return (
-      <AgentDialog
-        label="Agent 设置"
-        close={() => (props.settingsOnly ? props.onSettingsClose?.() : setSettings(null))}
-      >
-        <div className="mh-agent-settings-layout">
-          <nav>
-            <h2>设置</h2>
-            <small>Agent</small>
-            <button data-active={settings === "agents"} onClick={() => setSettings("agents")}>
+    const normalizedQuery = settingsSearch.trim().toLowerCase();
+    const matches = (id: MohenSettingsSection) =>
+      !props.settingsOnly ||
+      !normalizedQuery ||
+      (id === "agents"
+        ? "agent 模型 登录 接入 连接 商汤 sensenova codex workbuddy api key"
+        : "批准与权限 审批 云端授权 沙箱 完全访问 项目目录"
+      ).includes(normalizedQuery);
+    const content = (
+      <div className="mh-agent-settings-layout">
+        <nav aria-label="设置分类">
+          {props.settingsOnly ? <h1>设置</h1> : <h2>设置</h2>}
+          {props.settingsOnly && (
+            <label className="mh-settings-search">
+              <MagnifyingGlass size={16} aria-hidden="true" />
+              <input
+                aria-label="搜索设置"
+                placeholder="搜索设置"
+                value={settingsSearch}
+                onChange={(event) => setSettingsSearch(event.target.value)}
+              />
+            </label>
+          )}
+          <small>Agent</small>
+          {matches("agents") && (
+            <button
+              data-active={settings === "agents"}
+              aria-current={settings === "agents" ? "page" : undefined}
+              onClick={() => setSettings("agents")}
+            >
               <TerminalWindow size={17} /> Agent
             </button>
+          )}
+          {matches("permissions") && (
             <button
               data-active={settings === "permissions"}
+              aria-current={settings === "permissions" ? "page" : undefined}
               onClick={() => setSettings("permissions")}
             >
               <ShieldCheck size={17} /> 批准与权限
             </button>
-            {!props.settingsOnly && (
-              <button data-active={settings === "handoff"} onClick={() => setSettings("handoff")}>
-                <Gear size={17} /> 手动交接
-              </button>
-            )}
-          </nav>
-          <section>
-            {settings === "permissions" && (
-              <>
-                <h2>批准与权限</h2>
-                <p>调整发送任务的方式。权限始终受到本机 Agent 的项目沙箱限制。</p>
-                <h3>{agentProviderLabels[provider]} · 默认批准模式</h3>
-                <div className="mh-agent-settings-card">{approvalOptions()}</div>
-                {provider !== "codex" && (
-                  <div className="mh-agent-settings-card">
-                    <div className="mh-agent-setting-row">
-                      <span>云端数据授权（与执行审批独立）</span>
-                      <button onClick={() => revokeCloudGrants(provider)}>撤销已记住授权</button>
-                    </div>
-                  </div>
-                )}
-                <h3>Agent 可以用的</h3>
+          )}
+          {props.settingsOnly && !matches("agents") && !matches("permissions") && (
+            <p className="mh-settings-no-results">未找到匹配设置</p>
+          )}
+          {!props.settingsOnly && (
+            <button data-active={settings === "handoff"} onClick={() => setSettings("handoff")}>
+              <Gear size={17} /> 手动交接
+            </button>
+          )}
+          {props.settingsOnly && props.onSettingsReturn && (
+            <button className="mh-settings-return" onClick={props.onSettingsReturn}>
+              <ArrowLeft size={15} /> 返回当前工程
+            </button>
+          )}
+        </nav>
+        <section>
+          {settings === "permissions" && (
+            <>
+              <h2>批准与权限</h2>
+              <p>调整发送任务的方式。权限始终受到本机 Agent 的项目沙箱限制。</p>
+              <h3>{agentProviderLabels[provider]} · 默认批准模式</h3>
+              <div className="mh-agent-settings-card">{approvalOptions()}</div>
+              {provider !== "codex" && (
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
-                    <div>
-                      <b>项目目录</b>
-                      <small>仅允许当前项目内的写入。</small>
-                    </div>
-                    <span>已启用</span>
-                  </div>
-                  <div className="mh-agent-setting-row">
-                    <div>
-                      <b>命令联网</b>
-                      <small>不能通过命令扩大网络权限。</small>
-                    </div>
-                    <span>关闭</span>
-                  </div>
-                  <div className="mh-agent-setting-row">
-                    <div>
-                      <b>完整系统访问</b>
-                      <small>当前版本不提供此权限。</small>
-                    </div>
-                    <span>不开放</span>
+                    <span>云端数据授权（与执行审批独立）</span>
+                    <button onClick={() => revokeCloudGrants(provider)}>撤销已记住授权</button>
                   </div>
                 </div>
-              </>
-            )}
-            {settings === "agents" && (
-              <>
-                <h2>Agent</h2>
-                {provider === "workbuddy" && !ready && (
-                  <p role="status">WorkBuddy 暂不可发送 · {status?.message ?? gate.reason}</p>
+              )}
+              <h3>Agent 可以用的</h3>
+              <div className="mh-agent-settings-card">
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>项目目录</b>
+                    <small>仅允许当前项目内的写入。</small>
+                  </div>
+                  <span>已启用</span>
+                </div>
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>命令联网</b>
+                    <small>不能通过命令扩大网络权限。</small>
+                  </div>
+                  <span>关闭</span>
+                </div>
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>完整系统访问</b>
+                    <small>当前版本不提供此权限。</small>
+                  </div>
+                  <span>不开放</span>
+                </div>
+              </div>
+            </>
+          )}
+          {settings === "agents" && (
+            <>
+              <h2>Agent</h2>
+              {provider === "workbuddy" && !ready && (
+                <p role="status">WorkBuddy 暂不可发送 · {status?.message ?? gate.reason}</p>
+              )}
+              <p>连接本机 Agent 或云端 API，使用独立的账户和额度。</p>
+              <div className="mh-agent-settings-card">
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>
+                      <i className="mh-agent-dot" data-ready={provider === "codex" && ready} />{" "}
+                      Codex
+                    </b>
+                    <small>
+                      {props.providers?.find((p) => p.id === "codex")?.message ??
+                        (provider === "codex" ? status?.message : "切换后检测") ??
+                        "正在检测…"}
+                    </small>
+                  </div>
+                  <button
+                    onClick={() => (provider === "codex" ? void detect() : chooseProvider("codex"))}
+                    disabled={detecting || busy}
+                  >
+                    {provider === "codex" ? (detecting ? "检测中…" : "重新检测") : "切换"}
+                  </button>
+                </div>
+                {provider === "codex" && status?.state === "disabled" && (
+                  <div className="mh-agent-setting-row">
+                    <small>可信的本地项目：停止工作台后运行</small>
+                    <code>bun run studio:agent</code>
+                  </div>
                 )}
-                <p>连接本机 Agent 或云端 API，使用独立的账户和额度。</p>
+                {provider === "codex" && status?.state === "missing" && (
+                  <div className="mh-agent-setting-row">
+                    <code>npm install -g @openai/codex</code>
+                  </div>
+                )}
+                {provider === "codex" && status?.state === "signed-out" && (
+                  <div className="mh-agent-setting-row">
+                    <code>codex login</code>
+                  </div>
+                )}
+              </div>
+              {provider === "codex" && <h3>Codex 模型</h3>}
+              {provider === "codex" && (
                 <div className="mh-agent-settings-card">
                   <div className="mh-agent-setting-row">
                     <div>
-                      <b>
-                        <i className="mh-agent-dot" data-ready={provider === "codex" && ready} />{" "}
-                        Codex
-                      </b>
+                      <b>模型 ID</b>
                       <small>
-                        {props.providers?.find((p) => p.id === "codex")?.message ??
-                          (provider === "codex" ? status?.message : "切换后检测") ??
-                          "正在检测…"}
+                        留空使用本机默认；填写账号实际可用的模型 ID，不会自动切换到其他提供商。
                       </small>
                     </div>
-                    <button
-                      onClick={() =>
-                        provider === "codex" ? void detect() : chooseProvider("codex")
-                      }
-                      disabled={detecting || busy}
-                    >
-                      {provider === "codex" ? (detecting ? "检测中…" : "重新检测") : "切换"}
-                    </button>
-                  </div>
-                  {provider === "codex" && status?.state === "disabled" && (
-                    <div className="mh-agent-setting-row">
-                      <small>可信的本地项目：停止工作台后运行</small>
-                      <code>bun run studio:agent</code>
-                    </div>
-                  )}
-                  {provider === "codex" && status?.state === "missing" && (
-                    <div className="mh-agent-setting-row">
-                      <code>npm install -g @openai/codex</code>
-                    </div>
-                  )}
-                  {provider === "codex" && status?.state === "signed-out" && (
-                    <div className="mh-agent-setting-row">
-                      <code>codex login</code>
-                    </div>
-                  )}
-                </div>
-                {provider === "codex" && <h3>Codex 模型</h3>}
-                {provider === "codex" && (
-                  <div className="mh-agent-settings-card">
-                    <div className="mh-agent-setting-row">
-                      <div>
-                        <b>模型 ID</b>
-                        <small>
-                          留空使用本机默认；填写账号实际可用的模型 ID，不会自动切换到其他提供商。
-                        </small>
-                      </div>
-                    </div>
-                    <form
-                      className="mh-agent-model-form"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const model = customModel.trim();
-                        if (!model || /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(model))
-                          update({ ...prefs, model, effort: "default" });
-                      }}
-                    >
-                      <input
-                        aria-label="Codex 模型 ID"
-                        placeholder="本机默认模型"
-                        maxLength={128}
-                        pattern="[a-zA-Z0-9][a-zA-Z0-9._:\-]*"
-                        value={customModel}
-                        onChange={(e) => setCustomModel(e.target.value)}
-                      />
-                      <button type="submit">应用</button>
-                    </form>
-                  </div>
-                )}
-                <h3>添加更多 Agent</h3>
-                <div className="mh-agent-settings-card">
-                  <div className="mh-agent-setting-row">
-                    <div>
-                      <b>
-                        <i
-                          className="mh-agent-dot"
-                          data-ready={
-                            senseStatus?.state === "ready" || (provider === "sensenova" && ready)
-                          }
-                        />{" "}
-                        商汤 SenseNova
-                      </b>
-                      <small>云端 API · 本机工程创作、检查、截图、导出</small>
-                    </div>
-                    <button
-                      disabled={busy || senseBusy}
-                      onClick={() => chooseProvider("sensenova")}
-                    >
-                      {provider === "sensenova" ? "当前" : "选择"}
-                    </button>
-                  </div>
-                  <div className="mh-agent-setting-row">
-                    <small>
-                      {senseMessage ||
-                        senseStatus?.message ||
-                        "尚未验证 API Key。请使用 Token Plan 免费套餐 API Key。支持系统加密时密钥仅保存在本机 Windows 用户目录，否则仅存于本次进程；不会写入项目或浏览器存储。"}
-                    </small>
                   </div>
                   <form
                     className="mh-agent-model-form"
-                    onSubmit={async (e) => {
+                    onSubmit={(e) => {
                       e.preventDefault();
-                      if (!props.onConnectSenseNova || !apiKey || busy || senseBusy) return;
-                      setSenseBusy(true);
-                      try {
-                        const result = await props.onConnectSenseNova(apiKey);
-                        setSenseMessage(result.message);
-                        if (result.state === "ready") chooseProvider("sensenova");
-                      } catch {
-                        setSenseMessage("商汤连接失败，请检查工作台版本和网络。");
-                      } finally {
-                        setApiKey("");
-                        setSenseBusy(false);
-                      }
+                      const model = customModel.trim();
+                      if (!model || /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(model))
+                        update({ ...prefs, model, effort: "default" });
                     }}
                   >
                     <input
-                      type="password"
-                      aria-label="商汤 API Key"
-                      placeholder="sk-…"
-                      value={apiKey}
-                      maxLength={520}
-                      autoComplete="off"
-                      onChange={(e) => setApiKey(e.target.value)}
+                      aria-label="Codex 模型 ID"
+                      placeholder="本机默认模型"
+                      maxLength={128}
+                      pattern="[a-zA-Z0-9][a-zA-Z0-9._:\-]*"
+                      value={customModel}
+                      onChange={(e) => setCustomModel(e.target.value)}
                     />
-                    <button
-                      type="submit"
-                      disabled={!apiKey || senseBusy || busy || !props.onConnectSenseNova}
-                    >
-                      {senseBusy ? "验证中…" : "添加并验证"}
-                    </button>
+                    <button type="submit">应用</button>
                   </form>
+                </div>
+              )}
+              <h3>添加更多 Agent</h3>
+              <div className="mh-agent-settings-card">
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>
+                      <i
+                        className="mh-agent-dot"
+                        data-ready={
+                          senseStatus?.state === "ready" || (provider === "sensenova" && ready)
+                        }
+                      />{" "}
+                      商汤 SenseNova
+                    </b>
+                    <small>云端 API · 本机工程创作、检查、截图、导出</small>
+                  </div>
+                  <button disabled={busy || senseBusy} onClick={() => chooseProvider("sensenova")}>
+                    {provider === "sensenova" ? "当前" : "选择"}
+                  </button>
+                </div>
+                <div className="mh-agent-setting-row">
+                  <small>
+                    {senseMessage ||
+                      senseStatus?.message ||
+                      "尚未验证 API Key。请使用 Token Plan 免费套餐 API Key。支持系统加密时密钥仅保存在本机 Windows 用户目录，否则仅存于本次进程；不会写入项目或浏览器存储。"}
+                  </small>
+                </div>
+                <form
+                  className="mh-agent-model-form"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!props.onConnectSenseNova || !apiKey || busy || senseBusy) return;
+                    setSenseBusy(true);
+                    try {
+                      const result = await props.onConnectSenseNova(apiKey);
+                      setSenseMessage(result.message);
+                      if (result.state === "ready") chooseProvider("sensenova");
+                    } catch {
+                      setSenseMessage("商汤连接失败，请检查工作台版本和网络。");
+                    } finally {
+                      setApiKey("");
+                      setSenseBusy(false);
+                    }
+                  }}
+                >
+                  <input
+                    type="password"
+                    aria-label="商汤 API Key"
+                    placeholder="sk-…"
+                    value={apiKey}
+                    maxLength={520}
+                    autoComplete="off"
+                    onChange={(e) => setApiKey(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!apiKey || senseBusy || busy || !props.onConnectSenseNova}
+                  >
+                    {senseBusy ? "验证中…" : "添加并验证"}
+                  </button>
+                </form>
+                <div className="mh-agent-setting-row">
+                  <small>
+                    验证仅查询模型目录，不消耗推理额度；不送出项目内容。实际创作每次确认。
+                  </small>
+                  <button
+                    disabled={busy || senseBusy || !props.onDisconnectSenseNova}
+                    onClick={async () => {
+                      try {
+                        const result = await props.onDisconnectSenseNova?.();
+                        setSenseMessage(result?.message ?? "已断开");
+                      } catch {
+                        setSenseMessage("断开失败。");
+                      }
+                    }}
+                  >
+                    断开
+                  </button>
+                </div>
+              </div>
+              <div className="mh-agent-settings-card">
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>
+                      <i className="mh-agent-dot" data-ready={wbDisplay.sendable} /> WorkBuddy ·{" "}
+                      {wbDisplay.label}
+                    </b>
+                    <small>{wb?.message ?? "尚未直接连接，正在检测本机 CLI。"}</small>
+                  </div>
+                  <button
+                    disabled={busy || detecting || loggingIn}
+                    onClick={() =>
+                      provider === "workbuddy" ? void detect() : chooseProvider("workbuddy")
+                    }
+                  >
+                    {provider === "workbuddy" ? "重新检测" : "选择"}
+                  </button>
+                </div>
+                {wb?.state === "signed-out" && (
                   <div className="mh-agent-setting-row">
-                    <small>
-                      验证仅查询模型目录，不消耗推理额度；不送出项目内容。实际创作每次确认。
-                    </small>
+                    <small>{login || "只使用 MoHen 独立配置，登录后仍需验证工具隔离。"}</small>
                     <button
-                      disabled={busy || senseBusy || !props.onDisconnectSenseNova}
+                      disabled={busy || loggingIn}
                       onClick={async () => {
+                        setLoggingIn(true);
+                        setLogin("请在官方窗口完成登录。");
                         try {
-                          const result = await props.onDisconnectSenseNova?.();
-                          setSenseMessage(result?.message ?? "已断开");
+                          const result = await loginWorkBuddy();
+                          setLogin(result.message);
+                          await detect();
                         } catch {
-                          setSenseMessage("断开失败。");
+                          setLogin("登录未完成。请检查官方登录窗口和网络后重试。");
+                        } finally {
+                          setLoggingIn(false);
                         }
                       }}
                     >
-                      断开
+                      {loggingIn ? "等待登录…" : "独立登录"}
                     </button>
                   </div>
+                )}
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>Claude Code / OpenCode / Copilot</b>
+                    <small>尚未实现 MoHen 本机执行适配。</small>
+                  </div>
+                  <span>待接入</span>
                 </div>
-                <div className="mh-agent-settings-card">
-                  <div className="mh-agent-setting-row">
-                    <div>
-                      <b>
-                        <i className="mh-agent-dot" data-ready={wbDisplay.sendable} /> WorkBuddy ·{" "}
-                        {wbDisplay.label}
-                      </b>
-                      <small>{wb?.message ?? "尚未直接连接，正在检测本机 CLI。"}</small>
-                    </div>
-                    <button
-                      disabled={busy || detecting || loggingIn}
-                      onClick={() =>
-                        provider === "workbuddy" ? void detect() : chooseProvider("workbuddy")
-                      }
-                    >
-                      {provider === "workbuddy" ? "重新检测" : "选择"}
-                    </button>
+              </div>
+              <p className="mh-agent-catalog-note">
+                WorkBuddy 使用独立账户，不复用其他软件的登录信息。可用额度请在官方账户中确认。
+              </p>
+            </>
+          )}
+          {settings === "handoff" && (
+            <>
+              <h2>手动交接与备份</h2>
+              <p>将当前对话请求交给其他工具，或备份对话，不会伪造 Agent 回复。</p>
+              <div className="mh-agent-settings-card">
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>复制请求</b>
+                    <small>包含本轮引用与当前对话最近历史。</small>
                   </div>
-                  {wb?.state === "signed-out" && (
-                    <div className="mh-agent-setting-row">
-                      <small>{login || "只使用 MoHen 独立配置，登录后仍需验证工具隔离。"}</small>
-                      <button
-                        disabled={busy || loggingIn}
-                        onClick={async () => {
-                          setLoggingIn(true);
-                          setLogin("请在官方窗口完成登录。");
-                          try {
-                            const result = await loginWorkBuddy();
-                            setLogin(result.message);
-                            await detect();
-                          } catch {
-                            setLogin("登录未完成。请检查官方登录窗口和网络后重试。");
-                          } finally {
-                            setLoggingIn(false);
-                          }
-                        }}
-                      >
-                        {loggingIn ? "等待登录…" : "独立登录"}
-                      </button>
-                    </div>
-                  )}
-                  <div className="mh-agent-setting-row">
-                    <div>
-                      <b>Claude Code / OpenCode / Copilot</b>
-                      <small>尚未实现 MoHen 本机执行适配。</small>
-                    </div>
-                    <span>待接入</span>
-                  </div>
+                  <button
+                    disabled={props.handoffDisabled}
+                    onClick={() => {
+                      props.onCopy();
+                      setSettings(null);
+                    }}
+                  >
+                    复制
+                  </button>
                 </div>
-                <p className="mh-agent-catalog-note">
-                  WorkBuddy 使用独立账户，不复用其他软件的登录信息。可用额度请在官方账户中确认。
-                </p>
-              </>
-            )}
-            {settings === "handoff" && (
-              <>
-                <h2>手动交接与备份</h2>
-                <p>将当前对话请求交给其他工具，或备份对话，不会伪造 Agent 回复。</p>
-                <div className="mh-agent-settings-card">
-                  <div className="mh-agent-setting-row">
-                    <div>
-                      <b>复制请求</b>
-                      <small>包含本轮引用与当前对话最近历史。</small>
-                    </div>
-                    <button
-                      disabled={props.handoffDisabled}
-                      onClick={() => {
-                        props.onCopy();
-                        setSettings(null);
-                      }}
-                    >
-                      复制
-                    </button>
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>记录指令</b>
+                    <small>只保存，不发送给 AI。</small>
                   </div>
-                  <div className="mh-agent-setting-row">
-                    <div>
-                      <b>记录指令</b>
-                      <small>只保存，不发送给 AI。</small>
-                    </div>
-                    <button
-                      disabled={props.handoffDisabled}
-                      onClick={() => {
-                        props.onRecord();
-                        setSettings(null);
-                      }}
-                    >
-                      记录
-                    </button>
-                  </div>
-                  <div className="mh-agent-setting-row">
-                    <div>
-                      <b>导出对话备份</b>
-                      <small>保存 JSON，不覆盖项目。</small>
-                    </div>
-                    <button onClick={props.onBackup}>导出</button>
-                  </div>
+                  <button
+                    disabled={props.handoffDisabled}
+                    onClick={() => {
+                      props.onRecord();
+                      setSettings(null);
+                    }}
+                  >
+                    记录
+                  </button>
                 </div>
-              </>
-            )}
-          </section>
-        </div>
+                <div className="mh-agent-setting-row">
+                  <div>
+                    <b>导出对话备份</b>
+                    <small>保存 JSON，不覆盖项目。</small>
+                  </div>
+                  <button onClick={props.onBackup}>导出</button>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    );
+    return props.settingsOnly ? (
+      <section className="mh-settings-page" aria-label="设置页面">
+        {content}
+      </section>
+    ) : (
+      <AgentDialog label="Agent 设置" close={() => setSettings(null)}>
+        {content}
       </AgentDialog>
     );
   }
@@ -1134,14 +1190,18 @@ export function MohenAgentComposer(props: Props) {
   );
 }
 
-/** The global navigation opens the same settings, without rendering a second
- * composer or trying to read a nonexistent project's conversation. */
+/** The global route renders the existing Agent controls as a real page.
+ * The current project/chat are optional, solely for busy-state protection. */
 export function MohenGlobalAgentSettings({
-  onClose,
+  section,
+  onSectionChange,
+  onReturn,
   project = "",
   chat = "",
 }: {
-  onClose: () => void;
+  section: MohenSettingsSection;
+  onSectionChange: (section: MohenSettingsSection) => void;
+  onReturn?: () => void;
   project?: string;
   chat?: string;
 }) {
@@ -1154,7 +1214,9 @@ export function MohenGlobalAgentSettings({
   return (
     <MohenAgentComposer
       settingsOnly
-      onSettingsClose={onClose}
+      settingsSection={section}
+      onSettingsSectionChange={onSectionChange}
+      onSettingsReturn={onReturn}
       status={agent.status}
       providers={agent.providers}
       catalog={agent.catalog}

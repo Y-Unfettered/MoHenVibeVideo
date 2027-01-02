@@ -39,10 +39,16 @@ import {
   revealProject,
   renameRemoteChat,
 } from "./mohenProjectNavigationClient";
-import { MohenGlobalAgentSettings } from "./MohenAgentComposer";
 import "./mohen-v12-1-navigation.css";
 
-export type MohenNavSection = "home" | "inspiration" | "tools" | "chat" | "projects" | "workspace";
+export type MohenNavSection =
+  | "home"
+  | "inspiration"
+  | "tools"
+  | "chat"
+  | "projects"
+  | "workspace"
+  | "settings";
 type CurrentChatList = {
   projectId: string;
   active: string | null;
@@ -186,7 +192,6 @@ export function MohenWorkspaceNavigation({
   onRenameChat,
   current,
 }: Props) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(
     () => new Set(current ? [current.projectId] : []),
   );
@@ -1363,20 +1368,14 @@ export function MohenWorkspaceNavigation({
       {projectFlyout}
       {overlay}
       {dialogOverlay}
-      {settingsOpen && (
-        <MohenGlobalAgentSettings
-          onClose={() => setSettingsOpen(false)}
-          project={current?.projectId}
-          chat={current?.active ?? undefined}
-        />
-      )}
       {collapsed && (
         <button
           data-mohen-v121="nav-settings-collapsed"
           type="button"
           title="设置"
           aria-label="设置"
-          onClick={() => setSettingsOpen(true)}
+          aria-current={section === "settings" ? "page" : undefined}
+          onClick={() => onSectionChange("settings")}
         >
           <Gear size={19} />
         </button>
@@ -1394,7 +1393,8 @@ export function MohenWorkspaceNavigation({
             type="button"
             title="设置"
             aria-label="设置"
-            onClick={() => setSettingsOpen(true)}
+            aria-current={section === "settings" ? "page" : undefined}
+            onClick={() => onSectionChange("settings")}
           >
             <Gear size={17} />
           </button>

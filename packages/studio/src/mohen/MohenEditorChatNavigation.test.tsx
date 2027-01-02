@@ -261,3 +261,36 @@ describe("editor project/chat routing", () => {
     expect(readStoredMohenWorkspace("p")).toEqual(sample);
   });
 });
+
+describe("settings navigation from the editor", () => {
+  it("waits for edit saves before leaving and retains the current project route and chat", async () => {
+    render();
+    await tick();
+    let finish!: () => void;
+    mocks.waitForPendingDomEditSaves.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const previous = window.location.hash;
+    await click("设置");
+    expect(window.location.hash).toBe(previous);
+    await act(async () => finish());
+    const params = new URLSearchParams(window.location.hash.split("?")[1]);
+    expect(window.location.hash).toContain("#home/settings/agents?");
+    expect(params.get("from")).toBe(previous);
+    expect(params.get("chat")).toBe("main");
+    expect(mocks.stopScreenRecording).toHaveBeenCalledTimes(1);
+  });
+  it("does not abandon unsaved edits when the save guard rejects", async () => {
+    render();
+    await tick();
+    const previous = window.location.hash;
+    mocks.waitForPendingDomEditSaves.mockRejectedValueOnce(new Error("save conflict"));
+    await click("设置");
+    expect(window.location.hash).toBe(previous);
+    expect(mocks.stopScreenRecording).not.toHaveBeenCalled();
+    expect(mocks.showToast).toHaveBeenCalledWith("当前工程尚未完成保存，暂未切换项目。", "error");
+  });
+});

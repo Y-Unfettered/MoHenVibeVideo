@@ -16,6 +16,8 @@ import { MohenWorkspaceNavigation, useMohenNavigationCollapsed } from "./MohenWo
 import { MohenRecordingControls } from "./MohenRecordingControls";
 import { MohenInspiration } from "./MohenInspiration";
 import { MohenAllProjects } from "./MohenAllProjects";
+import { MohenGlobalAgentSettings } from "./MohenAgentComposer";
+import { buildSettingsHash, parseSettingsHash } from "./mohenSettingsRoute";
 import { buildNewChatHash, isNewChatHash, newChatTarget } from "./mohenNewChatRoute";
 import { startAutoRecordingOnOpen } from "./mohenRecording";
 import {
@@ -25,8 +27,9 @@ import {
   type MohenProject as Project,
 } from "./mohenHomeChatNavigation";
 
-type Section = "home" | "inspiration" | "tools" | "chat" | "projects";
+type Section = "home" | "inspiration" | "tools" | "chat" | "projects" | "settings";
 function homeSection(hash: string): Section {
+  if (parseSettingsHash(hash)) return "settings";
   if (isNewChatHash(hash)) return "chat";
   if (hash === "#home/inspiration") return "inspiration";
   if (hash === "#home/tools") return "tools";
@@ -62,6 +65,7 @@ export function MohenWorkspace() {
 function MohenHome() {
   const [section, setSection] = useState<Section>(() => homeSection(window.location.hash)),
     [query, setQuery] = useState("");
+  const [settingsRoute, setSettingsRoute] = useState(() => parseSettingsHash(window.location.hash));
   const [chatTarget, setChatTarget] = useState(() => newChatTarget(window.location.hash));
   const [collapsed, setCollapsed] = useMohenNavigationCollapsed();
   const [projects, setProjects] = useState<Project[]>([]),
@@ -88,6 +92,10 @@ function MohenHome() {
   }
   function showSection(value: Section) {
     if (value === "chat") return newChat();
+    if (value === "settings") {
+      if (section !== "settings") window.location.hash = buildSettingsHash("agents");
+      return;
+    }
     setSection(value);
     setQuery("");
     window.location.hash = value === "home" ? "#home" : "#home/" + value;
@@ -97,6 +105,7 @@ function MohenHome() {
       const hash = window.location.hash;
       if (parseProjectIdFromHash(hash)) return;
       setSection(homeSection(hash));
+      setSettingsRoute(parseSettingsHash(hash));
       if (isNewChatHash(hash)) setChatTarget(newChatTarget(hash));
       if (hash === "#home/new") {
         createRecipient.current = null;
@@ -214,11 +223,13 @@ function MohenHome() {
                 ? "首页"
                 : section === "inspiration"
                   ? "灵感"
-                  : section === "chat"
-                    ? "新建对话"
-                    : section === "projects"
-                      ? "所有项目"
-                      : "自定义"}
+                  : section === "settings"
+                    ? "设置"
+                    : section === "chat"
+                      ? "新建对话"
+                      : section === "projects"
+                        ? "所有项目"
+                        : "自定义"}
             </strong>
           </div>
           <div className="mh-home-status">
@@ -400,6 +411,22 @@ function MohenHome() {
               </div>
             </div>
           </section>
+        ) : section === "settings" ? (
+          <MohenGlobalAgentSettings
+            section={settingsRoute?.section ?? "agents"}
+            onSectionChange={(value) => {
+              window.location.hash = buildSettingsHash(value, settingsRoute ?? undefined);
+            }}
+            project={settingsRoute?.project}
+            chat={settingsRoute?.chat}
+            onReturn={
+              settingsRoute?.returnHash
+                ? () => {
+                    window.location.hash = settingsRoute.returnHash!;
+                  }
+                : undefined
+            }
+          />
         ) : section === "projects" ? (
           <MohenAllProjects
             projects={projects}

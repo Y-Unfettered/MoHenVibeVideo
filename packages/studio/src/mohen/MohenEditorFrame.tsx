@@ -5,6 +5,11 @@ import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
 import { studioApiFetch } from "../utils/studioApiFetch";
 import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRouting";
 import { buildNewChatHash } from "./mohenNewChatRoute";
+import {
+  buildSettingsHash,
+  MohenSettingsNavigationContext,
+  type MohenSettingsSection,
+} from "./mohenSettingsRoute";
 import { stopScreenRecording, startAutoRecordingOnOpen } from "./mohenRecording";
 
 import {
@@ -158,6 +163,15 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
     ? projects
     : [{ id: projectId }, ...projects];
 
+  function openSettings(section: MohenSettingsSection) {
+    void navigate(
+      buildSettingsHash(section, {
+        returnHash: window.location.hash,
+        chat: workspace?.active,
+      }),
+    );
+  }
+
   return (
     <div data-mohen-v121-shell className={"mohen-edit-shell" + (!collapsed ? " nav-expanded" : "")}>
       <MohenWorkspaceNavigation
@@ -167,7 +181,11 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
         onCollapsedChange={setCollapsed}
         query={search}
         onQueryChange={setSearch}
-        onSectionChange={(value) => void navigate(value === "home" ? "#home" : "#home/" + value)}
+        onSectionChange={(value) =>
+          value === "settings"
+            ? openSettings("agents")
+            : void navigate(value === "home" ? "#home" : "#home/" + value)
+        }
         onOpenProjects={() => void navigate("#home/projects")}
         onCreateProject={() => void navigate("#home/new")}
         onNewChat={(project) => void navigate(buildNewChatHash(project?.id))}
@@ -188,7 +206,9 @@ export function MohenEditorFrame({ children }: { children: ReactNode }) {
             projects.find((project) => project.id === projectId)?.title,
           )}
         >
-          {children}
+          <MohenSettingsNavigationContext.Provider value={openSettings}>
+            {children}
+          </MohenSettingsNavigationContext.Provider>
         </MohenProjectTitleContext.Provider>
       </main>
     </div>
