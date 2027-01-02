@@ -47,6 +47,11 @@ describe("Vite preview change ownership", () => {
       expect(
         previewChangePath(root, paths.join(root, "mohen-production.json"), paths.relative),
       ).toBe("mohen-production.json");
+      expect(previewChangePath(root, paths.join(root, "mohen-segments.json"), paths.relative)).toBe(
+        "mohen-segments.json",
+      );
+      const nestedSegment = paths.join(root, "assets", "mohen-segments.json");
+      expect(previewChangePath(root, nestedSegment, paths.relative)).toBe(nestedSegment);
       const nestedProduction = paths.join(root, "assets", "mohen-production.json");
       expect(previewChangePath(root, nestedProduction, paths.relative)).toBe(nestedProduction);
       expect(previewChangePath(root, nested, paths.relative)).toBe(nested);

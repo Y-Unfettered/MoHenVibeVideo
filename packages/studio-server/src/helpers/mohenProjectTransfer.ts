@@ -136,7 +136,11 @@ function allowed(path: string, directory: boolean): boolean {
     return false;
   if (isStudioPrivatePath(path)) return false;
   if (directory) return true;
-  if (folded === "mohen-workspace.json" && path !== folded) return false;
+  if (
+    ["mohen-workspace.json", "mohen-production.json", "mohen-segments.json"].includes(folded) &&
+    path !== folded
+  )
+    return false;
   if (toolTrustedFileKind(path)) return false;
   if (
     /^(?:codex|workbuddy|sensenova|provider|agent|settings|login|oauth|account)[-_.]?(?:config|state|settings|profile|session|auth)?\.json$/i.test(

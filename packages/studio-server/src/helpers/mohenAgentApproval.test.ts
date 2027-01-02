@@ -235,6 +235,7 @@ describe("server-side risk judgment", () => {
     ".codex/config.toml",
     "mohen-workspace.json",
     "mohen-production.json",
+    "mohen-segments.json",
   ])("denies unsafe Windows target %s", (path) => {
     const request = buildApprovalRequest({
       provider: "workbuddy",

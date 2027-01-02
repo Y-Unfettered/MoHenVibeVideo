@@ -142,6 +142,10 @@ function archive(files: [string, string][], entry = "index.html") {
 describe("local MoHen project portability", () => {
   it("round trips real editable source, media, project-owned metadata and conversation bytes; does not overwrite or restore account state", async () => {
     const f = fixture();
+    f.put(
+      "mohen-segments.json",
+      '{"version":1,"segments":[{"id":"seg-a","name":"第一段","start":0,"end":1,"source":"range"}],"activeSegmentId":"seg-a"}',
+    );
     f.put("mohen-production.json", '{"version":1,"checked":["script"],"notes":"人工核对"}');
     for (const name of [
       ".git/config",
@@ -169,7 +173,7 @@ describe("local MoHen project portability", () => {
     expect(result.status).toBe(201);
     const { id, fileCount } = await result.json();
     expect(id).toMatch(/^演示-import-[a-f0-9]+$/);
-    expect(fileCount).toBe(11);
+    expect(fileCount).toBe(12);
     const imported = join(f.data, id);
     for (const name of [
       "index.html",
@@ -179,6 +183,7 @@ describe("local MoHen project portability", () => {
       "assets/token-counter.json",
       "mohen-workspace.json",
       "mohen-production.json",
+      "mohen-segments.json",
       ".hyperframes/studio-motion.json",
       ".hyperframes/studio-manual-edits.json",
       ".hyperframes/prepared-assets/clip.mp4",

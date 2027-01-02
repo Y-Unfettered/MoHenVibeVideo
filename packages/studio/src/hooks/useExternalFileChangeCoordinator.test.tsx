@@ -1126,7 +1126,7 @@ describe("external file change coordinator", () => {
       expect(options.refreshFileTree).not.toHaveBeenCalled();
     });
 
-    it.each(["mohen-workspace.json", "mohen-production.json"])(
+    it.each(["mohen-workspace.json", "mohen-production.json", "mohen-segments.json"])(
       "keeps %s watcher events out of native saves",
       async (metadataPath) => {
         const { options } = await mountCoordinator({ refreshFileTree: vi.fn() });
