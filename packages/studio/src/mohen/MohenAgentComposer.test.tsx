@@ -17,6 +17,7 @@ import {
   revokeCloudGrants,
 } from "./mohenAgentConsent";
 import type { AgentModelCatalog, AgentProviderStatus } from "./mohenAgentClient";
+import { MohenSettingsNavigationContext, type MohenSettingsSection } from "./mohenSettingsRoute";
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
@@ -43,6 +44,7 @@ function mount(
   onChange = vi.fn(),
   onSend = vi.fn(),
   extra: {
+    navigateSettings?: (section: MohenSettingsSection) => void;
     sendBlockedReason?: string;
     catalog?: AgentModelCatalog;
     providers?: AgentProviderStatus[];
@@ -52,36 +54,38 @@ function mount(
   function Harness() {
     const [prefs, setPrefs] = useState<AgentComposerPreferences>(initial);
     return (
-      <MohenAgentComposer
-        providers={
-          extra.providers ?? [
-            { id: "codex", label: "Codex", state: "ready", message: "已登录" },
-            { id: "workbuddy", label: "WorkBuddy", state: "signed-out", message: "请先登录" },
-          ]
-        }
-        preferences={prefs}
-        onPreferences={(next) => {
-          setPrefs(next);
-          onChange(next);
-        }}
-        status={{ state: "ready", message: "已登录", executionModes: extra.executionModes }}
-        catalog={extra.catalog ?? catalog}
-        uploading={false}
-        uploadDisabled={false}
-        sendDisabled={false}
-        sending={false}
-        running={false}
-        stopping={false}
-        onUpload={noop}
-        onSend={onSend}
-        onStop={noop}
-        onDetect={async () => {}}
-        onCopy={noop}
-        onRecord={noop}
-        onBackup={noop}
-        handoffDisabled={false}
-        connectSignal={0}
-      />
+      <MohenSettingsNavigationContext.Provider value={extra.navigateSettings ?? null}>
+        <MohenAgentComposer
+          providers={
+            extra.providers ?? [
+              { id: "codex", label: "Codex", state: "ready", message: "已登录" },
+              { id: "workbuddy", label: "WorkBuddy", state: "signed-out", message: "请先登录" },
+            ]
+          }
+          preferences={prefs}
+          onPreferences={(next) => {
+            setPrefs(next);
+            onChange(next);
+          }}
+          status={{ state: "ready", message: "已登录", executionModes: extra.executionModes }}
+          catalog={extra.catalog ?? catalog}
+          uploading={false}
+          uploadDisabled={false}
+          sendDisabled={false}
+          sending={false}
+          running={false}
+          stopping={false}
+          onUpload={noop}
+          onSend={onSend}
+          onStop={noop}
+          onDetect={async () => {}}
+          onCopy={noop}
+          onRecord={noop}
+          onBackup={noop}
+          handoffDisabled={false}
+          connectSignal={0}
+        />
+      </MohenSettingsNavigationContext.Provider>
     );
   }
   act(() => root.render(<Harness />));
@@ -106,6 +110,23 @@ describe("MoHen Agent toolbar", () => {
     act(() => option?.click());
     expect(change).toHaveBeenCalledWith({ ...defaultAgentPreferences, approval: "confirm" });
     expect(document.querySelector(".mh-agent-popover")).toBeNull();
+  });
+  it("routes composer approval customization and add Agent to the real settings page", () => {
+    const navigateSettings = vi.fn();
+    mount(defaultAgentPreferences, vi.fn(), vi.fn(), { navigateSettings });
+    click("批准模式");
+    click("自定义");
+    expect(navigateSettings).toHaveBeenLastCalledWith("permissions");
+    expect(document.querySelector("dialog.mh-agent-dialog")).toBeNull();
+    click("Agent 与模型");
+    click("切换模型");
+    const add = [...document.querySelectorAll<HTMLButtonElement>(".mh-agent-popover button")].find(
+      (b) => b.textContent?.includes("添加 Agent"),
+    )!;
+    expect(add).toBeTruthy();
+    act(() => add.click());
+    expect(navigateSettings).toHaveBeenLastCalledWith("agents");
+    expect(document.querySelector("dialog.mh-agent-dialog")).toBeNull();
   });
   it("uses discovered models and their own supported effort", () => {
     const change = vi.fn();

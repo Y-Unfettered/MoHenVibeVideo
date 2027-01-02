@@ -652,3 +652,9 @@
 .mohen-edit-shell:not(.nav-expanded) [data-mohen-v121="nav-foot"] {
   margin-top: 0;
 }
+
+[data-mohen-v121-shell] [data-mohen-v121="nav-settings"][aria-current="page"],
+[data-mohen-v121-shell] [data-mohen-v121="nav-settings-collapsed"][aria-current="page"] {
+  background: var(--nav-active-bg);
+  color: var(--nav-active-text);
+}

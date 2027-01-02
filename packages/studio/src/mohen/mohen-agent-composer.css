@@ -115,7 +115,7 @@
   overflow: auto;
 }
 .mh-agent-popover button,
-.mh-agent-dialog button {
+:is(.mh-agent-dialog, .mh-settings-page) button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -129,20 +129,20 @@
   padding: 6px 8px;
 }
 .mh-agent-popover button:hover,
-.mh-agent-dialog button:hover,
+:is(.mh-agent-dialog, .mh-settings-page) button:hover,
 .mh-agent-popover button[data-active="true"],
-.mh-agent-dialog button[data-active="true"] {
+:is(.mh-agent-dialog, .mh-settings-page) button[data-active="true"] {
   background: var(--mohen-palette-neutral-055);
   color: var(--mohen-palette-blue-118);
 }
 .mh-agent-popover button:focus-visible,
-.mh-agent-dialog button:focus-visible,
-.mh-agent-dialog input:focus-visible {
+:is(.mh-agent-dialog, .mh-settings-page) button:focus-visible,
+:is(.mh-agent-dialog, .mh-settings-page) input:focus-visible {
   outline: 2px solid var(--mohen-palette-warm-069);
   outline-offset: 1px;
 }
 .mh-agent-popover button:disabled,
-.mh-agent-dialog button:disabled {
+:is(.mh-agent-dialog, .mh-settings-page) button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -165,7 +165,7 @@
   white-space: nowrap;
 }
 .mh-agent-popover .mh-agent-option,
-.mh-agent-dialog .mh-agent-option {
+:is(.mh-agent-dialog, .mh-settings-page) .mh-agent-option {
   display: flex;
   width: 100%;
   justify-content: space-between;
@@ -308,17 +308,17 @@
   display: block;
   margin: 27px 8px 7px;
 }
-.mh-agent-dialog h2 {
+:is(.mh-agent-dialog, .mh-settings-page) h2 {
   font-size: 20px;
   margin: 0 0 12px;
   font-weight: 650;
 }
-.mh-agent-dialog p {
+:is(.mh-agent-dialog, .mh-settings-page) p {
   font-size: 12px;
   color: var(--mohen-palette-neutral-191);
   margin: 0 0 16px;
 }
-.mh-agent-dialog h3 {
+:is(.mh-agent-dialog, .mh-settings-page) h3 {
   font-size: 12px;
   margin: 20px 0 8px;
   color: var(--mohen-palette-neutral-210);
@@ -464,4 +464,143 @@
 }
 .mh-agent-full-access strong {
   color: var(--mohen-palette-red-009);
+}
+
+/* Global settings is a routed workspace, not a dialog. Match the compact
+   V10 surfaces and allow a readable central column at desktop widths. */
+.mh-settings-page {
+  width: 100%;
+  max-width: 1060px;
+  margin: 0 auto;
+  color: var(--mohen-palette-blue-106);
+  padding: 12px 0 36px;
+  container-type: inline-size;
+}
+.mh-settings-page .mh-agent-settings-layout {
+  grid-template-columns: 216px minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 48px);
+  align-items: start;
+}
+.mh-settings-page .mh-agent-settings-layout nav {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.mh-settings-page h1,
+.mh-settings-page h2 {
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.35;
+  margin: 0 0 25px;
+  color: var(--mohen-palette-neutral-226);
+}
+.mh-settings-page .mh-agent-settings-layout nav button {
+  min-height: 36px;
+  padding: 8px 10px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+}
+.mh-settings-page .mh-agent-settings-layout nav button[aria-current="page"] {
+  background: var(--mohen-palette-neutral-055);
+  color: var(--mohen-palette-blue-118);
+  font-weight: 650;
+}
+.mh-settings-page .mh-agent-settings-layout nav small {
+  margin: 23px 10px 6px;
+}
+.mh-settings-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  height: 36px;
+  border: 1px solid var(--mohen-palette-neutral-071);
+  border-radius: 10px;
+  color: var(--mohen-palette-neutral-164);
+  background: var(--mohen-palette-neutral-018);
+}
+.mh-settings-search:focus-within {
+  outline: 1px solid var(--mohen-palette-accent);
+  outline-offset: 1px;
+}
+.mh-settings-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none !important;
+  color: var(--mohen-palette-blue-106);
+  background: transparent;
+  font: inherit;
+}
+.mh-settings-page .mh-settings-no-results {
+  margin: 8px 10px;
+}
+.mh-settings-page .mh-settings-return {
+  margin-top: 24px !important;
+}
+.mh-settings-page .mh-agent-settings-layout > section {
+  min-width: 0;
+}
+.mh-settings-page .mh-agent-settings-layout > section h2 {
+  margin-bottom: 12px;
+}
+.mh-settings-page .mh-agent-settings-card {
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.mh-settings-page .mh-agent-setting-row {
+  padding: 14px 16px;
+  min-height: 46px;
+}
+.mh-settings-page .mh-agent-setting-row small {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.5;
+  color: var(--mohen-palette-neutral-164);
+  overflow-wrap: anywhere;
+}
+.mh-settings-page .mh-agent-settings-card > button {
+  min-height: 54px;
+  padding: 12px 16px;
+}
+.mh-settings-page .mh-agent-model-form {
+  padding: 0 16px 14px;
+}
+.mh-settings-page .mh-agent-setting-row button,
+.mh-settings-page .mh-agent-model-form button {
+  border: 1px solid var(--mohen-palette-neutral-113);
+  background: var(--mohen-palette-neutral-046);
+  flex: none;
+}
+.mh-settings-page .mh-agent-setting-row button:hover,
+.mh-settings-page .mh-agent-model-form button:hover {
+  background: var(--mohen-palette-neutral-068);
+}
+@container (max-width: 690px) {
+  .mh-settings-page .mh-agent-settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+  .mh-settings-page .mh-agent-settings-layout nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .mh-settings-page .mh-agent-settings-layout nav h1,
+  .mh-settings-page .mh-settings-search {
+    flex-basis: 100%;
+  }
+  .mh-settings-page .mh-agent-settings-layout nav h1 {
+    margin-bottom: 8px;
+  }
+  .mh-settings-page .mh-agent-settings-layout nav small {
+    display: none;
+  }
+  .mh-settings-page .mh-agent-settings-layout nav button {
+    width: auto;
+  }
+  .mh-settings-page .mh-settings-return {
+    margin-top: 3px !important;
+  }
 }
