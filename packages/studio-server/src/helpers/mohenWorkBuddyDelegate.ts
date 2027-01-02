@@ -139,8 +139,11 @@ export function createWorkBuddyDelegate({
           output: typeof result === "string" ? result : JSON.stringify(result),
         };
       } catch (error) {
-        activity?.(label, "failed");
-        return reject(error instanceof ProjectToolError ? error.message : "工程工具执行失败。");
+        const message = error instanceof ProjectToolError ? error.message : "工程工具执行失败。";
+        // Surface the same bounded, host-generated diagnostic sent to the model.
+        // Never expose unexpected OS errors or raw tool output.
+        activity?.(label, "failed", message.slice(0, 360));
+        return reject(message);
       } finally {
         running = false;
       }

@@ -91,18 +91,20 @@ function fixture(
     cli,
     `
 const rl=require("node:readline").createInterface({input:process.stdin});
-const send=x=>console.log(JSON.stringify(x));let n=0, sessions=0;let sid="";
+const send=x=>console.log(JSON.stringify(x));const fs=require("node:fs"),statePath=${JSON.stringify(cli + ".state")};
+const state=fs.existsSync(statePath)?JSON.parse(fs.readFileSync(statePath,"utf8")):{n:0,sessions:0};let {n,sessions}=state;let sid="";
+const persist=()=>fs.writeFileSync(statePath,JSON.stringify({n,sessions}));
 const reply=(m,result)=>send({jsonrpc:"2.0",id:m.id,result});
 rl.on("line",line=>{const m=JSON.parse(line);
 if(m.method==="initialize")reply(m,{protocolVersion:1,agentCapabilities:{auth:{status:{}},promptCapabilities:{image:${imagePrompt}}}});
 if(m.method==="auth/status")reply(m,{state:"authenticated"});
-if(m.method==="session/new"){if(m.params.cwd.includes("project"))process.exit(8);sid="structured-session-"+(++sessions);reply(m,{sessionId:sid,configOptions:[]});}
+if(m.method==="session/new"){if(m.params.cwd.includes("project"))process.exit(8);sid="structured-session-"+(++sessions);persist();reply(m,{sessionId:sid,configOptions:[]});}
 if(m.method==="session/set_config_option"){
 if(m.params.configId!=="model"||m.params.value!=="hy4.1-flash")process.exit(10);
 reply(m,{configOptions:[{id:"model",currentValue:"hy4.1-flash",options:[{value:"hy4.1-flash"}]}]});
 }
 if(m.method==="session/prompt"){
-n++;
+n++;persist();
 if(m.params.sessionId!==sid)process.exit(13);
 if(n===1&&!m.params.prompt[0].text.includes("test skill"))process.exit(14);
 const images=m.params.prompt.filter(c=>c.type==="image");
@@ -117,6 +119,10 @@ if(!scripted&&n===2&&!m.params.prompt[0].text.includes("before"))process.exit(9)
 if(response&&response.fixtureRequireSessions&&sessions!==response.fixtureRequireSessions)process.exit(19);
 if(response&&response.fixtureRequirePrompt&&!response.fixtureRequirePrompt.every(x=>m.params.prompt[0].text.includes(x)))process.exit(18);
 if(response&&response.fixtureStopReason){reply(m,{stopReason:response.fixtureStopReason});return;}
+if(response?.fixtureOverflow==="line") {console.log("x".repeat(2000001));return;}
+if(response?.fixtureOverflow==="process") {const pad="x".repeat(1900000);for(let i=0;i<35;i++)send({jsonrpc:"2.0",method:"fixture/padding",params:{pad}});return;}
+if(response?.fixtureOverflow==="message") {for(let i=0;i<3;i++)send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:"x".repeat(100000)}}}});return;}
+if(response?.fixturePadded) {const pad="x".repeat(1900000);for(let i=0;i<26;i++)send({jsonrpc:"2.0",method:"fixture/padding",params:{pad}});}
 const raw=typeof response?.fixtureRaw==="string"?response.fixtureRaw:JSON.stringify(response?.fixtureResponse??response);
 send({jsonrpc:"2.0",method:"session/update",params:{sessionId:sid,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text:raw}}}});
 reply(m,{stopReason:"end_turn"});
@@ -246,6 +252,90 @@ describe("WorkBuddy model-only structured instructions", () => {
       true,
     );
   });
+  it.each(["line", "process", "message"] as const)(
+    "restarts an oversized ACP %s without losing staged edits, and re-confirms the model",
+    async (kind) => {
+      const f = fixture(false, [
+        read,
+        edit("before", "draft"),
+        { fixtureOverflow: kind },
+        {
+          fixtureResponse: read,
+          fixtureRequireSessions: 2,
+          fixtureRequirePrompt: ["当前草稿版本：1", "test skill"],
+        },
+        { fixtureResponse: edit("draft", "after"), fixtureRequirePrompt: ["<h1>draft</h1>"] },
+        { final: "完成" },
+      ]);
+      const phases: string[] = [];
+      const h = startWorkBuddyStructuredRun({
+        ...f,
+        verifiedFixture: true,
+        prompt: "modify and validate",
+        settings: { model: "hy4.1-flash" },
+        callbacks: {
+          onSession() {},
+          onActivity() {},
+          onText() {},
+          onRecovery: (s) => phases.push(s),
+        },
+      });
+      await expect(h.done).resolves.toMatchObject({ stopReason: "end_turn" });
+      expect(phases).toEqual(["started", "finished"]);
+      expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+      expect(f.nativeCommands).toEqual(["lint", "check"]);
+    },
+    30_000,
+  );
+  it("rotates the transport before cumulative byte exhaustion at a complete tool boundary", async () => {
+    const f = fixture(false, [
+      { fixtureResponse: read, fixturePadded: true },
+      {
+        fixtureResponse: read,
+        fixtureRequireSessions: 2,
+        fixtureRequirePrompt: ["当前草稿版本：0"],
+      },
+      edit("before", "after"),
+      { final: "完成" },
+    ]);
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  }, 30_000);
+  it("rejects an entire batch with malformed known-tool arguments, then accepts a corrected request", async () => {
+    const f = fixture(false, [
+      read,
+      {
+        actions: [
+          {
+            tool: "edit_source",
+            args: { path: "index.html", before: "before", after: "must-not-run" },
+          },
+          { tool: "run_hyperframes", args: { command: "check", times: [1, 2] } },
+        ],
+      },
+      {
+        fixtureResponse: edit("before", "after"),
+        fixtureRequirePrompt: ["参数格式不合法", "command、times"],
+      },
+      { final: "完成" },
+    ]);
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+    expect(f.nativeCommands).toEqual(["lint", "check"]);
+  });
+  it("retains a verified checkpoint when repeated transport overflows cannot make progress", async () => {
+    const f = fixture(false, [
+      read,
+      edit("before", "verified"),
+      lint,
+      step("run_hyperframes", { command: "check", times: "" }),
+      { fixtureOverflow: "line" },
+      { fixtureOverflow: "line" },
+      { fixtureOverflow: "line" },
+    ]);
+    await expect(runScript(f)).rejects.toThrow("已保存通过原生检查的阶段性版本");
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>verified</h1>");
+  }, 30_000);
   it("validates the final edited revision rather than an older successful check", async () => {
     const f = fixture(false, [
       read,
@@ -464,6 +554,30 @@ describe("WorkBuddy model-only structured instructions", () => {
     ]);
     await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
     expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
+  it("recovers provider-only cancellation without discarding the staged project", async () => {
+    const f = fixture(false, [
+      read,
+      edit("before", "draft"),
+      { fixtureStopReason: "cancelled" },
+      {
+        fixtureResponse: read,
+        fixtureRequireSessions: 2,
+        fixtureRequirePrompt: ["cancelled", "草稿"],
+      },
+      { fixtureResponse: edit("draft", "after"), fixtureRequirePrompt: ["<h1>draft</h1>"] },
+      { final: "完成" },
+    ]);
+    await expect(runScript(f)).resolves.toMatchObject({ stopReason: "end_turn" });
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>after</h1>");
+  });
+  it("stops recurrent provider cancellation with no verified progress", async () => {
+    const f = fixture(
+      false,
+      Array.from({ length: 3 }, () => ({ fixtureStopReason: "cancelled" })),
+    );
+    await expect(runScript(f)).rejects.toThrow("cancelled");
+    expect(readFileSync(f.file, "utf8")).toBe("<h1>before</h1>");
   });
   it("stops recurring provider session limits with no verified progress", async () => {
     const f = fixture(

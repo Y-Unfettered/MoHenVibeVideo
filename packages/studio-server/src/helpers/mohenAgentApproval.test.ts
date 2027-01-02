@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AgentApprovalGate,
   buildApprovalRequest,
@@ -311,6 +311,13 @@ describe("server-side risk judgment", () => {
 });
 
 describe("pending approval registry", () => {
+  // Registry timers use Date.now() while the fixture has a deterministic
+  // createdAt/expiry. Freeze the clock to that same fixture, not the calendar date.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+  });
+  afterEach(() => vi.useRealTimers());
   const binding = { projectId: "one", chatId: "main", runId: "run-1" };
   const editRequest = (ttlMs = 60_000) =>
     buildApprovalRequest({

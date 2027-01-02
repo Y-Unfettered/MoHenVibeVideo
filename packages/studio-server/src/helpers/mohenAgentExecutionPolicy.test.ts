@@ -105,6 +105,18 @@ describe("shared progress guards", () => {
     p.result(p.begin("run_hyperframes", args), true);
     expect(p.finalizationFeedback()).toBeUndefined();
   });
+  it("does not clear a failed interval when a different interval or full check succeeds", () => {
+    const p = createAgentProgressGuard();
+    p.result(p.begin("run_hyperframes", { command: "check_range", times: "1,2.0" }), false);
+    p.result(p.begin("run_hyperframes", { command: "check_range", times: "3,4" }), true);
+    p.result(p.begin("run_hyperframes", { command: "check", times: "" }), true);
+    expect(p.failedNativeChecks).toEqual(["check_range(1,2)"]);
+    expect(p.finalizationFeedback()).toContain("check_range(1,2)");
+    p.result(p.begin("edit_source", { path: "index.html", before: "a", after: "b" }), true);
+    p.result(p.begin("run_hyperframes", { command: "check_range", times: "1,2" }), true);
+    expect(p.failedNativeChecks).toEqual([]);
+    p.assertValidated();
+  });
   it("permits a reread after context eviction without allowing an endless cycle", () => {
     const p = createAgentProgressGuard(),
       args = { path: "index.html" };

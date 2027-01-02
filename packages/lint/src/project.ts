@@ -491,6 +491,7 @@ export async function lintProject(
       : []),
     ...lintDuplicateAudioTracks(projectDir, rootHtml),
     ...lintMissingOrEmptySubComposition(projectDir, rootHtml),
+    ...lintMountedHostDescendantIdCollision(projectDir, mounted),
     ...(await lintVideoMediaStartPastEof(projectDir, allHtmlSources)),
     ...(await lintHevcPreviewCodec(collectLocalVideoCandidates(projectDir, allHtmlSources))),
   ];
@@ -513,6 +514,55 @@ export async function lintProject(
   }
 
   return { results, totalErrors, totalWarnings, totalInfos, unmountedCompositions };
+}
+
+/** A mounted wrapper and a non-root descendant in its source cannot safely
+ * share an id: GSAP can select the wrapper rather than the intended child.
+ * Repeated authored root IDs and IDs reused by separately scoped siblings
+ * are deliberately not flagged. Only reachable mounted sources are examined. */
+function lintMountedHostDescendantIdCollision(
+  projectDir: string,
+  sources: HtmlSource[],
+): HyperframeLintFinding[] {
+  const byPath = new Map(
+    sources.map((source) => [sourceFile(projectDir, source.compSrcPath), source]),
+  );
+  const findings: HyperframeLintFinding[] = [];
+  const seen = new Set<string>();
+  for (const source of sources) {
+    const { document } = parseLintHtml(source.html);
+    for (const host of querySelectorAllIncludingTemplates(document, "[data-composition-src][id]")) {
+      const id = host.getAttribute("id")?.trim();
+      const src = host.getAttribute("data-composition-src")?.trim();
+      if (!id || !src || longerThanAnyPath(src)) continue;
+      const path = resolveCompositionSrc(projectDir, src);
+      const child = path && byPath.get(resolve(path));
+      if (!child) continue;
+      const { document: childDocument } = parseLintHtml(child.html);
+      const collides = querySelectorAllIncludingTemplates(childDocument, "[id]").some(
+        (element) =>
+          element.getAttribute("id") === id && !element.hasAttribute("data-composition-id"),
+      );
+      const key = JSON.stringify([source.compSrcPath, src, id]);
+      if (!collides || seen.has(key)) continue;
+      seen.add(key);
+      findings.push({
+        code: "mounted_host_descendant_id_collision",
+        severity: "warning",
+        message:
+          "Mounted composition host id " +
+          JSON.stringify(id) +
+          " is also used by a non-root element inside " +
+          JSON.stringify(src) +
+          ". A GSAP selector may animate the host instead of the intended child, hiding an entire scene.",
+        elementId: id,
+        file: sourceFile(projectDir, child.compSrcPath),
+        fixHint:
+          "Give the local element a unique id and update its CSS/GSAP selectors; keep the mounting host id unchanged.",
+      });
+    }
+  }
+  return findings;
 }
 
 function lintBlankRootWithStandaloneComposition(

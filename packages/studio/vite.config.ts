@@ -12,6 +12,11 @@ import {
 import { isIP } from "node:net";
 import { join, resolve } from "node:path";
 import { readNodeRequestBody } from "./vite.request-body.js";
+import {
+  isProjectTransferPath,
+  readProjectTransferBody,
+  ProjectTransferTooLarge,
+} from "./vite.project-transfer-body.js";
 import { bindNodeRequestSignal } from "./vite.request-signal.js";
 import { type FSWatcher, watch } from "chokidar";
 import { createProjectSignatureCache, createViteAdapter } from "./vite.adapter";
@@ -19,7 +24,11 @@ import { closeSharedBrowser } from "./vite.browser";
 import { previewConfigPayload } from "./vite.preview-config";
 import { loadStudioServerDevModule } from "./vite.studio-server-module";
 import type { openProjectHistory, StudioApiOptions } from "@hyperframes/studio-server";
-import { previewChangeOwner, previewChangePath } from "./vite.preview-watch";
+import {
+  isTransientProjectWatchPath,
+  previewChangeOwner,
+  previewChangePath,
+} from "./vite.preview-watch";
 import {
   carriesOAuthReturn,
   inertRefusal,
@@ -150,10 +159,17 @@ export function devProjectApi(): Plugin {
 
       const projectWatcher = (watching = watch([...watchedProjects.keys()], {
         ignoreInitial: true,
+        ignored: isTransientProjectWatchPath,
         // A project write is a whole-file replace; wait for it to settle so a
         // half-written composition is never announced.
         awaitWriteFinish: { stabilityThreshold: 40, pollInterval: 10 },
       }));
+
+      // A transient filesystem permission error must not terminate the desktop
+      // process. Keep the watcher alive and report unrelated errors explicitly.
+      projectWatcher.on("error", (error) => {
+        console.warn("[Studio] Project watcher error:", error);
+      });
 
       // This watcher, and not Vite's, is what clears the preview signature.
       // Vite's ignores `data/projects/**`, so subscribing the cache to it left
@@ -308,7 +324,9 @@ export function devProjectApi(): Plugin {
           url.pathname = url.pathname.slice(4);
           let body: Buffer<ArrayBuffer> | undefined;
           if (req.method !== "GET" && req.method !== "HEAD") {
-            const bytes = await readNodeRequestBody(req);
+            const bytes = isProjectTransferPath(url.pathname)
+              ? await readProjectTransferBody(req)
+              : await readNodeRequestBody(req);
             body = bytes.byteLength > 0 ? bytes : undefined;
           }
           const headers: Record<string, string> = {};
@@ -324,6 +342,13 @@ export function devProjectApi(): Plugin {
           const response = await api.fetch(fetchReq);
           await bridgeHonoResponse(response, res);
         } catch (err) {
+          if (err instanceof ProjectTransferTooLarge) {
+            if (!res.headersSent) {
+              res.writeHead(413, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "工程包超过 128 MiB。" }));
+            }
+            return;
+          }
           console.error("[Studio API] Error:", err);
           if (!res.headersSent) {
             res.writeHead(500, { "Content-Type": "application/json" });

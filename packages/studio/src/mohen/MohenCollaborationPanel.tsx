@@ -32,7 +32,11 @@ import {
   type MohenReference,
   type MohenMessage,
 } from "./mohenReferences";
-import { useMohenWorkspaceStatus } from "./mohenWorkspacePersistence";
+import {
+  useMohenWorkspaceStatus,
+  requestMohenWorkspaceRecovery,
+  readMohenWorkspaceRecoveryBackup,
+} from "./mohenWorkspacePersistence";
 import { matchesMohenChatTarget, projectDisplayName } from "./mohenHomeChatNavigation";
 import { MohenProjectTitleContext } from "./MohenWorkspaceNavigation";
 import {
@@ -472,11 +476,19 @@ function MohenPanel() {
     }
   }
   function downloadLocalBackup() {
-    const json = serializeMohenWorkspace(readMohenWorkspace(projectId));
+    downloadWorkspaceBackup(serializeMohenWorkspace(readMohenWorkspace(projectId)), false);
+  }
+  function downloadRecoveryBackup() {
+    const json = readMohenWorkspaceRecoveryBackup(projectId);
+    if (json) downloadWorkspaceBackup(json, true);
+  }
+  function downloadWorkspaceBackup(json: string, recovery: boolean) {
     const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = projectId.replace(/[^\p{L}\p{N}_-]+/gu, "-") + "-对话备份.json";
+    a.download =
+      projectId.replace(/[^\p{L}\p{N}_-]+/gu, "-") +
+      (recovery ? "-冲突前对话备份.json" : "-对话备份.json");
     document.body.append(a);
     a.click();
     a.remove();
@@ -521,6 +533,23 @@ function MohenPanel() {
             ? "工程对话存在保存冲突，已保留本地副本。"
             : "当前内容仅存于本地缓存。"}
           可在手动交接中导出备份。
+          {syncStatus === "conflict" && (
+            <button
+              type="button"
+              onClick={() => requestMohenWorkspaceRecovery(projectId)}
+              title="先验证并保留本窗口的完整副本，再读取磁盘最新对话；不会覆盖项目"
+            >
+              保留本地副本并同步工程
+            </button>
+          )}
+        </p>
+      )}
+      {syncStatus === "saved" && readMohenWorkspaceRecoveryBackup(projectId) && (
+        <p data-mohen-v121="chat-sync-notice" role="status">
+          已保留冲突前的本地对话。
+          <button type="button" onClick={downloadRecoveryBackup}>
+            导出旧副本
+          </button>
         </p>
       )}
       <details className="mohen-scope" data-mohen-v121="chat-scope">

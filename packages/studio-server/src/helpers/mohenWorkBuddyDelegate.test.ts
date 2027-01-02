@@ -86,6 +86,50 @@ describe("WorkBuddy delegated HyperFrames project tools", () => {
     f.bridge.commit();
     expect(readFileSync(join(f.root, "shot-23.html"), "utf8")).toBe("<div>shot 23</div>");
   });
+  it("reads and repairs project static SVG with the normal source transaction, while rejecting active SVG", async () => {
+    const f = fixture();
+    const original =
+      '<svg xmlns="http://www.w3.org/2000/svg"><text data-layout-ignore>Title</text></svg>';
+    writeFileSync(join(f.root, "scene.svg"), original);
+    expect(
+      await f.call("read_project_range", { path: "scene.svg", offset: "0", length: "500" }),
+    ).toMatchObject({ status: "success" });
+    expect(
+      await f.call("edit_source", {
+        path: "scene.svg",
+        before: "data-layout-ignore>",
+        after: 'data-layout-ignore="true">',
+      }),
+    ).toMatchObject({ status: "success" });
+    expect(
+      await f.call("write_source", {
+        path: "unsafe.svg",
+        content: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+      }),
+    ).toMatchObject({ status: "error" });
+    expect(f.activity.at(-1)).toMatchObject({
+      state: "failed",
+      summary: expect.stringContaining("静态 SVG"),
+    });
+    expect(readFileSync(join(f.root, "scene.svg"), "utf8")).toBe(original);
+    f.bridge.commit();
+    expect(readFileSync(join(f.root, "scene.svg"), "utf8")).toContain('data-layout-ignore="true"');
+  });
+
+  it("reports a readable diagnostic for a listed but unsupported binary asset", async () => {
+    const f = fixture();
+    writeFileSync(join(f.root, "scene.png"), "mock");
+    const result = await f.call("read_project", { path: "scene.png" });
+    expect(result).toMatchObject({
+      status: "error",
+      error: { message: expect.stringContaining("素材而非") },
+    });
+    expect(f.activity.at(-1)).toMatchObject({
+      state: "failed",
+      summary: expect.stringContaining("素材而非"),
+    });
+  });
+
   it("reports actual native validation failure in the visible trace", async () => {
     const f = fixture(true, 1);
     const result = await f.call("run_hyperframes", { command: "lint", times: "" });

@@ -1,7 +1,12 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, lstatSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { AcpClient, initialize, verifyWorkBuddyAuth } from "./mohenWorkBuddyAcp.js";
+import {
+  AcpClient,
+  AcpOutputLimitFailure,
+  initialize,
+  verifyWorkBuddyAuth,
+} from "./mohenWorkBuddyAcp.js";
 import {
   isObject,
   supportsWorkBuddyStructuredMode,
@@ -87,14 +92,23 @@ export function parseWorkBuddyInstruction(
     )
       throw new WorkBuddyFailure("protocol", "WorkBuddy 操作参数不合法。");
     const tool = definitions.find((d) => d.id === "mohen_" + action.tool);
+    if (!tool) throw new WorkBuddyFailure("permission", "WorkBuddy 请求了未授权工具。");
+    // A malformed argument list for a KNOWN, approved tool is a formatting
+    // error, not an authorization grant. Reject the entire batch before any
+    // invocation and return only the trusted schema so the model can correct it.
     if (
-      !tool ||
       Object.keys(action.args).length !== tool.inputSchema.required.length ||
       !tool.inputSchema.required.every(
         (k) => typeof (action.args as Record<string, unknown>)[k] === "string",
       )
     )
-      throw new WorkBuddyFailure("permission", "WorkBuddy 请求了未授权工具或参数。");
+      throw new WorkBuddyFailure(
+        "protocol",
+        "已注册工具 " +
+          tool.id.slice(6) +
+          " 参数格式不合法；请仅传入字符串字段：" +
+          tool.inputSchema.required.join("、"),
+      );
     return { tool: action.tool, args: action.args };
   });
   return { actions };
@@ -254,7 +268,8 @@ export function startWorkBuddyStructuredRun({
     cancelled = false,
     violation = false,
     text = "",
-    receiving = false;
+    receiving = false,
+    responseOverflow = false;
   const configUpdates = new Map<string, unknown>();
   let client: AcpClient;
   const stop = () => {
@@ -265,53 +280,80 @@ export function startWorkBuddyStructuredRun({
     violation = true;
     stop();
   };
-  client = new AcpClient(
-    launch,
-    cwd,
-    configDir,
-    (method, params) => {
-      if (
-        cancelled ||
-        violation ||
-        method !== "session/update" ||
-        !isObject(params) ||
-        typeof params.sessionId !== "string" ||
-        !isObject(params.update)
-      )
-        return;
-      const update = params.update;
-      if (update.sessionUpdate === "config_option_update" && Array.isArray(update.configOptions))
-        configUpdates.set(params.sessionId, update);
-      if (!receiving || params.sessionId !== sessionId) return;
-      if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
-        violate();
-        return;
-      }
-      if (
-        update.sessionUpdate === "agent_message_chunk" &&
-        isObject(update.content) &&
-        update.content.type === "text" &&
-        typeof update.content.text === "string"
-      ) {
-        text += update.content.text;
-        if (text.length > 200_000) violate();
-      }
-    },
-    spawnProcess,
-    {
-      projectDir: cwd,
-      onRejected() {
-        violate();
+  const createClient = () =>
+    new AcpClient(
+      launch,
+      cwd,
+      configDir,
+      (method, params) => {
+        if (
+          cancelled ||
+          violation ||
+          method !== "session/update" ||
+          !isObject(params) ||
+          typeof params.sessionId !== "string" ||
+          !isObject(params.update)
+        )
+          return;
+        const update = params.update;
+        if (update.sessionUpdate === "config_option_update" && Array.isArray(update.configOptions))
+          configUpdates.set(params.sessionId, update);
+        if (!receiving || params.sessionId !== sessionId) return;
+        if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
+          violate();
+          return;
+        }
+        if (
+          update.sessionUpdate === "agent_message_chunk" &&
+          isObject(update.content) &&
+          update.content.type === "text" &&
+          typeof update.content.text === "string"
+        ) {
+          if (text.length + update.content.text.length > 200_000) {
+            // Drop the incomplete response, terminate only this model pipe.
+            // This is not a direct-tool security violation.
+            responseOverflow = true;
+            text = "";
+            client.dispose();
+            return;
+          }
+          text += update.content.text;
+        }
       },
-      onViolation: violate,
-    },
-    { structuredText: true },
-  );
+      spawnProcess,
+      {
+        projectDir: cwd,
+        onRejected() {
+          violate();
+        },
+        onViolation: violate,
+      },
+      { structuredText: true },
+    );
+  client = createClient();
   const done = (async () => {
     try {
-      const init = await initialize(client);
+      let init = await initialize(client);
       if ((await verifyWorkBuddyAuth(client, init)).state !== "authenticated")
         throw new WorkBuddyFailure("auth", "WorkBuddy 独立登录状态失效。");
+      const restartTransport = async () => {
+        receiving = false;
+        text = "";
+        responseOverflow = false;
+        const old = client;
+        old.dispose();
+        await old.closedProcess();
+        task.verify();
+        if (cancelled || violation || task.signal.aborted)
+          throw new WorkBuddyFailure("cancelled", "任务已停止。");
+        if (old.child.pid && old.child.exitCode === null && old.child.signalCode === null)
+          throw new WorkBuddyFailure("protocol", "旧 WorkBuddy 进程未退出，不能安全恢复。");
+        configUpdates.clear();
+        client = createClient();
+        init = await initialize(client);
+        if ((await verifyWorkBuddyAuth(client, init)).state !== "authenticated")
+          throw new WorkBuddyFailure("auth", "WorkBuddy 独立登录状态失效。");
+      };
       const openSession = async () => {
         task.verify();
         if (cancelled || violation) throw new WorkBuddyFailure("cancelled", "任务已停止。");
@@ -471,7 +513,7 @@ export function startWorkBuddyStructuredRun({
           reason + "；未通过最终检查的草稿未提交，可继续从上次已保存版本修改。",
         );
       };
-      const recoverFormat = async (reason: string, forceRenew = false) => {
+      const recoverFormat = async (reason: string, forceRenew = false, rotateTransport = false) => {
         if (malformedResponses === 0) repairContext = next;
         malformedResponses++;
         if (forceRenew || malformedResponses >= 2) {
@@ -479,11 +521,21 @@ export function startWorkBuddyStructuredRun({
             await saveVerifiedPartial("WorkBuddy 恢复会话后仍无进展（非任务轮数限制）：" + reason);
           }
           renewalsWithoutProgress++;
-          callbacks.onActivity("WorkBuddy 正在恢复模型会话 · 保留当前工程草稿及执行记录");
+          callbacks.onActivity(
+            rotateTransport
+              ? "WorkBuddy 正在重启 ACP 传输 · 保留当前工程草稿及执行记录"
+              : "WorkBuddy 正在恢复模型会话 · 保留当前工程草稿及执行记录",
+          );
           // Same authorized project, task, delegate, approvals, revision and
           // cancellation signal. Only the model's conversational context changes.
           callbacks.onRecovery?.("started");
           try {
+            // A killed IPC pipe cannot open a new session. Reconnect only the
+            // model process; do not reset the project transaction or approvals.
+            if (rotateTransport) {
+              attachments = [];
+              await restartTransport();
+            }
             await openSession();
             callbacks.onRecovery?.("finished");
           } catch (error) {
@@ -524,7 +576,12 @@ export function startWorkBuddyStructuredRun({
       for (let round = 0; ; round++) {
         if (cancelled || violation) throw new WorkBuddyFailure("cancelled", "任务已停止。");
         task.verify();
+        if (client.shouldRotateOutput) {
+          await recoverFormat("ACP 进程累计输出接近安全上限，分段恢复传输", true, true);
+          continue;
+        }
         text = "";
+        responseOverflow = false;
         receiving = true;
         callbacks.onActivity(
           (round ? "WorkBuddy 正在阅读工程工具结果" : "WorkBuddy 正在理解任务") +
@@ -534,20 +591,45 @@ export function startWorkBuddyStructuredRun({
             count +
             " 项已执行",
         );
-        const result = await client.request(
-          "session/prompt",
-          { sessionId, prompt: [{ type: "text", text: next }, ...attachments] },
-          300_000,
-        );
-        receiving = false;
+        let result: unknown;
+        try {
+          result = await client.request(
+            "session/prompt",
+            { sessionId, prompt: [{ type: "text", text: next }, ...attachments] },
+            300_000,
+          );
+        } catch (error) {
+          if (cancelled || violation || task.signal.aborted) throw error;
+          if (responseOverflow || error instanceof AcpOutputLimitFailure) {
+            // No part of the oversized response is parsed, executed or retained.
+            const reason = responseOverflow
+              ? new AcpOutputLimitFailure("message").message
+              : (error as AcpOutputLimitFailure).message;
+            text = "";
+            attachments = [];
+            receiving = false;
+            await recoverFormat(reason + "；请继续当前草稿，只返回短小完整操作", true, true);
+            continue;
+          }
+          throw error;
+        } finally {
+          receiving = false;
+        }
         attachments = [];
         if (violation)
           throw new WorkBuddyFailure("permission", "WorkBuddy 文本模式尝试直接使用工具，已停止。");
         if (cancelled) throw new WorkBuddyFailure("cancelled", "任务已停止。");
         if (!isObject(result) || result.stopReason !== "end_turn") {
           // ACP stop reasons are provider outcomes, not a MoHen round budget.
-          if (isObject(result) && result.stopReason === "cancelled")
-            throw new WorkBuddyFailure("cancelled", "WorkBuddy 已取消请求。");
+          if (isObject(result) && result.stopReason === "cancelled") {
+            // Provider-only cancellation is not the user's Stop action. Keep the
+            // transaction and retry with the same scoped task; task.cancel and
+            // AbortSignal still take priority and are never retried.
+            if (cancelled || task.signal.aborted)
+              throw new WorkBuddyFailure("cancelled", "工作台已主动停止任务。");
+            await recoverFormat("WorkBuddy 服务端返回 cancelled（未收到工作台停止信号）", true);
+            continue;
+          }
           if (isObject(result) && result.stopReason === "max_turn_requests") {
             await recoverFormat("WorkBuddy 服务返回 max_turn_requests（原生会话请求上限）", true);
             continue;
@@ -567,7 +649,11 @@ export function startWorkBuddyStructuredRun({
           if (!(error instanceof WorkBuddyFailure) || error.kind !== "protocol") throw error;
           // Only malformed protocol envelopes are recoverable. Unauthorized
           // attempts still fail closed, and no partial action is executed.
-          await recoverFormat("上一条回复不是有效的 JSON 操作");
+          await recoverFormat(
+            error.message.startsWith("已注册工具 ")
+              ? error.message
+              : "上一条回复不是有效的 JSON 操作",
+          );
           continue;
         }
         malformedResponses = 0;

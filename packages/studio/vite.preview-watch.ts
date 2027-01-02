@@ -25,3 +25,11 @@ export function previewChangePath(
     ? MOHEN_WORKSPACE_FILE
     : filePath;
 }
+
+/** Lock directories are process coordination, not preview inputs. Their owner
+ * files can disappear between directory enumeration and Windows fs.watch. */
+export function isTransientProjectWatchPath(filePath: string): boolean {
+  return /(?:^|[\\/])\.hyperframes[\\/](?:video-state-lock|render-outputs-lock)(?:[\\/]|$)/i.test(
+    filePath,
+  );
+}

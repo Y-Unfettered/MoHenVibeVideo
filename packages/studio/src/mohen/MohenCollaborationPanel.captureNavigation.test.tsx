@@ -56,6 +56,8 @@ vi.mock("../player", () => ({
 }));
 vi.mock("./mohenWorkspacePersistence", () => ({
   useMohenWorkspaceStatus: () => "saved",
+  readMohenWorkspaceRecoveryBackup: () => null,
+  requestMohenWorkspaceRecovery: vi.fn(),
 }));
 const sample: MohenWorkspace = {
   active: "main",

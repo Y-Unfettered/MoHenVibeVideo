@@ -3,7 +3,11 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
-import { replaceFileAtomically } from "@hyperframes/core/atomic-file";
+import { createFileAtomically, replaceFileAtomically } from "@hyperframes/core/atomic-file";
+import {
+  exportPortableAgentHistory,
+  parsePortableAgentHistory,
+} from "./mohenPortableAgentHistory.js";
 import type { ProjectHistory, HistoryWindow } from "../history/projectHistory.js";
 import { createNativeProjectRunner } from "./mohenNativeProjectCommands.js";
 import {
@@ -238,6 +242,8 @@ export interface MohenCodexAgent {
   refreshSenseNova(): Promise<AgentStatus>;
   disconnectSenseNova(): AgentStatus;
   list(project: ResolvedProject, chatId: string): AgentRun[];
+  exportProjectHistory?(project: ResolvedProject): Buffer | undefined;
+  importProjectHistory?(project: ResolvedProject, bytes: Buffer): void;
   listArtifacts?(project: ResolvedProject): MohenAgentArtifact[];
   readArtifact?(
     project: ResolvedProject,
@@ -1201,6 +1207,26 @@ export function createMohenCodexAgent({
       const scope = scopeFor(project);
       const data = load(scope);
       return data.runs.filter((r) => r.chatId === chatId);
+    },
+    exportProjectHistory(project) {
+      const scope = scopeFor(project);
+      if (active.has(scope.dir)) throw new AgentFailure(409, "请停止执行后导出工程记录。");
+      return exportPortableAgentHistory(load(scope).runs);
+    },
+    importProjectHistory(project, bytes) {
+      const scope = scopeFor(project);
+      if (active.has(scope.dir)) throw new AgentFailure(409, "工程正在执行任务。");
+      const runs = parsePortableAgentHistory(bytes);
+      if (!runs.length) return;
+      mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+      if (lstatSync(stateDir).isSymbolicLink() || realpathSync(stateDir) !== resolve(stateDir))
+        throw new AgentFailure(503, "Agent 记录目录异常。");
+      const raw = JSON.stringify({ version: 1, runs }) + "\n";
+      if (Buffer.byteLength(raw, "utf8") > maxLedgerBytes)
+        throw new AgentFailure(503, "导入记录超过存储上限。");
+      // Only a never-before-used project identity can receive archived runs.
+      // Existing history cannot be replaced, even on a race or repeated import.
+      createFileAtomically(scope.file, raw);
     },
     listArtifacts(project) {
       const scope = scopeFor(project);
