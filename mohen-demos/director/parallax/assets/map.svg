@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<rect width="1920" height="1080" fill="#fff1cf"/>
+<defs>
+          <pattern id="map-grid" width="60" height="60" patternUnits="userSpaceOnUse">
+            <path d="M0 60V0h60" stroke="#39767a" opacity=".19" stroke-width="2" fill="none" />
+          </pattern>
+          <pattern id="ties" width="46" height="100" patternUnits="userSpaceOnUse">
+            <path d="M10 0v100" stroke="#976441" stroke-width="18" />
+          </pattern>
+        </defs>
+        <rect width="1920" height="1080" fill="url(#map-grid)" />
+        <path
+          d="M0 289C300 393 286 255 640 303S1448 590 1920 210"
+          stroke="#a3d6ce"
+          stroke-width="94"
+          fill="none"
+        />
+        <path
+          d="M0 289C300 393 286 255 640 303S1448 590 1920 210"
+          stroke="#eef5db"
+          stroke-width="5"
+          fill="none"
+          stroke-dasharray="99 24 24 30"
+        />
+        <g id="rays-map">
+          <path
+            transform="translate(620 185) scale(1)"
+            stroke="#5f9996"
+            stroke-width="2"
+            fill="none"
+            opacity=".48"
+            d="M-194 4C-102-58-88-143 45-72S260-24 185 38 92 64-55 77-250 50-194 4Z"
+          />
+          <path
+            transform="translate(620 185) scale(1.22)"
+            stroke="#5f9996"
+            stroke-width="2"
+            fill="none"
+            opacity=".48"
+            d="M-194 4C-102-58-88-143 45-72S260-24 185 38 92 64-55 77-250 50-194 4Z"
+          />
+          <path
+            transform="translate(620 185) scale(1.45)"
+            stroke="#5f9996"
+            stroke-width="2"
+            fill="none"
+            opacity=".48"
+            d="M-194 4C-102-58-88-143 45-72S260-24 185 38 92 64-55 77-250 50-194 4Z"
+          />
+          <path
+            transform="translate(620 185) scale(1.72)"
+            stroke="#5f9996"
+            stroke-width="2"
+            fill="none"
+            opacity=".48"
+            d="M-194 4C-102-58-88-143 45-72S260-24 185 38 92 64-55 77-250 50-194 4Z"
+          />
+          <path fill="#548fa0" d="M432 231l102-112 43 43 43-89 91 112 29-26 68 72Z" />
+          <path fill="#1b5573" d="M620 73l91 112 29-26 68 72H540Z" />
+          <path fill="#fffae7" d="M565 180l55-107 91 112-71-50-21 34-11-33Z" />
+          <path d="M620 155V655" stroke="#345666" stroke-width="4" stroke-dasharray="13 12" />
+          <path d="M620 155V905" stroke="#235775" stroke-width="8" opacity=".24" />
+          <path d="M620 655V543" stroke="#6e4433" stroke-width="17" />
+          <path
+            fill="#f46b30"
+            d="M620 444l40 72-21-4 38 47-25-4 49 59-81-12-81 12 49-59-25 4 38-47-21 4z"
+          />
+          <path
+            fill="#aa411c"
+            d="M620 444l40 72-21-4 38 47-25-4 49 59-81-12 28-12-28-4 23-36-23 7Z"
+          />
+          <path d="M0 905h1920" stroke="url(#ties)" stroke-width="94" />
+          <path d="M0 878h1920M0 932h1920" stroke="#365965" stroke-width="12" />
+          <path d="M0 875h1920M0 929h1920" stroke="#84a1a2" stroke-width="4" />
+        </g>
+</svg>

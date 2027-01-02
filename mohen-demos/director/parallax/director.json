@@ -39,6 +39,12 @@
       "path": "assets/train.svg",
       "rights": "本例原创矢量图形",
       "parameters": "车顶观察点居中，行程 840 px"
+    },
+    "map": {
+      "kind": "transition",
+      "path": "assets/map.svg",
+      "rights": "本例原创矢量图形",
+      "parameters": "圆形遮罩，以雪峰为中心展开至半径 1350 px"
     }
   },
   "shots": [
@@ -52,7 +58,7 @@
       "assets": ["peak", "grove", "frame"],
       "focus": "window-grove",
       "motion": [
-        { "target": "window-grove", "curve": "none", "from": "右侧树群", "to": "左移 1440 px" }
+        { "target": "window-grove", "curve": "none", "from": "右侧树群", "to": "左移 1080 px" }
       ],
       "previous": null,
       "next": "measure",
@@ -67,7 +73,7 @@
       "end": 13,
       "purpose": "用相同时间和起点比较两段位移",
       "action": "先圈峰顶和树尖，再由两个目标向左拉出标尺，保留共同起点。",
-      "assets": ["peak", "grove", "rulers"],
+      "assets": ["peak", "grove", "rulers", "map"],
       "focus": "measure-grove",
       "motion": [
         { "target": "measure-grove", "curve": "power1.inOut", "from": "x=1300", "to": "x=460" }
@@ -85,7 +91,7 @@
       "end": 22,
       "purpose": "车往右开时，为何近树在窗上移得更多？",
       "action": "从上方看列车右移。树与山固定，视线穿过车窗，两处交点离窗中心越来越远。",
-      "assets": ["diagram", "train"],
+      "assets": ["diagram", "train", "map", "peak", "grove"],
       "focus": "rays-train",
       "motion": [
         { "target": "rays-train", "curve": "power1.inOut", "from": "x=620", "to": "x=1460" }

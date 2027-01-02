@@ -9,7 +9,7 @@ mode: autonomous
 
 ## Frame 1 — 同一扇车窗里，什么跑得快？
 
-- status: outline
+- status: animated
 - src: compositions/window.html
 - duration: 6s
 - transition_in: 车窗建立空间
@@ -20,7 +20,7 @@ mode: autonomous
 
 ## Frame 2 — 用相同时间和起点比较两段位移
 
-- status: outline
+- status: animated
 - src: compositions/measure.html
 - duration: 7s
 - transition_in: 峰顶与橙树对齐
@@ -31,7 +31,7 @@ mode: autonomous
 
 ## Frame 3 — 车往右开时，为何近树在窗上移得更多？
 
-- status: outline
+- status: animated
 - src: compositions/rays.html
 - duration: 9s
 - transition_in: 两种颜色沿用到俯视图
@@ -42,7 +42,7 @@ mode: autonomous
 
 ## Frame 4 — 回到车窗，预测并验证近快远慢
 
-- status: outline
+- status: animated
 - src: compositions/return.html
 - duration: 8s
 - transition_in: 视线交点匹配窗外两标记

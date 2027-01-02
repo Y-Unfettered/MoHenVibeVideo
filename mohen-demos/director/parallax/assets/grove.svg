@@ -18,10 +18,10 @@
   <path fill="#edb25d" d="M-1600 880l740 17 540-62 514 56 277-25 368 58 490-54 329-21 384 70 343-51 494 28 385-21 366 22 465-31 432 39 393-47v222h-6520z"/>
   <path fill="url(#grass)" d="M-1600 923h6520v157h-6520z"/>
   <use href="#bush" x="-1320"/><use href="#bush" x="-665"/><use href="#bush" x="26"/><use href="#bush" x="1833"/><use href="#bush" x="2666"/><use href="#bush" x="3411"/><use href="#bush" x="4142"/>
-  <use href="#pine" transform="translate(-213 425) scale(1.45)" color="#ea642e"/>
+  <use href="#pine" transform="translate(-54 425) scale(1.45)" color="#ea642e"/>
   <use href="#pine" transform="translate(1300 620)" color="#ff6829"/>
   <use href="#pine" transform="translate(1652 737) scale(.6)" color="#367471"/>
-  <use href="#pine" transform="translate(2370 494) scale(1.28)" color="#f67b30"/>
+  <use href="#pine" transform="translate(2410 554) scale(1.13)" color="#23525b"/>
   <use href="#pine" transform="translate(3170 665) scale(.86)" color="#f67b30"/>
   <path fill="#153c42" d="M-1600 1024l575-81 430 55 568-22 311 53 300-29 410 52 319-51 372 37 483-56 580 32 402-6 294 21 532-73 387 67 557-74v131h-6520z"/>
 </g>
