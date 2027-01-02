@@ -54,6 +54,25 @@ describe("render target composition", () => {
   });
 });
 
+describe("range export", () => {
+  it("sends absolute start/end and renders the root, not the open sub-composition", async () => {
+    const body = await renderBody("parts/part-2.html", {
+      format: "mp4",
+      composition: null,
+      range: { start: 30, end: 55 },
+    });
+    expect(body["start"]).toBe(30);
+    expect(body["end"]).toBe(55);
+    expect(body["composition"]).toBeUndefined();
+  });
+
+  it("omits start/end for a full export", async () => {
+    const body = await renderBody(null, { format: "mp4" });
+    expect(body["start"]).toBeUndefined();
+    expect(body["end"]).toBeUndefined();
+  });
+});
+
 describe("GPU encoding", () => {
   it("asks the server for GPU encoding when the export asks for it", async () => {
     const body = await renderBody(null, { format: "mp4", gpu: true });
