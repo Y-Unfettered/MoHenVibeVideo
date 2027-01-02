@@ -7,7 +7,7 @@
  * seconds. Range exports run through the existing RenderQueue (same SSE
  * progress + cancel), bound to the segment by jobId.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePlayerStore } from "../player/store/playerStore";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import type { RenderJob } from "../components/renders/useRenderQueue";
@@ -27,13 +27,22 @@ import {
   subCompositionSegments,
   validateSegmentRange,
   type MohenSegment,
+  type MohenSegmentWorkspaceState,
 } from "./mohenSegmentWorkspaceModel";
+import { useMohenSegmentProjectFile } from "./useMohenSegmentProjectFile";
+import {
+  serializeSegmentProjectMetadata,
+  type SegmentProjectMetadata,
+} from "./mohenSegmentProjectMetadata";
 import "./mohen-segment-workspace.css";
 
 export interface MohenSegmentWorkspaceProps {
   projectId: string;
   activeCompPath: string | null;
   showToast: (message: string, tone?: "error" | "info") => void;
+  initialState?: MohenSegmentWorkspaceState;
+  onPersist?: (state: MohenSegmentWorkspaceState) => void;
+  persistenceIndicator?: ReactNode;
   renderQueue: {
     jobs: unknown[];
     startRender: (options: unknown) => Promise<string | undefined>;
@@ -54,6 +63,9 @@ export function MohenSegmentWorkspacePanel({
   activeCompPath,
   showToast,
   renderQueue,
+  initialState,
+  onPersist,
+  persistenceIndicator,
 }: MohenSegmentWorkspaceProps) {
   const elements = usePlayerStore((s) => s.elements);
   const selectedElementIds = usePlayerStore((s) => s.selectedElementIds);
@@ -64,10 +76,10 @@ export function MohenSegmentWorkspacePanel({
   const currentTime = usePlayerStore((s) => s.currentTime);
 
   const [saved, setSaved] = useState<MohenSegment[]>(
-    () => loadSegmentWorkspace(projectId).segments,
+    () => (initialState ?? loadSegmentWorkspace(projectId)).segments,
   );
   const [activeId, setActiveId] = useState<string | null>(
-    () => loadSegmentWorkspace(projectId).activeSegmentId,
+    () => (initialState ?? loadSegmentWorkspace(projectId)).activeSegmentId,
   );
   const [loopSegmentId, setLoopSegmentId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,11 +110,11 @@ export function MohenSegmentWorkspacePanel({
     // Switching projects must not leak this project's segment loop into
     // the next one.
     restoreWorkArea();
-    const loaded = loadSegmentWorkspace(projectId);
+    const loaded = initialState ?? loadSegmentWorkspace(projectId);
     setSaved(loaded.segments);
     setActiveId(loaded.activeSegmentId);
     setLoopSegmentId(null);
-  }, [projectId, restoreWorkArea]);
+  }, [projectId, restoreWorkArea, initialState]);
 
   const segments = useMemo(
     () => mergeSegments(subCompositionSegments(elements), saved),
@@ -129,9 +141,11 @@ export function MohenSegmentWorkspacePanel({
       const all = [...nextSegments, ...retained];
       setSaved(all);
       setActiveId(nextActiveId);
-      saveSegmentWorkspace(projectId, { segments: all, activeSegmentId: nextActiveId });
+      const state = { segments: all, activeSegmentId: nextActiveId };
+      saveSegmentWorkspace(projectId, state);
+      onPersist?.(state);
     },
-    [projectId, saved],
+    [projectId, saved, onPersist],
   );
 
   const updateSegment = useCallback(
@@ -358,6 +372,7 @@ export function MohenSegmentWorkspacePanel({
     <section className="mh-segment-bar" aria-label="分段工作区">
       <div className="mh-segment-row">
         <strong className="mh-segment-title">分段工作区</strong>
+        {persistenceIndicator}
         <span className="mh-segment-global" title="主时间线全局时间，分段不改变它">
           全局 {formatSegmentClock(currentTime)} / {formatSegmentClock(duration)}
         </span>
@@ -555,10 +570,144 @@ export function MohenSegmentWorkspacePanel({
   );
 }
 
+/** The project file is the portable source of definitions. Only an exact
+ * same-project cached range may retain a machine-local render job. An imported
+ * project has a new ID, so no previous job state can appear in it. */
+export function hydrateSegmentWorkspace(
+  remote: SegmentProjectMetadata,
+  local: MohenSegmentWorkspaceState,
+): MohenSegmentWorkspaceState {
+  return {
+    activeSegmentId: remote.activeSegmentId,
+    segments: remote.segments.map((definition) => {
+      const prior = local.segments.find(
+        (item) =>
+          item.id === definition.id &&
+          item.start === definition.start &&
+          item.end === definition.end &&
+          item.source === definition.source &&
+          item.clipId === definition.clipId &&
+          item.compositionSrc === definition.compositionSrc,
+      );
+      return prior ? { ...prior, ...definition } : { ...definition, status: "idle", progress: 0 };
+    }),
+  };
+}
+
+/** UI wrapper owns the project-file lifecycle. Native timeline remains mounted
+ * while this small footer loads. Corrupt/conflicting files are not overwritten. */
+export function MohenSegmentWorkspaceWithProjectFile(props: MohenSegmentWorkspaceProps) {
+  const { projectId } = props;
+  const file = useMohenSegmentProjectFile(projectId);
+  const [initial, setInitial] = useState<MohenSegmentWorkspaceState | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  const [status, setStatus] = useState<"loading" | "saving" | "saved" | "error">("loading");
+  const alive = useRef(false);
+  const sequence = useRef(0);
+  const lastRequested = useRef<string | null>(null);
+  const load = useCallback(async () => {
+    const token = ++sequence.current;
+    setStatus("loading");
+    const local = loadSegmentWorkspace(projectId);
+    try {
+      const remote = await file.read();
+      if (!alive.current || token !== sequence.current) return;
+      if (remote) {
+        const state = hydrateSegmentWorkspace(remote, local);
+        lastRequested.current = serializeSegmentProjectMetadata(state);
+        setInitial(state);
+      } else {
+        setInitial(local);
+        // Migrate genuine pre-sidecar records only when the server confirmed the file is absent.
+        if (local.segments.length) {
+          setStatus("saving");
+          await file.write(local);
+          if (!alive.current || token !== sequence.current) return;
+          lastRequested.current = serializeSegmentProjectMetadata(local);
+        } else {
+          lastRequested.current = serializeSegmentProjectMetadata(local);
+        }
+      }
+      setEpoch((value) => value + 1);
+      setStatus("saved");
+    } catch {
+      if (!alive.current || token !== sequence.current) return;
+      lastRequested.current = null;
+      setInitial((previous) => previous ?? local);
+      setStatus("error");
+    }
+  }, [file, projectId]);
+  useEffect(() => {
+    alive.current = true;
+    void load();
+    return () => {
+      alive.current = false;
+      ++sequence.current;
+    };
+  }, [load]);
+  const persist = useCallback(
+    (state: MohenSegmentWorkspaceState) => {
+      let raw: string;
+      try {
+        raw = serializeSegmentProjectMetadata(state);
+      } catch {
+        setStatus("error");
+        return;
+      }
+      if (raw === lastRequested.current) return;
+      lastRequested.current = raw;
+      const token = ++sequence.current;
+      setStatus("saving");
+      void file.write(state).then(
+        () => {
+          if (alive.current && token === sequence.current) setStatus("saved");
+        },
+        () => {
+          if (alive.current && token === sequence.current) setStatus("error");
+        },
+      );
+    },
+    [file],
+  );
+  if (!initial)
+    return (
+      <div className="mh-segment-bar" role="status">
+        正在读取工程分段记录…
+      </div>
+    );
+  const indicator =
+    status === "error" ? (
+      <span role="alert" className="mh-segment-error-inline">
+        分段未同步 · 本机草稿保留{" "}
+        <button
+          type="button"
+          onClick={() => void load()}
+          title="放弃未同步的本机分段修改，重新读取工程记录"
+        >
+          读取工程版本（放弃未同步修改）
+        </button>
+      </span>
+    ) : (
+      <small role="status" title="分段定义保存在当前工程内">
+        {status === "saving" ? "同步中…" : status === "loading" ? "读取中…" : "工程分段已同步"}
+      </small>
+    );
+  return (
+    <MohenSegmentWorkspacePanel
+      {...props}
+      key={`${projectId}:${epoch}`}
+      initialState={initial}
+      onPersist={persist}
+      persistenceIndicator={indicator}
+    />
+  );
+}
+
 export function MohenSegmentWorkspace() {
   const { projectId, activeCompPath, showToast, renderQueue } = useStudioShellContext();
   return (
-    <MohenSegmentWorkspacePanel
+    <MohenSegmentWorkspaceWithProjectFile
+      key={projectId}
       projectId={projectId}
       activeCompPath={activeCompPath}
       showToast={showToast}
