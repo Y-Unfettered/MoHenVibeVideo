@@ -149,6 +149,87 @@ describe("inspectRange", () => {
   });
 });
 
+describe("zero coverage and invalid ranges never pass (REVIEW V22-LONG-B)", () => {
+  it("empty frames in a valid range is an error, not a pass", () => {
+    const report = inspectRange({ start: 1, end: 2, frames: [] });
+    expect(report.frames).toBe(0);
+    expect(report.findings).toEqual([
+      expect.objectContaining({ rule: "range-no-coverage", severity: "error" }),
+    ]);
+  });
+  it("frames only outside the range is still zero coverage", () => {
+    const report = inspectRange({ start: 1, end: 2, frames: [content(0), content(3)] });
+    expect(report.findings.map((f) => f.rule)).toEqual(["range-no-coverage"]);
+  });
+  it("reversed and non-finite ranges are range-invalid errors", () => {
+    for (const [start, end] of [[3, 2], [NaN, 2], [0, Infinity], [-Infinity, 1]] as const) {
+      const report = inspectRange({ start, end, frames: [content(1)] });
+      expect(report.frames).toBe(0);
+      expect(report.findings).toEqual([
+        expect.objectContaining({ rule: "range-invalid", severity: "error" }),
+      ]);
+    }
+  });
+  it("invalid frame dimensions are frame-invalid, not empty/pass", () => {
+    const bad: VisualQaFrame = { time: 1, width: 0, height: 0, pixels: new Uint8Array(0) };
+    const report = inspectRange({ start: 0, end: 2, frames: [bad] });
+    expect(report.findings.map((f) => f.rule)).toEqual(["frame-invalid"]);
+    expect(analyzeFramePixels(bad).valid).toBe(false);
+  });
+});
+
+describe("planRangeSamples precision and validation", () => {
+  it("preserves sub-millisecond boundaries without duplicates", () => {
+    const times = planRangeSamples(0.0006, 0.0014);
+    expect(times[0]).toBe(0.0006);
+    expect(times[times.length - 1]).toBe(0.0014);
+    expect(new Set(times).size).toBe(times.length);
+    expect(times.every((t) => t >= 0.0006 && t <= 0.0014)).toBe(true);
+  });
+  it("guarantees exact endpoints and monotonic deduped samples", () => {
+    const times = planRangeSamples(1.234567, 2.345678, 0.1, 5);
+    expect(times[0]).toBe(1.234567);
+    expect(times[times.length - 1]).toBe(2.345678);
+    expect(times.length).toBeLessThanOrEqual(5);
+    for (let i = 1; i < times.length; i++) expect(times[i]!).toBeGreaterThan(times[i - 1]!);
+  });
+  it("validates interval and cap instead of collapsing or exploding", () => {
+    expect(planRangeSamples(0, 2, NaN)).toEqual([0, 2]);
+    expect(planRangeSamples(0, 2, 0)).toEqual([0, 2]);
+    expect(planRangeSamples(0, 2, -1)).toEqual([0, 2]);
+    expect(planRangeSamples(0, 2, 0.5, NaN).length).toBeLessThanOrEqual(120);
+    expect(planRangeSamples(0, 2, 0.5, 1)).toEqual([0, 2]);
+    expect(planRangeSamples(NaN, 2)).toEqual([]);
+    expect(planRangeSamples(0, Infinity)).toEqual([]);
+  });
+});
+
+describe("partial transparency is not solid", () => {
+  const halfTransparentSolid = (t: number) =>
+    frame(t, (x) => (x < 32 ? [200, 30, 30, 255] : [0, 0, 0, 0]));
+  it("50% transparent + one opaque color => transparent-frame warning", () => {
+    const stats = analyzeFramePixels(halfTransparentSolid(1));
+    expect(stats.isSolid).toBe(false);
+    expect(stats.isPartiallyTransparent).toBe(true);
+    expect(stats.opaqueRatio).toBeCloseTo(0.5, 2);
+    const report = inspectRange({ start: 0, end: 2, frames: [halfTransparentSolid(1)] });
+    expect(report.findings).toEqual([
+      expect.objectContaining({ rule: "transparent-frame", severity: "warning" }),
+    ]);
+    expect(report.findings[0]?.message).toContain("50% opaque");
+  });
+  it("fully opaque single color is still solid-frame error", () => {
+    const report = inspectRange({ start: 0, end: 2, frames: [solidBlack(1)] });
+    expect(report.findings.map((f) => [f.rule, f.severity])).toEqual([["solid-frame", "error"]]);
+  });
+  it("semi-transparent pixels do not count as opaque coverage", () => {
+    const stats = analyzeFramePixels(frame(0, () => [10, 20, 30, 128]));
+    expect(stats.opaqueRatio).toBe(0);
+    expect(stats.isSolid).toBe(false);
+    expect(stats.isPartiallyTransparent).toBe(true);
+  });
+});
+
 describe("contrastRatio", () => {
   it("matches WCAG extremes", () => {
     expect(contrastRatio([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 0);

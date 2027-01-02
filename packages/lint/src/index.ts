@@ -25,6 +25,12 @@ export {
   planRangeSamples,
   VISUAL_QA_CAPABILITIES,
 } from "./visualQa.js";
+export {
+  framesFromSnapshotStills,
+  parseSnapshotStill,
+  parseSnapshotStills,
+} from "./visualQaSnapshot.js";
+export type { DecodedStill, SnapshotStill } from "./visualQaSnapshot.js";
 export type {
   FramePixelStats,
   InspectRangeInput,

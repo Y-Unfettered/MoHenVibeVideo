@@ -98,9 +98,13 @@ function safeEvidence(path: string | undefined): string | undefined {
 }
 
 /**
- * Plan sample times inside [start, end] only. Always includes both ends
- * (when start < end), steps by `intervalSeconds`, capped at `maxFrames`
- * by widening the step. Times are global seconds, rounded to milliseconds.
+ * Plan sample times inside [start, end] only. Always includes the exact
+ * endpoints (full precision — sub-millisecond ranges must not collapse),
+ * steps by `intervalSeconds`, capped at `maxFrames` by widening the step.
+ * Invalid input (non-finite or reversed range) yields no samples; callers
+ * must treat that as no coverage, never as a pass (see inspectRange).
+ * A non-finite/non-positive interval falls back to endpoints-only spacing
+ * derived from the cap; a non-finite cap falls back to 120, cap < 2 to 2.
  */
 export function planRangeSamples(
   start: number,
@@ -109,44 +113,65 @@ export function planRangeSamples(
   maxFrames = 120,
 ): number[] {
   if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
-  if (end === start) return [round3(start)];
-  const interval = intervalSeconds > 0 ? intervalSeconds : 1;
-  const cap = Math.max(2, Math.floor(maxFrames));
+  if (end === start) return [start];
+  const cap = Number.isFinite(maxFrames) ? Math.max(2, Math.floor(maxFrames)) : 120;
   const span = end - start;
+  const interval =
+    Number.isFinite(intervalSeconds) && intervalSeconds > 0 ? intervalSeconds : span;
   const step = Math.max(interval, span / (cap - 1));
-  const times: number[] = [];
-  for (let t = start; t < end - 1e-9 && times.length < cap - 1; t += step) {
-    times.push(round3(t));
+  const times: number[] = [start];
+  // Interior points by index (no accumulated float drift, no rounding).
+  for (let i = 1; times.length < cap - 1; i++) {
+    const t = start + i * step;
+    if (!(t < end)) break;
+    if (t > times[times.length - 1]!) times.push(t);
   }
-  times.push(round3(end));
-  return times;
+  times.push(end);
+  return [...new Set(times)];
 }
 
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
+function fmtTime(n: number): number {
+  return Number.isFinite(n) ? n : 0;
 }
 
 export interface FramePixelStats {
+  /** False when dimensions are non-finite/non-positive or pixels are short. */
+  valid: boolean;
   /** Fraction of fully transparent pixels (alpha 0). */
   transparentRatio: number;
-  /** Fraction of pixels equal to the most common RGB color (opaque only). */
+  /** Fraction of fully opaque pixels (alpha 255). */
+  opaqueRatio: number;
+  /** Fraction of opaque pixels equal to the most common RGB color. */
   dominantColorRatio: number;
   /** Mean per-channel standard deviation of opaque pixels (0 = solid). */
   channelStdDev: number;
   isEmpty: boolean;
+  /** Only true when the frame is (near-)fully opaque AND single-color. */
   isSolid: boolean;
+  /** Material partial transparency (not empty, not fully opaque). */
+  isPartiallyTransparent: boolean;
 }
 
 export function analyzeFramePixels(frame: VisualQaFrame): FramePixelStats {
   const { pixels, width, height } = frame;
   const total = width * height;
-  if (total <= 0 || pixels.length < total * 4) {
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    !pixels ||
+    pixels.length < total * 4
+  ) {
     return {
+      valid: false,
       transparentRatio: 1,
+      opaqueRatio: 0,
       dominantColorRatio: 0,
       channelStdDev: 0,
-      isEmpty: true,
+      isEmpty: false,
       isSolid: false,
+      isPartiallyTransparent: false,
     };
   }
   // Sample at most ~50k pixels for speed; deterministic stride.
@@ -169,6 +194,7 @@ export function analyzeFramePixels(frame: VisualQaFrame): FramePixelStats {
       transparent++;
       continue;
     }
+    if (a < 255) continue; // semi-transparent: neither opaque nor empty
     opaque++;
     const r = pixels[o] ?? 0;
     const g = pixels[o + 1] ?? 0;
@@ -194,9 +220,23 @@ export function analyzeFramePixels(frame: VisualQaFrame): FramePixelStats {
       (Math.sqrt(varOf(sumR, sumR2)) + Math.sqrt(varOf(sumG, sumG2)) + Math.sqrt(varOf(sumB, sumB2))) /
       3;
   }
+  const opaqueRatio = sampled ? opaque / sampled : 0;
   const isEmpty = transparentRatio >= 0.999;
-  const isSolid = !isEmpty && dominantColorRatio >= 0.995 && channelStdDev < 1;
-  return { transparentRatio, dominantColorRatio, channelStdDev, isEmpty, isSolid };
+  // A half-transparent frame with one opaque color is NOT a solid frame:
+  // solid requires near-full opaque coverage.
+  const isSolid =
+    !isEmpty && opaqueRatio >= 0.995 && dominantColorRatio >= 0.995 && channelStdDev < 1;
+  const isPartiallyTransparent = !isEmpty && opaqueRatio < 0.9;
+  return {
+    valid: true,
+    transparentRatio,
+    opaqueRatio,
+    dominantColorRatio,
+    channelStdDev,
+    isEmpty,
+    isSolid,
+    isPartiallyTransparent,
+  };
 }
 
 /** WCAG 2.x contrast ratio between two sRGB colors (1..21). */
@@ -220,8 +260,36 @@ export function contrastRatio(
 export function inspectTextSample(sample: VisualQaTextSample): VisualQaFinding[] {
   const findings: VisualQaFinding[] = [];
   const evidencePath = safeEvidence(sample.evidencePath);
-  const base = { time: round3(sample.time), ...(evidencePath ? { evidencePath } : {}) };
+  const base = { time: sample.time, ...(evidencePath ? { evidencePath } : {}) };
+  if (
+    !Number.isFinite(sample.canvasWidth) ||
+    !Number.isFinite(sample.canvasHeight) ||
+    sample.canvasWidth <= 0 ||
+    sample.canvasHeight <= 0
+  ) {
+    findings.push({
+      ...base,
+      rule: "text-sample-invalid",
+      severity: "error",
+      message: `Text sample at ${base.time}s has invalid canvas dimensions (${sample.canvasWidth}x${sample.canvasHeight}); geometry cannot be verified`,
+    });
+    return findings;
+  }
   for (const box of sample.boxes) {
+    if (
+      ![box.x, box.y, box.width, box.height].every(Number.isFinite) ||
+      box.width < 0 ||
+      box.height < 0
+    ) {
+      findings.push({
+        ...base,
+        rule: "text-box-invalid",
+        severity: "error",
+        elementId: box.elementId,
+        message: `Text "${box.elementId}" has non-finite or negative geometry at ${base.time}s; it cannot be verified`,
+      });
+      continue;
+    }
     const overflow: string[] = [];
     if (box.x < 0) overflow.push(`left ${Math.round(-box.x)}px`);
     if (box.y < 0) overflow.push(`top ${Math.round(-box.y)}px`);
@@ -286,20 +354,48 @@ export interface InspectRangeInput {
 /**
  * Inspect only frames/text samples whose global time lies in [start, end].
  * Out-of-range inputs are ignored (never reported), per the range contract.
+ * Zero coverage NEVER passes: an invalid range yields `range-invalid`,
+ * and a valid range with no in-range frames yields `range-no-coverage`,
+ * both severity error.
  */
 export function inspectRange(input: InspectRangeInput): VisualQaReport {
   const { start, end } = input;
   const findings: VisualQaFinding[] = [];
-  const inRange = (t: number) => t >= start - 1e-9 && t <= end + 1e-9;
-  const frames = input.frames.filter((f) => inRange(f.time));
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    findings.push({
+      rule: "range-invalid",
+      severity: "error",
+      time: fmtTime(start),
+      message: `Invalid inspection range [${start}, ${end}]: bounds must be finite with start <= end; nothing was inspected`,
+    });
+    return { start: fmtTime(start), end: fmtTime(end), frames: 0, findings };
+  }
+  const eps = Math.max(1e-9, (end - start) * 1e-9);
+  const inRange = (t: number) => Number.isFinite(t) && t >= start - eps && t <= end + eps;
+  const frames = (input.frames ?? []).filter((f) => f && inRange(f.time));
+  if (frames.length === 0) {
+    findings.push({
+      rule: "range-no-coverage",
+      severity: "error",
+      time: start,
+      message: `No sampled frames inside selected range [${start}s, ${end}s]; zero coverage cannot pass visual QA`,
+    });
+  }
   for (const frame of frames) {
     const stats = analyzeFramePixels(frame);
     const evidencePath = safeEvidence(frame.evidencePath);
     const base = {
-      time: round3(frame.time),
+      time: frame.time,
       ...(evidencePath ? { evidencePath } : {}),
     };
-    if (stats.isEmpty) {
+    if (!stats.valid) {
+      findings.push({
+        ...base,
+        rule: "frame-invalid",
+        severity: "error",
+        message: `Frame at ${base.time}s has invalid dimensions (${frame.width}x${frame.height}) or truncated pixel data; it cannot be verified`,
+      });
+    } else if (stats.isEmpty) {
       findings.push({
         ...base,
         rule: "empty-frame",
@@ -315,14 +411,21 @@ export function inspectRange(input: InspectRangeInput): VisualQaReport {
         severity: frame.intentionalFade ? "info" : "error",
         message: frame.intentionalFade
           ? `Solid-color frame at ${base.time}s during declared intentional fade`
-          : `Solid-color frame at ${base.time}s (${Math.round(stats.dominantColorRatio * 100)}% single color, no content variance)`,
+          : `Solid-color frame at ${base.time}s (${Math.round(stats.dominantColorRatio * 100)}% single color, ${Math.round(stats.opaqueRatio * 100)}% opaque, no content variance)`,
+      });
+    } else if (stats.isPartiallyTransparent) {
+      findings.push({
+        ...base,
+        rule: "transparent-frame",
+        severity: frame.intentionalFade ? "info" : "warning",
+        message: `Frame at ${base.time}s is only ${Math.round(stats.opaqueRatio * 100)}% opaque (${Math.round(stats.transparentRatio * 100)}% fully transparent); partial transparency is not a solid frame — verify the intended backdrop/occlusion`,
       });
     }
   }
   for (const sample of input.textSamples ?? []) {
-    if (!inRange(sample.time)) continue;
+    if (!sample || !inRange(sample.time)) continue;
     findings.push(...inspectTextSample(sample));
   }
   findings.sort((a, b) => a.time - b.time || a.rule.localeCompare(b.rule));
-  return { start: round3(start), end: round3(end), frames: frames.length, findings };
+  return { start, end, frames: frames.length, findings };
 }
