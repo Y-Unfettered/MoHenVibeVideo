@@ -470,10 +470,11 @@
    V10 surfaces and allow a readable central column at desktop widths. */
 .mh-settings-page {
   width: 100%;
-  max-width: 1060px;
+  max-width: 1120px;
   margin: 0 auto;
   color: var(--mohen-palette-blue-106);
-  padding: 12px 0 36px;
+  padding: 12px clamp(18px, 2.5vw, 30px) 36px;
+  box-sizing: border-box;
   container-type: inline-size;
 }
 .mh-settings-page .mh-agent-settings-layout {

@@ -25,7 +25,7 @@ const browser = await puppeteer.launch({
   args: ["--disable-gpu", "--no-first-run"],
 });
 const page = await browser.newPage();
-page.setDefaultTimeout(90000);
+page.setDefaultTimeout(30000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.setRequestInterception(true);
@@ -71,6 +71,15 @@ async function clickText(selector, label) {
         label,
       )
     ) {
+      await page.waitForFunction(
+        (b) => {
+          const r = b.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return hit === b || b.contains(hit);
+        },
+        { timeout: 15000 },
+        button,
+      );
       await button.click();
       return;
     }
@@ -133,6 +142,7 @@ try {
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(base + "/#project/" + id, { waitUntil: "domcontentloaded" });
   await page.waitForSelector('button[aria-label="批准模式"]', { visible: true });
+  await page.waitForFunction(() => document.querySelector("hyperframes-player")?.painted === true);
   const projectUrl = page.url();
   await page.click('button[aria-label="批准模式"]');
   await page.waitForSelector(".mh-agent-popover", { visible: true });
@@ -144,7 +154,7 @@ try {
   assert.ok(page.url().includes("#home/settings/permissions"));
   await page.waitForSelector(".mh-settings-return", { visible: true });
   await page.click(".mh-settings-return");
-  await page.waitForSelector("hyperframes-player", { visible: true });
+  await page.waitForFunction(() => document.querySelector("hyperframes-player")?.painted === true);
   assert.ok(page.url().includes("#project/" + id));
   await page.click('button[aria-label="设置"]');
   await settings();
