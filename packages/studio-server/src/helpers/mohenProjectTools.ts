@@ -842,7 +842,8 @@ export function createProjectTools(
         spec.parameters.required.some((k) => typeof args[k] !== "string")
       )
         throw new ProjectToolError("商汤请求了不支持的工具或参数，本轮已停止。");
-      if (name === "list_project") return [...new Set([...scan().keys(), ...pending.keys()])];
+      if (name === "list_project")
+        return [...new Set([...scan().keys(), ...pending.keys()])].sort();
       if (name === "read_hyperframes") return readHyperFramesSkill(skillPath);
       if (name === "read_skill_reference") {
         const path = args.path as string;

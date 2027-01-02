@@ -274,9 +274,19 @@ describe("local MoHen project portability", () => {
     const f = fixture();
     const external = join(dirname(f.data), "outside.html");
     writeFileSync(external, "private");
-    symlinkSync(external, join(f.project, "escape.html"));
+    // Windows file symlinks require Developer Mode or elevation. A directory
+    // junction exercises the same reparse-point escape guard without either.
+    const escape = join(f.project, "escape");
+    if (process.platform === "win32") {
+      const outsideDir = join(dirname(f.data), "outside-dir");
+      mkdirSync(outsideDir);
+      writeFileSync(join(outsideDir, "private.html"), "private");
+      symlinkSync(outsideDir, escape, "junction");
+    } else {
+      symlinkSync(external, escape);
+    }
     expect((await f.exp()).status).toBe(409);
-    rmSync(join(f.project, "escape.html"));
+    rmSync(escape);
     linkSync(external, join(f.project, "hard.html"));
     expect((await f.exp()).status).toBe(409);
     expect((await fixture(true).exp()).status).toBe(409);
