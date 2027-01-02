@@ -2,6 +2,7 @@ import {
   closeSync,
   copyFileSync,
   constants,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -523,7 +524,7 @@ export function createProjectTools(
         throw failure();
     }
   }
-  function publicReport(report: unknown) {
+  function publicReport(report: unknown, evidenceNames: ReadonlyMap<string, string> = new Map()) {
     if (!report || typeof report !== "object") return null;
     // Return only known findings and scalar measures. No raw CLI stdout,
     // absolute paths, credentials, or unrelated command data reach the model.
@@ -539,19 +540,45 @@ export function createProjectTools(
     const filter = (value: unknown) => {
       if (!value || typeof value !== "object") return undefined;
       const section = value as Record<string, unknown>;
-      const findings = Array.isArray(section.findings) ? section.findings : [];
+      const findings = Array.isArray(section.findings)
+        ? section.findings.filter((raw) => raw && typeof raw === "object")
+        : [];
       return {
-        errors: section.errorCount ?? section.errors,
-        warnings: section.warningCount ?? section.warnings,
+        errors:
+          section.errorCount ??
+          section.errors ??
+          (Array.isArray(section.findings)
+            ? findings.filter((f) => f.severity === "error").length
+            : undefined),
+        warnings:
+          section.warningCount ??
+          section.warnings ??
+          (Array.isArray(section.findings)
+            ? findings.filter((f) => f.severity === "warning").length
+            : undefined),
         ok: section.ok,
         duration: section.duration,
         samples: section.samples,
         checked: section.checked,
         passed: section.passed,
+        start:
+          typeof section.start === "number" && Number.isFinite(section.start)
+            ? section.start
+            : undefined,
+        end:
+          typeof section.end === "number" && Number.isFinite(section.end) ? section.end : undefined,
+        frames:
+          typeof section.frames === "number" && Number.isSafeInteger(section.frames)
+            ? section.frames
+            : undefined,
         findings: findings.slice(0, 24).map((raw) => {
           const f = raw as Record<string, unknown>;
           return {
             code: safeText(f.code),
+            rule: safeText(f.rule),
+            elementId: safeText(f.elementId),
+            evidencePath:
+              typeof f.evidencePath === "string" ? evidenceNames.get(f.evidencePath) : undefined,
             severity: safeText(f.severity),
             message: safeText(f.message),
             fixHint: safeText(f.fixHint),
@@ -578,6 +605,7 @@ export function createProjectTools(
       layout: filter(r.layout),
       motion: filter(r.motion),
       contrast: filter(r.contrast),
+      visualQa: filter(r.visualQa),
       craft: filter(r.craft),
       audio: filter(r.audio),
       results: results?.slice(0, 20).map((item) => {
@@ -660,12 +688,16 @@ export function createProjectTools(
     });
     verify();
     const frames: { file: string; time?: number }[] = [];
+    const evidenceNames = new Map<string, string>();
     function addFrame(path: unknown, time: unknown, base: string) {
       if (typeof path !== "string") return;
       const file = resolve(base, path);
       if (!file.startsWith(base + sep) || !file.endsWith(".png")) return;
+      if (evidenceNames.has(path)) return;
+      const name = addArtifact(file, ".png");
+      evidenceNames.set(path, name);
       frames.push({
-        file: addArtifact(file, ".png"),
+        file: name,
         ...(typeof time === "number" && Number.isFinite(time) ? { time } : {}),
       });
     }
@@ -680,6 +712,31 @@ export function createProjectTools(
         | undefined;
       const files = report?.snapshots?.files?.slice(0, 10) ?? [];
       files.forEach((file, index) => addFrame(file, report?.snapshots?.times?.[index], draft));
+      // Visual QA findings can point to a distinct unannotated snapshot.
+      // Only publish validated local PNG evidence from this exact draft.
+      const visual = (
+        res.report as
+          | { visualQa?: { findings?: { evidencePath?: unknown; time?: unknown }[] } }
+          | undefined
+      )?.visualQa;
+      for (const finding of visual?.findings?.slice(0, 24) ?? []) {
+        if (frames.length >= 10 || !finding || typeof finding.evidencePath !== "string") continue;
+        const path = finding.evidencePath;
+        if (
+          path.includes("\\") ||
+          path.includes(":") ||
+          path.startsWith("/") ||
+          path.split("/").some((p) => p === ".." || p === "." || !p)
+        )
+          continue;
+        if (
+          !path.startsWith(".hyperframes/artifacts/") ||
+          !path.endsWith(".png") ||
+          !existsSync(resolve(draft, path))
+        )
+          continue;
+        addFrame(path, finding.time, draft);
+      }
     }
     if (command === "snapshot" && res.code === 0 && !frames.length)
       throw new ProjectToolError("HyperFrames 未生成有效截图，不能视为完成画面检查。");
@@ -702,7 +759,7 @@ export function createProjectTools(
       exitCode: res.code,
       actualNativeExecution: true,
       revision,
-      report: publicReport(res.report),
+      report: publicReport(res.report, evidenceNames),
       images,
       frames,
       video,

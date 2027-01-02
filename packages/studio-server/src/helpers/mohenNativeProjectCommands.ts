@@ -30,6 +30,7 @@ export function nativeCommandArgs({ command, dir, output, times }: NativeCommand
         dir,
         "--json",
         "--snapshots",
+        "--visual-qa",
         "--no-browser-gpu",
         ...(at ? [command === "check_range" ? "--range" : "--at", at] : []),
       ];
@@ -63,6 +64,75 @@ export function nativeCommandArgs({ command, dir, output, times }: NativeCommand
         output,
       ];
   }
+}
+
+/** Native check success is not credible unless the visual-qa stage inspected
+ * the requested range. Fail independently of the CLI's reported exit status,
+ * so a missing or malformed report cannot make an Agent finalize unchecked. */
+export function nativeVisualQaResult(
+  request: Pick<NativeCommandRequest, "command" | "times">,
+  result: NativeCommandResult,
+): NativeCommandResult {
+  if (request.command !== "check" && request.command !== "check_range") return result;
+  if (result.code !== 0) return result;
+  const report =
+    result.report && typeof result.report === "object"
+      ? (result.report as Record<string, unknown>)
+      : {};
+  const visual =
+    report.visualQa && typeof report.visualQa === "object"
+      ? (report.visualQa as Record<string, unknown>)
+      : {};
+  const { start, end, frames, findings } = visual;
+  const validRange =
+    typeof start === "number" &&
+    Number.isFinite(start) &&
+    start >= 0 &&
+    typeof end === "number" &&
+    Number.isFinite(end) &&
+    end >= start;
+  const requestedRange =
+    request.command !== "check_range" ||
+    (validRange && start === request.times[0] && end === request.times[1]);
+  const validFindings =
+    Array.isArray(findings) &&
+    findings.every(
+      (f) =>
+        f &&
+        typeof f === "object" &&
+        typeof f.rule === "string" &&
+        ["error", "warning", "info"].includes(f.severity) &&
+        typeof f.message === "string" &&
+        typeof f.time === "number" &&
+        Number.isFinite(f.time) &&
+        validRange &&
+        f.time >= start - 1e-9 &&
+        f.time <= end + 1e-9,
+    );
+  if (
+    !validRange ||
+    !requestedRange ||
+    typeof frames !== "number" ||
+    !Number.isSafeInteger(frames) ||
+    frames <= 0 ||
+    !validFindings
+  ) {
+    return {
+      code: 1,
+      report: {
+        ...report,
+        ok: false,
+        error: {
+          code: "visual_qa_incomplete",
+          message:
+            "视觉质检没有有效的实际采样覆盖或检查区间不匹配，本轮不能通过。请重新运行 HyperFrames 检查。",
+        },
+      },
+    };
+  }
+  if (findings.some((f) => f.severity === "error"))
+    return { code: 1, report: { ...report, ok: false } };
+  return result;
 }
 
 function nodeExecutable() {
@@ -273,7 +343,7 @@ export function createNativeProjectRunner(
           reject(new ProjectToolError("HyperFrames 未返回有效机器报告，请检查浏览器或本机依赖。"));
           return;
         }
-        resolveResult({ code, report });
+        resolveResult(nativeVisualQaResult(req, { code, report }));
       });
     });
   };

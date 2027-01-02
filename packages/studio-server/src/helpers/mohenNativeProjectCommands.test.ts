@@ -17,6 +17,7 @@ import { createProjectTools, readHyperFramesSkill } from "./mohenProjectTools.js
 import {
   createNativeProjectRunner,
   nativeCommandArgs,
+  nativeVisualQaResult,
   type NativeProjectRunner,
 } from "./mohenNativeProjectCommands.js";
 import { createMohenCodexAgent } from "./mohenCodexAgent.js";
@@ -268,6 +269,7 @@ describe("Native SenseNova project workflow", () => {
         req.dir,
         "--json",
         "--snapshots",
+        "--visual-qa",
         "--no-browser-gpu",
         "--range",
         "1,2.5",
@@ -313,6 +315,116 @@ describe("Native SenseNova project workflow", () => {
       t.commit();
       expect(readFileSync(join(f.dir, "assets/card.svg"), "utf8")).toBe(good);
       expect(existsSync(join(f.dir, "assets/rejected.svg"))).toBe(false);
+    } finally {
+      t.close();
+    }
+  });
+  it("cannot accept missing, zero-coverage, malformed or wrong-scope visual QA, even on exit 0", () => {
+    const request = { command: "check_range" as const, times: [1, 2.5] };
+    const visual = { start: 1, end: 2.5, frames: 3, findings: [] };
+    for (const report of [
+      {},
+      { visualQa: { ...visual, frames: 0 } },
+      { visualQa: { ...visual, start: 0 } },
+      { visualQa: { ...visual, findings: [null] } },
+    ]) {
+      expect(nativeVisualQaResult(request, { code: 0, report })).toMatchObject({
+        code: 1,
+        report: { ok: false, error: { code: "visual_qa_incomplete" } },
+      });
+    }
+    expect(
+      nativeVisualQaResult(request, {
+        code: 0,
+        report: {
+          visualQa: {
+            ...visual,
+            findings: [{ rule: "solid-frame", severity: "error", message: "black", time: 2 }],
+          },
+        },
+      }),
+    ).toMatchObject({ code: 1 });
+    expect(
+      nativeVisualQaResult(request, {
+        code: 0,
+        report: {
+          visualQa: {
+            ...visual,
+            findings: [{ rule: "text-contrast", severity: "warning", message: "review", time: 2 }],
+          },
+        },
+      }),
+    ).toMatchObject({ code: 0 });
+    const original = { code: 1, report: { error: "native error" } };
+    expect(nativeVisualQaResult(request, original)).toEqual(original);
+    expect(
+      nativeVisualQaResult({ command: "snapshot", times: [] }, { code: 0, report: {} }),
+    ).toMatchObject({ code: 0 });
+  });
+  it("returns structured visual QA findings with safe published PNG evidence, never arbitrary paths", async () => {
+    const f = fixture();
+    const p = ".hyperframes/artifacts/snapshots/frame-0-at-1s.png";
+    const t = tools(f, async (req) => {
+      mkdirSync(join(req.dir, ".hyperframes/artifacts/snapshots"), { recursive: true });
+      writeFileSync(join(req.dir, p), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]));
+      return {
+        code: 1,
+        report: {
+          visualQa: {
+            start: 1,
+            end: 2,
+            frames: 2,
+            findings: [
+              {
+                rule: "solid-frame",
+                severity: "error",
+                message: "bad frame",
+                time: 1,
+                elementId: "title",
+                evidencePath: p,
+              },
+              {
+                rule: "text-overlap",
+                severity: "warning",
+                message: "overlap",
+                time: 1.5,
+                evidencePath: "../outside.png",
+              },
+            ],
+          },
+        },
+      };
+    });
+    try {
+      const result = (await t.call("run_hyperframes", {
+        command: "check_range",
+        times: "1,2",
+      })) as {
+        exitCode: number;
+        images: string[];
+        report: { visualQa: { findings: { evidencePath?: string }[] } };
+      };
+      expect(result.exitCode).toBe(1);
+      expect(result.images).toHaveLength(1);
+      expect(result.report.visualQa).toMatchObject({
+        start: 1,
+        end: 2,
+        frames: 2,
+        errors: 1,
+        warnings: 1,
+        findings: [
+          {
+            rule: "solid-frame",
+            elementId: "title",
+            severity: "error",
+            time: 1,
+            evidencePath: result.images[0],
+          },
+          { rule: "text-overlap", severity: "warning", time: 1.5 },
+        ],
+      });
+      expect(result.report.visualQa.findings[1]?.evidencePath).toBeUndefined();
+      expect(JSON.stringify(result)).not.toContain("../outside.png");
     } finally {
       t.close();
     }
