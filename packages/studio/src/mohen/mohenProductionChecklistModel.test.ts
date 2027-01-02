@@ -4,7 +4,7 @@ import {
   parseProductionChecklist,
   productionStages,
   serializeProductionChecklist,
-} from "./mohenProductionChecklist";
+} from "./mohenProductionChecklistModel";
 describe("manual production review", () => {
   it("starts with no fabricated completion", () => {
     expect(emptyProductionChecklist().checked).toEqual([]);

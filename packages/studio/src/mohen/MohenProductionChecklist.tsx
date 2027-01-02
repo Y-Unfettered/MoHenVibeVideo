@@ -8,7 +8,7 @@ import {
   productionStages,
   serializeProductionChecklist,
   type ProductionChecklist,
-} from "./mohenProductionChecklist";
+} from "./mohenProductionChecklistModel";
 import "./mohen-production-checklist.css";
 
 export function MohenProductionChecklist({ projectId }: { projectId: string }) {

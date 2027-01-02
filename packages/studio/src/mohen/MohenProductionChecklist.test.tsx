@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MohenProductionChecklist } from "./MohenProductionChecklist";
 import { studioFileContentVersion, studioFileRevision } from "../utils/studioFileVersion";
-import { emptyProductionChecklist, serializeProductionChecklist } from "./mohenProductionChecklist";
+import { emptyProductionChecklist, serializeProductionChecklist } from "./mohenProductionChecklistModel";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
