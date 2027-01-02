@@ -75,34 +75,27 @@ async function openPage(context, route) {
   return page;
 }
 async function clickAria(page, label) {
-  await page.waitForFunction(
-    (name) =>
-      [...document.querySelectorAll("button")].some(
-        (button) => button.getAttribute("aria-label") === name,
-      ),
-    { timeout: 45_000 },
-    label,
-  );
-  await page.evaluate(
-    (name) =>
-      [...document.querySelectorAll("button")]
-        .find((button) => button.getAttribute("aria-label") === name)
-        .click(),
-    label,
-  );
+  assert.ok(!/["\\]/.test(label), "Safe fixture button label required");
+  const selector = 'button[aria-label="' + label + '"]';
+  await page.waitForSelector(selector, { visible: true, timeout: 45_000 });
+  await page.click(selector);
 }
 async function checkEditor(page, projectId) {
   await page.waitForFunction((p) => location.hash.includes(p), { timeout: 30_000 }, projectId);
   await page.waitForFunction(
-    (message) => document.body.innerText.includes(message) && document.querySelector("iframe"),
+    (message) =>
+      document.body.innerText.includes(message) &&
+      [...document.querySelectorAll("hyperframes-player")].some((player) =>
+        player.shadowRoot?.querySelector("iframe"),
+      ),
     { timeout: 90_000 },
     expected,
   );
   await page.waitForSelector(".timeline-clip", { timeout: 90_000 });
 }
 try {
-  const context = await browser.createBrowserContext();
-  const page = await openPage(context, "#home/projects");
+  const context = browser;
+  let page = await openPage(context, "#home/projects");
   const client = await page.createCDPSession();
   await client.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: output });
   const exportPromise = page.waitForResponse((response) =>
@@ -135,8 +128,8 @@ try {
   );
   await input.uploadFile(download);
   assert.equal((await importPromise).status(), 201);
-  // Import can immediately navigate to the editor; reading a DevTools response
-  // body after that navigation is unreliable. Verify the actual new directory.
+  // A route transition can evict a DevTools response body; reading the
+  // body is not required. Verify the actual new directory.
   importedId = await eventually(async () => {
     const candidates = (await readdir(projects)).filter(
       (name) => name.startsWith(id + "-import-") && !before.has(name),
@@ -150,9 +143,29 @@ try {
     assert.equal(hash(copy), hash(original), name + " changed during transfer");
   }
   assert.ok(!(await readdir(join(projects, importedId))).includes(".env"));
-  await page.goto(new URL("#home/projects", base).href, { waitUntil: "domcontentloaded" });
+  await page.close();
+  page = await openPage(context, "#home/projects");
   await clickAria(page, "打开项目：" + importedId);
-  await checkEditor(page, importedId);
+  try {
+    await checkEditor(page, importedId);
+  } catch (error) {
+    await page.screenshot({ path: join(output, "editor-timeout.png") });
+    await writeFile(
+      join(output, "editor-timeout.json"),
+      JSON.stringify(
+        {
+          url: page.url(),
+          expected,
+          body: await page.evaluate(() => document.body.innerText),
+          frames: page.frames().map((frame) => frame.url()),
+          errors,
+        },
+        null,
+        2,
+      ),
+    );
+    throw error;
+  }
   await page.screenshot({ path: join(output, "imported-editor.png") });
   const other = await openPage(context, "#project/" + encodeURIComponent(importedId));
   await checkEditor(other, importedId);
