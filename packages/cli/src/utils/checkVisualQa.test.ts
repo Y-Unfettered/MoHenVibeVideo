@@ -50,6 +50,32 @@ describe("buildCheckVisualQa", () => {
     });
   });
 
+  it("keeps exact global sample times, never the one-decimal filename time", () => {
+    // Dot's real-device run: native snapshots.times are exact (3.256, …)
+    // while evidence filenames carry one decimal (at-3.3s). Findings must
+    // report the exact sampled time; the filename is only evidencePath.
+    const times = [3.256, 3.878, 4.5, 5.122, 5.744];
+    const report = buildCheckVisualQa({
+      range: [3.1, 5.9],
+      duration: 9,
+      screenshots: times.map((time) => shot(time, "a")),
+      snapshotFiles: times.map(
+        (time, index) => `snapshots/frame-${String(index).padStart(2, "0")}-at-${time.toFixed(1)}s.png`,
+      ),
+      decode: decodeSolid([0, 0, 0, 255]),
+    });
+    expect(report.frames).toBe(5);
+    expect(report.findings.map((finding) => finding.time)).toEqual(times);
+    expect(report.findings.map((finding) => finding.evidencePath)).toEqual([
+      "snapshots/frame-00-at-3.3s.png",
+      "snapshots/frame-01-at-3.9s.png",
+      "snapshots/frame-02-at-4.5s.png",
+      "snapshots/frame-03-at-5.1s.png",
+      "snapshots/frame-04-at-5.7s.png",
+    ]);
+    expect(report.findings.every((finding) => finding.severity === "error")).toBe(true);
+  });
+
   it("never passes with zero coverage: no plain frames in scope is an error", () => {
     const noShots = buildCheckVisualQa({ duration: 9, screenshots: [], decode: decodeVaried });
     expect(noShots).toMatchObject({ start: 0, end: 9, frames: 0 });

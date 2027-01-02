@@ -7,6 +7,10 @@
  * colours), and reports the lint package's deterministic visual-QA contract:
  * `visualQa: { start, end, frames, findings }` in global seconds.
  *
+ * Frame times are the native sampled global times (`snapshots.times`,
+ * e.g. 3.256s) exactly as sampled — never the one-decimal time embedded in
+ * snapshot filenames, which is only an evidence path.
+ *
  * Scope is the report scope: `--range` when given, else the whole timeline.
  * Zero sampled frames inside the scope is an error (`range-no-coverage`
  * from `inspectRange`), never a pass. No subjective aesthetic judgment and
