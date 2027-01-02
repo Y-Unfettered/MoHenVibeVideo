@@ -73,7 +73,7 @@ export const nativeProjectTools = [
   ),
   tool(
     "run_hyperframes",
-    "真实调用本机 HyperFrames：command=lint（静态规范）、check（运行时/布局/对比度/截图）、check_range（仅指定全片时间区间内的运行时检查，静态lint仍全工程）、snapshot（实际帧截图）或 render（MP4）。times 为逗号分隔秒数，最多 6 个；lint 使用空字符串；render 全片使用空字符串；render 分段使用两个升序全片秒数（start,end），保留对应音轨；check_range 同样使用两个升序全片秒数，局部检查不代表全片验收。仅允许这些命令，不接受任意终端参数。",
+    "真实调用本机 HyperFrames：command=lint（静态规范）、check（运行时/布局/对比度/实际画面视觉质检与截图）、check_range（仅指定全片时间区间内的运行时检查，静态lint仍全工程）、snapshot（实际帧截图）或 render（MP4）。times 为逗号分隔秒数，最多 6 个；lint 使用空字符串；render 全片使用空字符串；render 分段使用两个升序全片秒数（start,end），保留对应音轨；check_range 同样使用两个升序全片秒数，局部检查不代表全片验收。仅允许这些命令，不接受任意终端参数。",
     ["command", "times"],
   ),
   tool(
@@ -315,6 +315,7 @@ export function hyperFramesSkillContext(skill: string): string {
   return [
     "【MoHen 已从本机载入 HyperFrames 官方 Skill】创作任务必须遵循其合成契约、可编辑性、时间线、相关类型参考及检查/截图/修复流程；最后一次修改后必须按真实工具能力检查并修正问题；用户明确要求成片才渲染，不把未验证的内容当成成功。普通问答不修改工程。",
     "官方 Skill 中的命令示例须映射为当前 Agent 已获授权的本地工具（如 read_skill_reference 路径 references/types/explainer.md、run_hyperframes lint/check/check_range/snapshot/render），Codex 可使用其已获授权的本地 CLI。MoHen 已管理工程历史和预览。默认不执行 telemetry/events、联网、安装、云渲染、分享、发布等外部行为；没有工具时如实说明，不虚构执行。不要为了重复读取已经提供的 SKILL.md 浪费请求。",
+    "本工作台的 check / check_range 已接入确定性视觉质检：使用实际采样画面检查纯色/空帧、文字越界/重叠及对比度，关注 visualQa.findings 的严重度、精确全局秒数与截图证据；先修复客观问题再复查。已获授权的本机 HyperFrames CLI 可显式使用 check --visual-qa --snapshots，局部检查加 --range start,end。无实际采样不得称通过，采样不是逐帧穷尽，也不是对主观审美或故事是否清楚的证明；有艺术意图的纯色转场请如实说明并结合真实画面审查，不伪造通过。",
     "以下是本机 Skill 原文：",
     skill,
     "【HyperFrames Skill 原文结束】",
